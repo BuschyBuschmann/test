@@ -1,0 +1,42 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="common-b.css"><script src="game.js"></script>
+<style>
+.close{position:absolute;left:8px;top:44px;width:48px;height:48px;display:flex;align-items:center;justify-content:center}
+.hero{display:flex;flex-direction:column;align-items:center;padding-top:44px}
+.hero h1{text-align:center;margin-top:12px;font-size:26px;line-height:32px}
+.hero .sec{margin-top:4px}
+.rw{display:flex;gap:10px;padding:20px 16px 0}
+.r{flex:1;border-radius:14px;padding:12px 10px 12px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;border:2px solid var(--line);box-shadow:0 4px 0 var(--line);color:#1B2733}
+.r b{font-size:22px;line-height:28px;font-weight:600}
+.r span{font-size:13px;line-height:16px}
+.r.gold{background:var(--gold)} .r.green{background:var(--green)} .r.white{background:var(--card);color:var(--t1)}
+.plus{font-size:13px;font-weight:600;background:#1B2733;color:#FFC93C;border-radius:6px;padding:0 6px;line-height:20px}
+.q{padding:24px 16px 0}
+.faces{display:flex;justify-content:space-between;margin-top:10px}
+.face{width:64px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;line-height:16px;color:var(--t2);text-align:center}
+.face .c{width:56px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--card);border:2px solid var(--lock-line)}
+.face.on .c{background:var(--orange);border-color:var(--line);box-shadow:0 3px 0 var(--line)}
+.face.on{color:var(--t1);font-weight:600}
+.face svg{width:32px;height:32px;stroke:#1B2733;stroke-width:1.8;fill:none;stroke-linecap:round}
+.ft{position:absolute;left:16px;right:16px;bottom:20px;display:flex;flex-direction:column;gap:4px}
+.link{height:48px;display:flex;align-items:center;justify-content:center;color:var(--t2)}
+</style></head><body><div class="phone">
+<div class="status"><span>9:41</span><span>100 %</span></div>
+<div class="close" id="x"></div>
+<div class="hero"><span id="m"></span><h1>Stark, Jakob. Das war Tag 12.</h1><div class="sec">Gesamtzeit 19:40</div></div>
+<div class="rw">
+ <div class="r gold" id="r1"></div>
+ <div class="r white" id="r2"></div>
+ <div class="r green" id="r3"></div>
+</div>
+<div class="q"><h2>Wie lief's?</h2><div class="faces" id="f"></div></div>
+<div class="ft"><div class="btn go stk">Speichern</div><div class="link">Details je Übung</div></div>
+</div>
+<script>
+x.innerHTML=I.x;m.innerHTML=mimg('brille','freudig',190);
+r1.innerHTML=flame(30)+'<b>12 Tage</b><span>Streak</span><span class="plus">+1</span>';
+r2.innerHTML='<div class="row" style="gap:0">'+star(22)+star(22)+star(22)+'</div><b>3 von 3</b><span>Wochenziel geschafft</span>';
+r3.innerHTML='<svg class="icon" viewBox="0 0 24 24" style="width:30px;height:30px;stroke-width:2.6"><path d="M5 12l5 5 9-10"/></svg><b>3 von 3</b><span>Übungen</span>';
+const mouths=['M11 22 Q16 17 21 22','M11 21 Q16 19 21 21','M11 20 L21 20','M11 19 Q16 22 21 19','M10 18 Q16 25 22 18'];
+const labels=['sehr schlecht','schlecht','okay','gut','sehr gut'];
+f.innerHTML=mouths.map((d,i)=>`<div class="face ${i===3?'on':''}"><div class="c"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><circle cx="12" cy="13" r="1.1" fill="#1B2733"/><circle cx="20" cy="13" r="1.1" fill="#1B2733"/><path d="${d}"/></svg></div>${labels[i]}</div>`).join('');
+</script></body></html>

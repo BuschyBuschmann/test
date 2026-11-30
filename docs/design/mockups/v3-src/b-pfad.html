@@ -1,0 +1,51 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="common-b.css"><script src="game.js"></script>
+<style>
+.top{display:flex;justify-content:space-between;align-items:flex-start;padding:4px 4px 12px}
+.badges{display:flex;gap:8px}
+.badges .badge{border:2px solid var(--line);box-shadow:0 3px 0 var(--line)}
+.goalc{display:flex;align-items:center;gap:12px;padding:12px 16px}
+.goalc .fl{width:40px;height:40px;border-radius:10px;background:var(--raised);display:flex;align-items:center;justify-content:center;color:var(--t1)}
+.bar{height:12px;border-radius:6px;background:var(--raised);margin-top:8px;overflow:hidden;border:2px solid var(--line)}
+.bar i{display:block;height:100%;background:var(--orange);border-right:2px solid var(--line)}
+.board{position:relative;height:470px;margin:12px -16px 0}
+.node{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;transform:translate(-50%,-50%);border:2px solid var(--line);box-shadow:0 5px 0 var(--line);color:#1B2733}
+.node.done{background:var(--green)}
+.node.done .icon{width:28px;height:28px;stroke-width:2.6}
+.node.cur{background:var(--orange)}
+.node.cur .icon{width:34px;height:34px}
+.node.gold{background:var(--gold)}
+.node.lock{background:var(--lock);border-color:var(--lock-line);box-shadow:0 5px 0 var(--lock-line);color:var(--t3)}
+.wk{position:absolute;left:24px;right:24px;display:flex;align-items:center;gap:12px;font-size:13px;color:var(--t3)}
+.wk:before,.wk:after{content:'';flex:1;height:1px;background:var(--hair)}
+.bub{position:absolute;max-width:170px;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:8px 12px;font-size:14px;line-height:20px}
+.lab{position:absolute;font-size:13px;color:var(--t2);transform:translateX(-50%);white-space:nowrap}
+</style></head><body><div class="phone">
+<div class="status"><span>9:41</span><span>100 %</span></div>
+<div class="scroll">
+ <div class="top"><div><h1>Woche 5</h1><div class="sec">Phase 2 · Kreuzband</div></div>
+  <div class="badges"><span class="badge" id="b1"></span><span class="badge" id="b2"></span></div></div>
+ <div class="card goalc"><span class="fl" id="fl"></span><div style="flex:1"><div style="font-weight:600">Return to Sport</div><div class="meta">Kommt in Woche 12 · Beispielpfad</div><div class="bar"><i style="width:36%"></i></div></div></div>
+ <div class="board" id="b"></div>
+</div>
+<div id="nav"></div>
+</div>
+<script>
+b1.innerHTML=flame(22)+'12';b2.innerHTML=ice(22)+'2';fl.innerHTML=I.flag;
+document.getElementById('nav').outerHTML=nav('path');
+// von unten nach oben: Phase-1-Abschluss, W5 T1,T2, T3 (aktuell), Wochenziel, W6 T1, T2
+const N=[
+ {x:190,y:428,s:76,k:'gold',i:star(36),l:'Phase 1 geschafft'},
+ {x:262,y:356,s:64,k:'done',i:I.check},
+ {x:292,y:282,s:64,k:'done',i:I.check},
+ {x:222,y:200,s:88,k:'cur',i:I.play},
+ {x:138,y:116,s:72,k:'lock',i:star(34,'var(--lock)')},
+ {x:200,y:30,s:64,k:'lock',i:I.lock},
+];
+let h='<svg width="390" height="470" style="position:absolute;left:0;top:0"><path d="'+N.map((n,i)=>(i?'L':'M')+n.x+' '+n.y).join(' ')+'" fill="none" stroke="var(--lock-line)" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/></svg>';
+h+='<div class="wk" style="top:62px">Woche 6</div>';
+N.forEach(n=>{h+=`<div class="node ${n.k}" style="left:${n.x}px;top:${n.y}px;width:${n.s}px;height:${n.s}px">${n.i}</div>`;if(n.l)h+=`<span class="lab" style="left:${n.x+110}px;top:${n.y-10}px">${n.l}</span>`});
+h+=`<div style="position:absolute;left:24px;top:150px">${mimg('brille','normal',112)}</div>`;
+h+=`<div class="lab" style="left:318px;top:188px;font-weight:600;color:var(--t1);transform:none">Heute</div>`;
+h+=`<div class="bub" style="left:200px;top:196px;display:none"></div>`;
+b.innerHTML=h;
+</script></body></html>

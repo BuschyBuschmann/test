@@ -1,0 +1,48 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="common-b.css"><script src="game.js"></script>
+<style>
+.bk{display:flex;align-items:center;gap:4px;height:44px;color:var(--t2);margin-left:-8px}
+.tile{padding:14px 16px;margin-top:12px}
+.tile .h{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--t2);margin-bottom:8px}
+.tile .h .icon{width:18px;height:18px;color:var(--t3)}
+.warn{display:flex;gap:10px;background:var(--raised);border-radius:10px;padding:12px;margin-top:12px;border:1px solid var(--hair)}
+.big{font-size:24px;line-height:30px;font-weight:600}
+.dots{display:flex;gap:6px;margin-top:8px}
+.dots i{width:20px;height:20px;border-radius:50%;background:var(--green);border:2px solid var(--line)}
+.badge{border:2px solid var(--line);box-shadow:0 3px 0 var(--line)}
+.kv{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--hair);font-size:14px}
+.kv span:first-child{color:var(--t2)}
+.mp{display:flex;align-items:center;gap:0;margin-top:10px}
+.mp i{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none}
+.mp b{flex:1;height:2px;background:var(--lock-line)}
+</style></head><body><div class="phone">
+<div class="status"><span>9:41</span><span>100 %</span></div>
+<div class="scroll">
+ <div class="bk" id="bk"></div>
+ <h1>Jakob M.</h1><div class="sec">Kreuzband · Woche 5 · Phase 2 · Beispieldaten</div>
+ <div class="warn"><span id="w"></span><div><div style="font-weight:600">Schmerz 6 von 10 gemeldet</div><div class="meta">Mo, 5. Okt · offen</div></div></div>
+ <div class="card tile"><div class="h">Training seit dem letzten Termin<span id="c1"></span></div>
+  <div class="row" style="justify-content:space-between"><div><div class="big">6 von 6 Tagen</div><div class="meta">seit Do, 1. Okt · 2 Übungen übersprungen</div></div><span class="badge" id="st"></span></div>
+  <div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+ <div class="card tile"><div class="h">Schmerz-Trend · letzte 30 Tage<span id="c2"></span></div><svg id="ch" width="100%" height="120"></svg></div>
+ <div class="card tile"><div class="h">Phase und nächstes Ziel<span id="c3"></span></div>
+  <div style="font-weight:600">Phase 2 von 3</div><div class="meta">Nächstes Ziel: Phasen-Abschluss in Woche 8</div><div class="mp" id="mp"></div></div>
+ <div class="card tile"><div class="h">Befinden, Motivation, Warnzeichen<span id="c4"></span></div>
+  <div class="kv"><span>Wohlbefinden</span><span>meist gut</span></div><div class="kv"><span>Motivation</span><span>gut, Mo okay</span></div></div>
+</div>
+<div id="nav"></div>
+</div>
+<script>
+bk.innerHTML=I.back+'Patienten';w.innerHTML=I.warn;['c1','c2','c3','c4'].forEach(i=>document.getElementById(i).innerHTML=I.chev);
+st.innerHTML=flame(20)+'12';
+const v=[5,5,6,5,5,4,5,4,4,4,3,4,3,3,4,3,3,2,3,3,3,2,3,2,2,6,3,3,2,3];
+const W=324,H=120,L=20,R=44,T=6,B=20;const x=i=>L+i*(W-L-R)/29,y=s=>T+(10-s)*(H-T-B)/10;let g='';
+[0,5,10].forEach(s=>g+=`<line x1="${L}" x2="${W-R}" y1="${y(s)}" y2="${y(s)}" stroke="var(--hair)"/><text x="${L-6}" y="${y(s)+4}" text-anchor="end" font-size="13" fill="var(--t3)">${s}</text>`);
+g+=`<text x="${L}" y="${H-2}" font-size="13" fill="var(--t3)">7. Sep</text><text x="${W-R}" y="${H-2}" text-anchor="end" font-size="13" fill="var(--t3)">heute</text>`;
+g+=`<path d="${v.map((s,i)=>(i?'L':'M')+x(i)+' '+y(s)).join(' ')}" fill="none" stroke="var(--t1)" stroke-width="2" stroke-linejoin="round"/>`;
+g+=`<circle cx="${x(25)}" cy="${y(6)}" r="4.5" fill="var(--card)" stroke="var(--t1)" stroke-width="2"/>`;
+g+=`<circle cx="${x(29)}" cy="${y(3)}" r="6" fill="#F7901E" stroke="#1B2733" stroke-width="2"/><text x="${x(29)+10}" y="${y(3)+5}" font-size="13" fill="var(--t1)">3</text>`;
+ch.innerHTML=g;
+const st2=['#FFC93C','#3CC184','#3CC184','#F7901E','var(--lock)','var(--lock)','#FFC93C'];
+mp.innerHTML=st2.map((c,i)=>`<i style="background:${c};${i===3?'width:26px;height:26px':''}"></i>`).join('<b></b>');
+document.getElementById('nav').outerHTML=nav('users',[['users','Patienten'],['dumbbell','Übungen'],['chat','Chats'],['gear','Konto']]);
+</script></body></html>

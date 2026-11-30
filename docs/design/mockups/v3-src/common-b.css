@@ -1,0 +1,43 @@
+/* CuraOne v3b Grunddesign-Mockups (Runde 2, verspielt). Entwurfsmittel, kein App-Code.
+   Gestaltung nach unslop von Damir Sokolovsky (@heydamir), CC BY 4.0. Manny: bestehende Grafiken. */
+@font-face{font-family:"DM Sans";src:url("../../../../app/assets/fonts/DMSans%5Bopsz,wght%5D.ttf") format("truetype");font-weight:100 1000;}
+:root{
+  --page:#F7F4EC; --card:#FFFFFF; --raised:#EFEBE1; --hair:rgba(27,39,51,.10);
+  --t1:#1B2733; --t2:#4E5866; --t3:#646D7A; --line:#1B2733;
+  --orange:#F7901E; --orange-edge:#1B2733; --orange-text:#9A5200;
+  --gold:#FFC93C; --gold-text:#8A6100;
+  --green:#3CC184; --green-text:#147A4B;
+  --ice:#7CC7EA;
+  --lock:#E4E0D6; --lock-line:#B9B2A3;
+  --r-ctl:12px; --r-card:16px;
+}
+.dark{
+  --page:#16212B; --card:#1F2C38; --raised:#283745; --hair:rgba(244,241,232,.10);
+  --t1:#F4F1E8; --t2:#B8C0C9; --t3:#8D97A2; --line:#0B1218;
+  --orange-text:#FFB060; --gold-text:#FFC93C; --green-text:#5FD39A;
+  --lock:#2C3B49; --lock-line:#4A5A69;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--page);color:var(--t1);font-family:"DM Sans",sans-serif;font-size:15px;line-height:22px;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--page)}
+.status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:14px;font-weight:500}
+.scroll{position:absolute;top:44px;left:0;right:0;bottom:80px;overflow:hidden;padding:8px 16px 24px}
+h1{font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.01em}
+h2{font-size:17px;line-height:24px;font-weight:600}
+.meta{font-size:13px;line-height:18px;color:var(--t3)}
+.sec{font-size:14px;line-height:20px;color:var(--t2)}
+.card{background:var(--card);border:1px solid var(--hair);border-radius:var(--r-card)}
+/* Signatur: Sticker-Kante wie Manny (Kontur 2 dp in Tinte, harte Unterkante 4 dp, kein Blur) */
+.stk{border:2px solid var(--line);box-shadow:0 4px 0 var(--line)}
+.btn{height:56px;border-radius:var(--r-ctl);display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;font-weight:600}
+.btn.go{background:var(--orange);color:#1B2733}
+.btn.sec2{background:var(--card);color:var(--t1);border:2px solid var(--line)}
+.icon{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.nav{position:absolute;left:0;right:0;bottom:0;height:80px;background:var(--card);border-top:1px solid var(--hair);display:flex;padding:6px 8px 20px}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;line-height:16px;color:var(--t3)}
+.nav a .ib{width:56px;height:30px;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.nav a.on{color:var(--t1);font-weight:600}
+.nav a.on .ib{background:var(--raised)}
+.row{display:flex;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px 0 8px;border-radius:10px;background:var(--card);font-weight:600;font-size:16px}
+.bubble{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 12px;font-size:15px;line-height:21px;position:relative}
