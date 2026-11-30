@@ -1,0 +1,25 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="d4.css">
+<style>
+.top{display:flex;align-items:flex-start;gap:4px;padding:4px 16px 0 8px}.back{width:48px;height:48px;display:flex;align-items:center;justify-content:center;flex:none}
+.tiles{display:flex;flex-direction:column;gap:8px;margin:16px 16px 0}
+.t{padding:12px 8px 12px 16px;display:flex;gap:12px;align-items:flex-start}
+.t .c{flex:1}.t h3{font-size:14px;line-height:20px;font-weight:500;color:var(--t2)}
+.t .v{font-family:"Barlow Condensed";font-weight:600;font-size:26px;line-height:30px;margin-top:2px}
+.t .v small{font-family:"Barlow";font-weight:400;font-size:15px;color:var(--t2)}
+.t .chev{width:48px;height:48px;display:flex;align-items:center;justify-content:center;color:var(--t3);margin-top:-4px}
+.warn{display:flex;gap:8px;align-items:center;margin-top:6px;padding:6px 10px;border:2px solid var(--t1);border-radius:8px;font-size:14px;font-weight:500;width:max-content}
+.warn .i{width:16px;height:16px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:36px;margin-top:6px}.bars i{width:8px;background:var(--ctl);border-radius:2px}.bars i.l{background:var(--lead)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.chip{font-size:13px;line-height:16px;padding:4px 8px;border-radius:6px;background:var(--raised);display:flex;gap:4px;align-items:center}.chip .i{width:14px;height:14px}
+</style></head><body><div class="phone">
+<div class="status"><span>9:41</span><span>100 %</span></div>
+<div class="top"><div class="back"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></div><div><div class="h1" style="font-size:30px;line-height:36px">Jakob Brandt</div><div class="sub">Kreuzband · Woche 5 · Phase 2</div><div class="sub">Letzter Termin vor 6 Tagen · Beispieldaten</div></div></div>
+<div class="tiles">
+ <div class="card t"><div class="c"><h3>Befinden, Motivation, Warnzeichen</h3><div class="warn"><i data-i="flag"></i>Warnzeichen: Schmerz an 2 Tagen ≥ 6</div><div class="sub" style="margin-top:6px">Befinden gut · Motivation mittel · Schwellung leicht</div></div><div class="chev"><i data-i="chev"></i></div></div>
+ <div class="card t"><div class="c"><h3>Schmerz-Trend, 30 Tage</h3><div class="v">3<small> von 10 heute · vorher 5</small></div><div class="bars"><i style="height:60%"></i><i style="height:70%"></i><i style="height:55%"></i><i style="height:50%"></i><i style="height:62%"></i><i style="height:45%"></i><i style="height:40%"></i><i style="height:42%"></i><i style="height:35%"></i><i class="l" style="height:30%"></i></div></div><div class="chev"><i data-i="chev"></i></div></div>
+ <div class="card t"><div class="c"><h3>Training seit dem letzten Termin</h3><div class="v">5<small> von 6 Tagen · Streak 12 Tage</small></div><div class="sub">1 übersprungen: Material fehlte</div></div><div class="chev"><i data-i="chev"></i></div></div>
+ <div class="card t"><div class="c"><h3>Übungen gut/schlecht</h3><div class="chips"><span class="chip"><i data-i="check"></i>Brücke · passend</span><span class="chip"><i data-i="flag"></i>Kniebeuge · schwer</span></div></div><div class="chev"><i data-i="chev"></i></div></div>
+ <div class="card t"><div class="c"><h3>Phase und nächstes Ziel</h3><div class="v">Phase 2</div><div class="sub">Phasen-Abschluss in Woche 8</div></div><div class="chev"><i data-i="chev"></i></div></div>
+</div>
+<nav class="nav"><a class="on"><i data-i="user"></i>Patienten</a><a><i data-i="cube"></i>Übungen</a><a><i data-i="chat"></i>Chats</a><a><i data-i="heart"></i>Konto</a></nav>
+</div><script src="icons.js"></script></body></html>

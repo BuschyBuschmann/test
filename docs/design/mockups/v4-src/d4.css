@@ -1,0 +1,14 @@
+/* v4d · Brief v3: Moos hell/dunkel, Barlow + Barlow Condensed. Entwurfsmittel, kein App-Code.
+   Gestaltung nach unslop von Damir Sokolovsky (@heydamir), CC BY 4.0. Manny unverändert. */
+:root{--page:#FAFAF7;--card:#FFFFFF;--raised:#EFEEE9;--hair:rgba(22,22,20,.10);--t1:#161614;--t2:#4B4A45;--t3:#6A6862;--ctl:#8A877F;
+--lead:#4B5A1C;--lead2:#3B4716;--on:#FFFFFF;--on2:#E4EBC9;--leadText:#4B5A1C;--copper:#E8955A;--copperText:#A4521C;--board:#4B5A1C;--num:#FFFFFF;--bt2:#E4EBC9}
+.dark{--page:#12120F;--card:#1D1C19;--raised:#282724;--hair:rgba(242,240,234,.09);--t1:#F2F0EA;--t2:#B4B1A8;--t3:#8B887F;--ctl:#787469;--leadText:#9DB25A;--board:#1D1C19;--num:#9DB25A;--bt2:#B4B1A8}
+body{background:var(--page);color:var(--t1);font-family:"Barlow",sans-serif;font-size:16px;line-height:22px}
+.cond{font-family:"Barlow Condensed";font-weight:600}
+.nav{position:absolute;left:0;right:0;bottom:0;height:80px;background:var(--card);border-top:1px solid var(--hair);display:flex;padding:0 8px 20px;z-index:8}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;line-height:16px;color:var(--t3);position:relative}
+.nav a.on{color:var(--t1);font-weight:600}.nav a.on::before{content:"";position:absolute;top:0;width:32px;height:3px;background:var(--t1);border-radius:0 0 2px 2px}
+.card{background:var(--card);border:1px solid var(--hair);border-radius:12px}
+.h1{font-family:"Barlow Condensed";font-weight:600;font-size:36px;line-height:40px}
+.sub{font-size:14px;line-height:20px;color:var(--t2)}
+.sec{font-size:14px;line-height:20px;color:var(--t2);margin:20px 16px 8px}

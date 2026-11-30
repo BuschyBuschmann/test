@@ -1,0 +1,31 @@
+<!doctype html><html lang="de" class="dark"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="d4.css">
+<style>
+.x{position:absolute;right:8px;top:48px;width:48px;height:48px;display:flex;align-items:center;justify-content:center;color:var(--t2)}
+.hero{display:flex;flex-direction:column;align-items:center;padding-top:40px}
+.hero h1{font-family:"Barlow Condensed";font-weight:600;font-size:44px;line-height:48px;margin-top:8px}
+.hero p{color:var(--t2);font-size:15px}
+.score{display:grid;grid-template-columns:1fr 1fr 1fr;margin:24px 16px 0;background:var(--card);border-radius:12px;border:1px solid var(--hair)}
+.score>div{padding:12px 0 12px 16px;border-left:1px solid var(--hair)}.score>div:first-child{border-left:0}
+.score .l{font-size:13px;line-height:16px;color:var(--t2)}
+.score .n{font-family:"Barlow Condensed";font-weight:600;font-size:44px;line-height:48px;color:var(--leadText);display:flex;align-items:baseline;gap:4px}
+.score .n small{font-size:17px;color:var(--t2);font-weight:500}
+.rw{margin:12px 16px 0;background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:16px;display:flex;align-items:center;gap:16px}
+.star{width:56px;height:56px;border-radius:10px;background:var(--raised);border:1px solid var(--hair);display:flex;align-items:center;justify-content:center;flex:none}
+.star .i{width:30px;height:30px;color:var(--copper);fill:var(--copper)}
+.rw b{display:block;font-family:"Barlow Condensed";font-weight:600;font-size:22px;line-height:26px}.rw span{font-size:14px;color:var(--t2)}
+.pips{display:flex;gap:4px;margin-top:8px}.pips i{width:28px;height:6px;border-radius:3px;background:var(--leadText)}
+.dock{position:absolute;left:16px;right:16px;bottom:32px;display:flex;flex-direction:column;gap:8px}
+.btn{height:56px;border-radius:10px;background:var(--t1);color:var(--page);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:17px}
+.btn2{height:48px;display:flex;align-items:center;justify-content:center;color:var(--t2);font-size:15px}
+</style></head><body><div class="phone">
+<div class="status"><span>9:41</span><span>100 %</span></div>
+<div class="x"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+<div class="hero"><img class="manny" src="../../../../app/assets/manny/brille/3.0x/freudig.png" style="width:176px"><h1>Geschafft</h1><p>Trainingstag 3 · Woche 5</p></div>
+<div class="score">
+ <div><div class="l">Zeit</div><div class="n">19<small>Min</small></div></div>
+ <div><div class="l">Übungen</div><div class="n">3<small>von 3</small></div></div>
+ <div><div class="l">Streak</div><div class="n">13<small>Tage</small></div></div>
+</div>
+<div class="rw"><div class="star"><i data-i="star"></i></div><div><b>Wochenziel geschafft</b><span>3 von 3 Trainingstagen</span><div class="pips"><i></i><i></i><i></i></div></div></div>
+<div class="dock"><div class="btn">Weiter zum Check-up</div><div class="btn2">Später</div></div>
+</div><script src="icons.js"></script></body></html>

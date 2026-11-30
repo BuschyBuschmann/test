@@ -1,0 +1,788 @@
+# Design-Brief v3: CuraOne in Moos, Anzeigetafel, Kartenstapel, Spielplan und Eisberg
+
+Status: **ZUR FREIGABE** · Stand 2026-11-30 · Paket K-V4-1, Stufe 2 · Grundlage: freigegebenes Grunddesign v4 (Runden 1 bis 5, Nutzer: „Find ich gut so“) mit den Nutzerentscheidungen vom 2026-11-30 (Abschnitt 0.2), die Produktdokumente unter `docs/produkt/` und die Wortlaute in `app/lib/l10n/strings_de.dart`. Gestaltung nach unslop von Damir Sokolovsky (@heydamir), CC BY 4.0.
+
+**Orientierung (Skizzen mit Beispieldaten; maßgeblich ist dieser Text):**
+- Heute und Pfad, Struktur: `mockups/v4b-anzeigetafel-heute.png`, `v4b-kartenstapel-heute.png`, `v4b-anzeigetafel-pfad.png`, `v4b-eisberg-pfad.png`
+- Farbe: `mockups/v4c-moos-hell.png`, `v4c-dunkelgruen-moos.png`, `v4c-vergleich-moos.png`
+- Ergänzend zu diesem Brief: `mockups/v4d-profil-darstellung.png`, `v4d-abschluss.png`, `v4d-physio-uebersicht.png`, `v4d-eisberg-bildvorgabe.png`
+- Quellen: `mockups/v4-src/` (`b2-*`, `b3-*`, `d4-*`)
+
+Die Mockups für Heute D und den Eisberg sind in Bricolage, Fredoka und Nunito gesetzt. Für die App gilt Barlow (3.2).
+
+---
+
+## 0. Geltung
+
+### 0.1 Was dieser Brief ablöst
+Dieser Brief **löst `design-brief-v2.md` mit Errata und den Ergänzungen 1 und 2 als Gestaltungsvorgabe ab**: Welt, Glas, Kugeln, Mandarine, Bricolage/DM Sans, Manny-Knopf und Blur-Budget entfallen. **Verhalten, Inhalte, Abläufe, Zustände und Texte** aus v2 und den Ergänzungen bleiben gültig, soweit dieser Brief sie nicht ausdrücklich ändert. Das betrifft insbesondere:
+- Code-Start, Einwilligung, Neuanmeldung, Akte, „Nicht aktuell“ und Löschen (v2-E2, Teil A)
+- Tages-Check-up mit sechs Fragen, feste Hinweise und „Frage an meinen Physio“ (v2-E2, Teil B)
+- Manny-Look-Wahl (v2-E1)
+- Session und Check-up nach der Einheit (v2, 7.3/7.4)
+
+Wo v2 eine Optik beschreibt (Glas, Kugel, Mandarine, Welt), gilt die Entsprechung aus Abschnitt 4 dieses Briefs.
+
+### 0.2 Nutzerentscheidungen (2026-11-30, verbindlich)
+1. Zwei Themes, **Moos hell** und **Moos dunkel**. Standard: Systemeinstellung, ohne Vorgabe hell. Umschalter im Profil.
+2. Heute: **Anzeigetafel (A)** und **Kartenstapel (D)**, wählbar. Voreingestellt ist die Anzeigetafel.
+3. Pfad: **Spielplan (A)** und **Eisberg (B)**, wählbar. Voreingestellt ist der Eisberg.
+4. Eisberg: Eine **gemalte Illustration** wird ausprobiert; der Orchestrator organisiert die Generierung. Knoten, Route, Fahnen und Labels liegen im Code über einem austauschbaren Hintergrund. Der Code-Eisberg bleibt Rückfallebene.
+5. Tageszeit lebt **nur im Himmel über dem Eisberg** weiter, flach, ohne Leuchten und ohne Sterne. Die Welt im Rest der App entfällt.
+6. Ein Tag zählt fürs Wochenziel **erst nach abgeschlossenem Training** (Abschluss der Session oder „Fertig für heute“). Für den Streak bleibt T-5 (ab einer erledigten Übung).
+7. Schrift: **Barlow und Barlow Condensed** (SIL OFL 1.1) für die ganze App. DM Sans und Bricolage Grotesque entfallen.
+8. Textregeln von unslop: „Heute“ plus Datum statt „Heute, Jakob“, keine Ausrufezeichen, kein Punkt hinter kurzen Meldungen. Liste in Abschnitt 12.
+9. Der schwebende Manny-Knopf entfällt. Manny steht auf Heute (Sprechblase), im Pfad, groß beim Abschluss und angeheftet in Chats. Ein Tipp auf Manny öffnet den Chat. Die Manny-Grafiken bleiben unverändert.
+10. Physio: gleiches System, sachlicher (Moos hell/dunkel, Barlow, gleiche Bausteine, Spielelemente nur als Status). Handy zuerst, Rechner abgeleitet.
+
+---
+
+## 1. Nutzerziel und wichtigste Aktionen
+- **Patient, täglich.** Er soll sofort sehen, was heute ansteht und wo er steht, also Streak, Wochenziel und Weg bis Return to Sport. Er trainiert geführt oder hakt ab, sagt kurz, wie es ging, und schreibt mit Manny und dem Physio. Die App fühlt sich wie ein Spiel an (Saison, Aufstieg, Belohnung), bleibt aber ruhig, klar und gut lesbar.
+- **Physio, zwischen zwei Patienten am Handy, Pläne am Rechner.** Er erfasst einen Patienten in wenigen Minuten, findet Patienten, baut Übungen und legt einen neuen Patienten in 30 Sekunden an.
+
+---
+
+## 2. Visuelle Richtung (Kurzfassung)
+- **Charakter:** sportlich, zählbar, gelassen. Die Welt ist die Anzeigetafel im Stadion und der Aufstieg auf den Eisberg, Mannys Zuhause.
+- **Chrome bleibt ruhig.** Neutrale Flächen, Haarlinien und eine Leitfarbe (Moos). Farbe und Detail sitzen in wenigen Momenten: Anzeigetafel, Übungskarte, Eisberg und Abschluss.
+- **Belohnung in Kupfer:** Stern fürs Wochenziel, Pokal beim Phasen-Abschluss, Flamme beim Streak. Kupfer steht nur auf dunklen Feldern oder im dunklen Thema.
+- **Signaturen:**
+  - Zahlen in Barlow Condensed als „Anzeige“ (Streak, Woche, Wochenziel, Zeiten)
+  - die **Segmentleiste** für Fortschritt in kleinen Schritten (Übungen des Tages, Wochenziel, Phasen)
+- **Bewusst vermieden:** Verläufe von Ton zu Ton, Glas und Blur, Glow, Kugeln mit Glanz, Pillen für alles, Versalien mit Sperrung, Ausrufezeichen, Begrüßungs-Überschriften, Endlosanimationen.
+
+---
+
+## 3. Tokens
+
+### 3.1 Farbe: Moos hell und Moos dunkel
+Alle Werte gelten als `CuraColors`-Varianten `light` und `dark`, dazu je eine Variante „Hoher Kontrast“ (3.6). Die Kontraste sind nach WCAG gerechnet.
+
+| Rolle (Token) | Moos hell | Moos dunkel | Einsatz |
+|---|---|---|---|
+| `page` | `#FAFAF7` | `#12120F` | Seitengrund |
+| `card` | `#FFFFFF` | `#1D1C19` | Karten, Leiste, Sheets, Dialoge (immer opak) |
+| `raised` | `#EFEEE9` | `#282724` | Segmente, Eingaben, gewählte Zeile, Belohnungsfeld im Dunkel |
+| `hair` | `text1` 10 % | `text1` 9 % | Haarlinien, Kartenrand |
+| `text1` | `#161614` (Karte 18,1:1) | `#F2F0EA` (Karte 15,0:1) | Text, Symbole |
+| `text2` | `#4B4A45` (8,9:1) | `#B4B1A8` (7,9:1) | Untertitel, Meta |
+| `text3` | `#6A6862` (5,3:1 Seite, 4,8:1 Erhöht) | `#8B887F` (4,8:1) | nur Meta und Bildunterschriften |
+| `control` (leere Felder, Bedienränder) | `#8A877F` (3,6:1) | `#787469` (3,7:1) | leere Kästchen, Ränder von Eingaben und Wahlkarten |
+| `lead` (Fläche) | `#4B5A1C` | `#4B5A1C` | Anzeigetafel (hell), Übungskarte, Abschlusskarte Return to Sport, Primärfläche Eisberg-Knopf |
+| `leadStrong` | `#3B4716` | – | leere Saisonfelder auf der Tafel (hell) |
+| `onLead` | `#FFFFFF` (7,6:1) | `#FFFFFF` (7,6:1) | Text und Symbole auf `lead` |
+| `onLead2` | `#E4EBC9` (6,1:1) | `#E4EBC9` (6,1:1) | Nebentext auf `lead` |
+| `leadText` | `#4B5A1C` (7,6:1 Karte) | `#9DB25A` (7,3:1 Karte, 8,0:1 Seite) | Leitfarbe als Text, Symbol, Segment, Haken-Kreis, Route |
+| `board` | = `lead` | `#1D1C19` | Fläche der Anzeigetafel |
+| `boardNum` | `#FFFFFF` | `#9DB25A` | große Zahlen auf der Tafel |
+| `boardText2` | `#E4EBC9` | `#B4B1A8` | Beschriftung auf der Tafel |
+| `ink` (dunkle Füllung) | `#161614` | `#F2F0EA` | erledigte Kästchen, Primärknopf, gewählte Zeit |
+| `onInk` | `#FFFFFF` | `#12120F` | Haken und Text auf `ink` |
+| `reward` | `#E8955A` | `#E8955A` | Stern, Pokal, Flamme, **nur** auf `ink`-Feld (hell, 7,7:1) bzw. `raised` (dunkel, 6,3:1) oder `card` (dunkel, 7,2:1) |
+| `rewardText` | `#A4521C` (5,5:1) | `#E8955A` | Kupfer auf hellen Flächen, falls nötig |
+| `error` | `#B3261E` (6,5:1) | `#FF8A80` (7,5:1) | Fehlertext, Fehlerrand |
+| `catPhysio` | `#2D5B87` (7,1:1) | `#8FB4DA` (7,9:1) | Termin Physio (immer mit Symbol und Label) |
+| `catArzt` | `#6B4A7A` (7,3:1) | `#CFA8DD` (8,4:1) | Termin Arzt |
+| `catUebung` | = `leadText` | = `leadText` | Übungsbezug |
+| `catFrist` | = `error` | = `error` | Frist |
+| `focus` | 3 dp `text1`, 2 dp Außenrand `card` | gleich | Fokusring |
+| `scrim` | `#161614` 45 % | `#000000` 60 % | hinter Dialogen und Sheets |
+
+**Regeln:**
+- Die Leitfarbe deckt nur wenige Prozent eines Screens ab. Ausnahmen sind die Momente: Tafel im hellen Thema, Übungskarte in D, Return-to-Sport-Karte.
+- Kupfer steht nie auf Weiß (2,4:1). Auf hellem Grund steht es nur auf einem `ink`-Feld. Die Streak-Flamme auf hellen Chips nutzt `leadText` (7,6:1). Das behebt den Befund aus Runde 4.
+- Fortschritt und Zustände tragen immer zusätzlich Text oder Symbol, nie nur Farbe.
+- Keine Verläufe auf Flächen. Einzige Ausnahme sind die Himmel des Eisbergs (3.7): Tonverläufe innerhalb eines Farbtons.
+
+### 3.2 Typografie
+- **Familien:** Barlow (400, 500, 600) und Barlow Condensed (500, 600), SIL OFL 1.1, gebündelt als statische TTF mit `OFL-Barlow.txt`.
+- **Gewichte:** nur 400 bis 600, nichts über 600, keine Kursive, keine Versalien mit Sperrung, kein negativer Buchstabenabstand unter 20 sp.
+- **Zahlen:** tabellarisch (`FontFeature.tabularFigures`).
+
+| Token | Familie | Größe/Zeile (sp) | Gewicht | Einsatz |
+|---|---|---|---|---|
+| `boardNumber` | Condensed | 56/56 | 600 | Zahlen der Anzeigetafel, Abschluss 44/48 |
+| `counter` | Condensed | 96/96 | 600 | Wiederholungszähler in der Session |
+| `titleXL` | Condensed | 36/40 | 600 | Screentitel („Heute“, „Woche 5“) |
+| `cardTitle` | Condensed | 40/44 | 600 | Übungsname auf der Karte (D), zwei Zeilen, dann Umbruch |
+| `title` | Condensed | 24/28 | 600 | Kartentitel, Return-to-Sport-Karte, Sheet-Titel |
+| `rowLabel` | Condensed | 20/24 | 600 | „Woche 4“ im Spielplan, Nummern der Übungsliste 28/28 |
+| `heading` | Barlow | 17/22 | 600 | Zwischenüberschriften in Karten |
+| `body` | Barlow | 16/22 | 400 | Fließtext, Sprechblase, Zeilen |
+| `bodyStrong` | Barlow | 16/22 | 500 | Namen in Listen, Übungsname in Zeilen |
+| `button` | Barlow | 17/22 | 600 | Knöpfe |
+| `secondary` | Barlow | 14/20 | 400 | Untertitel, Meta von Zeilen |
+| `meta` | Barlow | 13/16 | 400–500 | Spaltenköpfe, Leistenlabels, Chips |
+
+**Skalierung:**
+- Nichts liegt unter 13 sp. Bei Systemschrift bis 200 % wächst alles mit und bricht um, statt abzuschneiden.
+- Begrenzt sind nur `boardNumber`, `counter` und `cardTitle` (bis 130 %) sowie die Leistenlabels (130 %).
+
+### 3.3 Raster, Abstände, Radien, Größen
+- **Raster:** 4 dp. Skala 4, 8, 12, 16, 20, 24, 32, 40, 48, 64. Seitenrand 16 dp.
+- **Abstände:** in Gruppen 8 bis 12, zwischen Gruppen 16 bis 24, zwischen Abschnitten 24 bis 32.
+- **Radien:**
+
+| Element | Radius |
+|---|---|
+| Kästchen, Tag, Chip | 6 |
+| Segment innen | 7 (Segmentrahmen 10, Innenabstand 4, verschachtelt) |
+| Knopf, Eingabe, Zeile | 10 |
+| Karte | 12 |
+| Sheet oben | 20 |
+| Übungskarte (D) | 28 |
+
+  Pillenform nur für die Segmentleiste (3 dp hoch).
+- **Zielgrößen:** ≥ 48 × 48 dp, Abstand ≥ 8 dp. Die Hit-Area darf größer sein als die Optik, etwa Kästchen 32 dp sichtbar, 48 dp tippbar.
+- **Höhen:** Primärknopf 56 dp, Sekundärknopf 48 dp, Listenzeile 64 dp (Übung) bzw. 56 dp (Einstellungen), Spielplan-Zeile 48 dp (aktuelle Woche 72 dp, gesperrt 44 dp), Leiste 80 dp inklusive Safe Area unten.
+
+### 3.4 Tiefe
+- **Hell:** Karten mit Haarlinie, keine Schatten. Nur schwebende Elemente (Sheet, Dialog, Eisberg-Karte, Labels über dem Bild) haben `0 1px 2px #161614 8 %` bzw. `0 8px 24px #161614 10 %`.
+- **Dunkel:** keine Schatten. Tiefe entsteht durch Flächenstufen (`page` → `card` → `raised`) und Haarlinien.
+- **Kein `BackdropFilter`** in der ganzen App. `CuraBlur` entfällt; Vorschlag für die Konventionen siehe 10.4.
+
+### 3.5 Bewegung
+- **Eine Kurve** für alles: `Cubic(0.22, 1, 0.36, 1)`.
+- **Dauern:** 120 ms (Druck, Umschalter), 200 ms (Menüs, Sheets erscheinen), 320 ms (Eintritt, Fortschritt füllt sich), Feier höchstens 1200 ms gesamt.
+- **Druck:** Skalierung 0,98. Hover und Fokus (Web, Rechner) als Flächenwechsel (`card` → `raised`).
+- **Momente:**
+  - *Abhaken:* Kästchen füllt sich, Häkchen erscheint (120 ms).
+  - *Segment füllt sich* (320 ms).
+  - *Zahl ändert sich:* Zahl der Tafel zählt hoch, höchstens 600 ms.
+  - *Abschluss:* Manny `freudig` erscheint mit Ein- und Aufblenden (8 dp, 320 ms); der Stern füllt sich einmal.
+- **Keine** Federn, Hüpfer, Dauerschleifen, Parallaxe oder Blinken; der Himmel wechselt ohne Überblendung.
+- **Bewegung reduzieren:** alle Momente sind Sofortwechsel (≤ 120 ms Überblendung), Zahlen springen auf den Endwert, die Feier ist statisch.
+
+### 3.6 Hoher Kontrast
+Gilt bei Systemoption Hoher Kontrast. Der App-Schalter „Transparenz reduzieren“ entfällt, weil es keine Transparenz mehr gibt.
+- `text2` und `text3` werden `text1`, `control` wird `text1` 70 % (≥ 4,5:1).
+- Karten bekommen 1,5 dp Rand `text1` 40 %.
+- Eisberg:
+  - Labels und Knoten bekommen 2 dp Rand `#161614`.
+  - Die Illustration wird auf 70 % Deckkraft über `page` gelegt, damit Labels und Route vor einem ruhigeren Grund stehen.
+  - Die Himmel sind einfarbig (obere Farbe der Phase).
+
+### 3.7 Himmel über dem Eisberg (Tageszeit)
+Die Zeitregel ist die bisherige (`world_time.dart`), feste Gerätezeit: Morgen 5–10, Mittag 10–17, Abend 17–21, Nacht 21–5 Uhr. Der Wechsel geschieht **ohne Überblendung** beim Öffnen des Pfads und an der Grenzzeit per Minuten-Timer, nie während einer Eingabe.
+
+| Phase | Himmel oben → unten | Bildtönung (über der Illustration) | Titel / Untertitel über dem Himmel | Kontrast Titel / Untertitel (Worst Case unten) |
+|---|---|---|---|---|
+| Morgen | `#F7EFE6` → `#EADBC9` | `#F6D2B0`, 12 % | `#161614` / `#4B4A45` | 13,4 / 6,5 |
+| Mittag | `#EEF5FA` → `#D3E5F0` | keine | `#161614` / `#4B4A45` | 14,0 / 6,9 |
+| Abend | `#F1E4E0` → `#D9C3C0` | `#E8B4A8`, 14 % | `#161614` / `#4B4A45` | 10,8 / 5,3 |
+| Nacht | `#0E1726` → `#263B53` | `#0E1726`, 45 % | `#F2F0EA` / `#B4BCC8` | 10,1 / 6,0 |
+
+- Der Himmel hängt **nicht** vom Thema ab. Er ist der Moment des Pfads; Leiste und Karten folgen dem Thema.
+- Ein Label über dem Himmel steht immer auf einer weißen Plakette (`card` hell, Text `text1` hell), unabhängig von Thema und Phase.
+- Keine Sonne, kein Mond, keine Sterne, kein Leuchten.
+- Einstellung „Himmel“ (Profil → Darstellung, nur sichtbar bei Pfad-Ansicht Eisberg): Automatisch (Standard), Morgen, Mittag, Abend, Nacht. Ein fester Himmel bleibt nach Neustart.
+
+---
+
+## 4. Komponenten
+
+| Komponente | Zweck und Aufbau | Neu / ersetzt |
+|---|---|---|
+| `Scoreboard` | Anzeigetafel: Fläche `board`, Titelzeile (`titleXL`, Datum `secondary`), rechts Chips; darunter 3 `StatCell` mit Haarlinien `onLead` 14 % dazwischen. Untere Kante gerade, darüber ragt Manny (Heute A) | ersetzt `HeaderCard` |
+| `StatCell` | Label (`meta`, `boardText2`), Zahl (`boardNumber`, `boardNum`), Einheit (Condensed 18/20, 500, `boardText2`), optional `SegmentBar` darunter. Screenreader als ein Satz: „Streak, 12 Tage“ | neu |
+| `SegmentBar` (Signatur) | n Segmente, Höhe 4 bis 6 dp, Abstand 4 dp, Radius halbe Höhe. Erledigt gefüllt (`leadText`, `boardNum` auf der Tafel bzw. `onLead` auf `lead`), offen als Fläche `raised` bzw. `onLead` 30 %, „heute offen“ als Rahmen 1,5 dp. Wert immer zusätzlich als Text | ersetzt `step_progress` |
+| `SeasonStrip` | 12 Wochenfelder (32 dp hoch, Radius 4) in 3 Phasen mit 12 dp Abstand, Phasenlabel darunter, am Ende ein Finalfeld mit Fahne (Rahmen 2 dp). Erledigt gefüllt, aktuell mit Rahmen 2 dp und Teilfüllung (Anteil der Woche), offen leer (`leadStrong` hell bzw. `card`+`raised` dunkel). Die Woche ist auch als Text da („Woche 5“) | neu |
+| `WeekTable` (Spielplan) | Spaltenköpfe „Woche · Tag 1 · Tag 2 · Tag 3 · Ziel“ (`meta`) über den Spalten ausgerichtet; Zeilen siehe 7.5 | neu |
+| `DayBox` | Kästchen 32 dp (Hit 48): *erledigt* `ink` mit Haken `onInk`; *heute* `lead` mit Start-Dreieck `onLead`, Ring 2 dp `text1` mit 2 dp Abstand; *offen* Rand 2 dp `control`; *ausgelassen* Rand 2 dp gestrichelt `control` mit Symbol ↷ `text2`; *Ziel* Stern-Symbol (`control`), erreicht `ink`-Feld mit Kupferstern (hell) bzw. `raised` mit Kupferstern (dunkel) | ersetzt `orb_node` im Spielplan |
+| `MilestoneRow` | Phasen-Abschluss in der Tabelle: Pokalfeld 32 dp (erreicht wie Ziel erreicht, offen Rand `control`), Text, rechts Status | neu |
+| `FinaleCard` | Return to Sport: Fläche `lead`, Symbolfeld 40 dp (`onLead` mit Fahne in `lead`), Titel `title` `onLead`, Untertitel „Dein Ziel: zurück in deinen Sport.“ `onLead2`, rechts Zahl `boardNumber` 28 mit „Woche“ | neu |
+| `OutlookRow` | gesperrter Ausblick: 48 dp, Rand 1,5 dp gestrichelt `control`, Schloss, „Prävention & Gesundheitssport“; Tipp öffnet den Hinweis aus Ergänzung 3 | ersetzt `path_outlook` |
+| `IcebergScene` | Eisberg-Pfad: `SkyLayer` (3.7) · `IcebergArt` (Bild oder Code-Rückfall) · `RouteLayer` (Route, Knoten, Fahnen) · `MapLabel` · Manny. Koordinaten normiert (7.6) | ersetzt `world_background`, `path_view`-Optik |
+| `RouteNode` | Kreis 24 dp (Hit 48) mit Wochennummer (`meta` 13/16, 600). Erledigt `leadText` gefüllt mit weißer Zahl und Rand 2 dp weiß; aktuell 28 dp `lead` mit `onLead`, Rand 2 dp `#161614`; offen weiß mit Rand 2 dp `#6F8FA8` (3,4:1 auf Eis) und Zahl `#40566A` (7,6:1) | neu |
+| `CampFlag` | Fahne an Phasen-Abschlüssen und Gipfel: Mast 2 dp, Tuch 20 × 12 dp. Erreicht `lead`, offen weiß mit Rand `#5A6E81`, Gipfel weiß mit Rand `#17222C` | neu |
+| `MapLabel` | Plakette `card` hell (auch im dunklen Thema weiß), Radius 10, Innenabstand 6/10, Titel `heading` 15/20, Zeile 2 `secondary` 13/16; **Leitlinie** 1 dp `text2` zur Fahne. Abstand Label → Fahne ≤ 24 dp | ersetzt `world_label_chip` |
+| `PrimaryButton` | 56 dp, Radius 10, Fläche `ink`, Text `onInk` (`button`). Variante „Start“ (Heute A): links ein Feld 40 dp in `lead` mit Start-Dreieck `onLead`, rechts optional Meta („2 Übungen offen“, `secondary`). Gedrückt 0,98. Deaktiviert: Fläche `raised`, Text `text3` und Rand `control` | ersetzt `primary_pill` |
+| `SecondaryButton` | 48 dp, Radius 10, Fläche `raised`, Text `text1` | ersetzt `glass_pill`, `pill_button` |
+| `TextButton` | 48 dp, ohne Fläche, Text `text2` („Heute nicht“, „Später“) | neu |
+| `Segmented` | Rahmen `raised` Radius 10, Innenabstand 4; Segmente 40 dp sichtbar (Hit 48), gewählt `card` mit `0 1px 2px` (hell) bzw. `ink`/`onInk` (dunkel); Rolle Radio-Gruppe | ersetzt `time_segment` |
+| `ChoiceCard` | Wahlkarte (Ansichten, Manny-Look): Rand 2 dp `control`, gewählt 3 dp `text1` plus Haken-Feld 24 dp `ink` oben rechts plus Zeile „Ausgewählt“ | ersetzt `choice_card`, `category_card` |
+| `ExerciseRow` | 64 dp: Nummer (`rowLabel` 28) **oder** Bildkachel 48 dp, Name `bodyStrong`, Meta `secondary` („3 × 12 Wdh. · 6 Min · Stuhl“), rechts `DayBox` als Abhakfeld. Erledigt: Meta endet mit „erledigt“, Name `text2` | ersetzt `list_row`-Einsatz auf Heute |
+| `ExerciseCard` (D) | Karte `lead`, Radius 28, Innenabstand 20; oben `SegmentBar` (Übungen des Tages, `onLead`); Zeile „Übung 2 von 3“ links, „ca. 20 Min“ rechts (`secondary`, `onLead2`); Name `cardTitle` `onLead`; Meta `body` `onLead2`; unten links `PrimaryButton` (`ink`/`onInk`); Manny rechts unten über der Kartenkante. Zwei Kartenkanten dahinter (je 6 dp versetzt, `raised`) zeigen den Stapel | neu |
+| `CheckupEntry` | Karte 68 dp: „Wie geht's dir heute?“ (`heading`), „6 kurze Fragen“ (`secondary`), rechts `TextButton` „Heute nicht“ und `PrimaryButton` klein (48 dp) „Los“. Erledigt: eine Zeile „Check-up erledigt“ mit Haken | ersetzt `DailyCheckupCard`-Kopf |
+| `AppointmentRow` | 56 dp: Symbol in Kategoriefarbe, Kategorie als Wort („Physio“), Titel, Uhrzeit rechts (`bodyStrong`), „Beispiel“ als Meta, solange Beispieldaten | ersetzt `date_card` |
+| `MannyBubble` | Karte `card` mit Haarlinie, Radius 12, Spitze 12 dp zu Manny, `body`, höchstens 2 Sätze, Schließen-X 48 dp (wo wiederkehrend) | vorhanden, neu |
+| `NoticeCard` | wie v2-E2 1.1 (Varianten `info`, `stale`, `error`, `sync`, `fixed-hint`); jetzt Radius 12, Symbolfeld 32 dp, ohne Glas; Warnkontext neutral | vorhanden, neu |
+| `StepScale`, `RatingScale`, `PainSlider`, `CodeField`, `StatusChip` | Verhalten aus v2/v2-E2; Optik: Kacheln Radius 12, Rand `control`, gewählt Rand 3 dp `text1` plus Haken-Feld plus „Ausgewählt: …“; Schmerz-Regler mit ± Knöpfen 48 dp; `CodeField` Condensed 28 | vorhanden, neu |
+| `BottomNav` | 80 dp, `card`, Haarlinie oben; Ziele Symbol (24) plus Label (`meta`); aktiv: Label 600 `text1`, Symbol `text1`, Balken 32 × 3 dp oben; inaktiv `text3`; Chats-Zähler als Zahl im Feld `error` mit weißer Zahl | ersetzt `floating_nav` |
+| `SideNav` (Physio, ≥ 840 dp) | 240 dp, `card`, Zeilen 40 dp, aktiv `raised` mit Balken 3 dp links | neu |
+| `Sheet` / `Dialog` / `Snackbar` | opak `card`, Sheet Radius 20 oben, Dialog 12, Snackbar 10 mit Aktion „Rückgängig“; Verhalten wie v2 | vorhanden, neu |
+| `Avatar` | Kreis 40/48 dp `raised` mit Initialen (`bodyStrong`); Manny mit `kopf.png` | ersetzt `avatar_orb`, `chat_avatar` |
+
+**Icons:** ein Set (Lucide-Stil, Linie 1,75 dp, 20 dp in Zeilen und Chips, 24 dp in der Leiste), Farbe der Textrolle. Keine Emojis in der Oberfläche; die Smileys der `RatingScale` bleiben bis auf Weiteres Emoji (v2, Entscheidung 3).
+
+---
+
+## 5. Navigation und Einstellungen
+
+### 5.1 Patient
+- **Leiste:** Pfad · Heute · Chats · Profil. Feed folgt später als fünftes Ziel.
+- **Startziel:** Heute. Bisher war es der Pfad; siehe Offene Entscheidung 1.
+- **Leiste nicht sichtbar** in Session, Abschluss, Chat-Vollbild, Onboarding und Code-Start sowie unter Sheets und Dialogen.
+- **Manny-Zugänge:** Tipp auf Manny auf Heute (A und D), im Pfad (beide Ansichten) und beim Abschluss öffnet den Manny-Chat. In Chats ist Manny angeheftet. Es gibt keinen schwebenden Knopf.
+
+### 5.2 Profil → Darstellung (`v4d-profil-darstellung.png`)
+In dieser Reihenfolge:
+1. **Thema:** `Segmented` System · Hell · Dunkel (Standard System).
+2. **Heute-Ansicht:** zwei `ChoiceCard`, Anzeigetafel (Standard) und Kartenstapel, je mit Mini-Vorschau.
+3. **Pfad-Ansicht:** zwei `ChoiceCard`, Eisberg (Standard) und Spielplan.
+4. **Himmel im Eisberg:** Zeile „Himmel“ mit Wert (Automatisch, Morgen, Mittag, Abend, Nacht) und Auswahl-Sheet. Darunter der Hinweis „Automatisch folgt der Tageszeit. Du kannst auch einen festen Himmel wählen.“ Nur sichtbar bei Pfad-Ansicht Eisberg.
+5. **Ton und Vibration:** zwei Schalter.
+
+**Entfällt:** die Einstellung „Welt“ für die ganze App (wird zu „Himmel“, gilt nur im Eisberg) und „Transparenz reduzieren“.
+
+**Speicherung:** im Darstellungsdokument (`display_settings.dart`) neue Felder `todayView` (`board` | `cards`, Standard `board`) und `pathView` (`iceberg` | `schedule`, Standard `iceberg`). `world` bleibt als Schlüssel für den Himmel (gleiche Werte); `reduceTransparency` wird beim Lesen ignoriert. Das Lesen bleibt tolerant (unbekannte Werte ergeben den Standard).
+
+### 5.3 Physio
+- **Leiste am Handy:** Patienten · Übungen · Chats · Konto.
+- **Am Rechner (≥ 840 dp):** `SideNav` links mit denselben Zielen, Inhalt bis 1200 dp mittig.
+
+---
+
+## 6. Manny
+- **Grafiken:** unverändert aus `app/assets/manny/{brille,ohne}/` (normal, freudig, traurig, kopf), Look aus dem Profil. Keine Tönung, kein Schatten, kein Rahmen um Manny.
+- **Einsatz:**
+
+| Ort | Pose | Größe (Breite) | Platz |
+|---|---|---|---|
+| Heute A | normal | 84 dp | links, ragt 48 dp über die Unterkante der Tafel, Sprechblase rechts daneben |
+| Heute D | normal | 124 dp | rechts unten auf der Übungskarte, ragt 12 dp über die Kartenkante |
+| Pfad Spielplan | normal | 52 dp | rechts in der Zeile der aktuellen Woche |
+| Pfad Eisberg | normal | 54 dp | steht neben dem aktuellen Knoten, Füße auf der Kante bzw. dem Sims (7.6) |
+| Abschluss | freudig | 176 dp | zentriert oben |
+| Schmerz melden, schlechter Moment | traurig | 96 dp | im Sheet |
+| Chats | kopf | 48 dp | Avatar, angeheftet |
+| Onboarding, Code-Start | normal | 112 dp | über der Karte |
+| Leerzustände | normal | 120 dp | in der `NoticeCard` |
+
+- **Sprechblase:** höchstens 2 Sätze, pro Anlass höchstens einmal am Tag; wiederkehrende Blasen haben ein X (48 dp). Manny ist nie modal und reagiert nicht auf Stimmungswerte (C-3).
+- **Screenreader:** „Manny, dein Begleiter. Öffnet den Chat.“ Die Blase wird als Text gelesen, nicht doppelt.
+- **Lesbarkeit im dunklen Thema:** Bauch, Gesicht und Füße tragen die Silhouette. Manny steht dort nicht auf `lead`-Flächen, sondern auf `page`/`card` oder auf der hellen Eisberg-Szene. Ausnahme: Heute D, wo Manny auf der Moos-Karte steht (Bauch und Füße 6,6:1 bzw. deutlich unterscheidbar). Kein Glow und kein Hof als Ersatz.
+
+---
+
+## 7. Screens (Patient)
+
+Für alle Screens gilt:
+- **Kopfbereich:** Titel (`titleXL`) plus Untertitel; Seitenrand 16 dp.
+- **Leiste:** Der letzte Inhalt ist über Leiste plus fest stehendem Knopf vollständig erreichbar (Reserve = Höhe von beiden plus 16 dp).
+- **Zustände:** Laden, leer, Fehler und offline sind gestaltet (Abschnitt 8).
+
+### 7.1 Onboarding und Code-Start
+Abläufe, Schritte und Texte wie v2-E1 (Look-Wahl) und v2-E2 (Code-Start, Einwilligung, Neuanmeldung).
+- **Kopf:** `SegmentBar` mit einem Segment je Schritt (erledigt `leadText`, aktuell Rahmen) plus Text „Schritt N von M“ (`meta`), Titel `titleXL`, Zurück 48 dp.
+- **Look-Wahl:** zwei `ChoiceCard` nebeneinander (mit Brille, ohne Brille), Manny `normal` 120 dp je Karte; unter 360 dp oder über 130 % Schrift untereinander.
+- **Code:** `CodeField` mit Label „Dein Code“ darüber, Fehlerblock `NoticeCard error`, `PrimaryButton` „Weiter“ fest unten (bis 130 % Schrift).
+- **Einwilligung:** Fließtext in einer Karte, eine Handlung „Ich bin einverstanden“ (`PrimaryButton`).
+- Keine Leiste.
+
+### 7.2 Heute A · Anzeigetafel (Standard, `v4b-anzeigetafel-heute.png`, Farbe `v4c-moos-hell.png`)
+Von oben:
+1. **`Scoreboard`:** Titel „Heute“, Untertitel „Mittwoch, 7. Oktober · Woche 5“, rechts Chip Freeze (Würfel plus Zahl). Drei `StatCell`:
+   - „Streak“ 12 „Tage“; im Zustand eingefroren zusätzlich das Wort „eingefroren“ unter der Zahl.
+   - „Wochenziel“ 2 „von 3“ mit `SegmentBar` (2 gefüllt, heute als Rahmen).
+   - „Return to Sport“ 7 „Wochen“ (abgeleitet: Ziel-Woche minus aktuelle Woche). In Woche 12: „diese Woche“. Danach entfällt die Zelle und „Woche“ N „von 12“ steht an ihrer Stelle.
+2. **Manny und Blase** über der Kante der Tafel (Abschnitt 6).
+3. **Hinweise (falls vorhanden):** fester Hinweis, „Heute etwas kürzer“, „Nicht aktuell“, Sync (`NoticeCard`, Reihenfolge wie v2-E2).
+4. **`CheckupEntry`** (einmal am Tag, bis ausgefüllt oder „Heute nicht“). Der Check-up selbst öffnet als Sheet mit „Frage N von 6“ (v2-E2 B3).
+5. **Übungen:**
+   - Kopfzeile „Übungen · ca. 20 Min“ (`bodyStrong`) mit „1 von 3“ rechts.
+   - Zeitwahl `Segmented` 10 · 20 · 30 Min.
+   - Liste `ExerciseRow` mit Nummer. Tipp auf die Zeile öffnet das Übungsdetail (Tauschen, Entfernen, Rückgängig wie v1/v2); Tipp auf das Kästchen hakt ab.
+6. **Termine:** Abschnitt „Termine“ mit `AppointmentRow`; ohne Termine die Zeile „Heute keine Termine“ (`secondary`).
+7. **Fest unten über der Leiste:** `PrimaryButton` Variante „Start“ mit „Training starten“, rechts „N Übungen offen“. Nach der letzten Übung: „Fertig für heute“; nach dem Abschluss: Zeile „Heute erledigt“ mit Haken statt Knopf.
+
+**Wochenziel:** Die Zahl steigt erst nach dem Abschluss des Tages (0.2 Nr. 6). Bis dahin ist das heutige Segment ein Rahmen, auch wenn Übungen abgehakt sind.
+
+**Leer:**
+- Plan vorhanden, heute nichts: „Heute noch nichts geplant“, darunter `SecondaryButton` „Eigene Übung“; der Startknopf ist deaktiviert.
+- Kein Plan: `NoticeCard` „Dein Physio stellt deinen Plan noch zusammen“ (v2-E2 A5) statt Übungen und Knopf.
+
+### 7.3 Heute D · Kartenstapel (`v4b-kartenstapel-heute.png`)
+Von oben:
+1. Titel „Heute“, Datum, rechts Chips Streak (Flamme `leadText` auf hellem Chip, `reward` im dunklen Thema) und Freeze.
+2. **Wochenziel-Zeile:** „Wochenziel · 2 von 3 Trainingstagen“ plus `SegmentBar` (3 Segmente) rechts.
+3. **`CheckupEntry`.**
+4. Hinweise (`NoticeCard`), falls vorhanden.
+5. **`ExerciseCard`** mit der **nächsten offenen** Übung („Übung 2 von 3“). Die Segmentleiste zeigt Erledigtes. Der Knopf „Training starten“ startet die Session ab der nächsten offenen Übung. Tipp auf die Karte (außer Knopf und Manny) öffnet das Übungsdetail.
+6. Zeitwahl als drei Felder 48 dp (gewählt `ink`/`onInk`).
+7. **„Alle Übungen“** mit „1 von 3“: kompakte Liste (56 dp je Zeile) mit `DayBox` (Abhaken), Name und Dauer bzw. „erledigt“. Die aktuelle Übung ist mit einem Rahmen-Kästchen `leadText` markiert und hat den Zusatz „als Nächstes“ für den Screenreader.
+8. **Termine** wie 7.2.
+
+**Alles erledigt:** Die Karte zeigt „Heute erledigt“, Manny `freudig` und die Zeile „Wochenziel · 3 von 3“; der Knopf entfällt. Leerzustände wie 7.2.
+
+**Wischen:** Ein Wischen auf der Karte zur nächsten bzw. vorigen Übung ist erlaubt, aber **nie der einzige Weg**. Die Liste und die Schaltflächen „Vorige“ und „Nächste“ (48 dp, unter der Karte nur für Screenreader und Tastatur sichtbar) reichen aus.
+
+### 7.4 Pfad: Kopf (beide Ansichten)
+- Titel „Woche 5“, Untertitel „Phase 2 · Kreuzband“, Tag „Beispielpfad“, solange Beispiel.
+- Chips Streak und Freeze; eingefroren mit Wort.
+- Hinweis „ausgelassen“ und „Nicht aktuell“ wie v2-E2.
+
+### 7.5 Pfad A · Spielplan (`v4b-anzeigetafel-pfad.png`)
+1. **Tafel** (`board`) mit Kopf, `SeasonStrip` und Zeile „Return to Sport kommt in Woche 12“ (Fahne `boardNum`).
+2. **`WeekTable`:** Zeilen von der vorigen Woche bis zum nächsten Phasen-Abschluss, danach Scrollen bis Woche 12.
+   - Erledigte Wochen gedämpft (Wochenlabel `text2`), Status „erledigt“.
+   - Aktuelle Woche: Fläche `raised`, Balken 4 dp `text1` links, Zusatz „Tag 3 heute“, Manny rechts.
+   - Gesperrte Wochen: Schloss plus „gesperrt“.
+   - Phasen-Abschluss als `MilestoneRow`, erreicht mit „Phase 1 geschafft · erledigt“, offen mit „Phasen-Abschluss · Kommt in Woche 8“.
+3. **`FinaleCard`** Return to Sport, darunter `OutlookRow` „Prävention & Gesundheitssport“.
+4. **Tipps:**
+   - Kästchen der aktuellen Woche → Heute.
+   - Erledigte und gesperrte Kästchen → Hinweis (`MannyBubble`-Form mit X, Texte aus v2).
+   - `FinaleCard` → Hinweis Boss.
+   - `OutlookRow` → Ausblick-Hinweis.
+5. **Beim Öffnen** steht die aktuelle Woche im oberen Drittel der Liste.
+
+### 7.6 Pfad B · Eisberg (Standard; `v4b-eisberg-pfad.png`, Bildvorgabe `v4d-eisberg-bildvorgabe.png`)
+**Aufbau, Ebenen von hinten nach vorn:**
+1. `SkyLayer`: Himmel der Tageszeit (3.7), voll flächig hinter dem Kopf.
+2. `IcebergArt`, eine von zwei Formen:
+   - **Bild (Standard, sobald geliefert):** `assets/eisberg/eisberg_szene.webp`, mit Tönung der Phase (3.7). Ausrichtung `BoxFit.cover`, unten verankert; die Wasserlinie liegt immer bei 71 % der Bildhöhe.
+   - **Code-Rückfall:** der Eisberg aus `v4-src/b2-eisberg-pfad.html` (Facetten in Tonstufen eines Blaus, Schnee, Wasserlinie, Unterwasserteil) als `CustomPainter`. Er gilt, wenn das Bild fehlt, nicht lädt, oder bei Hoher Kontrast nach Wahl des Entwicklers (Offene Entscheidung 4).
+3. `RouteLayer`:
+   - erledigte Route durchgezogen 4 dp `leadText`, kommende Route gestrichelt 2,5 dp (2/7) `#3F6E93`
+   - `RouteNode` je Woche, `CampFlag` an den Phasen-Abschlüssen, Gipfelfahne
+4. `MapLabel` mit Leitlinien: „Return to Sport · Woche 12“ am Gipfel, „Phase 1 · geschafft“ und „Phasen-Abschluss · Woche 8“ an den Lagern. Der Ausblick „Prävention & Gesundheitssport“ steht als gedämpfte Plakette mit Schloss oben links im Himmel.
+5. Manny an der aktuellen Woche.
+6. **Karte unten** über dem Wasser: „Trainingstag 3“ (`title`), „Wochenziel · 2 von 3“, rechts `PrimaryButton` klein „Starten“ (Fläche `lead`, Text `onLead`). Tipp → Heute bzw. Session.
+
+**Koordinaten:** Route und Knoten werden als **normierte Polylinie** (x, y in 0…1 der Szene) je Hintergrund hinterlegt: `routeImage` (nach Lieferung des Bildes auf dem Bild gemessen) und `routeCode` (aus dem Code-Rückfall). Dazu kommen je Lager und Gipfel ein Ankerpunkt und eine bevorzugte Label-Seite.
+- **Knoten:** Die Wochen werden gleichmäßig nach Bogenlänge auf der Polylinie verteilt, damit Pfade mit anderer Wochenzahl funktionieren. Phasen-Abschlüsse liegen auf festen Ankern (Ende der Phase).
+- **Labels:** Ein Label steht auf der freien Seite. Überlappt es einen Knoten, rückt es in 8-dp-Schritten nach oben. Liegt die Leitlinie über 24 dp, wechselt es die Seite.
+- **Beim Öffnen** wird die Szene so verschoben, dass der aktuelle Knoten zwischen 40 und 60 % der Szenenhöhe steht. Die Szene scrollt nur vertikal, wenn sie höher ist als der verfügbare Raum.
+
+**Bildvorgaben für die Generierung (Orchestrator):**
+- **Ein Bild für alle Tageszeiten**, Himmel **transparent**. Die Tageszeit entsteht im Code durch Himmel und Tönung. So bleibt die Route auf allen Tageszeiten deckungsgleich. Vier Einzelbilder würden die Form des Eisbergs jeweils verändern.
+- **Format:** Hochformat 2:3, **1024 × 1536 px**, PNG mit Alpha. Export für die App als WebP mit Alpha, Qualität 85, Datei `app/assets/eisberg/eisberg_szene.webp`; dazu die Quelle `docs/design/eisberg/eisberg_szene_quelle.png` und der verwendete Prompt als `docs/design/eisberg/prompt.txt`.
+- **Freizuhalten:**
+  - oben 22 % (Kopf, Chips, Ausblick)
+  - rechts oberhalb der Mitte etwa 30 % der Breite (Labels)
+  - unten 22 % ruhiges Wasser ohne Objekte (Karte und Leiste)
+  - Gipfel bei etwa x 52 %, y 28 %; Wasserlinie bei etwa y 71 %; Lichtseite links mit zwei bis drei Simsen für die Route
+- **Prompt (OpenAI-Bilder, Hintergrund transparent):**
+
+> A single tall iceberg rising from a calm polar sea, seen from the side. Painted illustration in a soft, matte, slightly stylized style, like the background art of a modern animated film, gentle daylight from the left. Crisp faceted ice: a sunlit white left face and a cool light-blue shadow face on the right, a few clean facet edges, snow resting on two or three ledges of the left face that form natural steps up to one clear pointed summit. The large underwater part of the iceberg is visible below the waterline as a pale turquoise mass that fades into deep blue water; a thin line of white foam and small calm waves at the waterline, a faint reflection. Composition, portrait 2:3: the summit sits at about 52 % from the left and 28 % from the top; the waterline at about 71 % from the top; at the waterline the iceberg spans roughly 10 % to 90 % of the width. Keep the top 22 % and the area right of the summit empty, and keep the bottom 22 % calm open water without objects. Only the iceberg and the sea are painted; the sky is fully transparent. No text, no letters, no logos, no people, no animals, no penguins, no boats, no flags, no sun, no moon, no stars, no glow, no lens flare, no grain texture, no watermark.
+
+- **Abnahme des Bildes:** Gipfel, Simse und Wasserlinie liegen innerhalb ±5 % der Vorgabe. Der Himmel ist wirklich transparent (Alpha 0). Keine Schrift, keine Tiere. Danach misst der `ui-designer` die Route (`routeImage`) auf dem gelieferten Bild ein. Das ist ein eigenes kleines Paket.
+
+### 7.7 Session (Vollbild, ohne Leiste)
+Abläufe wie v2 7.3 (Packliste, Übungsbildschirm, Satz/Pause, Schmerz melden, Beenden, Hintergrund und offline).
+- **Kopf:** Schließen 48 dp, `SegmentBar` „Übung N von M“ (Text sichtbar), Gesamtzeit rechts (Condensed 20).
+- **Übungsbild:** Karte Radius 12, Bild oder neutrale Illustration, nie leer.
+- **Darunter:** Name (`title`), Kurzanleitung (`body`), Chips Material, Ort und „Satz 2 von 3“.
+- **Zähler:** Fläche `raised` Radius 28, mindestens 200 × 160 dp, Zahl `counter` „7 / 12“, Tippen zählt +1; daneben `SecondaryButton` „−1“ (Label „Eine Wiederholung zurück“).
+- **Zeitübungen:** gleiche Fläche mit Restzeit „0:24“ und Ansage „noch 10 Sekunden“.
+- **Pause:** Fläche `raised`, Restzeit, `TextButton` „Überspringen“.
+- **Unten** drei `SecondaryButton` nebeneinander (Pause, Überspringen, Schmerz melden); unter 360 dp untereinander. „Schmerz melden“ ist neutral (Warnkontext, kein `lead`).
+- **Übung fertig:** Segment füllt sich (320 ms), Häkchen in der Liste; keine Konfetti.
+
+### 7.8 Abschluss (`v4d-abschluss.png`)
+- **Aufbau:** Manny `freudig` 176 dp, Titel „Geschafft“ (Condensed 44, ohne Ausrufezeichen), Untertitel „Trainingstag 3 · Woche 5“.
+- **Zahlen:** drei Zahlen als `StatCell` auf `card`: Zeit, Übungen „3 von 3“, Streak.
+- **Belohnung:**
+  - **Wochenziel erreicht:** Karte „Wochenziel geschafft“ mit Kupferstern im Belohnungsfeld (hell `ink`, dunkel `raised` mit Haarlinie), `SegmentBar` 3/3.
+  - **Phase abgeschlossen:** Karte „Phase N geschafft“ mit Kupferpokal.
+  - **Sonst:** Karte „Wochenziel · 3 von 3 Trainingstagen“ bzw. „noch 1 Trainingstag“, ohne Stern.
+- **Knöpfe:** `PrimaryButton` „Weiter zum Check-up“, `TextButton` „Später“ (Karte bleibt bis Tagesende auf Heute, wie v2). Schließen 48 dp.
+- **Bewegung:** Ein- und Aufblenden, Zahlen zählen hoch, Stern füllt sich; bei reduzierter Bewegung statisch.
+
+### 7.9 Check-up nach der Einheit und Tages-Check-up
+Verhalten und Fragen wie v2 7.4 und v2-E2 B3 (sechs Fragen). Darstellung als Sheet (Radius 20):
+- Kopf mit `SegmentBar` „Frage N von 6“, Fragetext `title`.
+- Skalen als Kacheln (`StepScale`, `RatingScale`, `PainSlider`).
+- „Weiter“ als `PrimaryButton`, „Zurück“ als `TextButton`.
+- Abschluss: „Erledigt, danke“ als Zeile im `CheckupEntry`.
+
+### 7.10 Chats und Manny-Chat
+- **Titel** „Chats“. Manny angeheftet oben (Avatar `kopf.png`, „Manny“, „Angeheftet“ mit Nadel-Symbol und Text), darunter Kontakte mit Initialen-Avatar, Name, Rolle, eine Vorschauzeile, Zeit, Ungelesen-Zahl (Feld `error`, weiße Zahl). Beispieldaten sind als „Beispieldaten“ gekennzeichnet.
+- **Vollbild-Chat** ohne Leiste:
+  - eigene Blasen `lead` mit `onLead`, Radius 12 (Ecke unten rechts 4)
+  - fremde Blasen `raised` mit `text1`
+  - Eingabe 48 dp `raised` Radius 10, Senden-Knopf 48 dp `ink`
+  - Manny-Chat privat (v2)
+
+### 7.11 Profil
+- **Kopf:** Avatar 56 dp, Name (`titleXL`), „Kreuzband · Phase 2 · Woche 5“.
+- **Drei `StatCell` auf `card`:** Streak, Trainingstage, Freezes (Zahl `leadText`).
+- **Liste (56 dp, Chevron):** Mein Plan und meine Verletzung · Frage an meinen Physio (Zahl offener) · Deine Daten · Manny-Look · Erinnerungen · Darstellung (5.2) · Hilfe und Datenschutz.
+
+### 7.12 Akte, Frage an meinen Physio, Deine Daten, Dialoge
+- Inhalte und Zustände wie v2-E2 (A7, B7, A11) und v1-E1 (Deine Daten).
+- Optik: Karten `card`, `NoticeCard`, `StatusChip` mit Symbol und Text (`↻ Wird gesendet`, `✓ Gesendet`, `○ offen`, `✓ besprochen`).
+- Löschdialog neutral: Primäraktion `ink`, Abbrechen `TextButton`.
+
+### 7.13 Warnkontext
+Triage, feste Hinweise und Fristen bleiben opak und neutral:
+- `NoticeCard fixed-hint` mit Rand 2 dp `text1` 70 %, Symbol plus Text.
+- Kein `lead`, kein Kupfer, kein Manny `freudig`, keine Szene im Hintergrund.
+- Aktionen als `SecondaryButton`.
+
+---
+
+## 8. Zustände (alle Screens)
+
+| Zustand | Darstellung |
+|---|---|
+| Laden | statische Platzhalter in `raised` (Form der Inhalte), höchstens 300 ms ohne Bewegung; danach Ring (Fortschrittskreis, einzige Dauerschleife) und Text „… wird geladen“ als Live-Region |
+| Leer | `NoticeCard info` mit Manny `normal` 120 dp, Titel, ein Satz, höchstens eine Aktion |
+| Fehler | `NoticeCard error` „… konnte nicht geladen werden“ mit `SecondaryButton` „Nochmal versuchen“; Eingaben bleiben erhalten |
+| Offline | Inhalte aus dem Zwischenspeicher, oben `NoticeCard stale` „Nicht aktuell“ mit „Aktualisieren“; Einträge laufen über die Warteschlange mit `StatusChip ⏸ Wartet auf Verbindung` |
+| Erfolg | `Snackbar` (opak, 6 s, ohne Punkt: „Eingetragen“, „Gespeichert“) mit „Rückgängig“, wo umkehrbar |
+| Eisberg-Bild lädt nicht | Code-Rückfall ohne Meldung; Route aus `routeCode` |
+
+---
+
+## 9. Accessibility
+- **Semantik:**
+  - eine Überschrift Ebene 1 je Screen (Titel)
+  - Tafel als Gruppe mit drei Sätzen („Streak, 12 Tage. Wochenziel, 2 von 3 Trainingstagen. Return to Sport in 7 Wochen.“)
+  - Listen als Listen; Segmente und Wahlkarten als Radio-Gruppe mit Zustand
+  - Szene, Himmel, Wellen und Stapelkanten ausgeblendet (`ExcludeSemantics`)
+- **Fokus:**
+  - Reihenfolge = visuelle Reihenfolge
+  - Fokusring 3 dp sichtbar auf allen Bedienelementen, auch auf der Moos-Fläche (Außenrand `card`)
+  - Sheets und Dialoge fangen den Fokus und geben ihn an den Auslöser zurück
+- **Labels:**
+  - Knoten: „Woche 4, erledigt“, „Woche 5, aktuell, Trainingstag 3 heute“, „Woche 6, gesperrt“
+  - Lager: „Phase 1 geschafft“, „Phasen-Abschluss, kommt in Woche 8“
+  - Gipfel: „Return to Sport, Woche 12, gesperrt“
+  - Kästchen: „Woche 5, Tag 2, erledigt“
+  - Übungszeile: „Übung, Kniebeuge am Stuhl, 3 mal 12 Wiederholungen, 6 Minuten, erledigt“
+  - Zähler: „7 von 12 Wiederholungen, tippen zum Zählen“
+- **Große Schrift (bis 200 %):**
+  - nichts abgeschnitten, Umbrüche statt Kürzen
+  - `StatCell` stehen ab 160 % untereinander (Tafel wird höher)
+  - der Knopf unten wandert ab 130 % ans Ende des Scrollinhalts
+  - Spielplan-Zeilen brechen Wochenlabel und Status in zwei Zeilen
+  - Labels im Eisberg wachsen bis 130 %, danach erscheint statt der Labels eine Liste der Meilensteine unter der Szene
+- **Kleine Breite (320 × 568 dp):** jede Funktion erreichbar, kein horizontales Scrollen; Tafel mit drei Zellen bleibt (Zahlen 44 sp), Spielplan-Spalten 36 dp.
+- **Bewegung reduzieren, Hoher Kontrast:** 3.5 und 3.6.
+- **Farbe:** Zustände nie nur über Farbe (Haken, Rahmen, Start-Symbol, Schloss, gestrichelt, Wort). Prüfung in Graustufen.
+- **Ton und Vibration:** abschaltbar, nie die einzige Information.
+
+---
+
+## 10. Technische Hinweise (Flutter)
+
+### 10.1 Tokens (`app/lib/theme/`, Konvention 1)
+- `cura_colors.dart`: Varianten `light`, `dark`, `lightHighContrast`, `darkHighContrast` mit den Rollen aus 3.1. Entfernen: Welt, Glas und Glow, `accentTop` (Verlauf), `blurEnabled`, `worldDecorEnabled`. Die Felder `floatFill` und `cardFillTop/Bottom` werden zu `card`.
+- `cura_typography.dart`: Tokens aus 3.2, Familien `Barlow` und `BarlowCondensed`.
+- `cura_metrics.dart` und `tokens.dart`: Raster, Radien und Höhen aus 3.3.
+- `cura_motion.dart`: eine Kurve, drei Dauern, Feier.
+- `contrast.dart`: Tests rechnen die Paare aus 3.1 und 3.7.
+- `world_tokens.dart` wird zu `sky_tokens.dart` (vier Phasen aus 3.7, keine Mischung mehr). `world_painter.dart` entfällt; neu ist `iceberg_painter.dart` (Code-Rückfall) mit `iceberg_route.dart` (`routeCode`, `routeImage`, Anker).
+- `world_time.dart` bleibt (Phasenbestimmung); die Überblendungslogik entfällt.
+
+### 10.2 Schriften und Assets
+- **Neu:** `assets/fonts/Barlow-Regular.ttf`, `-Medium.ttf`, `-SemiBold.ttf`, `BarlowCondensed-Medium.ttf`, `-SemiBold.ttf`, `OFL-Barlow.txt` (Google Fonts, OFL; eine Lizenzdatei deckt beide Familien ab).
+- **Entfernen:** `BricolageGrotesque[…].ttf`, `DMSans[…].ttf` und deren OFL-Dateien.
+- `font_licenses.dart` und `pubspec.yaml` anpassen.
+- **Eisberg-Bild:** `assets/eisberg/eisberg_szene.webp`, als Asset eintragen, sobald geliefert. Bis dahin gilt der Code-Rückfall.
+- **Keine neuen Pakete.**
+
+### 10.3 Leistung
+- Szene in einer `RepaintBoundary`, Bild einmal dekodiert (`cacheWidth` auf Bildschirmbreite × Pixeldichte).
+- Route und Knoten in einem eigenen Painter. Der Himmel wird nur beim Phasenwechsel neu gezeichnet.
+
+### 10.4 Vorschlag für `KONVENTIONEN.md`
+Konvention 2 („`BackdropFilter` nur über `CuraBlur`“) wird gegenstandslos. Vorschlag: „**Kein `BackdropFilter`** in der App (Brief v3, 3.4).“ Entscheidung durch den Nutzer über den Orchestrator.
+
+---
+
+## 11. Migration (betroffene Dateien und Komponenten)
+
+| Bestand | Änderung |
+|---|---|
+| `lib/theme/cura_colors.dart`, `cura_roles.dart`, `tokens.dart`, `cura_metrics.dart`, `cura_typography.dart`, `cura_motion.dart`, `contrast.dart`, `cura_theme.dart`, `font_licenses.dart` | neue Tokens (Abschnitt 3); `ThemeMode` aus der Einstellung Thema |
+| `lib/theme/world_tokens.dart`, `world_painter.dart` | ersetzt durch `sky_tokens.dart`, `iceberg_painter.dart`, `iceberg_route.dart` |
+| `lib/ui/components/world_background.dart`, `cura_blur.dart`, `glass_card.dart`, `glass_pill.dart`, `opaque_surface.dart` | entfallen bzw. werden zu `Surface`/Karte ohne Blur |
+| `header_card.dart` | `PageHeader` (Titel, Untertitel, Chips) und `Scoreboard` |
+| `floating_nav.dart` | `BottomNav` (opak), `SideNav` neu |
+| `manny_chat_button.dart` | entfällt (0.2 Nr. 9) |
+| `orb_node.dart`, `node_hint.dart`, `path_outlook.dart`, `world_label_chip.dart` | `DayBox`, `MilestoneRow`, `RouteNode`, `CampFlag`, `MapLabel`, `OutlookRow` |
+| `primary_pill.dart`, `pill_button.dart` | `PrimaryButton`, `SecondaryButton`, `TextButton` |
+| `time_segment.dart`, `option_chips.dart`, `choice_card.dart`, `category_card.dart`, `manny_look_picker.dart` | `Segmented`, `ChoiceCard` |
+| `step_progress.dart` | `SegmentBar` |
+| `avatar_orb.dart`, `chat_avatar.dart` | `Avatar` |
+| `info_note.dart`, `example_notice.dart` | `NoticeCard info` |
+| `cura_chip.dart`, `status_chip.dart`, `cura_dialog.dart`, `cura_snackbar.dart`, `cura_text_field.dart`, `date_card.dart`, `list_row.dart`, `switch_row.dart`, `sheet_title_bar.dart`, `dashed_action.dart`, `focus_ring.dart`, `cura_label.dart`, `cura_pressable.dart`, `header_icon_button.dart`, `mic_button.dart`, `chat_*`, `manny.dart`, `manny_bubble.dart` | neue Optik nach Abschnitt 4, Verhalten bleibt |
+| `lib/ui/today/*` | Heute A und D als zwei Ansichten eines Screens (gleiche Datenquelle `today_source.dart`), Auswahl aus der Einstellung; `primary_action_row.dart` → `PrimaryButton` Start |
+| `lib/ui/path/*` | Pfad A und B als zwei Ansichten (gleiche Quelle `path_source.dart`); `overlay_placement.dart` für Labels und Manny nach 7.6 |
+| `lib/ui/profile/display_sheet.dart` | Darstellung nach 5.2 (Thema, Heute-Ansicht, Pfad-Ansicht, Himmel, Ton, Vibration) |
+| `lib/logic/display_settings.dart` | Felder `todayView`, `pathView`; `reduceTransparency` ignorieren (5.2) |
+| `lib/ui/home/home_shell.dart`, `lib/ui/routes/*` | Startziel Heute, Leiste opak, Sichtbarkeit je Route |
+| `lib/ui/onboarding/*`, `lib/ui/data_sheet/*`, `lib/ui/messages/*`, `lib/ui/chat/*`, `lib/ui/start/*` | Optik nach Abschnitt 4 und 7 |
+| neu bzw. noch nicht gebaut | Session, Abschluss, Check-up-Sheets, Physio-Bereich nach 7.7 bis 7.9 und 13 |
+| `test/golden/goldens/*` | alle neu: je Screen hell, dunkel, Hoher Kontrast, Schrift 200 %; Eisberg je Himmelsphase; Heute A und D; Pfad A und B |
+| `test/theme`, `test/static`, `test/components` | Kontrast-, Token- und Static-Tests auf v3 (u. a. kein `BackdropFilter`, keine Gewichte > 600, keine Verläufe außerhalb `sky_tokens`) |
+
+---
+
+## 12. Texte (`app/lib/l10n/strings_de.dart`)
+
+### 12.1 Ändern
+
+| Schlüssel | Bisher | Neu | Grund |
+|---|---|---|---|
+| `todayTitle(name)` | „Heute, $name“ | „Heute“ (ohne Parameter); das Datum steht im Untertitel | keine Begrüßungs-Überschrift |
+| `opensToday` | „Öffnet Heute.“ | „Öffnet heute“ | kein Punkt, Kleinschreibung im Satz |
+| `dataSaved` | „Gespeichert.“ | „Gespeichert“ | kurze Meldung |
+| `loggedSnackbar` | „Eingetragen.“ | „Eingetragen“ | kurze Meldung |
+| `removedSnackbar` | „Entfernt.“ | „Entfernt“ | kurze Meldung |
+| `dataDeleted` | „Alle Daten sind gelöscht.“ | „Alle Daten sind gelöscht“ | kurze Meldung |
+| `newDaySnackbar` | „Neuer Tag, neues Programm.“ | „Neuer Tag, neues Programm“ | kurze Meldung |
+| `noAppointments` | „Heute keine Termine.“ | „Heute keine Termine“ | kurze Meldung |
+| `emptyExercises` | „Heute noch nichts geplant.“ | „Heute noch nichts geplant“ | kurze Meldung |
+| `pathLoadError` | „Dein Pfad konnte nicht geladen werden.“ | „Dein Pfad konnte nicht geladen werden“ | kurze Meldung |
+| `lookSheetHint` | „Gilt für die ganze App.“ | „Gilt für die ganze App“ | kurzer Hinweis |
+| `displaySoundHint` | „Wirkt, sobald es Töne gibt.“ | „Wirkt, sobald es Töne gibt“ | kurzer Hinweis |
+| `exampleMamaLine2` | „Schön, dass du dranbleibst!“ | „Schön, dass du dranbleibst“ | kein Ausrufezeichen |
+| `displayWorldLabel` | „Welt“ | „Himmel“ | 0.2 Nr. 5 |
+| `displayWorldHint` | „Automatisch folgt der Tageszeit. Du kannst auch eine feste Welt wählen.“ | „Automatisch folgt der Tageszeit. Du kannst auch einen festen Himmel wählen.“ | 0.2 Nr. 5 |
+| Hinweis zum Thema (Z. 644) | „Die Flächen folgen dem System oder deiner Wahl, unabhängig von der Welt.“ | „Folgt deinem Gerät oder deiner Wahl“ | Welt entfällt |
+| Check-up-Einstieg (Bestand „5 kurze Fragen“, v2-E2 „6 schnelle Fragen“) | – | „6 kurze Fragen“ | Anzahl laut v2-E2 |
+
+**Bleiben** (mehrsätzig oder Screenreader- bzw. Abkürzungspunkte):
+- `hintDone`, `dataSavedRecomputed`
+- alle `…Label`-Texte für den Screenreader (Punkt als Pause)
+- „Wdh.“ und „Sek.“
+- Sprechblasen und Chatnachrichten (Fließtext, behalten Satzzeichen außer „!“)
+
+### 12.2 Entfernen
+- `displayReduceTransparency` und der zugehörige Hinweis.
+- Texte des Manny-Knopfs, falls vorhanden.
+
+### 12.3 Neu
+
+| Schlüssel (Vorschlag) | Text |
+|---|---|
+| `displayThemeSection` | „Thema“ |
+| `displayTodayView` / `todayViewBoard` / `todayViewCards` | „Heute-Ansicht“ / „Anzeigetafel“ / „Kartenstapel“ |
+| `displayPathView` / `pathViewIceberg` / `pathViewSchedule` | „Pfad-Ansicht“ / „Eisberg“ / „Spielplan“ |
+| `displaySkySection` | „Himmel im Eisberg“ |
+| `displaySoundVibration` | „Ton und Vibration“ |
+| `selected` | „Ausgewählt“ |
+| `statStreak` / `unitDays` | „Streak“ / „Tage“ |
+| `statWeekGoal` / `ofN(n)` | „Wochenziel“ / „von $n“ |
+| `statRts` / `unitWeeks` / `rtsThisWeek` | „Return to Sport“ / „Wochen“ / „diese Woche“ |
+| `boardLabel(streak, done, goal, weeks)` | „Streak, $streak Tage. Wochenziel, $done von $goal Trainingstagen. Return to Sport in $weeks Wochen.“ |
+| `checkupCount` | „6 kurze Fragen“ |
+| `checkupSkip` / `checkupGo` / `checkupDone` | „Heute nicht“ / „Los“ / „Check-up erledigt“ |
+| `openExercises(n)` | „$n Übungen offen“ / „1 Übung offen“ |
+| `finishedToday` | „Fertig für heute“ |
+| `allExercises` | „Alle Übungen“ |
+| `exerciseOfN(i, n)` | „Übung $i von $n“ |
+| `nextUp` | „als Nächstes“ |
+| `prevExercise` / `nextExercise` | „Vorige“ / „Nächste“ |
+| `tableWeek` / `tableDay(n)` / `tableGoal` | „Woche“ / „Tag $n“ / „Ziel“ |
+| `dayToday(n)` | „Tag $n heute“ |
+| `phaseDone(n)` | „Phase $n geschafft“ |
+| `nodeLabel(week, status)` | „Woche $week, $status“ |
+| `start` | „Starten“ |
+| `doneTitle` | „Geschafft“ |
+| `weekGoalDone` | „Wochenziel geschafft“ |
+| `weekGoalLeft(n)` | „noch $n Trainingstag(e)“ (Plural über `plural.dart`) |
+| `toCheckup` / `later` | „Weiter zum Check-up“ / „Später“ |
+| `repUndo` | „Eine Wiederholung zurück“ |
+| `pinned` | „Angeheftet“ (vorhanden: `chatsPinned`) |
+
+---
+
+## 13. Physio-Bereich (`v4d-physio-uebersicht.png`)
+- **Gleiches System, sachlicher:** Moos hell/dunkel, Barlow, gleiche Bausteine. Spielelemente nur als Status: Streak als Zahl mit Wort („Streak 12 Tage“), kein Stern, kein Pokal, kein Manny außer im Chat, keine Tafel und keine Szene. Titel `titleXL`, Untertitel `secondary`.
+- **Patientenliste:**
+  - Titel „Patienten“, `Segmented` „Meine Patienten · Praxis“, Suchfeld 48 dp.
+  - Zeilen 64 dp: Avatar, Name, „Verletzung · Phase“, letzter Termin, Warnmarker (Rand 2 dp `text1`, Fahnen-Symbol, Text „Warnzeichen: …“).
+  - `PrimaryButton` „Neuer Patient“ fest unten (Handy) bzw. oben rechts (Rechner).
+- **Patientenübersicht:**
+  - Kopf mit Zurück, Name, „Verletzung · Woche · Phase“, „Letzter Termin vor N Tagen“, Link „Historie“.
+  - Kacheln 2–8 aus PB-3 als Karten (Titel `secondary` 500, Kernwert Condensed 26, Zeile `secondary`, Chevron 48 dp): am Handy eine Spalte, am Rechner drei Spalten ohne Scrollen bei 1280 × 800.
+  - Warnzeichen zuerst und neutral. Schmerz-Trend als kleine Säulen (`control`, heute `lead`) mit Werten als Text.
+  - Tipp öffnet Detail (Sheet am Handy, Seitenpanel 400 dp am Rechner).
+- **Neuer Patient:** ein Screen mit Vorname und Verletzung bzw. Vorlage, „Anlegen“; danach QR-Code (≥ 200 dp, Schwarz auf Weiß, Ruhezone ≥ 4 Module), Link, „Teilen“, „Fertig“ (v2 7.11).
+- **Plan-Editor:**
+  - Phasen als Abschnitte (Titel, geplante Wochen); darin die Übungen als Zeilen mit Ziehgriff (48 dp) **und** Knöpfen „Nach oben“/„Nach unten“ (ohne Gesten bedienbar), „Übung hinzufügen“ (`SecondaryButton`), Freigabe ab Phase oder Datum (PB-6) als Zeile mit Wert.
+  - Am Rechner zwei Spalten (Plan links, Übungskatalog rechts).
+  - Änderungen werden ausdrücklich gespeichert (`PrimaryButton` „Speichern“); ungespeicherte Änderungen fragen beim Verlassen (Dialog).
+- **Übungs-Baukasten:** Formular wie v2 7.10 (Pflicht Name und Beschreibung zuerst, Abschnitte, „Damit anfangen“ mit Erklärtext, Bilder, Zuweisung mit Phase). Am Rechner zweispaltig mit Vorschau der Patientenansicht (`ExerciseRow` und `ExerciseCard`).
+- **Rechner:** `SideNav` 240 dp, Hover als Flächenwechsel, nichts nur per Hover erreichbar.
+
+---
+
+## 14. Unslop-Vorgaben je Durchgang
+1. **Abstände:**
+   - 4-dp-Raster (3.3); gleiche Dinge, gleiche Maße.
+   - Zeilenhöhen 64/56/48/44, Seitenrand 16.
+   - Innen 8–12, zwischen Gruppen 16–24, zwischen Abschnitten 24–32.
+   - Spalten der Tabelle über den Köpfen ausgerichtet; Zahlen rechtsbündig in einer Spalte.
+2. **Farbe:**
+   - eine neutrale Rampe je Thema, drei Textrollen, eine Leitfarbe (Moos), eine Nebenfarbe (Kupfer) nur für Belohnung
+   - Kategorien nur mit Symbol und Wort
+   - keine Verläufe außer den Himmeln (Tonverlauf in einem Farbton), kein Glow, keine farbigen Schatten
+3. **Icons:** ein Linien-Set, 1,75 dp, 20/24 dp, Farbe der Textrolle; keine Emojis außer den Smileys der Skala.
+4. **Texte:** Abschnitt 12; Titel benennen den Ort („Heute“, „Woche 5“), keine Begrüßung als Überschrift, kein „!“, keine Hype-Wörter; Beispieldaten gekennzeichnet.
+5. **Typografie:** Barlow und Barlow Condensed, Gewichte 400–600, Hierarchie über Größe und Farbe, tabellarische Ziffern, Satzschreibung, keine Kursive.
+6. **Layout:**
+   - Heute A: Tafel oben, Inhalt darunter, Knopf fest unten.
+   - Heute D: Karte als Mitte.
+   - Pfad A: Tafel plus Tabelle.
+   - Pfad B: Szene mit Karte unten.
+   - Erster Bildschirm ohne leeres Band.
+7. **Details:**
+   - Radien verschachtelt (Segment 10 → 7 bei 4 Abstand; Karte D 28 → Knopf 10 innen bei 20 Abstand ist bewusst kleiner, nicht kleiner als 4)
+   - Knöpfe teilen den Radius 10
+   - Zähler und Meta als ruhiger Text
+   - Fokusring sichtbar
+   - Signaturen nur dort, wo vorgesehen: Condensed-Zahlen und Segmentleiste
+8. **Visuals:**
+   - Momente sind Anzeigetafel, Übungskarte, Eisberg (Bild oder Code) und Abschluss mit Manny
+   - keine Zier-Objekte, keine Blobs
+   - Bild nur im Eisberg, ohne Text, Ränder im Himmel verlaufen in Transparenz
+9. **Motion:** eine Kurve, drei Dauern, keine Schleifen, kein Hüpfen; reduzierte Bewegung vollständig.
+
+---
+
+## 15. UI-Akzeptanzkriterien
+
+**Tokens, Farbe, Schrift**
+- UI-V3-1: Farben, Abstände, Radien, Schriftgrößen und Dauern kommen aus `lib/theme/`; außerhalb gibt es kein `Color(0x…)` und keine feste Schriftgröße (Code-Suche).
+- UI-V3-2: Die Themes Moos hell und Moos dunkel enthalten die Werte aus 3.1; ein Test rechnet alle Paare der Tabelle und schlägt unter 4,5:1 (Text) bzw. 3:1 (Bedienränder, leere Felder, Symbole) fehl.
+- UI-V3-3: Ohne Einstellung folgt das Thema dem System; ohne Systemvorgabe ist es hell. Profil → Darstellung → Thema (System/Hell/Dunkel) wirkt sofort und bleibt nach Neustart.
+- UI-V3-4: In der App gibt es keinen `BackdropFilter` und keine Transparenzflächen außer Scrim und den Himmeln (Code-Suche, Test).
+- UI-V3-5: Es gibt keinen Farbverlauf außerhalb von `sky_tokens.dart` und der Eisberg-Illustration bzw. ihrem Code-Rückfall (Code-Suche nach `LinearGradient`/`RadialGradient`).
+- UI-V3-6: Kupfer (`reward`) erscheint nur als Stern, Pokal oder Flamme auf `ink`-, `raised`- oder dunklen `card`-Feldern, nie auf Weiß; die Streak-Flamme auf hellen Chips ist `leadText` (Screenshot-Prüfung in beiden Themes).
+- UI-V3-7: Leere Kästchen, Wahlkarten-Ränder und Eingaberänder erreichen ≥ 3:1 gegen ihren Grund (Test).
+- UI-V3-8: Alle Texte sind in Barlow oder Barlow Condensed gesetzt; DM Sans und Bricolage sind aus `pubspec.yaml` und `assets/fonts` entfernt; `OFL-Barlow.txt` liegt bei und erscheint in den Lizenzen.
+- UI-V3-9: Kein Text hat ein Gewicht über 600 oder unter 400, keine Kursive, keine Versalien mit Buchstabenabstand, kein Text unter 13 sp (Code-Suche, Test).
+- UI-V3-10: Zahlen nutzen tabellarische Ziffern; derselbe Wert hat auf allen Screens dasselbe Format („12 Tage“, „3 × 12 Wdh.“).
+
+**Navigation und Einstellungen**
+- UI-V3-11: Die Leiste zeigt Pfad, Heute, Chats, Profil mit Symbol und Label, ist opak (`card`), aktiv mit Balken oben und Label 600; sie ist auf Session, Abschluss, Chat-Vollbild, Onboarding, Code-Start und unter Sheets/Dialogen nicht sichtbar bzw. nicht fokussierbar.
+- UI-V3-12: Nach dem Start öffnet sich Heute (sofern die Offene Entscheidung 1 nicht anders entschieden wird).
+- UI-V3-13: Es gibt keinen schwebenden Manny-Knopf; Tipp auf Manny auf Heute A, Heute D, Pfad A, Pfad B und Abschluss öffnet den Manny-Chat; in Chats ist Manny der oberste, angeheftete Eintrag.
+- UI-V3-14: Profil → Darstellung zeigt Thema, Heute-Ansicht (Anzeigetafel, Kartenstapel), Pfad-Ansicht (Eisberg, Spielplan), Himmel (nur bei Eisberg), Ton und Vibration; „Welt“ als App-weite Einstellung und „Transparenz reduzieren“ gibt es nicht mehr.
+- UI-V3-15: Ohne gespeicherte Wahl zeigt Heute die Anzeigetafel und der Pfad den Eisberg; eine Wahl wirkt sofort und bleibt nach Neustart; ein vorhandenes Dokument mit `reduceTransparency` wird ohne Fehler gelesen.
+- UI-V3-16: Gewählte Wahlkarten sind durch Rand 3 dp, Haken-Feld und das Wort „Ausgewählt“ erkennbar; Screenreader liest „Anzeigetafel, ausgewählt, 1 von 2“.
+
+**Heute A**
+- UI-V3-17: Heute A zeigt oben die Tafel mit Titel „Heute“, Untertitel „<Wochentag>, <Datum> · Woche N“, Freeze-Chip und den drei Zellen Streak, Wochenziel (mit Segmentleiste), Return to Sport; der Name des Patienten steht nicht im Titel.
+- UI-V3-18: Die Zelle Return to Sport zeigt die Wochen bis Woche 12, in Woche 12 „diese Woche“; nach Woche 12 steht dort „Woche N von 12“.
+- UI-V3-19: Im Zustand eingefroren steht unter der Streak-Zahl zusätzlich das Wort „eingefroren“.
+- UI-V3-20: Manny steht über der Unterkante der Tafel mit Sprechblase (≤ 2 Sätze, X 48 dp bei wiederkehrenden Blasen).
+- UI-V3-21: Der Check-up-Einstieg zeigt „Wie geht's dir heute?“, „6 kurze Fragen“, „Heute nicht“ und „Los“; nach dem Ausfüllen „Check-up erledigt“ mit Haken; nach „Heute nicht“ erscheint er erst am nächsten Tag wieder.
+- UI-V3-22: Die Übungsliste zeigt Nummer, Name, Umfang, Dauer, Material und ein Kästchen (Hit 48 dp); erledigte Übungen haben ein gefülltes Kästchen mit Haken und „erledigt“ in der Meta-Zeile; „N von M“ steht über der Liste.
+- UI-V3-23: Der Knopf „Training starten“ steht fest über der Leiste mit „N Übungen offen“; nach der letzten Übung heißt er „Fertig für heute“; nach Abschluss ersetzt ihn „Heute erledigt“.
+- UI-V3-24: Termine stehen im Abschnitt „Termine“ unter den Übungen mit Symbol, Kategorie als Wort, Titel und Uhrzeit; ohne Termine steht „Heute keine Termine“.
+
+**Heute D**
+- UI-V3-25: Heute D zeigt „Heute“, Datum, Streak- und Freeze-Chip, die Zeile „Wochenziel · N von 3 Trainingstagen“ mit Segmentleiste und den Check-up-Einstieg.
+- UI-V3-26: Die Übungskarte (Moos, Radius 28) zeigt die nächste offene Übung mit „Übung i von n“, „ca. N Min“, Name, Umfang, Segmentleiste der erledigten Übungen, Manny und „Training starten“; Text auf der Karte erreicht ≥ 4,5:1.
+- UI-V3-27: Unter der Karte stehen Zeitwahl und „Alle Übungen“ mit allen Übungen des Tages, abhakbar; die nächste Übung ist markiert und für den Screenreader als „als Nächstes“ gekennzeichnet.
+- UI-V3-28: Ein Wechsel der Übung auf der Karte ist ohne Wischen möglich (Liste, „Vorige“/„Nächste“ per Tastatur und Screenreader).
+- UI-V3-29: Sind alle Übungen erledigt, zeigt die Karte „Heute erledigt“ mit Manny `freudig`; der Startknopf entfällt.
+
+**Wochenziel und Streak**
+- UI-V3-30: Das Wochenziel steigt erst nach Abschluss des Tages (Session beendet oder „Fertig für heute“); mit abgehakten Übungen, aber ohne Abschluss, bleibt das heutige Segment ein Rahmen und die Zahl unverändert (Widget-Test).
+- UI-V3-31: Der Streak zählt den Tag ab der ersten erledigten Übung (T-5), unabhängig vom Wochenziel.
+
+**Pfad A Spielplan**
+- UI-V3-32: Die Tafel zeigt Titel „Woche N“, „Phase M · Verletzung“, „Beispielpfad“ (falls Beispiel), Streak und Freeze, die Saisonleiste mit 12 Feldern in 3 Phasen plus Finalfeld und „Return to Sport kommt in Woche 12“.
+- UI-V3-33: Das aktuelle Saisonfeld hat Rahmen und Teilfüllung; die Woche ist zusätzlich als Text vorhanden.
+- UI-V3-34: Die Tabelle hat die Köpfe Woche, Tag 1, Tag 2, Tag 3, Ziel, die über den Kästchen zentriert stehen (Abweichung ≤ 2 dp).
+- UI-V3-35: Erledigt, heute, offen, gesperrt, ausgelassen und Ziel erreicht sind durch Füllung, Symbol, Rahmen oder Wort unterscheidbar (Graustufen-Screenshot).
+- UI-V3-36: Die aktuelle Woche hat Fläche `raised`, Balken links, „Tag N heute“ und Manny; Phasen-Abschlüsse stehen als eigene Zeilen mit Pokal und Status.
+- UI-V3-37: Am Ende stehen die Karte Return to Sport (Moos, „Dein Ziel: zurück in deinen Sport.“, „12 Woche“) und die gestrichelte Zeile „Prävention & Gesundheitssport“ mit Schloss.
+- UI-V3-38: Beim Öffnen steht die aktuelle Woche im oberen Drittel der sichtbaren Liste.
+
+**Pfad B Eisberg**
+- UI-V3-39: Der Himmel zeigt je Tageszeit die Werte aus 3.7 (Stichprobe oben und unten); bei Testzeiten 04:59, 05:00, 09:59, 10:00, 16:59, 17:00, 20:59, 21:00 gilt die richtige Phase; es gibt keine Überblendung.
+- UI-V3-40: Die Einstellung Himmel (Automatisch, Morgen, Mittag, Abend, Nacht) wirkt sofort; ein fester Himmel bleibt nach Neustart.
+- UI-V3-41: Titel und Untertitel über dem Himmel erreichen in jeder Phase ≥ 4,5:1 (Test mit den Werten aus 3.7).
+- UI-V3-42: Liegt `eisberg_szene.webp` vor, zeigt die Szene das Bild mit der Tönung der Phase; fehlt es oder schlägt das Laden fehl, zeigt sie den Code-Eisberg ohne Fehlermeldung.
+- UI-V3-43: Wochenknoten liegen auf der Route des jeweiligen Hintergrunds (`routeImage` bzw. `routeCode`); bei 8, 12 und 16 Wochen sind sie gleichmäßig verteilt und überlappen nicht (Golden je Fall).
+- UI-V3-44: Erledigte Wochen sind gefüllte Knoten mit weißer Zahl auf durchgezogener Route, die aktuelle Woche ein größerer Moos-Knoten mit Rand, kommende Wochen weiße Knoten mit Rand ≥ 3:1 und Zahl ≥ 4,5:1 auf gestrichelter Route.
+- UI-V3-45: Jedes Lager und der Gipfel haben eine Fahne und ein Label auf weißer Plakette mit Leitlinie ≤ 24 dp; kein Label überdeckt einen Knoten oder Manny (Golden in allen Phasen, hell und dunkel).
+- UI-V3-46: Manny steht neben dem aktuellen Knoten; beim Öffnen liegt dieser Knoten zwischen 40 und 60 % der Szenenhöhe.
+- UI-V3-47: Die Karte unten zeigt „Trainingstag N“, „Wochenziel · N von 3“ und „Starten“ und verdeckt keinen Knoten.
+- UI-V3-48: Der Ausblick „Prävention & Gesundheitssport“ steht mit Schloss als gedämpfte Plakette oben im Himmel und öffnet den Ausblick-Hinweis.
+- UI-V3-49: Bei Schrift > 130 % ersetzt eine Liste der Meilensteine unter der Szene die Labels; nichts wird abgeschnitten.
+- UI-V3-50: Bei Hoher Kontrast haben Labels und Knoten einen Rand 2 dp `#161614`, die Illustration liegt mit 70 % Deckkraft, der Himmel ist einfarbig.
+
+**Session, Abschluss, Check-up**
+- UI-V3-51: Die Session zeigt Schließen, Segmentleiste „Übung N von M“ als Text, Gesamtzeit, Bild (nie leer), Name, Kurzanleitung, Chips und den Zähler „x / y“ in Condensed 96 sp; Tippen zählt +1, „−1“ macht es rückgängig; Screenreader „x von y Wiederholungen“.
+- UI-V3-52: Pause, Überspringen und Schmerz melden sind als drei Knöpfe ≥ 48 dp erreichbar; Schmerz melden ist neutral (kein Moos, kein Kupfer) und zeigt Manny `traurig`.
+- UI-V3-53: Der Abschluss zeigt Manny `freudig`, „Geschafft“ (ohne Ausrufezeichen), „Trainingstag N · Woche M“, die Zahlen Zeit, Übungen, Streak und je nach Lage „Wochenziel geschafft“ (Kupferstern), „Phase N geschafft“ (Kupferpokal) oder den Stand des Wochenziels.
+- UI-V3-54: „Weiter zum Check-up“ öffnet den Check-up nach der Einheit; „Später“ lässt ihn bis Tagesende auf Heute.
+- UI-V3-55: Der Tages-Check-up hat sechs Fragen in der Reihenfolge aus v2-E2 B3 mit „Frage N von 6“ als Text und Segmentleiste.
+- UI-V3-56: Gewählte Stufen und Smileys sind durch Rand 3 dp, Haken-Feld und Text „Ausgewählt: …“ erkennbar, nicht nur durch Farbe.
+
+**Onboarding, Chats, Profil, Daten**
+- UI-V3-57: Onboarding und Code-Start zeigen eine Segmentleiste mit „Schritt N von M“, Titel in Condensed, Zurück 48 dp, keine Leiste; Look-Wahl mit zwei Wahlkarten und Manny in der jeweiligen Variante.
+- UI-V3-58: Chats: eigene Blasen Moos mit weißem Text, fremde `raised`; Kontakte mit Initialen-Avatar, ohne Personenfotos; Ungelesen-Zahl im Feld mit Zahl; Screenreader „Chats, N ungelesen“.
+- UI-V3-59: Profil zeigt Avatar, Name, „Verletzung · Phase · Woche“, drei Zahlen (Streak, Trainingstage, Freezes) und die Liste aus 7.11 mit Zeilen ≥ 56 dp.
+- UI-V3-60: Akte, Frage an meinen Physio, Deine Daten und Löschen zeigen Inhalte und Zustände aus v2-E2 in der Optik dieses Briefs; Statuschips tragen Symbol und Wort.
+
+**Warnkontext und Zustände**
+- UI-V3-61: Feste Hinweise, Triage und Fristen sind opak, neutral, ohne Moos-Fläche, ohne Kupfer und ohne Szene; Aktionen sind Sekundärknöpfe (Code-Prüfung, Screenshot).
+- UI-V3-62: Jeder Screen hat gestaltete Zustände für Laden (statisch ≤ 300 ms, dann Ring und Text), leer (`NoticeCard` mit Manny), Fehler („… konnte nicht geladen werden“ mit „Nochmal versuchen“) und offline („Nicht aktuell“, Warteschlange).
+- UI-V3-63: Snackbars sind opak, ohne Punkt am Ende, 6 s, mit „Rückgängig“, wo umkehrbar.
+
+**Texte**
+- UI-V3-64: Die Texte aus 12.1 sind geändert, 12.2 entfernt und 12.3 vorhanden; in `strings_de.dart` gibt es kein „!“ und keine Ein-Satz-Meldung mit Punkt am Ende, ausgenommen Screenreader-Labels, Abkürzungen, Sprechblasen und Chatnachrichten (Test über die Konstanten).
+- UI-V3-65: Kein Bildschirmtitel enthält den Namen des Patienten als Begrüßung.
+
+**Barrierefreiheit**
+- UI-V3-66: Alle Bedienelemente haben eine Hit-Area ≥ 48 × 48 dp mit ≥ 8 dp Abstand (u. a. Kästchen, Knoten, Chips, Segmente, X, ±).
+- UI-V3-67: Bei Systemschrift 200 % sind Heute A, Heute D, Pfad A, Pfad B, Session, Abschluss, Check-up, Profil, Darstellung und Physio-Übersicht vollständig lesbar, nichts ist abgeschnitten, der Primärknopf und die letzte Zeile sind erreichbar; die Tafelzellen stehen ab 160 % untereinander.
+- UI-V3-68: Bei 320 × 568 dp ist jede Funktion erreichbar, ohne horizontales Scrollen.
+- UI-V3-69: Mit TalkBack/VoiceOver sind alle Screens bedienbar; die Labels aus Abschnitt 9 werden gelesen, Szene, Himmel und Stapelkanten nicht; der Fokusring (3 dp) ist auf allen Flächen sichtbar, auch auf Moos.
+- UI-V3-70: Mit „Bewegung reduzieren“ gibt es keine Animation länger als 120 ms; Zahlen springen auf den Endwert, die Feier ist statisch; es gibt keine Dauerschleife außer dem Ladering.
+- UI-V3-71: Zustände sind in Graustufen und bei Rot-Grün-Schwäche-Simulation unterscheidbar (Pfad A, Pfad B, Heute A, Heute D, Check-up).
+- UI-V3-72: Bei Hoher Kontrast gelten die Werte aus 3.6 (Rand der Karten, `text2`/`text3` = `text1`, `control` ≥ 4,5:1).
+
+**Physio**
+- UI-V3-73: Der Physio-Bereich nutzt dieselben Themes, Schriften und Bausteine; er zeigt keine Tafel, keine Szene, keinen Stern und keinen Pokal; Streak steht als Zahl mit Wort.
+- UI-V3-74: Patientenliste mit „Meine Patienten“/„Praxis“, Suche und Warnmarker (Rand, Symbol, Text) in beiden Reitern; „Neuer Patient“ als Primärknopf.
+- UI-V3-75: Patientenübersicht: Kacheln 2–8 in der Reihenfolge aus PB-3, am Handy eine Spalte, am Rechner bei 1280 × 800 drei Spalten ohne Scrollen; Warnzeichen zuerst; Tipp öffnet das Detail (Sheet bzw. Seitenpanel).
+- UI-V3-76: Neuer Patient verlangt nur Vorname und Verletzung bzw. Vorlage; danach QR-Code (≥ 200 dp, Schwarz auf Weiß, Ruhezone ≥ 4 Module), Link, „Teilen“, „Fertig“.
+- UI-V3-77: Im Plan-Editor lassen sich Übungen ohne Ziehen umsortieren („Nach oben“/„Nach unten“); ungespeicherte Änderungen fragen beim Verlassen.
+- UI-V3-78: Der Baukasten hat Pflichtfelder Name und Beschreibung zuerst und die optionalen Felder aus PB-F; am Rechner mit Vorschau der Patientenansicht.
+- UI-V3-79: Am Rechner (≥ 840 dp) steht die Seitenleiste mit Patienten, Übungen, Chats, Konto; nichts ist nur per Hover erreichbar.
+
+**unslop-Checkliste (für diese App)**
+- UI-V3-80: Kein Verlauf von Farbton zu Farbton auf Flächen oder Knöpfen, kein Glow, keine farbigen Schatten, keine Glanz-Objekte.
+- UI-V3-81: Ein Icon-Set mit einer Strichstärke; keine Emojis außer den Smileys der Bewertungsskala.
+- UI-V3-82: Knöpfe teilen den Radius 10; verschachtelte Radien gehen auf (innen = außen − Abstand, ≥ 4); nicht alles ist eine Pille.
+- UI-V3-83: Jeder Screen hat höchstens einen Moment mit reicher Farbe (Tafel, Übungskarte, Szene oder Abschluss); die übrige Fläche ist neutral.
+- UI-V3-84: Template-Check: Heute und Pfad zeigen Signaturen, die nur CuraOne hat (Anzeige-Zahlen, Segmentleiste, Spielplan bzw. Eisberg mit Manny).
+
+---
+
+## 16. Annahmen
+- Startziel wird Heute, weil die Standard-Ansicht von Heute die Tafel mit allen Kennzahlen ist. Bisher war es der Pfad (Offene Entscheidung 1).
+- „Return to Sport in N Wochen“ wird aus Ziel-Woche minus aktueller Woche abgeleitet; ist kein Ziel bekannt, entfällt die Zelle und „Woche N von M“ erscheint.
+- Der Himmel folgt der Tageszeit unabhängig vom Thema, weil er der Moment des Pfads ist.
+- Ein Bild für alle Tageszeiten (transparenter Himmel) ist verlässlicher als vier Bilder, weil die Route sonst je Bild neu gemessen werden müsste.
+- Die Smileys der Bewertungsskala bleiben Emoji (v2, Entscheidung 3).
+- Die bisherigen Mockup-Schriften von D (Bricolage) und Eisberg (Fredoka, Nunito) werden durch Barlow ersetzt; Hierarchie und Maße folgen 3.2.
+- Das Erledigt-Kästchen ist in beiden Heute-Ansichten eckig (Radius 6), auch wenn das D-Mockup Kreise zeigt, damit es ein Zeichen für „erledigt“ gibt.
+
+## 17. Offene Entscheidungen
+1. **Startziel:** Heute (Annahme) oder weiter Pfad? *Auswirkung:* Erster Eindruck beim Öffnen; die Leiste bleibt gleich.
+2. **Eisberg-Bild:** Wenn die Generierung die Vorgaben nicht trifft (Form, Transparenz), bleibt der Code-Eisberg Standard. *Auswirkung:* nur die Optik der Szene.
+3. **Physio, Kachel-Detail am Rechner:** Seitenpanel 400 dp (Annahme) oder eigene Seite? *Auswirkung:* Rechner-Layout der Übersicht.
+4. **Hoher Kontrast im Eisberg:** Bild auf 70 % (Annahme) oder immer der Code-Eisberg? *Auswirkung:* Ruhe und Lesbarkeit bei Hoher Kontrast.
+5. **Konvention 2** in `KONVENTIONEN.md` durch „Kein `BackdropFilter`“ ersetzen (10.4)? *Auswirkung:* verbindliche Regel für alle Agenten.
+
+## 18. Nicht enthalten
+- Feed, Community, Physio-KI und KI-Kurzbriefing (Ausschnitt 3)
+- Übungsvideos
+- Tablet-Layouts des Patientenbereichs
+- neue Manny-Posen oder -Grafiken
+- die Generierung des Eisberg-Bildes (organisiert der Orchestrator) und das Einmessen der Route auf dem Bild (eigenes Paket nach Lieferung)
+- Texte über die Liste in Abschnitt 12 hinaus
