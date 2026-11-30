@@ -171,7 +171,7 @@ Die Zeitregel ist die bisherige (`world_time.dart`), feste Gerätezeit: Morgen 5
 | Morgen | `#F7EFE6` → `#EADBC9` | `#F6D2B0`, 12 % | `#161614` / `#4B4A45` | 13,4 / 6,5 |
 | Mittag | `#EEF5FA` → `#D3E5F0` | keine | `#161614` / `#4B4A45` | 14,0 / 6,9 |
 | Abend | `#F1E4E0` → `#D9C3C0` | `#E8B4A8`, 14 % | `#161614` / `#4B4A45` | 10,8 / 5,3 |
-| Nacht | `#0E1726` → `#263B53` | `#0E1726`, 45 % | `#F2F0EA` / `#B4BCC8` | 10,1 / 6,0 |
+| Nacht | `#0E1726` → `#263B53` | Abdunkeln um 28 % (E-V3-1) | `#F2F0EA` / `#B4BCC8` | 10,1 / 6,0 |
 
 - Der Himmel hängt **nicht** vom Thema ab. Er ist der Moment des Pfads; Leiste und Karten folgen dem Thema.
 - Ein Label über dem Himmel steht immer auf einer weißen Plakette (`card` hell, Text `text1` hell), unabhängig von Thema und Phase.
@@ -350,10 +350,10 @@ Von oben:
 **Aufbau, Ebenen von hinten nach vorn:**
 1. `SkyLayer`: Himmel der Tageszeit (3.7), voll flächig hinter dem Kopf.
 2. `IcebergArt`, eine von zwei Formen:
-   - **Bild (Standard, sobald geliefert):** `assets/eisberg/eisberg_szene.webp`, mit Tönung der Phase (3.7). Ausrichtung `BoxFit.cover`, unten verankert; die Wasserlinie liegt immer bei 71 % der Bildhöhe.
+   - **Bild (Standard, geliefert):** `assets/eisberg/eisberg_szene.webp`, mit Tönung der Phase (3.7). Platzierung, Meer und Route nach **Erratum E-V3-1** (unten in diesem Abschnitt).
    - **Code-Rückfall:** der Eisberg aus `v4-src/b2-eisberg-pfad.html` (Facetten in Tonstufen eines Blaus, Schnee, Wasserlinie, Unterwasserteil) als `CustomPainter`. Er gilt, wenn das Bild fehlt oder nicht lädt, und **immer bei Hoher Kontrast** (3.6).
 3. `RouteLayer`:
-   - erledigte Route durchgezogen 4 dp `leadText`, kommende Route gestrichelt 2,5 dp (2/7) `#3F6E93`
+   - erledigte Route durchgezogen 4 dp `leadText`, kommende Route gestrichelt 2,5 dp (2/7) `#3F6E93`; über dem Bild gelten die Werte aus E-V3-1
    - `RouteNode` je Woche, `CampFlag` an den Phasen-Abschlüssen, Gipfelfahne
 4. `MapLabel` mit Leitlinien: „Return to Sport · Woche 12“ am Gipfel, „Phase 1 · geschafft“ und „Phasen-Abschluss · Woche 8“ an den Lagern. Der Ausblick „Prävention & Gesundheitssport“ steht als gedämpfte Plakette mit Schloss oben links im Himmel.
 5. Manny an der aktuellen Woche.
@@ -377,6 +377,63 @@ Von oben:
 > A single tall iceberg rising from a calm polar sea, seen from the side. Painted illustration in a soft, matte, slightly stylized style, like the background art of a modern animated film, gentle daylight from the left. Crisp faceted ice: a sunlit white left face and a cool light-blue shadow face on the right, a few clean facet edges, snow resting on two or three ledges of the left face that form natural steps up to one clear pointed summit. The large underwater part of the iceberg is visible below the waterline as a pale turquoise mass that fades into deep blue water; a thin line of white foam and small calm waves at the waterline, a faint reflection. Composition, portrait 2:3: the summit sits at about 52 % from the left and 28 % from the top; the waterline at about 71 % from the top; at the waterline the iceberg spans roughly 10 % to 90 % of the width. Keep the top 22 % and the area right of the summit empty, and keep the bottom 22 % calm open water without objects. Only the iceberg and the sea are painted; the sky is fully transparent. No text, no letters, no logos, no people, no animals, no penguins, no boats, no flags, no sun, no moon, no stars, no glow, no lens flare, no grain texture, no watermark.
 
 - **Abnahme des Bildes:** Gipfel, Simse und Wasserlinie liegen innerhalb ±5 % der Vorgabe. Der Himmel ist wirklich transparent (Alpha 0). Keine Schrift, keine Tiere. Danach misst der `ui-designer` die Route (`routeImage`) auf dem gelieferten Bild ein. Das ist ein eigenes kleines Paket.
+
+**Erratum E-V3-1 (2026-11-30): gelieferter Eisberg statt Bildvorgabe** (`mockups/v4e-eisberg-bild-hell.png` Mittag, `v4e-eisberg-bild-dunkel.png` Nacht; Quelle `mockups/v4-src/e5-eisberg-bild-*.html`)
+
+Der Nutzer hat das Bild selbst erzeugt: `docs/design/eisberg/eisberg_szene_quelle.png`, 1024 × 1536, Himmel transparent. Es weicht von den Bildvorgaben oben ab und wird trotzdem verwendet (Nutzerwunsch). Das Layout folgt dem Bild. Die Bildvorgaben oben gelten nur noch als Herkunft.
+
+- **Messwerte des Bildes** (Pixel und Prozent der Bildbreite/-höhe):
+  - Gipfel (500, 353) = x 48,8 %, y 23,0 %
+  - Wasserlinie y 845 = **55,0 %**, Breite dort x 70–955
+  - Unterwasserteil als nach unten spitzes Volumen bis y 1506 (98 %)
+  - kein offenes Meer neben dem Eisberg, nur das Band an der Wasserlinie
+  - drei Schneesimse auf der Lichtseite bei etwa y 490, 600 und 715
+- **Export:**
+  - Rauschen im Himmel (Alpha ≤ 8, etwa 290 Pixel mit Alpha 1) auf 0 gesetzt
+  - WebP mit Alpha, Qualität 85, `app/assets/eisberg/eisberg_szene.webp` (62 KB)
+  - der Eintrag in `pubspec.yaml` folgt mit der Umsetzung
+- **Platzierung** (Referenz 390 dp Breite, skaliert linear mit der Szenenbreite B):
+  - Bildbreite = 1,628 × B (Faktor 0,62 je Bildpixel bei 390 dp)
+  - linke Kante bei −0,256 × B; der Eisberg steht damit etwas rechts der Mitte, Gipfel bei Szene x 53,8 %
+  - vertikal: Wasserlinie bei 516 dp × B/390 vom oberen Rand. Ist die Szene kürzer als 844 dp, rückt das Bild nach oben, bis der Gipfel 200 dp unter dem oberen Rand steht; danach scrollt die Szene.
+  - Das Bild läuft seitlich und unten aus dem Bildschirm (beschnitten). Das Band der Wasserlinie geht dadurch über die volle Breite.
+- **Meer im Code:** Fläche von der Wasserlinie (−4 dp) bis zum unteren Rand hinter dem Bild, Tonverlauf in einem Farbton `#0B4F8A` → `#062C52` (Token `sky_tokens.sea`). Der Unterwasserteil des Bildes liegt darüber und ist Teil der Szene. Die Karte „Trainingstag“ und die Leiste liegen über dem Unterwasserteil.
+- **Tönung je Phase:** Morgen und Abend wie 3.7, Mittag keine. **Nacht: Abdunkeln um 28 %** (Multiplikation, `ColorFilter.mode(#B8B8BC, BlendMode.modulate)`); 45 % war zu dunkel für die Route. Das Meer wird nachts gleich abgedunkelt.
+- **Route über dem Bild** (unabhängig vom Thema, weil das Eis hell bleibt):
+  - erledigt: 4 dp `#4B5A1C` auf 8 dp weißer Unterlage
+  - kommend: gestrichelt 2,5 dp `#40566A` (2/7) auf 6 dp weißer Unterlage mit 70 % Deckkraft
+  - Knoten erledigt: 24 dp `#4B5A1C` mit weißer Zahl und Rand 2 dp weiß
+  - aktuell: 28 dp `#4B5A1C`, Rand 2 dp `#161614` und außen 2 dp weiß
+  - kommend: 24 dp weiß mit Rand 2 dp `#40566A` und Zahl `#40566A`
+  - Kontraste: Moos auf beleuchtetem Eis 5,4 bis 7,6:1 (Tag) bzw. ≥ 3,1:1 (Nacht); Rand `#40566A` ≥ 3,3:1; Zahlen ≥ 7,6:1
+  - Die Route bleibt auf der **Lichtseite**; auf der Schattenseite fiele Moos auf 1,6 bis 2,7:1.
+- **`routeImage`** (Prozent der Bildbreite und -höhe; Bildschirm in dp bei 390 × 844):
+
+| Woche | x % | y % | Bildschirm (dp) | Besonderheit |
+|---|---|---|---|---|
+| 1 | 26,4 | 53,1 | 67 / 501 | über der Wasserlinie |
+| 2 | 38,1 | 52,9 | 142 / 499 | |
+| 3 | 46,9 | 51,4 | 198 / 486 | |
+| 4 | 41,0 | 47,4 | 160 / 447 | Lager Phase 1 (Fahne rechts), unteres Sims |
+| 5 | 31,2 | 46,4 | 98 / 437 | unteres Sims; Manny links daneben auf dem Sims |
+| 6 | 32,2 | 42,6 | 105 / 402 | |
+| 7 | 39,1 | 40,4 | 148 / 380 | mittleres Sims |
+| 8 | 48,8 | 39,8 | 210 / 375 | Lager Phasen-Abschluss (Fahne rechts), mittleres Sims |
+| 9 | 37,1 | 36,1 | 136 / 340 | |
+| 10 | 45,9 | 33,9 | 191 / 318 | oberes Sims |
+| 11 | 49,8 | 31,6 | 216 / 297 | |
+| 12 | 45,9 | 27,7 | 191 / 260 | |
+| Gipfel | 48,8 | 23,0 | 210 / 215 | Fahne Return to Sport |
+
+  Die Polylinie verbindet die Punkte in dieser Reihenfolge. Bei anderer Wochenzahl gilt die Verteilung nach Bogenlänge (oben); Lager liegen am Ende ihrer Phase auf dem nächstgelegenen Sims-Punkt (Woche 4 bzw. 8 der Tabelle als Anker).
+- **Labels** (bei 390 dp):
+  - „Return to Sport · Woche 12“ rechts vom Gipfel, waagerechte Leitlinie
+  - „Phasen-Abschluss · Woche 8“ über der Fahne von Lager 2, senkrechte Leitlinie, Abstand zu Woche 11 ≥ 6 dp
+  - „Phase 1 · geschafft“ rechts von Lager 1, waagerechte Leitlinie über der Schattenseite
+  - Ausblick oben links unter dem Kopf
+- **Manny:** steht links neben dem aktuellen Knoten auf dem nächsten Sims (bei Woche 5 auf dem unteren Sims); ist links kein Platz, rechts.
+- **Freizonen:** Kopf und Ausblick oben bis etwa 185 dp; die Karte unten liegt über dem Unterwasserteil, nicht über offenem Wasser.
+- **Code-Rückfall** und `routeCode` bleiben unverändert (eigene Form, eigene Wasserlinie).
 
 ### 7.7 Session (Vollbild, ohne Leiste)
 Abläufe wie v2 7.3 (Packliste, Übungsbildschirm, Satz/Pause, Schmerz melden, Beenden, Hintergrund und offline).
@@ -714,12 +771,12 @@ Konvention 2 ist bereits ersetzt durch „Kein `BackdropFilter` (kein Blur)“ u
 - UI-V3-39: Der Himmel zeigt je Tageszeit die Werte aus 3.7 (Stichprobe oben und unten); bei Testzeiten 04:59, 05:00, 09:59, 10:00, 16:59, 17:00, 20:59, 21:00 gilt die richtige Phase; es gibt keine Überblendung.
 - UI-V3-40: Die Einstellung Himmel (Automatisch, Morgen, Mittag, Abend, Nacht) wirkt sofort; ein fester Himmel bleibt nach Neustart.
 - UI-V3-41: Titel und Untertitel über dem Himmel erreichen in jeder Phase ≥ 4,5:1 (Test mit den Werten aus 3.7).
-- UI-V3-42: Liegt `eisberg_szene.webp` vor, zeigt die Szene das Bild mit der Tönung der Phase; fehlt es oder schlägt das Laden fehl, zeigt sie den Code-Eisberg ohne Fehlermeldung.
-- UI-V3-43: Wochenknoten liegen auf der Route des jeweiligen Hintergrunds (`routeImage` bzw. `routeCode`); bei 8, 12 und 16 Wochen sind sie gleichmäßig verteilt und überlappen nicht (Golden je Fall).
-- UI-V3-44: Erledigte Wochen sind gefüllte Knoten mit weißer Zahl auf durchgezogener Route, die aktuelle Woche ein größerer Moos-Knoten mit Rand, kommende Wochen weiße Knoten mit Rand ≥ 3:1 und Zahl ≥ 4,5:1 auf gestrichelter Route.
+- UI-V3-42: Liegt `eisberg_szene.webp` vor, zeigt die Szene das Bild mit der Tönung der Phase (Nacht: Abdunkeln um 28 %), platziert nach E-V3-1 (Bildbreite 1,628 × Szenenbreite, links −0,256 × Szenenbreite, Wasserlinie bei 516 dp × B/390), mit dem Meer im Code ab der Wasserlinie; fehlt es oder schlägt das Laden fehl, zeigt sie den Code-Eisberg ohne Fehlermeldung. *(E-V3-1)*
+- UI-V3-43: Wochenknoten liegen auf der Route des jeweiligen Hintergrunds (`routeImage` nach der Tabelle in E-V3-1, Abweichung ≤ 4 dp bei 390 dp, bzw. `routeCode`), über dem Bild nur auf der Lichtseite; bei 8, 12 und 16 Wochen sind sie gleichmäßig verteilt und überlappen nicht (Golden je Fall).
+- UI-V3-44: Erledigte Wochen sind gefüllte Knoten mit weißer Zahl auf durchgezogener Route, die aktuelle Woche ein größerer Moos-Knoten mit Rand, kommende Wochen weiße Knoten mit Rand ≥ 3:1 und Zahl ≥ 4,5:1 auf gestrichelter Route; über dem Bild haben Route und Knoten die weiße Unterlage bzw. den weißen Rand aus E-V3-1, unabhängig vom Thema. *(E-V3-1)*
 - UI-V3-45: Jedes Lager und der Gipfel haben eine Fahne und ein Label auf weißer Plakette mit Leitlinie ≤ 24 dp; kein Label überdeckt einen Knoten oder Manny (Golden in allen Phasen, hell und dunkel).
 - UI-V3-46: Manny steht neben dem aktuellen Knoten; beim Öffnen liegt dieser Knoten zwischen 40 und 60 % der Szenenhöhe.
-- UI-V3-47: Die Karte unten zeigt „Trainingstag N“, „Wochenziel · N von 3“ und „Starten“ und verdeckt keinen Knoten.
+- UI-V3-47: Die Karte unten zeigt „Trainingstag N“, „Wochenziel · N von 3“ und „Starten“, liegt über dem Unterwasserteil (E-V3-1) und verdeckt keinen Knoten.
 - UI-V3-48: Der Ausblick „Prävention & Gesundheitssport“ steht mit Schloss als gedämpfte Plakette oben im Himmel und öffnet den Ausblick-Hinweis.
 - UI-V3-49: Bei Schrift > 130 % ersetzt eine Liste der Meilensteine unter der Szene die Labels; nichts wird abgeschnitten.
 - UI-V3-50: Bei Hoher Kontrast zeigt die Szene immer den Code-Eisberg (auch wenn das Bild vorliegt), Labels und Knoten haben einen Rand 2 dp `#161614`, der Himmel ist einfarbig.
