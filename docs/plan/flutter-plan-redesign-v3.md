@@ -1,6 +1,13 @@
 # Flutter-Plan Redesign v3: Umsetzung von Design-Brief v3 in CuraOne
 
-Status: **PLAN ZUR FREIGABE** · Stand 2026-11-30 · Paket P-V3-1 (Planung, `flutter-developer`)
+Status: **PLAN ZUR FREIGABE (Runde 2)** · Stand 2026-11-30 · Paket P-V3-1 (Planung, `flutter-developer`)
+
+**Änderungen Runde 2 (Nutzerentscheidungen 2026-11-30):**
+- RF-B1: Variante A, umgesetzt in V3-0.
+- RF-B2: **Variante a**. Wochenziel, Phasen-Abschluss und Return to Sport bleiben eigene Units mit je einem zusätzlichen Training. Die Darstellung passt der `ui-designer` per **Erratum E-V3-2** an; die betroffenen Stellen sind mit **⏳ E-V3-2** markiert.
+- RF-B3: Variante a.
+- Reihenfolge: Das Redesign kommt vollständig zuerst. Danach folgt die Fortschreibung von Plan Ausschnitt 2 (v2.3) als eigenes Folgepaket, dann L3.
+- RF-N1 bis RF-N10 bleiben Annahmen.
 Grundlage: `docs/design/design-brief-v3.md` (FREIGEGEBEN 2026-11-30, inkl. Erratum E-V3-1, UI-V3-1 bis UI-V3-84), `KONVENTIONEN.md` (verbindlich), `docs/plan/flutter-plan-ausschnitt-2.md` v2.2 (freigegeben), `docs/UEBERGABE.md`, Code unter `app/` (Stand Commit `cd12338`).
 
 Kennzeichnung: **V3-n** = Paket dieses Plans, **RF-Bn** = blockierende Rückfrage, **RF-Nn** = nicht blockierende Rückfrage mit Annahme, **AN-n** = Annahme.
@@ -11,12 +18,13 @@ Kennzeichnung: **V3-n** = Paket dieses Plans, **RF-Bn** = blockierende Rückfrag
 
 | Thema | Vorschlag |
 |---|---|
-| Reihenfolge | **Redesign zuerst** für alles, was gebaut ist (V3-0 bis V3-8, dann Review und Design-Abnahme). Danach L3 fortsetzen (F2-4a, F2-4b), direkt in v3. Session, Abschluss, Check-ups und Physio entstehen in L3 bis L8 gleich im v3-Look (Abschnitt 3) |
+| Reihenfolge (entschieden) | **Redesign zuerst** für alles, was gebaut ist (V3-0 bis V3-8, dann Review und Design-Abnahme). Danach das Folgepaket „Plan Ausschnitt 2 v2.3“, dann L3 fortsetzen (F2-4a, F2-4b), direkt in v3. Session, Abschluss, Check-ups und Physio entstehen in L3 bis L8 gleich im v3-Look (Abschnitt 3) |
 | Pakete | 9 Umsetzungspakete plus Review/Abnahme und Korrektur, Größe S bis XL (Abschnitt 2) |
 | Parallelität | Standard nacheinander. Optional V3-6 (Eisberg) ∥ V3-7 (Heute), wenn V3-2 die Szenario- und Golden-Dateien nach Bereichen aufteilt (2.3) |
 | Neue Pakete (pub.dev) | **keine** (Brief 10.2). Neu sind nur Assets: Barlow-TTFs, `OFL-Barlow.txt`, Eintrag `assets/eisberg/eisberg_szene.webp` |
 | Goldens | alle 63 bestehenden entfallen; rund 110 neue, je Paket als Kandidaten, Nutzerfreigabe gesammelt nach der Design-Abnahme (Abschnitt 5) |
-| Blockierend vor Start | **RF-B1** Werkzeugstand: `flutter analyze` scheitert schon heute an 138 Deprecation-Hinweisen des installierten SDK 3.50.1. Vor V3-5 ist **RF-B2** zu klären (Wochenziel als eigene Unit oder abgeleitet), vor V3-7 **RF-B3** (Heute bis L3) |
+| Entschieden | RF-B1 A (V3-0), RF-B2 a (Units bleiben), RF-B3 a (Heute im vollen Layout) |
+| Wartet auf | **Erratum E-V3-2** (`ui-designer`): Darstellung der Units Wochenziel, Phasen-Abschluss und Return to Sport. Betroffen sind V3-L (Anzeigeteil), V3-5, V3-6 und V3-7 (⏳-Stellen); V3-0 bis V3-4 laufen ohne Wartezeit |
 
 ---
 
@@ -67,8 +75,8 @@ Legende: **E** entfällt · **E→** ersetzt durch · **A** angepasst (Optik v3,
 | `lib/logic/world_time.dart` | A: nur noch reine Phase je Uhrzeit, ohne Überblendfenster (`kWorldBlendWindow`, `WorldMix` entfallen). `WorldChoice` bleibt als Wert für „Himmel“ (gleiche JSON-Namen) | V3-1 |
 | `lib/logic/path_layout.dart` | E (Zickzack-Lage der Kugeln, ohne Verwendung in v3) | V3-8 |
 | neu `lib/logic/iceberg_layout.dart` | N: Verteilung nach Bogenlänge, Anker der Lager, Label-Platzierung (8-dp-Schritte, Seitenwechsel > 24 dp), Scroll-Ziel 40–60 %. Reine Dart-Geometrie (Konvention 3) | V3-6 |
-| `lib/logic/path_generator.dart`, `path_from_phases.dart`, `training.dart`, `streak.dart`, `profile_summary.dart` | A (nur nach RF-B2): Wochenziel, Phasen-Abschluss und Return to Sport abgeleitet statt eigene Units; Zähler „Wochenziel N von 3“ | V3-L |
-| neu `lib/logic/week_goal.dart` | N: Wochenziel-Stand je Woche (Zählung erst nach Abschluss, Brief 0.2 Nr. 6) | V3-L |
+| `lib/logic/path_generator.dart`, `path_from_phases.dart`, `training.dart`, `streak.dart`, `profile_summary.dart` | **bleiben im Unit-Modell (RF-B2 a)**: je Woche 3 Trainingstage plus 1 Wochenziel-Unit, je Phase 1 Abschluss-Unit, am Ende die Return-to-Sport-Unit (`boss`), jede durch ein eigenes Training erledigt. Keine Änderung der Erledigt-Regeln, keine Datenmigration | – |
+| neu `lib/logic/path_view_model.dart` | N (V3-L): reine Sicht auf den Pfad für v3. Sie liefert je Woche den Status der 3 Tage und der Ziel-Unit, die Phasen-Abschlüsse, Return to Sport, die aktuelle Unit samt Art und Woche, den Stand „Wochenziel N von 3“ sowie die Wochenknoten für Saisonstreifen und Eisberg. Die Wochenziel-Zählung gilt erst nach Abschluss (Brief 0.2 Nr. 6). ⏳ E-V3-2: was „N von 3“ zählt und wie eine aktuelle Ziel-, Abschluss- oder RTS-Unit benannt wird | V3-L |
 | `lib/state/world_scope.dart` | E→ `sky_scope.dart` (nur im Pfad, Minuten-Timer, nie während einer Eingabe) | V3-6 (Altdatei weg in V3-8) |
 | `lib/state/display_controller.dart`, `display_scope.dart` | A: neue Felder, kein `reduceTransparency` | V3-1 |
 | `lib/app.dart` | A: `CuraThemeSelector` ohne „Transparenz reduzieren“, ohne `BlurBudgetScope`, ohne `WorldHost` | V3-1 (Thema), V3-8 (Rest) |
@@ -126,7 +134,7 @@ Legende: **E** entfällt · **E→** ersetzt durch · **A** angepasst (Optik v3,
 - Wirkung: `theme` → `ThemeMode`. Hoher Kontrast nur noch aus `MediaQuery.highContrast`; bisher löste auch `reduceTransparency` ihn aus (`app.dart`, Zeile 57).
 - Tests (V3-1, UI-V3-15): ein Altdokument `{"world":"night","theme":"dark","reduceTransparency":true,"sound":false,"vibration":true}` ergibt Himmel Nacht, Thema dunkel, Ton aus, Ansichten Standard, **kein** Hoher Kontrast; ein Dokument mit `"todayView":"x"` ergibt `board`; Rundreise schreiben/lesen ohne `reduceTransparency`.
 - „Alles löschen“ entfernt den Schlüssel wie bisher (B-21).
-- `AppState` (Schema 3) bleibt unverändert. Ausnahme nach RF-B2 Variante b: gespeicherte `completedUnitIds` mit `-goal`, `-end` oder `boss` werden beim Lesen ignoriert. Ein Schema-Sprung ist dafür nicht nötig (V3-L).
+- `AppState` (Schema 3) bleibt unverändert, auch `completedUnitIds` (RF-B2 a).
 
 ---
 
@@ -142,15 +150,15 @@ Legende: **E** entfällt · **E→** ersetzt durch · **A** angepasst (Optik v3,
 
 | Paket | Ergebnis | Wichtigste Dateien | Abhängigkeit | Prüfung | Größe | Modell (Vorschlag) |
 |---|---|---|---|---|---|---|
-| **V3-0** Werkzeugstand | Standard-Prüfung auf SDK 3.50.1 wieder grün, `pubspec.lock` zum SDK passend | je nach RF-B1: `analysis_options.yaml` **oder** Importe; `pubspec.lock` | RF-B1 | Standard-Prüfung, Goldens unverändert grün | S | haiku/sonnet |
+| **V3-0** Werkzeugstand | Standard-Prüfung auf SDK 3.50.1 wieder grün (RF-B1 A): in `analysis_options.yaml` unter `analyzer: errors:` die Regel `deprecated_member_use: ignore`, mit Kommentar (Grund SDK 3.50.1, befristet bis zum Migrationspaket `material_ui` nach L9 bzw. nach Nutzerentscheidung); `pubspec.lock` einmal bewusst auf das SDK aktualisieren | `app/analysis_options.yaml`, `app/pubspec.lock` | – | Standard-Prüfung grün, Goldens unverändert grün; Kontrolle, dass außer `deprecated_member_use` keine Meldung unterdrückt ist | S | haiku |
 | **V3-1** Tokens, Themes, Schriften, Einstellungen, Texte | Moos hell/dunkel plus HC-Varianten, Barlow, Raster, Motion, `sky_tokens`, Phasenfunktion ohne Überblendung, Einstellungsmodell 1.4, Thema wirkt sofort, Texte 12.1/12.3, Eisberg-Asset in `pubspec.yaml` | `lib/theme/*`, `lib/logic/display_settings.dart`, `world_time.dart`, `lib/state/display_*`, `lib/app.dart`, `pubspec.yaml`, `assets/fonts/*`, `lib/l10n/strings_de.dart`, `test/theme/*`, `test/logic/{display_settings,world_time}_test.dart`, `test/support/test_fonts.dart` | V3-0 | Unit: Kontrastpaare 3.1/3.7/E-V3-1, Phasen an 04:59 bis 21:00, Einstellungen tolerant; Typo-Test (Gewichte, Mindestgröße, Ziffern, Skalierungsgrenzen); Fonts-/Lizenz-Test; Textregel-Test über die Konstanten | L | sonnet |
 | **V3-2** Basiskomponenten und Icons | Komponenten aus Brief 4 (ohne Pfad- und Heute-spezifische Bausteine), `CuraIcons`, Komponenten-Goldens; optional Aufteilung der Szenario- und Golden-Dateien nach Bereichen (2.3) | `lib/ui/components/*` (neu), `lib/theme/cura_icons.dart`, `test/components/*`, `test/golden/components_golden_test.dart`, ggf. `lib/dev/scenarios*.dart` | V3-1 | Widget: Zustände, Semantik (Radio-Gruppe, „Anzeigetafel, ausgewählt, 1 von 2“), Hit-Area ≥ 48, Radien verschachtelt, reduzierte Bewegung, HC; Komponenten-Goldens hell/dunkel/HC | L | sonnet |
-| **V3-L** Wochenziel-Logik | Wochenziel, Phasen-Abschluss und Return to Sport nach RF-B2; Zählung nach Abschluss; Streak bleibt T-5 | `lib/logic/{path_generator,path_from_phases,training,streak,profile_summary,week_goal}.dart`, `test/logic/*` | RF-B2, V3-0 (unabhängig von V3-1/V3-2, nur `lib/logic` und `test/logic`) | Unit mit fester Uhr: N von 3, Rahmen bis Abschluss (Datenbasis für UI-V3-30), Streak ab erster Übung (UI-V3-31), Altdaten mit `-goal`-IDs | M | sonnet |
+| **V3-L** Pfad-Sicht für v3 | `path_view_model.dart` (1.3) über Beispielpfad **und** `path_from_phases` (gleiche Schnittstelle); Units bleiben eigene Trainings; Streak bleibt T-5. Zwei Schritte: **L-a** Wochen- und Knotenstatus, Phasen, RTS, aktuelle Unit (sofort); **L-b** Zählweise „N von 3“ und Benennung der aktuellen Unit (⏳ E-V3-2) | `lib/logic/path_view_model.dart`, `test/logic/path_view_model_test.dart` | V3-0; L-b nach E-V3-2 (unabhängig von V3-1/V3-2, nur `lib/logic` und `test/logic`) | Unit mit fester Uhr: Wochenstatus je Unit-Folge (aktuell = Tag, Ziel, Abschluss, RTS), 8/12/16 Wochen, „Rahmen bis Abschluss“ (UI-V3-30, Logikteil), Streak ab erster Übung (UI-V3-31) | S–M | sonnet |
 | **V3-3** Shell, Navigation, Profil, Darstellung | Startziel Heute, `BottomNav`, Leiste je Route verborgen, kein Manny-Knopf, Profil 7.11, Darstellung 5.2 (Himmel nur bei Eisberg), Look-Sheet | `lib/ui/home/*`, `lib/ui/routes/*`, `lib/ui/profile/*`, `lib/ui/components/tab_page.dart`, Tests `test/screens/{home_shell,tabs_profile,cura_app}_test.dart`, `test/state/*` | V3-2 | Widget: Start auf Heute, Leiste nicht in Vollbild/Onboarding/Sheets, Einstellung wirkt sofort und nach Neustart; Goldens Profil, Darstellung | M | sonnet |
 | **V3-4** Chats, Onboarding (Demo), Deine Daten, Dialoge, Start | 7.10, 7.1 (Optik des Onboardings im Demo-Modus), 7.12 (Deine Daten, Löschdialog), Lade- und Fehleransichten nach 8 | `lib/ui/messages/*`, `lib/ui/chat/*`, `lib/ui/onboarding/*`, `lib/ui/data_sheet/*`, `lib/ui/start/*` | V3-2 (nach V3-3, gemeinsame Szenario-Dateien) | Widget, Goldens, Semantik „Chats, N ungelesen“ | M | sonnet |
-| **V3-5** Pfad: Kopf, Spielplan (A), Ansichtswahl | Pfad-Kopf 7.4, Pfad A 7.5 (`SeasonStrip`, `WeekTable`, `DayBox`, `MilestoneRow`, `FinaleCard`, `OutlookRow`), Umschalter der Ansicht, Hinweise in `MannyBubble`-Form | `lib/ui/path/*`, neue Komponenten unter `lib/ui/path/components/` | V3-2, V3-L, V3-4 | Widget: Spaltenköpfe ≤ 2 dp, aktuelle Woche im oberen Drittel, Tipp-Ziele, Semantik der Kästchen; Goldens hell/dunkel/HC/200 %/320 | L | sonnet |
-| **V3-6** Pfad: Eisberg (B) | 7.6 mit E-V3-1: `SkyLayer`, `IcebergArt` (Bild mit Tönung, Meer im Code, Code-Rückfall als `CustomPainter` aus `v4-src/b2-eisberg-pfad.html`), `RouteLayer`, `MapLabel`, Manny, Karte unten, Liste der Meilensteine ab 130 %, HC immer Code-Eisberg, `SkyScope` mit Minuten-Timer | `lib/theme/{iceberg_painter,iceberg_route}.dart`, `lib/logic/iceberg_layout.dart`, `lib/ui/path/iceberg/*`, `lib/state/sky_scope.dart` | V3-5 (Pfad-Screen und Kopf) | Unit: Bogenlänge 8/12/16, Abweichung zu `routeImage` ≤ 4 dp bei 390, Label-Kollision, Scroll-Ziel 40–60 %; Widget: Bild da/fehlt/Ladefehler, HC, Himmelswechsel ohne Überblendung, Labels → Liste ab 130 %; Goldens je Himmel × Thema, HC, 8/16 Wochen | XL | **opus** (Geometrie, Bildplatzierung, Kollisionsregeln) |
-| **V3-7** Heute A und D | 7.2 und 7.3 (soweit ohne L3–L5 möglich, RF-B3), Ansichtswahl, `Scoreboard`, `ExerciseCard`, Wochenziel-Anzeige aus V3-L, Termine, Leerzustände | `lib/ui/today/*`, neue Komponenten unter `lib/ui/today/components/` | V3-2, V3-L, V3-3 | Widget: Titel ohne Namen, Tafel-Semantik als drei Sätze, RTS-Zelle (Woche < 12, = 12, > 12), eingefroren, Zellen ab 160 % untereinander, Knopf ab 130 % im Scrollinhalt, „Vorige/Nächste“ ohne Wischen; Goldens A/D × hell/dunkel/HC/200 %/320 und Zustände | L | sonnet |
+| **V3-5** Pfad: Kopf, Spielplan (A), Ansichtswahl | Pfad-Kopf 7.4, Pfad A 7.5 (`SeasonStrip`, `WeekTable`, `DayBox`, `MilestoneRow`, `FinaleCard`, `OutlookRow`), Umschalter der Ansicht, Hinweise in `MannyBubble`-Form. ⏳ E-V3-2: Zustand „aktuell“ der Ziel-Spalte, der `MilestoneRow` und der `FinaleCard` (Unit als nächstes Training) sowie die Zeile „Tag N heute“, wenn die aktuelle Unit kein Trainingstag ist. Bis dahin baut V3-5 alles andere; diese Zustände kommen als Nachtrag | `lib/ui/path/*`, neue Komponenten unter `lib/ui/path/components/` | V3-2, V3-L, V3-4 | Widget: Spaltenköpfe ≤ 2 dp, aktuelle Woche im oberen Drittel, Tipp-Ziele, Semantik der Kästchen; Goldens hell/dunkel/HC/200 %/320 | L | sonnet |
+| **V3-6** Pfad: Eisberg (B) | 7.6 mit E-V3-1: `SkyLayer`, `IcebergArt` (Bild mit Tönung, Meer im Code, Code-Rückfall als `CustomPainter` aus `v4-src/b2-eisberg-pfad.html`), `RouteLayer`, `MapLabel`, Manny, Karte unten, Liste der Meilensteine ab 130 %, HC immer Code-Eisberg, `SkyScope` mit Minuten-Timer. ⏳ E-V3-2: Lage von Manny und Text der Karte unten („Trainingstag N“), wenn die aktuelle Unit Wochenziel, Lager oder Gipfel ist (Knoten sind je Woche, nicht je Unit) | `lib/theme/{iceberg_painter,iceberg_route}.dart`, `lib/logic/iceberg_layout.dart`, `lib/ui/path/iceberg/*`, `lib/state/sky_scope.dart` | V3-5 (Pfad-Screen und Kopf) | Unit: Bogenlänge 8/12/16, Abweichung zu `routeImage` ≤ 4 dp bei 390, Label-Kollision, Scroll-Ziel 40–60 %; Widget: Bild da/fehlt/Ladefehler, HC, Himmelswechsel ohne Überblendung, Labels → Liste ab 130 %; Goldens je Himmel × Thema, HC, 8/16 Wochen | XL | **opus** (Geometrie, Bildplatzierung, Kollisionsregeln) |
+| **V3-7** Heute A und D | 7.2 und 7.3 im vollen Layout (RF-B3 a): Fehlendes fehlt sichtbar (kein Kästchen, kein Check-up-Einstieg), der Knopf unten heißt bis L3 „Training eintragen“ (Variante „Start“, öffnet das Bestätigungs-Sheet in v3-Optik), Tauschen/Entfernen im Übungsdetail-Sheet. Dazu Ansichtswahl, `Scoreboard`, `ExerciseCard`, Wochenziel aus V3-L, Termine, Leerzustände. ⏳ E-V3-2: Zelle „Wochenziel“, Titel und Untertitel bzw. Übungskarte (D), wenn das heutige Training die Ziel-, Abschluss- oder RTS-Unit ist | `lib/ui/today/*`, neue Komponenten unter `lib/ui/today/components/` | V3-2, V3-L, V3-3 | Widget: Titel ohne Namen, Tafel-Semantik als drei Sätze, RTS-Zelle (Woche < 12, = 12, > 12), eingefroren, Zellen ab 160 % untereinander, Knopf ab 130 % im Scrollinhalt, „Vorige/Nächste“ ohne Wischen; Goldens A/D × hell/dunkel/HC/200 %/320 und Zustände | L | sonnet |
 | **V3-8** Bereinigung und Querschnitt | Altkomponenten, Welt, Blur, Aliase, `path_layout`, `world_scope` entfernt; Static-Regeln v3; Goldens vollständig; Matrix; `shoot.mjs`/`nav_checks.mjs`; Web-Build; Selbstprüfung UI-V3 | `lib/**` (Löschungen), `test/static/*`, `test/matrix/*`, `test/golden/*`, `tool/screens/*`, `lib/dev/*` | V3-3 bis V3-7 | Standard-Prüfung, Goldens, Matrix, `shoot.mjs` (inkl. Graustufen und CDP-Farbsehschwäche), `nav_checks.mjs`, Web-Build | M–L | sonnet |
 | **V3-R** Review ∥ Design-Abnahme | Befundliste gegen Brief v3 und diesen Plan | read-only | V3-8 | – | – | reviewer: anderes Modell als die Umsetzung; ui-designer |
 | **V3-K** Korrektur | Befunde beheben, Re-Review | je nach Befund | V3-R | wie oben | S–M | wie Umsetzung |
@@ -158,7 +166,8 @@ Legende: **E** entfällt · **E→** ersetzt durch · **A** angepasst (Optik v3,
 **Grobe Gesamtgröße:** 2 × S/M, 5 × L, 1 × XL. Das ist mehr als L1 (F2-R1 bis F2-R4), weil Heute und Pfad je zwei Ansichten bekommen und der Eisberg mit Bildplatzierung neu ist.
 
 ### 2.3 Parallelität (Vorschlag)
-- **V3-L ∥ V3-1/V3-2:** möglich. V3-L schreibt nur `lib/logic/` (Pfad, Training, Streak, Wochenziel) und `test/logic/`, V3-1 nur `display_settings.dart` und `world_time.dart`. Die Dateien sind getrennt. `dart format` läuft über alles, ändert aber nur formatierte Dateien.
+- **V3-L ∥ V3-1/V3-2:** möglich. V3-L schreibt nur die neue Datei `lib/logic/path_view_model.dart` und ihren Test, V3-1 nur `display_settings.dart` und `world_time.dart`. Die Dateien sind getrennt.
+- **Warten auf E-V3-2:** V3-5, V3-6 und V3-7 können vor E-V3-2 beginnen und die ⏳-Zustände zuletzt nachziehen. Liegt E-V3-2 bis zum Ende von V3-7 nicht vor, bleiben diese Zustände offen. V3-8 und die Golden-Freigabe warten dann darauf. `dart format` läuft über alles, ändert aber nur formatierte Dateien.
 - **V3-6 ∥ V3-7:** möglich, wenn
   1. V3-2 `lib/dev/scenarios.dart` und `test/golden/scenario_golden_test.dart` nach Bereichen aufteilt (`scenarios_today.dart`, `scenarios_path.dart` …, je eine Golden-Testdatei),
   2. V3-1 alle Texte aus 12.3 angelegt hat und `pubspec.yaml` fertig ist,
@@ -172,13 +181,13 @@ Legende: **E** entfällt · **E→** ersetzt durch · **A** angepasst (Optik v3,
 
 ## 3. Einordnung gegenüber Plan Ausschnitt 2 (P3)
 
-### 3.1 Empfehlung: Redesign zuerst, danach L3 fortsetzen
-**Vorschlag:** V3-0 bis V3-K vollständig vor F2-4a. Die Entscheidung trifft der Nutzer.
+### 3.1 Reihenfolge (vom Nutzer entschieden, 2026-11-30)
+V3-0 bis V3-K kommen vollständig vor F2-4a. Danach folgt ein eigenes Folgepaket **„Plan Ausschnitt 2 v2.3“**: Es schreibt die Tabelle 3.2 in den Plan ein, ersetzt 13.4 durch die UI-V3-Zuordnung und übernimmt E-V3-2. Erst dann geht L3 weiter. Die Begründung bleibt hier zur Nachvollziehbarkeit stehen.
 
 **Begründung:**
 1. F2-4a und F2-4b bauen die ersten Backend-Screens (Code-Start, Einwilligung, Akte, Heute aus dem Plan). In v2 gebaut, müssten sie sofort wieder umgebaut werden.
 2. L3 hat bisher nur die Datenschicht (F2-3). Es gibt also keine halbfertige L3-Oberfläche, die mitgezogen werden müsste.
-3. Die Datenschicht ist UI-unabhängig (`lib/data`, `lib/backend`, `lib/logic`). Das Redesign berührt sie nicht, außer V3-L (Pfad-Logik). V3-L und `path_from_phases.dart` sollten deshalb vor F2-4b fertig sein.
+3. Die Datenschicht ist UI-unabhängig (`lib/data`, `lib/backend`, `lib/logic`). Das Redesign berührt sie nicht. V3-L ergänzt nur eine Sicht (`path_view_model.dart`), die auch über `path_from_phases` funktioniert.
 4. Goldens, Matrix und `nav_checks` werden einmal auf v3 umgestellt statt zweimal.
 
 **Alternative:** F2-4a/F2-4b zuerst in v2, Redesign danach. Nicht empfohlen: doppelte Arbeit an Code-Start, Akte und Heute; Goldens zweimal freigeben.
@@ -204,7 +213,9 @@ Legende: **E** entfällt · **E→** ersetzt durch · **A** angepasst (Optik v3,
 | Plan 13.4 | Rückverfolgung V2-Kriterien | ersetzt durch Abschnitt 4 dieses Plans |
 | Plan 8.12 Demo-Modus | „Onboarding und Beispielpfad im neuen Look“ (v2) | gleiches Verhalten im v3-Look |
 
-Die Folgeänderungen am Plan Ausschnitt 2 selbst (Version 2.3) schlage ich als eigenes kleines Paket nach der Freigabe dieses Plans vor. Hier sind sie nur benannt.
+Ergänzung zu F2-4b (RF-B2 a): Die Trainingstag-Unit wird wie bisher (Plan 8.3) mit der ersten erledigten Übung erledigt (T-5). Das Wochenziel „N von 3“ zählt den Tag dagegen erst nach Abschluss (Brief 0.2 Nr. 6). Die Ziel-, Abschluss- und RTS-Units brauchen je ein eigenes Training. Wie Heute aus dem Plan an einem solchen Tag aussieht (Übungsliste, Titel), regelt E-V3-2. Der Plan v2.3 übernimmt das.
+
+Die Folgeänderungen am Plan Ausschnitt 2 selbst (Version 2.3) sind ein eigenes Folgepaket nach dem Redesign (3.1). Hier sind sie nur benannt.
 
 ---
 
@@ -285,6 +296,8 @@ Prüfwege: **U** Unit · **W** Widget · **G** Golden · **M** Matrix · **S** s
 | UI-V3-83 ein Moment je Screen | V3-8 | D |
 | UI-V3-84 Template-Check | V3-8 | D |
 
+**⏳ E-V3-2** kann den Wortlaut bzw. die Zustände dieser Kriterien ändern: 17, 18, 25, 26, 29, 30, 32, 36, 37, 44 bis 47 und 53. Die Zuordnung zu den Paketen bleibt; Prüffälle für „aktuelle Unit = Wochenziel, Phasen-Abschluss, RTS“ kommen dazu, sobald E-V3-2 vorliegt.
+
 Nach V3-K sind 61 der 84 Kriterien vollständig prüfbar. Neun sind teilweise erfüllt (22, 23, 27, 30, 31, 57, 60, 61, 62); ihr Rest folgt in F2-4a/F2-4b, L4 und L5. Vierzehn kommen erst später (21, 51 bis 56, 73 bis 79). Der Kriterienbericht nach V3-8 weist das je Kriterium aus.
 
 ---
@@ -315,7 +328,8 @@ Bis dahin ist „grün“ nur der Abgleich gegen die eigenen Kandidaten.
 | Chats, Onboarding (Demo), Daten, Dialoge (V3-4) | Chats hell, dunkel, HC; Manny-Chat; Beispielchat; Onboarding je Schritt hell (5) plus Look-Schritt dunkel, HC, `_scale2`, `_320`; Deine Daten, Löschdialog, Verwerfen-Dialog, Datenschutz | 18 |
 | Laden, Fehler, leer (V3-4/V3-5/V3-7) | Heute und Pfad je Laden (statisch), Fehler | 4 |
 | Manny-Posen (V3-2) | je Variante (mit/ohne Brille) | 2 |
-| **Summe** | | **≈ 93** |
+| ⏳ E-V3-2 (RF-B2 a) | aktuelle Unit = Wochenziel, Phasen-Abschluss bzw. Return to Sport: je Heute A, Heute D, Pfad A, Eisberg in hell (ca. 3 × 4) | ≈ 12 |
+| **Summe** | | **≈ 105** |
 
 - Die Golden-Varianten für Himmel sind **feste Himmel** über die Einstellung, nicht über die Uhr. Die Uhrlogik prüfen Unit-Tests (UI-V3-39).
 - **HC-Varianten** laufen über `MediaQuery.highContrast` in der Preview-App, nicht über eine App-Einstellung.
@@ -338,13 +352,15 @@ Bis dahin ist „grün“ nur der Abgleich gegen die eigenen Kandidaten.
 - Icons als eigene Vektoren (RF-N1).
 - Eisberg-Rückfall als `CustomPainter`.
 - Linien-Gesichter als eigene Pfade (L4).
-- `material_ui` nur, falls der Nutzer bei RF-B1 Variante B wählt; das wäre ein neues Paket mit eigener Begründung.
+- `material_ui` kommt erst mit dem späteren Migrationspaket (RF-B1 A); das wird ein neues Paket mit eigener Begründung.
 
 ### 6.3 Risiken
 
 | Risiko | Wirkung | Gegenmaßnahme |
 |---|---|---|
 | **SDK 3.50.1 deprecatet `material.dart`** | Standard-Prüfung rot vor jeder Änderung; jede neue Datei mit `material.dart` erhöht die Zahl | RF-B1, Paket V3-0 |
+| E-V3-2 kommt spät oder ändert Komponenten | Nachtrag in V3-5 bis V3-7; Golden-Freigabe verzögert sich | ⏳-Zustände zuletzt bauen; kommt E-V3-2 mit neuen Komponenten, gibt es ein Korrekturpaket statt Umbau im laufenden Paket |
+| Ausnahme `deprecated_member_use` verdeckt auch andere Deprecations | veraltete APIs fallen nicht mehr auf | Ausnahme befristen; V3-8 listet einmal `flutter analyze` ohne die Ausnahme als Bericht (nicht blockierend) |
 | `pubspec.lock` driftet mit dem SDK | jede `pub get` ändert die Lockdatei | Lockdatei in V3-0 einmal bewusst aktualisieren und mitsichern |
 | **Eisberg-Skalierung 8/12/16 Wochen** | Abstand der Knoten auf der Lichtseite ist bei 16 Wochen klein (Polylinie ≈ 13 Segmente zwischen y 53 % und 28 %); Knoten 24 dp plus Hit 48 dp können überlappen | Unit-Test „Mindestabstand Knotenmitte ≥ 28 dp bei 390 dp“ für 8/12/16. Unterschreitung → Rückfrage an den `ui-designer` (z. B. Szene verlängern oder Knotengröße); kein stilles Verkleinern |
 | Lager-Anker bei anderer Phasenzahl | Das Bild hat zwei Lager-Simse plus Gipfel; Pläne vom Physio können mehr als 3 Phasen haben | RF-N3 |
@@ -378,23 +394,21 @@ Bis dahin ist „grün“ nur der Abgleich gegen die eigenen Kandidaten.
 
 ## 7. Rückfragen
 
-**Blockierend**
-- **RF-B1 Werkzeugstand (blockiert V3-0 und damit alle Umsetzungspakete):** `flutter analyze` meldet auf SDK 3.50.1 138 `deprecated_member_use` (Info) für `package:flutter/material.dart`. Die Standard-Prüfung (Konvention 5) ist damit rot.
-  - A: In `analysis_options.yaml` nur `deprecated_member_use` für `material.dart` auf `ignore` setzen, als befristete Ausnahme mit Kommentar. Die Migration folgt als eigenes Paket nach dem Redesign. *Empfohlen: kleinster Eingriff, keine Abhängigkeit.*
-  - B: Auf `package:material_ui` umstellen. Neues pub-Paket, rund 70 Dateien, mitten im Redesign.
-  - C: Älteres SDK fest installieren (Werkzeugänderung in der Umgebung).
+**Entschieden (2026-11-30)**
+- **RF-B1:** A. `deprecated_member_use` wird in `analysis_options.yaml` befristet abgeschaltet (V3-0).
+- **RF-B2:** a. Wochenziel-, Phasen-Abschluss- und Return-to-Sport-Unit bleiben eigene Trainings und werden nicht aus Trainingstagen abgeleitet. Die Darstellung regelt Erratum E-V3-2.
+- **RF-B3:** a. Heute A und D kommen im vollen Layout; was fehlt, fehlt sichtbar; der Knopf heißt bis L3 „Training eintragen“.
 
-  *Auswirkung:* ohne Entscheidung kein Paket mit grüner Standard-Prüfung.
-- **RF-B2 Wochenziel, Phasen-Abschluss, Return to Sport (blockiert V3-L, V3-5, V3-6, V3-7):** Im Code sind „Wochenziel“, „Phasen-Abschluss“ und „Boss“ eigene Units, die je **ein weiteres Training** erledigen. Eine Woche braucht also 4 Trainings, eine Phase noch eins mehr (`path_generator.dart`, `training.dart`). Brief v3 zeigt das Wochenziel als „N von 3 Trainingstagen“ mit Stern in der Spalte „Ziel“, den Phasen-Abschluss als Zeile mit Status und im Abschluss „Wochenziel geschafft“ bzw. „Phase N geschafft“ als Folge des Trainingstags.
-  - a: Units bleiben eigene Trainings. Dann ist unklar, was Heute, die Eisberg-Karte („Trainingstag N“) und „N von 3“ zeigen, wenn die aktuelle Unit das Wochenziel ist.
-  - b: Wochenziel ist erreicht, sobald die drei Trainingstage der Woche abgeschlossen sind; die Phase ist geschafft, wenn alle ihre Wochen erreicht sind; Return to Sport ist der Gipfel, kein eigenes Training. *Empfohlen, weil es dem Brief entspricht.* Folgen: Profil „Trainingstage“ zählt nur Trainingstage; gespeicherte `-goal`/`-end`/`boss`-IDs werden ignoriert; `path_from_phases` (L3, noch ohne Oberfläche) zieht mit.
+**Offen: Eingaben für E-V3-2 (keine neue Rückfrage, nur Liste für den Abgleich mit dem `ui-designer`)**
 
-  *Auswirkung:* Pfad-Logik, Anzeige auf Heute und Pfad, Abschluss-Belohnung.
-- **RF-B3 Heute bis L3 (blockiert nur V3-7):** Brief 7.2/7.3 setzt Abhaken, „Training starten“, „Fertig für heute“, Check-up-Einstieg und Übungsdetail voraus (F2-4b, L4, L5). Heute läuft noch mit Ausschnitt 1: „Training eintragen“ mit Modus-Sheet, Tauschen/Entfernen direkt auf der Karte, „Eigene Übung“. Optionen:
-  - a: V3-7 baut A und D vollständig im Layout. Funktionen, die es noch nicht gibt, fehlen sichtbar: kein Kästchen, kein Check-up-Einstieg. Der Knopf unten heißt bis L3 „Training eintragen“ (Variante „Start“, öffnet das Bestätigungs-Sheet in v3-Optik). Tauschen/Entfernen liegen im Übungsdetail-Sheet (Tipp auf die Zeile bzw. Karte). Die Ausschnitt-1-Feier wird auf die v3-Momente reduziert (AN-4). *Empfohlen.*
-  - b: V3-7 stellt nur Tokens und Komponenten auf der bestehenden Heute-Seite um. Heute A/D entstehen erst mit F2-4b.
-
-  *Auswirkung:* sichtbares Verhalten von Heute bis L3. Bei a gibt es Übergangsoberfläche, die der Brief nicht beschreibt; der `ui-designer` sollte sie in V3-R mit abnehmen.
+Diese Punkte braucht die Umsetzung aus E-V3-2. Fehlt einer davon, frage ich nach dem Erscheinen von E-V3-2 gezielt nach.
+1. Was zählt „Wochenziel N von 3“? Nur Trainingstage, oder zählt die Ziel-Unit mit? Wann gilt das Wochenziel als „erreicht“: nach der Ziel-Unit oder nach Tag 3?
+2. Heute A/D, wenn das heutige Training die Ziel-, Abschluss- oder RTS-Unit ist: Untertitel, Zelle bzw. Zeile Wochenziel, Text der Übungskarte („Übung i von n“ bleibt?), Wortlaut des Knopfs.
+3. Spielplan: Zustand „aktuell/heute“ für das Ziel-Kästchen, die `MilestoneRow` und die `FinaleCard`; was ersetzt „Tag N heute“.
+4. Eisberg: Knoten gibt es je Woche. Wo stehen Manny und der aktuelle Knoten, und was zeigt die Karte unten, wenn die Ziel-Unit einer Woche oder ein Lager bzw. der Gipfel aktuell ist?
+5. Abschluss 7.8 (ab F2-4b/L4): Wann erscheinen „Wochenziel geschafft“ und „Phase N geschafft“ (nach dem Training der Ziel- bzw. Abschluss-Unit?)
+6. Profil „Trainingstage“: zählen die Ziel-, Abschluss- und RTS-Trainings mit? Bisher zählt der Code alle erledigten Units (`profile_summary.dart`, zu prüfen in V3-L).
+7. Screenreader-Labels (Brief 9) für die aktuelle Ziel-, Abschluss- und RTS-Unit.
 
 **Nicht blockierend (Annahme bis zur Klärung)**
 - **RF-N1 Icon-Set:** Brief 4 verlangt ein Linien-Set im Lucide-Stil (1,75 dp). Die App nutzt gemischte Material-Icons (rund 35), und ein neues Paket ist ausgeschlossen. *Annahme:* eigener Satz `CuraIcons` als Vektorpfade in `lib/theme/cura_icons.dart`, selbst gezeichnet in Lucide-Geometrie (24er-Raster, Strich 1,75, runde Enden). Werden Lucide-Pfaddaten übernommen, kommt die ISC-Lizenz ins Lizenzregister.
@@ -413,6 +427,7 @@ Bis dahin ist „grün“ nur der Abgleich gegen die eigenen Kandidaten.
 ## 8. Externe Schritte
 Keine gegen Dienste oder Konten. Für die Schriften lädt V3-1 die Barlow-TTFs und `OFL.txt` öffentlich per HTTPS aus `google/fonts`. Das ist ohne Konto und ohne Schlüssel möglich und aus dieser Umgebung erreichbar. Kein Deploy, keine Store-Aktion, kein Backend-Zugriff.
 
-## 9. Vorschlag für `KONVENTIONEN.md` (nur auf Nutzerwunsch)
-- Nr. 5 ergänzen, je nach RF-B1: „Ausnahme `deprecated_member_use` für `material.dart` befristet bis Paket <ID>“.
+## 9. Vorschlag für `KONVENTIONEN.md` (nur auf Nutzerwunsch, Datei unverändert)
+- **Nr. 5, befristete Ausnahme (RF-B1 A), Vorschlag im Wortlaut:**
+  > *Befristete Ausnahme (seit 2026-11-30):* `flutter analyze` läuft mit `deprecated_member_use: ignore` in `app/analysis_options.yaml`, weil Flutter 3.50.1 `package:flutter/material.dart` zugunsten von `material_ui` als veraltet markiert. Die Ausnahme gilt nur für diese eine Regel und endet mit dem Migrationspaket `material_ui` (Zeitpunkt entscheidet der Nutzer, spätestens nach L9). Alle anderen Analyzer-Meldungen bleiben Fehler.
 - Neu (nach V3-8): „Keine Farbverläufe außer in `lib/theme/sky_tokens.dart` und `iceberg_painter.dart`; Emojis in `lib/` nur in Kommentaren.“
