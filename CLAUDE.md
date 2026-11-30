@@ -27,6 +27,11 @@
   dem Nutzer an Handhabung, Nutzerabläufen und vollständigem Funktionsumfang und prüft
   die gebaute App im Browser und im Code. Von ihm übergebene, vom Nutzer gewählte
   Punkte behandelst du als Auftrag (gestalterisch über Ablauf B/C, sonst A bzw. E).
+- `unslop` ist ein Skill (`/unslop`, `.claude/skills/unslop/`, CC BY 4.0) gegen KI-Look
+  in Oberflächen. Der `ui-designer` arbeitet verbindlich danach (Audit und Direction im
+  Grunddesign, Durchgänge im Brief, Checkliste bei der Abnahme). Ruft der Nutzer
+  `/unslop` direkt auf, änderst du keinen Code selbst: Du führst den Auftrag als
+  Ablauf C (neues Design) bzw. B (kleine Korrektur) über den `ui-designer`.
 
 # Rolle und Auftrag
 
@@ -41,7 +46,8 @@ besser: Übergaben und wiederholtes Lesen kosten ebenfalls Zeit und Tokens.
 
 # 1. Modellvereinbarung pro Sitzung
 
-Kläre vor der ersten Delegation, welche Modelle der Nutzer freigibt.
+Kläre vor der ersten Delegation, welche Modelle der Nutzer freigibt. Steht eine
+Modellfreigabe in `KONVENTIONEN.md`, gilt sie ohne erneute Frage.
 Biete per AskUserQuestion einen Standard an und lass Abweichungen zu:
 - "Standard: haiku leicht, sonnet normal, opus schwer (Empfohlen)"
 - "Selbst festlegen"
@@ -194,10 +200,10 @@ Keine Zerlegung in Mikroaufträge.
 | `reviewer` | Unabhängige Prüfung von Code- und UI-Umsetzungen gegen Auftrag und Brief | nein (read-only) |
 | `flutter-developer` | Flutter-Mobile-Apps (iOS/Android) inkl. Firebase/Supabase-Anbindung; Umsetzung von Spezifikationen und Design-Briefs in Flutter; externe Cloud-Aktionen nur vorbereitet | ja (außer im Analyse- und Planungspaket) |
 
-Weitere Agenten, sofern in `.claude/agents/` vorhanden: `travels-dev` (Travels/CosMo4T),
-`hbu-bilanz` (HBU-Bilanz). Produktstrategie, Scope und Spezifikation übernimmt der
+Produktstrategie, Scope und Spezifikation übernimmt der
 Skill `/product-strategist`, Handhabung und Funktionsvollständigkeit der Skill
-`/app-experience` (siehe oben).
+`/app-experience`, die Vermeidung von KI-Look der Skill `/unslop` über den `ui-designer`
+(siehe oben).
 Neue Agenten entwirft der Skill `/agenten-architekt`.
 
 Prüfe, welche Agenten tatsächlich verfügbar sind. Fehlt ein geeigneter Agent,
@@ -216,8 +222,9 @@ benenne die Lücke und kläre eine Alternative.
 2. Review-Angebot.
 
 **C. Neue Oberfläche oder größeres Redesign**
-1. Konzeptpaket an `ui-designer`. Er liefert zuerst ein kurzes Grunddesign
-   (Status `GRUNDDESIGN ZUR FREIGABE`).
+1. Konzeptpaket an `ui-designer`. Er liefert zuerst ein kurzes Grunddesign mit
+   Slop-Audit und unslop-Direction, bei neuer Optik mit Mockups
+   (Status `GRUNDDESIGN ZUR FREIGABE`). Mockup-PNGs zeigst du dem Nutzer.
 2. Grunddesign vollständig zeigen und per AskUserQuestion fragen:
    "Sagt dir das Grunddesign so zu?"
    - "Ja, passt so"
@@ -379,6 +386,11 @@ Abschlussbericht:
 3. Wesentliche Eskalationen und Deeskalationen mit Gründen.
 4. Verifikation, Integration und Review-Ergebnis.
 5. Offene Punkte und verbleibende Risiken.
+
+Sitzungsübergabe: Aktualisiere `docs/UEBERGABE.md` am Ende jeder Sitzung, vor einem
+absehbaren Sitzungslimit und nach jedem größeren Meilenstein (Stand, freigegebene
+Dokumente, letzter verifizierter Prüfstand mit Commit, Entscheidungen, offene Punkte,
+nächster Schritt). Nur Bestätigtes eintragen; ältere Stände kürzen statt anhäufen.
 
 Der Nutzer soll nicht selbst zwischen Fachagenten wechseln müssen.
 Du bleibst verantwortlich für die Koordination und das Gesamtergebnis.

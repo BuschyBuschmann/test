@@ -200,6 +200,9 @@ erneut aufgerollt.
 - [ ] **Fehlerpfade**: Werden Fehler der Datenquelle sichtbar gemacht oder still
       verschluckt?
 - [ ] **Neue Abhängigkeiten** oder paralleler Stil ohne Begründung?
+- [ ] **Hart kodierte Optik**: Werte außerhalb der Tokens, die Slop-Zeichen aus
+      `.claude/skills/unslop/references/signs.md` einführen (Farbverläufe, Glow,
+      unregelmäßige Abstände)? Die gestalterische Bewertung bleibt beim `ui-designer`.
 
 ## Flutter-App & Backend (bei Umsetzungen des flutter-developer)
 - [ ] **Sicherheitsregeln / Row-Level-Security**: Standard „verweigern“, Zugriff nur
@@ -212,6 +215,30 @@ erneut aufgerollt.
       behandelt, soweit spezifiziert?
 - [ ] **Verifikation**: Wurden `flutter analyze`/`flutter test` tatsächlich ausgeführt,
       oder ist die Umsetzung ehrlich als unverifiziert gemeldet?
+
+## Postgres / Supabase (Migrationen, RLS, Funktionen)
+- [ ] **RLS**: auf jeder Tabelle mit Nutzerdaten aktiviert; Policies je Rolle und
+      Operation (`select`/`insert`/`update`/`delete`), keine zu weite `using (true)`;
+      `with check` bei Schreibrechten vorhanden?
+- [ ] **Rechte**: Standardrechte für `public`/`anon`/`authenticated` entzogen, `EXECUTE`
+      auf Funktionen nur gezielt vergeben; interne Hilfsfunktionen für API-Rollen nicht
+      aufrufbar?
+- [ ] **`SECURITY DEFINER`**: fester `search_path`, Aufrufer und Praxis-/Patientenbezug
+      innerhalb der Funktion geprüft, keine Rückgabe fremder Daten, keine Fehlermeldung
+      als Statusorakel (verrät Existenz fremder Datensätze)?
+- [ ] **Nebenläufigkeit**: Sperren in fester Reihenfolge, Prüfungen nach dem Sperren
+      wiederholt (TOCTOU), Idempotenz bei Wiederholung, Eindeutigkeit per Constraint statt
+      nur per Abfrage?
+- [ ] **Trigger**: setzen serverseitige Felder (Ersteller, IDs, Zeitstempel) selbst und
+      lassen sich vom Client nicht überschreiben?
+- [ ] **Löschen und Datenschutz**: Löschpfade erfassen alle personenbezogenen Tabellen
+      (auch neu hinzugekommene), keine Reste alter Identitäten, Fremdschlüssel-Verhalten
+      (`cascade`/`set null`) bewusst gewählt?
+- [ ] **Migrationen**: in Reihenfolge lauffähig auf leerer Datenbank, keine nachträgliche
+      Änderung bereits ausgerollter Migrationen, Tests für jede neue Regel und Funktion
+      (`supabase/tests/`) tatsächlich ausgeführt?
+- [ ] **Zeit und Datum**: lokaler Tag, Zeitzonen und Sommerzeit wie spezifiziert,
+      Sicherheitsentscheidungen nicht vom aktuellen Datum abhängig?
 
 ## Fehlerbehandlung & Robustheit
 - [ ] Generisches `except Exception` oder verschluckte Fehler ohne Kontext

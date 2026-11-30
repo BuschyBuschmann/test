@@ -17,3 +17,12 @@ Vom Nutzer am 2026-10-07 freigegeben. Gilt für alle Agenten und Sessions. Herku
    flutter test --exclude-tags golden,matrix
    ```
    Matrix, Goldens und Web-Screenshots wie in `docs/plan/flutter-plan-v1.md`, Abschnitt 12.1.
+
+## Arbeitsweise (vom Nutzer am 2026-11-30 bestätigt)
+
+6. **Modelle:** haiku für leichte, sonnet für normale, opus für schwere Arbeitspakete. Reviews laufen möglichst mit einem anderen Modell als die Umsetzung.
+7. **Commits:** nur auf Nutzerauftrag. Zwischensicherungen (Commit und Push) nach jedem verifizierten Paket sind freigegeben.
+
+## Design
+
+8. **Kein KI-Look:** Gestaltung folgt dem Skill `unslop` (`.claude/skills/unslop/`) und hat Vorrang vor älteren Briefs. Das bisherige Design (Design-Brief v2 mit Ergänzungen) wird vollständig neu entwickelt (Nutzerentscheidung 2026-11-30); bis zur Freigabe eines neuen Briefs bleibt die gebaute App unverändert.
