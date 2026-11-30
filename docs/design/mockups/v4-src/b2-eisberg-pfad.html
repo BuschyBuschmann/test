@@ -1,0 +1,112 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+/* Runde 2 · Richtung B: Eisberg, realistischer. Alle Formen als Pfade (Flutter: CustomPainter). */
+:root{--sea:#0B4F8A;--deep:#073059;--t1:#102233;--t2:#40566A;--t3:#5A6E81;--sun:#F28C28;--hair:rgba(16,34,51,.10)}
+body{background:#E7F0F6;color:var(--t1);font-family:"Nunito",sans-serif;font-size:15px;line-height:20px}
+.art{position:absolute;left:0;top:0}
+.status,.hd{position:relative;z-index:3}
+.hd{display:flex;justify-content:space-between;padding:4px 20px 0}
+.hd h1{font-family:"Fredoka";font-weight:600;font-size:34px;line-height:40px}
+.hd .sub{font-size:15px;line-height:20px;color:var(--t2)}
+.tag{display:inline-flex;height:24px;align-items:center;padding:0 8px;border-radius:8px;background:rgba(255,255,255,.85);font-size:13px;color:var(--t2);margin-top:8px}
+.chips{display:flex;gap:8px}
+.chip{height:40px;padding:0 12px;border-radius:12px;background:#fff;display:flex;align-items:center;gap:6px;font-family:"Fredoka";font-weight:500;font-size:18px}
+.chip .i{width:18px;height:18px}.chip .fl .i{color:#C2610F}.chip .sn .i{color:var(--sea)}
+.lab{position:absolute;z-index:4;background:#fff;border-radius:10px;padding:6px 10px;font-size:13px;line-height:16px;color:var(--t2);box-shadow:0 1px 2px rgba(7,48,89,.16);white-space:nowrap}
+.lab b{display:block;font-family:"Fredoka";font-weight:500;font-size:15px;line-height:20px;color:var(--t1)}
+.lab.mute{background:rgba(255,255,255,.7);box-shadow:none;display:flex;gap:6px;align-items:center}
+.lab.mute .i{width:16px;height:16px;color:var(--t3)}
+.card{position:absolute;left:16px;right:16px;bottom:92px;background:#fff;border-radius:20px;padding:12px 12px 12px 16px;display:flex;align-items:center;gap:12px;z-index:5;box-shadow:0 8px 24px rgba(7,48,89,.18)}
+.card b{display:block;font-family:"Fredoka";font-weight:500;font-size:18px;line-height:24px}.card span{font-size:14px;color:var(--t2)}
+.btn{margin-left:auto;height:52px;padding:0 18px;border-radius:14px;background:var(--sea);color:#fff;display:flex;align-items:center;gap:8px;font-family:"Fredoka";font-weight:500;font-size:17px}
+.nav{position:absolute;left:0;right:0;bottom:0;height:80px;background:#fff;border-top:1px solid var(--hair);display:flex;padding:0 8px 20px;z-index:6}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;line-height:16px;color:var(--t3)}
+.nav a .ib{width:56px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+.nav a.on{color:var(--t1);font-weight:600}.nav a.on .ib{background:#D6E8F3}
+</style></head><body><div class="phone">
+<svg class="art" width="390" height="844" viewBox="0 0 390 844">
+<defs>
+ <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F1F6FA"/><stop offset="1" stop-color="#D3E5F0"/></linearGradient>
+ <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E5A97"/><stop offset="1" stop-color="#062C52"/></linearGradient>
+ <linearGradient id="under" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5FA3CF" stop-opacity=".85"/><stop offset="1" stop-color="#0E5A97" stop-opacity="0"/></linearGradient>
+ <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B7D3E6"/><stop offset="1" stop-color="#8DB7D4"/></linearGradient>
+ <linearGradient id="lit" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E9F2F8"/></linearGradient>
+ <linearGradient id="refl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".28"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+ <clipPath id="berg"><path d="M16 596 L34 548 L58 508 L54 486 L86 458 L118 446 L140 392 L166 340 L188 270 L206 226 L222 250 L240 272 L258 326 L282 368 L306 392 L328 446 L344 494 L362 548 L378 596Z"/></clipPath>
+</defs>
+<rect width="390" height="600" fill="url(#sky)"/>
+<!-- ferne Eisberge, flach im Dunst -->
+<path d="M0 596 L18 578 L40 584 L64 566 L92 596Z" fill="#C5DCEA"/>
+<path d="M318 596 L338 574 L352 580 L372 560 L390 572 L390 596Z" fill="#C5DCEA"/>
+<!-- Meer -->
+<rect y="594" width="390" height="250" fill="url(#sea)"/>
+<!-- Unterwasserteil, nach unten im Meer verschwindend -->
+<path d="M16 596 C-6 640 -12 700 20 744 C80 800 300 806 362 752 C402 706 398 640 378 596Z" fill="url(#under)"/>
+<!-- Spiegelung -->
+<path d="M60 600 L206 600 L200 640Z M206 600 L340 600 L226 652Z" fill="url(#refl)"/>
+<!-- Eisberg über Wasser -->
+<g>
+ <path d="M16 596 L34 548 L58 508 L54 486 L86 458 L118 446 L140 392 L166 340 L188 270 L206 226 L222 250 L240 272 L258 326 L282 368 L306 392 L328 446 L344 494 L362 548 L378 596Z" fill="url(#lit)"/>
+ <g clip-path="url(#berg)">
+  <!-- Schattenseite rechts vom Grat -->
+  <path d="M206 226 L214 300 L226 380 L232 470 L244 600 L400 600 L400 200Z" fill="url(#shade)"/>
+  <!-- Facetten Lichtseite -->
+  <path d="M118 446 L166 340 L186 420 L150 470Z" fill="#F1F6FA"/>
+  <path d="M34 548 L86 458 L120 520 L80 600 L16 600Z" fill="#F6FAFC"/>
+  <path d="M166 340 L206 226 L214 300 L196 380Z" fill="#F3F8FB"/>
+  <path d="M150 470 L186 420 L226 470 L190 540Z" fill="#EDF4F9"/>
+  <!-- Facetten Schattenseite -->
+  <path d="M214 300 L240 272 L258 326 L230 360Z" fill="#A6C8DF"/>
+  <path d="M230 360 L282 368 L306 392 L262 440 L228 420Z" fill="#C6DCEB"/>
+  <path d="M262 440 L328 446 L344 494 L290 520Z" fill="#9FC2DB"/>
+  <path d="M290 520 L362 548 L378 600 L300 600Z" fill="#B3D0E4"/>
+  <!-- nasser, dunklerer Sockel an der Wasserlinie -->
+  <path d="M0 580 C80 574 160 584 240 578 C300 574 350 580 400 576 L400 600 L0 600Z" fill="#8EBBD9" opacity=".55"/>
+  <!-- Spalten -->
+  <path d="M120 520 L132 560 M226 470 L236 520 M262 440 L270 476 M196 380 L200 410 M290 520 L296 556" stroke="#8DB7D4" stroke-width="1.5" stroke-linecap="round"/>
+ </g>
+ <!-- Schnee auf Graten und Simsen -->
+ <path d="M200 236 L206 226 L222 250 L216 252 L210 240Z" fill="#FFFFFF"/>
+ <path d="M54 486 L86 458 L118 446 L116 452 L90 464 L60 490Z" fill="#FFFFFF" stroke="#DCEAF3" stroke-width="1"/>
+ <path d="M282 368 L306 392 L302 394 L280 374Z" fill="#FFFFFF" stroke="#DCEAF3" stroke-width="1"/>
+ <!-- feine Kante -->
+ <path d="M16 596 L34 548 L58 508 L54 486 L86 458 L118 446 L140 392 L166 340 L188 270 L206 226 L222 250 L240 272 L258 326 L282 368 L306 392 L328 446 L344 494 L362 548 L378 596" fill="none" stroke="#6E9CBF" stroke-width="1.25" stroke-linejoin="round"/>
+</g>
+<!-- Wasserlinie, Gischt und Wellen -->
+<path d="M8 597 C60 592 110 600 170 595 C230 590 300 600 384 595" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity=".9"/>
+<g stroke="#2E77B2" stroke-width="2" stroke-linecap="round" opacity=".8"><path d="M24 624h44M120 640h70M250 630h86M60 668h40M210 682h60"/></g>
+<!-- Route: erledigt durchgezogen, kommend gestrichelt -->
+<path d="M68 566 L190 552 L300 536 L250 504 L110 466" fill="none" stroke="#0B4F8A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M110 466 L186 456 L150 418 L284 402 L226 362 L186 330 L226 294 L212 250" fill="none" stroke="#3F6E93" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round" stroke-linejoin="round"/>
+<!-- Lager 1 (erledigt): Zelt und Fahne -->
+<g stroke="#17222C" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M274 500V462"/><path d="M274 462h20l-5 6 5 6h-20" fill="#F28C28"/>
+</g>
+<!-- Lager 2 (kommt): Zelt und Fahne grau -->
+<g stroke="#5A6E81" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M304 398V362"/><path d="M304 362h18l-4 6 4 6h-18" fill="#FFFFFF"/>
+</g>
+<!-- Gipfelfahne -->
+<g stroke="#17222C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M206 228V186"/><path d="M206 186h24l-5 7 5 7h-24" fill="#FFFFFF"/></g>
+<!-- Wochenknoten -->
+<g font-family="Nunito" font-weight="700" font-size="13" text-anchor="middle">
+ <g fill="#0B4F8A" stroke="#FFFFFF" stroke-width="2"><circle cx="68" cy="566" r="12"/><circle cx="190" cy="552" r="12"/><circle cx="300" cy="536" r="12"/><circle cx="250" cy="504" r="12"/></g>
+ <g fill="#FFFFFF"><text x="68" y="571">1</text><text x="190" y="557">2</text><text x="300" y="541">3</text><text x="250" y="509">4</text></g>
+ <g fill="#FFFFFF" stroke="#6F8FA8" stroke-width="2"><circle cx="186" cy="456" r="12"/><circle cx="150" cy="418" r="12"/><circle cx="284" cy="402" r="12"/><circle cx="226" cy="362" r="12"/><circle cx="186" cy="330" r="12"/><circle cx="226" cy="294" r="12"/><circle cx="212" cy="250" r="12"/></g>
+ <g fill="#40566A"><text x="186" y="461">6</text><text x="150" y="423">7</text><text x="284" y="407">8</text><text x="226" y="367">9</text><text x="186" y="335">10</text><text x="226" y="299">11</text><text x="212" y="255">12</text></g>
+ <circle cx="110" cy="466" r="14" fill="#F28C28" stroke="#17222C" stroke-width="2"/><text x="110" y="471" fill="#17222C">5</text>
+</g>
+<!-- Leitlinien der Labels -->
+<g stroke="#40566A" stroke-width="1" fill="none"><path d="M230 193 H248"/><path d="M314 362 V350"/><path d="M294 466 H300"/></g>
+</svg>
+<div class="status"><span>9:41</span><span>100 %</span></div>
+<div class="hd"><div><h1>Woche 5</h1><div class="sub">Phase 2 · Kreuzband</div><span class="tag">Beispielpfad</span></div>
+ <div class="chips"><div class="chip"><span class="fl"><i data-i="flame"></i></span>12</div><div class="chip"><span class="sn"><i data-i="snow"></i></span>2</div></div></div>
+<div class="lab mute" style="left:20px;top:150px"><i data-i="lock"></i>Prävention & Gesundheitssport</div>
+<div class="lab" style="left:248px;top:174px"><b>Return to Sport</b>Woche 12</div>
+<div class="lab" style="left:240px;top:302px;padding:6px 8px"><b style="font-size:14px">Phasen-Abschluss</b>Woche 8</div>
+<div class="lab" style="left:300px;top:446px;padding:6px 8px"><b>Phase 1</b>geschafft</div>
+<img class="manny" src="../../../../app/assets/manny/brille/3.0x/normal.png" style="position:absolute;left:46px;top:412px;width:54px;z-index:3">
+<div class="card"><div><b>Trainingstag 3</b><span>Wochenziel · 2 von 3</span></div><div class="btn"><i data-i="play"></i>Starten</div></div>
+<nav class="nav"><a class="on"><span class="ib"><i data-i="path"></i></span>Pfad</a><a><span class="ib"><i data-i="today"></i></span>Heute</a><a><span class="ib"><i data-i="chat"></i></span>Chats</a><a><span class="ib"><i data-i="user"></i></span>Profil</a></nav>
+</div><script src="icons.js"></script></body></html>
