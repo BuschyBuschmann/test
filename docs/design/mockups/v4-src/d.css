@@ -1,0 +1,13 @@
+/* Richtung D: Kartenstapel */
+:root{--bg:#0E0E10;--card:#19191C;--raised:#242428;--t1:#F2F0EC;--t2:#B4B1AB;--t3:#8D8A85;--coral:#FF5A36;--on:#141414;--hair:rgba(242,240,236,.09)}
+body{background:var(--bg);color:var(--t1);font-family:"Bricolage Grotesque",sans-serif;font-size:15px;line-height:22px}
+.status{color:var(--t1)}
+.hd{display:flex;justify-content:space-between;align-items:center;padding:4px 16px 0}
+.chips{display:flex;gap:8px}
+.chip{height:40px;padding:0 12px;border-radius:12px;background:var(--card);display:flex;align-items:center;gap:6px;font-weight:500;font-size:17px}
+.chip .i{width:18px;height:18px;color:var(--t2)}.chip .fl .i{color:var(--coral)}
+.nav{position:absolute;left:0;right:0;bottom:0;height:80px;background:var(--bg);border-top:1px solid var(--hair);display:flex;padding:0 8px 20px}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;line-height:16px;color:var(--t3)}
+.nav a.on{color:var(--t1);font-weight:600}
+/* Signatur: Segmentleiste */
+.segs{display:flex;gap:4px}.segs i{flex:1;height:6px;border-radius:3px;background:rgba(20,20,20,.22)}.segs i.d{background:var(--on)}

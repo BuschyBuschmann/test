@@ -1,0 +1,20 @@
+/* Richtung C: Stempelheft */
+:root{--page:#EDEDEB;--paper:#FFFFFF;--ink:#161616;--t2:#4B4B4B;--t3:#6A6A6A;--stamp:#D62839;--rule:rgba(22,22,22,.12);--dash:#B9B9B6}
+body{background:var(--page);color:var(--ink);font-family:"Space Grotesk",sans-serif;font-size:15px;line-height:22px}
+.mono{font-family:"Space Mono",monospace}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;padding:4px 16px 0}
+.hd h1{font-weight:500;font-size:32px;line-height:38px}
+.hd .sub{font-size:14px;color:var(--t2)}
+.chips{display:flex;gap:8px}
+.chip{height:40px;padding:0 10px;border:1.5px solid var(--ink);border-radius:8px;display:flex;align-items:center;gap:6px;font-family:"Space Mono";font-size:16px;background:var(--paper)}
+.chip .i{width:18px;height:18px}
+.nav{position:absolute;left:0;right:0;bottom:0;height:80px;background:var(--paper);border-top:1px solid var(--rule);display:flex;padding:0 8px 20px}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;line-height:16px;color:var(--t3)}
+.nav a.on{color:var(--ink);font-weight:600}
+.nav a.on .i{color:var(--stamp)}
+/* Signatur: Stempel, nur für Erledigtes */
+.stp{width:44px;height:44px;border-radius:50%;border:2.5px solid var(--stamp);color:var(--stamp);display:flex;align-items:center;justify-content:center;position:relative;mix-blend-mode:multiply}
+.stp::after{content:"";position:absolute;inset:3px;border-radius:50%;border:1px solid var(--stamp);opacity:.7}
+.stp .i{width:22px;height:22px;stroke-width:2.5}
+.field{width:44px;height:44px;border-radius:8px;border:1.5px dashed var(--dash)}
+.btn{height:56px;border-radius:8px;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px;font-weight:500}

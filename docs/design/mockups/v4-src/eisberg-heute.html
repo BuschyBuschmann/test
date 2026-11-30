@@ -1,0 +1,62 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="b.css">
+<style>
+.scene{position:absolute;left:0;top:0;width:390px;height:420px;background:var(--sea);color:#fff}
+.scene .status{color:#fff}
+.hd{display:flex;justify-content:space-between;padding:4px 20px 0;position:relative;z-index:3}
+.hd h1{font-size:34px;line-height:40px}.hd .sub{font-size:15px;color:#CFE2F1}
+.chips{display:flex;gap:8px}.chip{background:var(--deep);color:#fff}.chip .i{width:18px;height:18px}
+.chip .fl{color:var(--sun)}.chip .sn{color:#A9D2EE}
+.art{position:absolute;left:0;top:0}
+.bubble{position:absolute;left:20px;top:150px;width:210px;background:#fff;color:var(--t1);border-radius:16px;padding:12px 14px;font-size:15px;line-height:21px;z-index:3}
+.bubble::after{content:"";position:absolute;right:28px;bottom:-8px;width:16px;height:16px;background:#fff;transform:rotate(45deg);border-radius:0 0 3px 0}
+.goal{position:absolute;left:20px;top:340px;font-size:14px;color:#CFE2F1;z-index:3}
+.goal b{font-family:"Fredoka";font-weight:500;color:#fff;font-size:16px}
+.sheet{position:absolute;left:0;right:0;top:396px;bottom:0;background:#fff;border-radius:24px 24px 0 0;padding:20px 16px 0}
+.cu{display:flex;align-items:center;gap:12px;background:var(--frost);border-radius:16px;padding:10px 10px 10px 16px}
+.cu b{display:block;font-family:"Fredoka";font-weight:500;font-size:17px;line-height:22px}.cu span{font-size:14px;color:var(--t2)}
+.cu .go{margin-left:auto;height:48px;padding:0 20px;border-radius:12px;background:#fff;border:2px solid var(--sea);color:var(--sea);display:flex;align-items:center;font-weight:600}
+.sh{display:flex;justify-content:space-between;margin:18px 0 8px;font-size:14px;color:var(--t2)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.seg div{height:48px;border-radius:12px;background:var(--frost);display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--t2)}
+.seg .on{background:var(--sea);color:#fff}
+.row{display:flex;align-items:center;gap:12px;margin-top:12px}
+.row .th{width:52px;height:52px;border-radius:12px;background:var(--frost);display:flex;align-items:center;justify-content:center;color:var(--t3)}
+.row b{display:block;font-weight:600;font-size:16px}.row span{font-size:14px;color:var(--t2)}
+.row .ck{margin-left:auto;width:32px;height:32px;border-radius:50%;border:2px solid #9DB0C0;margin-right:8px}
+.dock{position:absolute;left:0;right:0;bottom:80px;padding:12px 16px;background:#fff}
+</style></head><body><div class="phone">
+<div class="scene">
+<svg class="art" width="390" height="420" viewBox="0 0 390 420">
+ <path d="M-10 236 L40 200 L70 214 L104 186 L150 236Z" fill="#2A6FAB"/>
+ <path d="M300 236 L330 214 L352 222 L400 196 L400 236Z" fill="#2A6FAB"/>
+ <rect x="0" y="236" width="390" height="184" fill="#0A4679"/>
+ <path d="M0 262h70M120 280h90M250 266h110M180 330h70M290 304h80" stroke="#1C5E97" stroke-width="3" stroke-linecap="round"/>
+ <!-- drei Schollen = drei Trainingstage dieser Woche -->
+ <g stroke="#17222C" stroke-width="2.5" stroke-linejoin="round">
+  <path d="M18 300 L90 292 L104 304 L96 316 L24 318 L12 310Z" fill="#fff"/><path d="M24 318 L96 316 L94 326 L28 328Z" fill="#BFDDF0"/>
+  <path d="M124 292 L198 286 L212 298 L204 310 L130 312 L118 302Z" fill="#fff"/><path d="M130 312 L204 310 L202 320 L134 322Z" fill="#BFDDF0"/>
+  <path d="M234 300 L360 290 L378 306 L366 322 L244 326 L226 312Z" fill="#fff"/><path d="M244 326 L366 322 L362 336 L250 340Z" fill="#BFDDF0"/>
+ </g>
+ <g stroke="#17222C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M58 302V268"/><path d="M58 268h18l-4 6 4 6H58" fill="#F28C28"/>
+  <path d="M164 294V260"/><path d="M164 260h18l-4 6 4 6h-18" fill="#F28C28"/>
+ </g>
+ <path d="M104 300 q10 -6 20 -2 M212 296 q12 -6 22 2" stroke="#fff" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round" fill="none" opacity=".8"/>
+</svg>
+<div class="status"><span>9:41</span><span>100 %</span></div>
+<div class="hd"><div><h1>Heute</h1><div class="sub">Mittwoch, 7. Oktober</div></div>
+ <div class="chips"><div class="chip"><span class="fl"><i data-i="flame"></i></span>12</div><div class="chip"><span class="sn"><i data-i="snow"></i></span>2</div></div></div>
+<div class="bubble">Dein Gewebe baut sich gerade aktiv um. Heute zählt.</div>
+<img class="manny" src="../../../../app/assets/manny/brille/3.0x/normal.png" style="position:absolute;left:252px;top:180px;width:104px;z-index:2">
+<div class="goal"><b>Wochenziel</b> · 2 von 3 Trainingstagen</div>
+</div>
+<div class="sheet">
+ <div class="cu"><div><b>Wie geht's dir heute?</b><span>5 kurze Fragen</span></div><div class="go">Los</div></div>
+ <div class="sh"><span>Übungen · ca. 20 Min</span><span>0 von 3</span></div>
+ <div class="seg"><div>10 Min</div><div class="on">20 Min</div><div>30 Min</div></div>
+ <div class="row"><div class="th"><i data-i="user"></i></div><div><b>Kniebeuge am Stuhl</b><span>3 × 12 Wdh. · 6 Min · Stuhl</span></div><div class="ck"></div></div>
+ <div class="row"><div class="th"><i data-i="user"></i></div><div><b>Wadenheben im Stand</b><span>3 × 15 Wdh. · 5 Min</span></div><div class="ck"></div></div>
+</div>
+<div class="dock"><div class="btn"><i data-i="play"></i>Training starten</div></div>
+<nav class="nav"><a><span class="ib"><i data-i="path"></i></span>Pfad</a><a class="on"><span class="ib"><i data-i="today"></i></span>Heute</a><a><span class="ib"><i data-i="chat"></i></span>Chats</a><a><span class="ib"><i data-i="user"></i></span>Profil</a></nav>
+</div><script src="icons.js"></script></body></html>

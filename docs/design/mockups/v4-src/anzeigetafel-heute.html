@@ -1,0 +1,46 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="a.css">
+<style>
+.mrow{display:flex;align-items:flex-end;gap:12px;margin-top:-44px;padding:0 16px;position:relative}
+.bubble{flex:1;background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:12px 14px;font-size:15px;line-height:21px;position:relative;margin-bottom:6px}
+.bubble::before{content:"";position:absolute;left:-7px;bottom:18px;width:12px;height:12px;background:var(--card);border-left:1px solid var(--hair);border-bottom:1px solid var(--hair);transform:rotate(45deg)}
+.cu{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;margin-top:16px}
+.cu b{font-weight:600;font-size:16px;display:block;line-height:22px}.cu span{font-size:14px;color:var(--t2)}
+.cu .go{margin-left:auto;height:48px;padding:0 18px;border-radius:10px;background:var(--raised);display:flex;align-items:center;font-weight:600}
+.sh{display:flex;justify-content:space-between;margin:20px 0 8px;font-size:14px;color:var(--t2)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--raised);border-radius:10px;padding:4px;gap:4px}
+.seg div{height:44px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--t2)}
+.seg .on{background:var(--card);color:var(--t1);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.list{margin-top:12px}
+.row{display:flex;align-items:center;gap:12px;height:68px;padding:0 8px 0 12px;border-top:1px solid var(--hair)}
+.row:first-child{border-top:0}
+.row .no{width:28px;font-family:"Barlow Condensed";font-weight:600;font-size:30px;color:var(--t3);text-align:center}
+.row b{display:block;font-weight:500;font-size:16px;line-height:22px}.row span{font-size:14px;color:var(--t2)}
+.row .ck{margin-left:auto;width:48px;height:48px;display:flex;align-items:center;justify-content:center}
+.row .ck i,.row .ck div{width:28px;height:28px;border-radius:6px;border:2px solid #9A9CA0}
+.dock{position:absolute;left:0;right:0;bottom:80px;padding:12px 16px;background:var(--page);border-top:1px solid var(--hair)}
+</style></head><body><div class="phone">
+<div class="board">
+ <div class="status"><span>9:41</span><span>100 %</span></div>
+ <div class="top"><div><h1>Heute</h1><div class="sub">Mittwoch, 7. Oktober</div></div>
+  <div class="chips"><div class="chip"><i data-i="cube"></i>2</div></div></div>
+ <div class="score">
+  <div><div class="l">Streak</div><div class="n">12<small>Tage</small></div></div>
+  <div><div class="l">Woche</div><div class="n">5<small>von 12</small></div></div>
+  <div><div class="l">Wochenziel</div><div class="n">2<small>von 3</small></div></div>
+ </div>
+ <div style="height:28px"></div>
+</div>
+<div class="mrow"><img class="manny" src="../../../../app/assets/manny/brille/3.0x/normal.png" style="width:92px">
+ <div class="bubble">Dein Gewebe baut sich gerade aktiv um. Heute zählt.</div></div>
+<div class="wrap">
+ <div class="card cu"><div><b>Wie geht's dir heute?</b><span>5 kurze Fragen</span></div><div class="go">Los</div></div>
+ <div class="sh"><span>Übungen · ca. 20 Min</span><span>0 von 3</span></div>
+ <div class="seg"><div>10 Min</div><div class="on">20 Min</div><div>30 Min</div></div>
+ <div class="card list">
+  <div class="row"><div class="no">1</div><div><b>Kniebeuge am Stuhl</b><span>3 × 12 Wdh. · 6 Min · Stuhl</span></div><div class="ck"><div></div></div></div>
+  <div class="row"><div class="no">2</div><div><b>Wadenheben im Stand</b><span>3 × 15 Wdh. · 5 Min</span></div><div class="ck"><div></div></div></div>
+ </div>
+</div>
+<div class="dock"><div class="btn"><div class="sq"><i data-i="play"></i></div>Training starten</div></div>
+<nav class="nav"><a><i data-i="path"></i>Pfad</a><a class="on"><i data-i="today"></i>Heute</a><a><i data-i="chat"></i>Chats</a><a><i data-i="user"></i>Profil</a></nav>
+</div><script src="icons.js"></script></body></html>

@@ -1,0 +1,39 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="c.css">
+<style>
+.tag{display:inline-flex;height:24px;align-items:center;padding:0 8px;border-radius:4px;border:1px solid var(--dash);font-size:13px;color:var(--t2);margin-left:8px}
+.tabs{display:flex;gap:4px;margin:20px 16px 0}
+.tabs div{height:48px;padding:0 14px;border-radius:10px 10px 0 0;background:#DFDFDC;display:flex;align-items:center;gap:6px;font-size:15px;color:var(--t2)}
+.tabs .on{background:var(--paper);color:var(--ink);font-weight:600}
+.tabs .i{width:16px;height:16px}
+.page{margin:0 16px;background:var(--paper);border-radius:0 12px 12px 12px;padding:8px 16px 16px;position:relative}
+.cols{display:grid;grid-template-columns:76px repeat(3,52px) 1fr;align-items:center;font-size:13px;color:var(--t3);height:32px}
+.cols span{text-align:center}
+.wk{display:grid;grid-template-columns:76px repeat(3,52px) 1fr;align-items:center;height:68px;border-top:1px solid var(--rule)}
+.wk .l{font-family:"Space Mono";font-size:14px}
+.wk>div{display:flex;justify-content:center}
+.wk .goal{width:44px;height:44px;border-radius:50%;border:1.5px dashed var(--dash);display:flex;align-items:center;justify-content:center;color:var(--t3)}
+.wk .goal .i{width:20px;height:20px}
+.cur{border:2px solid var(--stamp);border-style:solid;color:var(--stamp);display:flex;align-items:center;justify-content:center}
+.lockc{color:var(--t3);font-size:13px;display:flex;align-items:center;gap:4px;justify-content:flex-end!important}
+.big{margin-top:12px;border-top:1px solid var(--rule);padding-top:16px;display:flex;align-items:center;gap:16px}
+.big .ring{width:88px;height:88px;border-radius:50%;border:2px dashed var(--dash);display:flex;align-items:center;justify-content:center;color:var(--t3)}
+.big b{font-weight:500;font-size:17px;display:block}.big span{font-size:14px;color:var(--t2)}
+.rts{margin:12px 16px 0;height:56px;border-radius:12px;border:1.5px solid var(--ink);display:flex;align-items:center;gap:10px;padding:0 16px;font-weight:500}
+.rts span{margin-left:auto;font-family:"Space Mono";font-size:14px;color:var(--t2)}
+</style></head><body><div class="phone">
+<div class="status"><span>9:41</span><span>100 %</span></div>
+<div class="hd"><div><h1>Woche 5</h1><div class="sub">Phase 2 · Kreuzband<span class="tag">Beispielpfad</span></div></div>
+ <div class="chips"><div class="chip"><i data-i="flame"></i>12</div><div class="chip"><i data-i="cube"></i>2</div></div></div>
+<div class="tabs"><div><i data-i="check"></i>Phase 1</div><div class="on">Phase 2</div><div>Phase 3</div></div>
+<div class="page">
+ <img class="manny" src="../../../../app/assets/manny/brille/3.0x/normal.png" style="position:absolute;right:10px;top:-70px;width:64px">
+ <div class="cols"><span style="text-align:left">Woche</span><span>Tag 1</span><span>Tag 2</span><span>Tag 3</span><span style="text-align:right">Ziel</span></div>
+ <div class="wk"><span class="l">05</span><div><div class="stp" style="transform:rotate(-14deg)"><i data-i="check"></i></div></div><div><div class="stp" style="transform:rotate(8deg)"><i data-i="check"></i></div></div><div><div class="field cur"><i data-i="play" class="s16"></i></div></div><div style="justify-content:flex-end"><div class="goal"><i data-i="star"></i></div></div></div>
+ <div class="wk"><span class="l">06</span><div><div class="field"></div></div><div><div class="field"></div></div><div><div class="field"></div></div><div style="justify-content:flex-end"><div class="goal"><i data-i="star"></i></div></div></div>
+ <div class="wk"><span class="l">07</span><div><div class="field"></div></div><div><div class="field"></div></div><div><div class="field"></div></div><div style="justify-content:flex-end"><div class="goal"><i data-i="star"></i></div></div></div>
+ <div class="wk"><span class="l">08</span><div><div class="field"></div></div><div><div class="field"></div></div><div><div class="field"></div></div><div style="justify-content:flex-end"><div class="goal"><i data-i="star"></i></div></div></div>
+ <div class="big"><div class="ring"><i data-i="trophy" class="s24"></i></div><div><b>Phasen-Abschluss</b><span>Kommt in Woche 8</span></div></div>
+</div>
+<div class="rts"><i data-i="flag"></i>Return to Sport<span>Woche 12</span></div>
+<nav class="nav"><a class="on"><i data-i="path"></i>Pfad</a><a><i data-i="today"></i>Heute</a><a><i data-i="chat"></i>Chats</a><a><i data-i="user"></i>Profil</a></nav>
+</div><script src="icons.js"></script></body></html>

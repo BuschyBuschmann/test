@@ -1,0 +1,11 @@
+/* Richtung B: Eisberg */
+:root{--sea:#0B4F8A;--sea2:#0E5E9F;--deep:#083A66;--sky:#E3EFF6;--ice:#FFFFFF;--frost:#EAF3F8;--frost2:#D3E6F1;
+--line:#17222C;--t1:#102233;--t2:#40566A;--t3:#5A6E81;--sun:#F28C28;--hair:rgba(16,34,51,.10);}
+body{background:var(--frost);color:var(--t1);font-family:"Nunito",sans-serif;font-size:15px;line-height:22px}
+h1,.fd{font-family:"Fredoka",sans-serif;font-weight:600}
+.chip{height:40px;padding:0 12px;border-radius:12px;display:flex;align-items:center;gap:6px;font-family:"Fredoka";font-weight:500;font-size:18px}
+.nav{position:absolute;left:0;right:0;bottom:0;height:80px;background:#fff;border-top:1px solid var(--hair);display:flex;padding:0 8px 20px;z-index:6}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;line-height:16px;color:var(--t3)}
+.nav a .ib{width:56px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+.nav a.on{color:var(--t1);font-weight:600}.nav a.on .ib{background:var(--frost2)}
+.btn{height:56px;border-radius:16px;background:var(--sea);color:#fff;display:flex;align-items:center;justify-content:center;gap:10px;font-family:"Fredoka";font-weight:500;font-size:19px}
