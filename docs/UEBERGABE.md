@@ -44,9 +44,21 @@ Die vollständigen Entscheidungen stehen in den Plänen und Briefs.
 - Commits gibt es nur auf Nutzerauftrag. Zwischensicherungen nach jedem verifizierten Paket sind freigegeben.
 - Gestaltung folgt unslop und hat Vorrang vor älteren Briefs.
 
+## Stand Redesign (2026-11-30, abends)
+
+- Runden v3 bis v3g (Mockups unter `docs/design/mockups/v3*`) wurden vom Nutzer **nicht** übernommen.
+- Neuansatz v4: Der Nutzer favorisiert **Pfad A (Anzeigetafel) und Pfad B (Eisberg)** sowie **Heute A (Anzeigetafel) und Heute D (Kartenstapel)**. Die verfeinerten Screens liegen unter `docs/design/mockups/v4b-*`.
+- Farben (`docs/design/mockups/v4c-*`): **Karmin auf dunklem Grund** gefällt dem Nutzer. Danach wurden Dunkelgrün (Tanne, Moos) und **Moos hell** gezeigt. Eine Entscheidung steht noch aus.
+- **Offen:** Farbe (Karmin, Tanne, Moos dunkel oder Moos hell) und Kombination (Heute A oder D, Pfad A oder Eisberg). Danach folgen das Grunddesign des gemeinsamen Systems und der Brief v3.
+- **Weitere Punkte:**
+  - Tageszeit-Welt entfällt oder nicht: nicht entschieden.
+  - Eisberg als generierte Illustration (kostenpflichtig): Prompt im Bericht von Runde 2, nicht freigegeben.
+  - Wochenziel zählt laut Annahme erst nach abgeschlossenem Training.
+  - Neue Schriften (OFL) würden App-Assets.
+
 ## Nächste Schritte
 
-1. **Redesign über Ablauf C:**
+1. **Redesign über Ablauf C (läuft, siehe oben):**
    - Der `ui-designer` erstellt ein Slop-Audit der gebauten App und eine unslop-Direction.
    - Das Grunddesign mit Mockups geht zur Freigabe.
    - Danach folgt der neue Design-Brief (v3) zur Freigabe.
