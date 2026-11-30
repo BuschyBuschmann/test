@@ -49,12 +49,19 @@ Die vollständigen Entscheidungen stehen in den Plänen und Briefs.
 - Runden v3 bis v3g (Mockups unter `docs/design/mockups/v3*`) wurden vom Nutzer **nicht** übernommen.
 - Neuansatz v4: Der Nutzer favorisiert **Pfad A (Anzeigetafel) und Pfad B (Eisberg)** sowie **Heute A (Anzeigetafel) und Heute D (Kartenstapel)**. Die verfeinerten Screens liegen unter `docs/design/mockups/v4b-*`.
 - Farben (`docs/design/mockups/v4c-*`): **Karmin auf dunklem Grund** gefällt dem Nutzer. Danach wurden Dunkelgrün (Tanne, Moos) und **Moos hell** gezeigt. Eine Entscheidung steht noch aus.
-- **Offen:** Farbe (Karmin, Tanne, Moos dunkel oder Moos hell) und Kombination (Heute A oder D, Pfad A oder Eisberg). Danach folgen das Grunddesign des gemeinsamen Systems und der Brief v3.
-- **Weitere Punkte:**
-  - Tageszeit-Welt entfällt oder nicht: nicht entschieden.
-  - Eisberg als generierte Illustration (kostenpflichtig): Prompt im Bericht von Runde 2, nicht freigegeben.
-  - Wochenziel zählt laut Annahme erst nach abgeschlossenem Training.
-  - Neue Schriften (OFL) würden App-Assets.
+- **Grunddesign freigegeben, Entscheidungen des Nutzers (2026-11-30):**
+  1. Themes Moos hell und Moos dunkel; Standard folgt der Systemeinstellung, dazu ein Umschalter im Profil.
+  2. Heute A und Heute D in den Einstellungen wählbar, Standard ist Heute A.
+  3. Pfad A und Eisberg wählbar, Standard ist der Eisberg.
+  4. Für den Eisberg wird eine gemalte Illustration mit OpenAI-Bildern ausprobiert. Der Code-Eisberg bleibt als Rückfallebene.
+  5. Die Tageszeit-Welt bleibt nur als Himmel über dem Eisberg, sonst entfällt sie.
+  6. Das Wochenziel zählt einen Tag erst nach abgeschlossenem Training.
+  7. Schrift: Barlow und Barlow Condensed.
+  8. Die Textregeln von unslop werden umgesetzt.
+  9. Der schwebende Manny-Knopf entfällt.
+  10. Der Physio-Bereich nutzt dasselbe System, aber sachlicher.
+- **In Arbeit:** Design-Brief v3 (`docs/design/design-brief-v3.md`) durch den `ui-designer`.
+- **Offen:** API-Schlüssel und Kostenfreigabe für die OpenAI-Bildgenerierung.
 
 ## Nächste Schritte
 
