@@ -1,0 +1,12 @@
+/* CuraOne v4 Richtungsmockups. Entwurfsmittel, kein App-Code.
+   Gestaltung nach unslop von Damir Sokolovsky (@heydamir), CC BY 4.0.
+   Manny: bestehende Grafiken aus app/assets/manny, unverändert. Schriften: Google Fonts, OFL 1.1. */
+@import "fonts.css";
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:390px;height:844px;overflow:hidden;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+.phone{width:390px;height:844px;position:relative;overflow:hidden}
+.status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:14px;font-weight:500;position:relative;z-index:5}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.i.s16{width:16px;height:16px}.i.s24{width:24px;height:24px}
+.fillc{fill:currentColor;stroke:none}
+img.manny{display:block;height:auto}
