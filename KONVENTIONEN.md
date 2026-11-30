@@ -17,6 +17,7 @@ Vom Nutzer am 2026-10-07 freigegeben. Gilt für alle Agenten und Sessions. Herku
    flutter test --exclude-tags golden,matrix
    ```
    Matrix, Goldens und Web-Screenshots wie in `docs/plan/flutter-plan-v1.md`, Abschnitt 12.1.
+   *Befristete Ausnahme (seit 2026-11-30, vom Nutzer freigegeben):* `flutter analyze` läuft mit `deprecated_member_use: ignore` in `app/analysis_options.yaml`, weil Flutter 3.50.1 `package:flutter/material.dart` zugunsten von `material_ui` als veraltet markiert. Die Ausnahme gilt nur für diese eine Regel und endet mit dem Migrationspaket `material_ui` (Zeitpunkt entscheidet der Nutzer, spätestens nach L9). Alle anderen Analyzer-Meldungen bleiben Fehler.
 
 ## Arbeitsweise (vom Nutzer am 2026-11-30 bestätigt)
 
