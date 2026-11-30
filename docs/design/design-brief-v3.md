@@ -29,7 +29,7 @@ Wo v2 eine Optik beschreibt (Glas, Kugel, Mandarine, Welt), gilt die Entsprechun
 3. Pfad: **Spielplan (A)** und **Eisberg (B)**, wählbar. Voreingestellt ist der Eisberg.
 4. Eisberg: Eine **gemalte Illustration** wird ausprobiert; der Orchestrator organisiert die Generierung. Knoten, Route, Fahnen und Labels liegen im Code über einem austauschbaren Hintergrund. Der Code-Eisberg bleibt Rückfallebene.
 5. Tageszeit lebt **nur im Himmel über dem Eisberg** weiter, flach, ohne Leuchten und ohne Sterne. Die Welt im Rest der App entfällt.
-6. Ein Tag zählt fürs Wochenziel **erst nach abgeschlossenem Training** (Abschluss der Session oder „Fertig für heute“). Für den Streak bleibt T-5 (ab einer erledigten Übung).
+6. Ein Tag zählt fürs Wochenziel **erst nach abgeschlossenem Training** (Abschluss der Session oder „Fertig für heute“). Für den Streak bleibt T-5 (ab einer erledigten Übung). *Präzisiert durch E-V3-2 (7.1a): Das Wochenziel umfasst vier Trainings (drei Trainingstage und das Ziel-Training).*
 7. Schrift: **Barlow und Barlow Condensed** (SIL OFL 1.1) für die ganze App. DM Sans und Bricolage Grotesque entfallen.
 8. Textregeln von unslop: „Heute“ plus Datum statt „Heute, Jakob“, keine Ausrufezeichen, kein Punkt hinter kurzen Meldungen. Liste in Abschnitt 12.
 9. Der schwebende Manny-Knopf entfällt. Manny steht auf Heute (Sprechblase), im Pfad, groß beim Abschluss und angeheftet in Chats. Ein Tipp auf Manny öffnet den Chat. Die Manny-Grafiken bleiben unverändert.
@@ -289,11 +289,33 @@ Abläufe, Schritte und Texte wie v2-E1 (Look-Wahl) und v2-E2 (Code-Start, Einwil
 - **Einwilligung:** Fließtext in einer Karte, eine Handlung „Ich bin einverstanden“ (`PrimaryButton`).
 - Keine Leiste.
 
+### 7.1a Erratum E-V3-2 (2026-11-30): Wochenziel, Phasen-Abschluss und Return to Sport sind eigene Trainings
+**Nutzerentscheidung:** Ziel-Training, Phasen-Abschluss und Return to Sport sind eigene Pfad-Einheiten mit eigenem Training (wie im Code: `UnitKind.weekGoal`, `phaseEnd`, `boss`).
+- Eine Woche hat **vier Trainings:** Trainingstag 1, 2, 3 und das **Ziel-Training**.
+- **Das Wochenziel ist geschafft, wenn alle vier erledigt sind.**
+- Phasen-Abschluss (Woche 4, 8, 12) und Return to Sport (Woche 12) sind **zusätzliche Trainings** nach dem Ziel-Training. Sie zählen nicht zum Wochenziel, sondern haben eine eigene Belohnung.
+- Der Text sagt immer, welches Training heute dran ist und was danach kommt. Es gibt nie eine Zählung „von 3 Trainingstagen“.
+- Dieses Erratum ersetzt die abweichenden Stellen in 7.2 bis 7.8, 9, 12.3 und 15; dort ist nur der Wortlaut angepasst.
+
+**Name der heutigen Einheit** (überall gleich): „Trainingstag N“ · „Ziel-Training“ · „Phasen-Abschluss“ · „Return to Sport“.
+
+| Ort | Darstellung |
+|---|---|
+| Heute A, Untertitel der Tafel | „Mittwoch, 7. Oktober · Woche 5 · Trainingstag 3“ bzw. „… · Ziel-Training“, „… · Phasen-Abschluss“, „… · Return to Sport“ |
+| Heute A, Zelle Wochenziel | Label „Wochenziel“, Zahl 2, Einheit „von 4“. `SegmentBar` mit **4 Segmenten**; das vierte trägt darunter einen Stern 12 dp (`boardText2`) als Zeichen fürs Ziel-Training, das heutige ist ein Rahmen. Nach 4 von 4 steht dort „geschafft“ mit Kupferstern auf einem `ink`-Feld (hell) bzw. `raised` (dunkel). In Wochen mit Phasen-Abschluss bleibt die Zelle bei 4 Segmenten; der Phasen-Abschluss steht im Untertitel, sobald er dran ist. |
+| Heute D, Wochenziel-Zeile | „Wochenziel · 2 von 4 Trainings“ mit 4 Segmenten (viertes mit Stern). Der Übungskarte steht die Einheit als Zeile voran: „Trainingstag 3 · Übung 2 von 3“ bzw. „Ziel-Training · Übung 1 von 3“; bei Ziel-Training, Phasen-Abschluss und Return to Sport steht links davon das Symbol (Stern, Pokal, Fahne) in `onLead`. |
+| Pfad A, Spielplan | Spalte „Ziel“ ist das Ziel-Training, ein normales Kästchen mit allen Zuständen: offen (Stern-Symbol, Rand `control`), heute (`lead` mit Start-Dreieck und kleinem Stern), erledigt (`ink`- bzw. `raised`-Feld mit Kupferstern). Phasen-Abschluss-Zeilen und die Karte Return to Sport haben dieselben drei Zustände (Pokal bzw. Fahne), bei „heute“ mit Start-Dreieck und dem Wort „heute“. Hinweistext beim Tipp auf „Ziel“: „Das Ziel-Training ist das vierte Training der Woche. Danach ist das Wochenziel geschafft.“ |
+| Eisberg | Ein Knoten = eine Woche. Der Knoten wird „erledigt“, wenn das Ziel-Training der Woche erledigt ist. **Lager = Phasen-Abschluss-Training**, **Gipfel = Return-to-Sport-Training**; Fahnen haben die Zustände offen (weiß), heute (`#4B5A1C` mit 2 dp `#161614` und weißem Außenrand, Label mit Zusatz „heute“) und erledigt (`#4B5A1C`). Die Karte unten nennt die Einheit („Trainingstag 3 · Woche 5“, „Ziel-Training · Woche 5“, „Phasen-Abschluss · Woche 8“, „Return to Sport“) und darunter „Wochenziel · 2 von 4 Trainings“. Beim Phasen-Abschluss und bei Return to Sport entfällt die zweite Zeile. |
+| Abschluss (7.8) | nach Trainingstag 1 bis 3: Karte „Wochenziel · 3 von 4 Trainings“, Zeile „Als Nächstes: Ziel-Training“ (bzw. „Trainingstag N“), **ohne Stern** · nach dem Ziel-Training: „Wochenziel geschafft“ mit Kupferstern, `SegmentBar` 4/4; folgt in dieser Woche ein Phasen-Abschluss, steht darunter „Als Nächstes: Phasen-Abschluss“ · nach dem Phasen-Abschluss: „Phase N geschafft“ mit Kupferpokal · nach Return to Sport: „Return to Sport geschafft“ mit Kupferpokal und Manny `freudig`. Untertitel jeweils mit dem Namen der Einheit („Ziel-Training · Woche 5“). |
+| Screenreader | Tafel: „Wochenziel, 2 von 4 Trainings. Heute Trainingstag 3, danach das Ziel-Training.“ Knoten: „Woche 5, aktuell, 2 von 4 Trainings“. Lager: „Phasen-Abschluss, Training, kommt in Woche 8“ bzw. „heute“ bzw. „geschafft“. |
+
+**Zählregel (ersetzt 0.2 Nr. 6 im Wortlaut, nicht im Sinn):** Ein Training zählt fürs Wochenziel bzw. für seine Einheit erst nach dem Abschluss (Session beendet oder „Fertig für heute“). Abgehakte Übungen ohne Abschluss ändern Zahl und Segment nicht. Für den Streak bleibt T-5.
+
 ### 7.2 Heute A · Anzeigetafel (Standard, `v4b-anzeigetafel-heute.png`, Farbe `v4c-moos-hell.png`)
 Von oben:
 1. **`Scoreboard`:** Titel „Heute“, Untertitel „Mittwoch, 7. Oktober · Woche 5“, rechts Chip Freeze (Würfel plus Zahl). Drei `StatCell`:
    - „Streak“ 12 „Tage“; im Zustand eingefroren zusätzlich das Wort „eingefroren“ unter der Zahl.
-   - „Wochenziel“ 2 „von 3“ mit `SegmentBar` (2 gefüllt, heute als Rahmen).
+   - „Wochenziel“ 2 „von 4“ mit `SegmentBar` (4 Segmente, das vierte mit Stern fürs Ziel-Training; 2 gefüllt, heute als Rahmen; E-V3-2).
    - „Return to Sport“ 7 „Wochen“ (abgeleitet: Ziel-Woche minus aktuelle Woche). In Woche 12: „diese Woche“. Danach entfällt die Zelle und „Woche“ N „von 12“ steht an ihrer Stelle.
 2. **Manny und Blase** über der Kante der Tafel (Abschnitt 6).
 3. **Hinweise (falls vorhanden):** fester Hinweis, „Heute etwas kürzer“, „Nicht aktuell“, Sync (`NoticeCard`, Reihenfolge wie v2-E2).
@@ -314,7 +336,7 @@ Von oben:
 ### 7.3 Heute D · Kartenstapel (`v4b-kartenstapel-heute.png`)
 Von oben:
 1. Titel „Heute“, Datum, rechts Chips Streak (Flamme `leadText` auf hellem Chip, `reward` im dunklen Thema) und Freeze.
-2. **Wochenziel-Zeile:** „Wochenziel · 2 von 3 Trainingstagen“ plus `SegmentBar` (3 Segmente) rechts.
+2. **Wochenziel-Zeile:** „Wochenziel · 2 von 4 Trainings“ plus `SegmentBar` (4 Segmente, das vierte mit Stern) rechts (E-V3-2).
 3. **`CheckupEntry`.**
 4. Hinweise (`NoticeCard`), falls vorhanden.
 5. **`ExerciseCard`** mit der **nächsten offenen** Übung („Übung 2 von 3“). Die Segmentleiste zeigt Erledigtes. Der Knopf „Training starten“ startet die Session ab der nächsten offenen Übung. Tipp auf die Karte (außer Knopf und Manny) öffnet das Übungsdetail.
@@ -322,7 +344,7 @@ Von oben:
 7. **„Alle Übungen“** mit „1 von 3“: kompakte Liste (56 dp je Zeile) mit `DayBox` (Abhaken), Name und Dauer bzw. „erledigt“. Die aktuelle Übung ist mit einem Rahmen-Kästchen `leadText` markiert und hat den Zusatz „als Nächstes“ für den Screenreader.
 8. **Termine** wie 7.2.
 
-**Alles erledigt:** Die Karte zeigt „Heute erledigt“, Manny `freudig` und die Zeile „Wochenziel · 3 von 3“; der Knopf entfällt. Leerzustände wie 7.2.
+**Alles erledigt:** Die Karte zeigt „Heute erledigt“, Manny `freudig` und die Zeile „Wochenziel · N von 4 Trainings“ (E-V3-2); der Knopf entfällt. Leerzustände wie 7.2.
 
 **Wischen:** Ein Wischen auf der Karte zur nächsten bzw. vorigen Übung ist erlaubt, aber **nie der einzige Weg**. Die Liste und die Schaltflächen „Vorige“ und „Nächste“ (48 dp, unter der Karte nur für Screenreader und Tastatur sichtbar) reichen aus.
 
@@ -357,7 +379,7 @@ Von oben:
    - `RouteNode` je Woche, `CampFlag` an den Phasen-Abschlüssen, Gipfelfahne
 4. `MapLabel` mit Leitlinien: „Return to Sport · Woche 12“ am Gipfel, „Phase 1 · geschafft“ und „Phasen-Abschluss · Woche 8“ an den Lagern. Der Ausblick „Prävention & Gesundheitssport“ steht als gedämpfte Plakette mit Schloss oben links im Himmel.
 5. Manny an der aktuellen Woche.
-6. **Karte unten** über dem Wasser: „Trainingstag 3“ (`title`), „Wochenziel · 2 von 3“, rechts `PrimaryButton` klein „Starten“ (Fläche `lead`, Text `onLead`). Tipp → Heute bzw. Session.
+6. **Karte unten** über dem Wasser: Name der Einheit („Trainingstag 3 · Woche 5“, `title`), „Wochenziel · 2 von 4 Trainings“ (E-V3-2), rechts `PrimaryButton` klein „Starten“ (Fläche `lead`, Text `onLead`). Tipp → Heute bzw. Session.
 
 **Koordinaten:** Route und Knoten werden als **normierte Polylinie** (x, y in 0…1 der Szene) je Hintergrund hinterlegt: `routeImage` (nach Lieferung des Bildes auf dem Bild gemessen) und `routeCode` (aus dem Code-Rückfall). Dazu kommen je Lager und Gipfel ein Ankerpunkt und eine bevorzugte Label-Seite.
 - **Knoten:** Die Wochen werden gleichmäßig nach Bogenlänge auf der Polylinie verteilt, damit Pfade mit anderer Wochenzahl funktionieren. Phasen-Abschlüsse liegen auf festen Ankern (Ende der Phase).
@@ -450,9 +472,9 @@ Abläufe wie v2 7.3 (Packliste, Übungsbildschirm, Satz/Pause, Schmerz melden, B
 - **Aufbau:** Manny `freudig` 176 dp, Titel „Geschafft“ (Condensed 44, ohne Ausrufezeichen), Untertitel „Trainingstag 3 · Woche 5“.
 - **Zahlen:** drei Zahlen als `StatCell` auf `card`: Zeit, Übungen „3 von 3“, Streak.
 - **Belohnung:**
-  - **Wochenziel erreicht:** Karte „Wochenziel geschafft“ mit Kupferstern im Belohnungsfeld (hell `ink`, dunkel `raised` mit Haarlinie), `SegmentBar` 3/3.
+  - **Wochenziel erreicht** (nach dem Ziel-Training, E-V3-2): Karte „Wochenziel geschafft“ mit Kupferstern im Belohnungsfeld (hell `ink`, dunkel `raised` mit Haarlinie), `SegmentBar` 4/4.
   - **Phase abgeschlossen:** Karte „Phase N geschafft“ mit Kupferpokal.
-  - **Sonst:** Karte „Wochenziel · 3 von 3 Trainingstagen“ bzw. „noch 1 Trainingstag“, ohne Stern.
+  - **Sonst:** Karte „Wochenziel · N von 4 Trainings“ mit „Als Nächstes: …“ (E-V3-2), ohne Stern. Return to Sport: „Return to Sport geschafft“ mit Kupferpokal.
 - **Knöpfe:** `PrimaryButton` „Weiter zum Check-up“, `TextButton` „Später“ (Karte bleibt bis Tagesende auf Heute, wie v2). Schließen 48 dp.
 - **Bewegung:** Ein- und Aufblenden, Zahlen zählen hoch, Stern füllt sich; bei reduzierter Bewegung statisch.
 
@@ -505,7 +527,7 @@ Triage, feste Hinweise und Fristen bleiben opak und neutral:
 ## 9. Accessibility
 - **Semantik:**
   - eine Überschrift Ebene 1 je Screen (Titel)
-  - Tafel als Gruppe mit drei Sätzen („Streak, 12 Tage. Wochenziel, 2 von 3 Trainingstagen. Return to Sport in 7 Wochen.“)
+  - Tafel als Gruppe mit drei Sätzen („Streak, 12 Tage. Wochenziel, 2 von 4 Trainings. Heute Trainingstag 3, danach das Ziel-Training. Return to Sport in 7 Wochen.“, E-V3-2)
   - Listen als Listen; Segmente und Wahlkarten als Radio-Gruppe mit Zustand
   - Szene, Himmel, Wellen und Stapelkanten ausgeblendet (`ExcludeSemantics`)
 - **Fokus:**
@@ -635,7 +657,14 @@ Konvention 2 ist bereits ersetzt durch „Kein `BackdropFilter` (kein Blur)“ u
 | `statStreak` / `unitDays` | „Streak“ / „Tage“ |
 | `statWeekGoal` / `ofN(n)` | „Wochenziel“ / „von $n“ |
 | `statRts` / `unitWeeks` / `rtsThisWeek` | „Return to Sport“ / „Wochen“ / „diese Woche“ |
-| `boardLabel(streak, done, goal, weeks)` | „Streak, $streak Tage. Wochenziel, $done von $goal Trainingstagen. Return to Sport in $weeks Wochen.“ |
+| `boardLabel(streak, done, total, unit, next, weeks)` | „Streak, $streak Tage. Wochenziel, $done von $total Trainings. Heute $unit, danach $next. Return to Sport in $weeks Wochen.“ (E-V3-2) |
+| `unitTrainingDay(n)` (vorhanden) / `unitGoalTraining` / `unitPhaseEnd` (vorhanden) / `unitBoss` (vorhanden) | „Trainingstag $n“ / „Ziel-Training“ / „Phasen-Abschluss“ / „Return to Sport“ (E-V3-2) |
+| `weekGoalCount(done, total)` | „Wochenziel · $done von $total Trainings“ (E-V3-2) |
+| `unitsWord` | „Trainings“ (Einheit in der Tafelzelle, „von 4“ darüber) |
+| `nextUnit(unit)` | „Als Nächstes: $unit“ (E-V3-2) |
+| `goalTrainingHint` | „Das Ziel-Training ist das vierte Training der Woche. Danach ist das Wochenziel geschafft.“ (E-V3-2) |
+| `bossDone` | „Return to Sport geschafft“ (E-V3-2) |
+| `nodeWeekProgress(week, done, total)` | „Woche $week, aktuell, $done von $total Trainings“ (E-V3-2) |
 | `checkupCount` | „6 kurze Fragen“ |
 | `checkupSkip` / `checkupGo` / `checkupDone` | „Heute nicht“ / „Los“ / „Check-up erledigt“ |
 | `openExercises(n)` | „$n Übungen offen“ / „1 Übung offen“ |
@@ -651,7 +680,7 @@ Konvention 2 ist bereits ersetzt durch „Kein `BackdropFilter` (kein Blur)“ u
 | `start` | „Starten“ |
 | `doneTitle` | „Geschafft“ |
 | `weekGoalDone` | „Wochenziel geschafft“ |
-| `weekGoalLeft(n)` | „noch $n Trainingstag(e)“ (Plural über `plural.dart`) |
+| `weekGoalLeft(n)` | entfällt (E-V3-2), ersetzt durch `weekGoalCount` und `nextUnit` |
 | `toCheckup` / `later` | „Weiter zum Check-up“ / „Später“ |
 | `repUndo` | „Eine Wiederholung zurück“ |
 | `rating1` … `rating5` | „sehr schlecht“ · „schlecht“ · „okay“ · „gut“ · „sehr gut“ (Wörter unter den Gesichtern und Screenreader; ersetzen Emoji, die es in `strings_de.dart` bisher nicht gibt) |
@@ -738,7 +767,7 @@ Konvention 2 ist bereits ersetzt durch „Kein `BackdropFilter` (kein Blur)“ u
 - UI-V3-16: Gewählte Wahlkarten sind durch Rand 3 dp, Haken-Feld und das Wort „Ausgewählt“ erkennbar; Screenreader liest „Anzeigetafel, ausgewählt, 1 von 2“.
 
 **Heute A**
-- UI-V3-17: Heute A zeigt oben die Tafel mit Titel „Heute“, Untertitel „<Wochentag>, <Datum> · Woche N“, Freeze-Chip und den drei Zellen Streak, Wochenziel (mit Segmentleiste), Return to Sport; der Name des Patienten steht nicht im Titel.
+- UI-V3-17: Heute A zeigt oben die Tafel mit Titel „Heute“, Untertitel „<Wochentag>, <Datum> · Woche N · <Name der Einheit>“, Freeze-Chip und den drei Zellen Streak, Wochenziel („N von 4“, Segmentleiste mit 4 Segmenten, das vierte mit Stern; E-V3-2), Return to Sport; der Name des Patienten steht nicht im Titel.
 - UI-V3-18: Die Zelle Return to Sport zeigt die Wochen bis Woche 12, in Woche 12 „diese Woche“; nach Woche 12 steht dort „Woche N von 12“.
 - UI-V3-19: Im Zustand eingefroren steht unter der Streak-Zahl zusätzlich das Wort „eingefroren“.
 - UI-V3-20: Manny steht über der Unterkante der Tafel mit Sprechblase (≤ 2 Sätze, X 48 dp bei wiederkehrenden Blasen).
@@ -748,14 +777,14 @@ Konvention 2 ist bereits ersetzt durch „Kein `BackdropFilter` (kein Blur)“ u
 - UI-V3-24: Termine stehen im Abschnitt „Termine“ unter den Übungen mit Symbol, Kategorie als Wort, Titel und Uhrzeit; ohne Termine steht „Heute keine Termine“.
 
 **Heute D**
-- UI-V3-25: Heute D zeigt „Heute“, Datum, Streak- und Freeze-Chip, die Zeile „Wochenziel · N von 3 Trainingstagen“ mit Segmentleiste und den Check-up-Einstieg.
+- UI-V3-25: Heute D zeigt „Heute“, Datum, Streak- und Freeze-Chip, die Zeile „Wochenziel · N von 4 Trainings“ mit Segmentleiste (4 Segmente, das vierte mit Stern) und den Check-up-Einstieg; der Übungskarte steht der Name der Einheit voran („Ziel-Training · Übung 1 von 3“; E-V3-2).
 - UI-V3-26: Die Übungskarte (Moos, Radius 28) zeigt die nächste offene Übung mit „Übung i von n“, „ca. N Min“, Name, Umfang, Segmentleiste der erledigten Übungen, Manny und „Training starten“; Text auf der Karte erreicht ≥ 4,5:1.
 - UI-V3-27: Unter der Karte stehen Zeitwahl und „Alle Übungen“ mit allen Übungen des Tages, abhakbar; die nächste Übung ist markiert und für den Screenreader als „als Nächstes“ gekennzeichnet.
 - UI-V3-28: Ein Wechsel der Übung auf der Karte ist ohne Wischen möglich (Liste, „Vorige“/„Nächste“ per Tastatur und Screenreader).
 - UI-V3-29: Sind alle Übungen erledigt, zeigt die Karte „Heute erledigt“ mit Manny `freudig`; der Startknopf entfällt.
 
 **Wochenziel und Streak**
-- UI-V3-30: Das Wochenziel steigt erst nach Abschluss des Tages (Session beendet oder „Fertig für heute“); mit abgehakten Übungen, aber ohne Abschluss, bleibt das heutige Segment ein Rahmen und die Zahl unverändert (Widget-Test).
+- UI-V3-30: Das Wochenziel zählt 4 Trainings (Trainingstag 1–3 und Ziel-Training) und steigt erst nach Abschluss des jeweiligen Trainings (Session beendet oder „Fertig für heute“); mit abgehakten Übungen, aber ohne Abschluss, bleibt das heutige Segment ein Rahmen und die Zahl unverändert; Phasen-Abschluss und Return to Sport zählen nicht zum Wochenziel, sondern sind eigene Trainings (Widget-Test; E-V3-2).
 - UI-V3-31: Der Streak zählt den Tag ab der ersten erledigten Übung (T-5), unabhängig vom Wochenziel.
 
 **Pfad A Spielplan**
@@ -763,7 +792,7 @@ Konvention 2 ist bereits ersetzt durch „Kein `BackdropFilter` (kein Blur)“ u
 - UI-V3-33: Das aktuelle Saisonfeld hat Rahmen und Teilfüllung; die Woche ist zusätzlich als Text vorhanden.
 - UI-V3-34: Die Tabelle hat die Köpfe Woche, Tag 1, Tag 2, Tag 3, Ziel, die über den Kästchen zentriert stehen (Abweichung ≤ 2 dp).
 - UI-V3-35: Erledigt, heute, offen, gesperrt, ausgelassen und Ziel erreicht sind durch Füllung, Symbol, Rahmen oder Wort unterscheidbar (Graustufen-Screenshot).
-- UI-V3-36: Die aktuelle Woche hat Fläche `raised`, Balken links, „Tag N heute“ und Manny; Phasen-Abschlüsse stehen als eigene Zeilen mit Pokal und Status.
+- UI-V3-36: Die aktuelle Woche hat Fläche `raised`, Balken links, „Tag N heute“ bzw. „Ziel heute“ und Manny; die Spalte „Ziel“, die Phasen-Abschluss-Zeilen und die Karte Return to Sport sind Trainings mit den Zuständen offen, heute (Start-Dreieck und Wort „heute“) und erledigt (E-V3-2).
 - UI-V3-37: Am Ende stehen die Karte Return to Sport (Moos, „Dein Ziel: zurück in deinen Sport.“, „12 Woche“) und die gestrichelte Zeile „Prävention & Gesundheitssport“ mit Schloss.
 - UI-V3-38: Beim Öffnen steht die aktuelle Woche im oberen Drittel der sichtbaren Liste.
 
@@ -774,9 +803,9 @@ Konvention 2 ist bereits ersetzt durch „Kein `BackdropFilter` (kein Blur)“ u
 - UI-V3-42: Liegt `eisberg_szene.webp` vor, zeigt die Szene das Bild mit der Tönung der Phase (Nacht: Abdunkeln um 28 %), platziert nach E-V3-1 (Bildbreite 1,628 × Szenenbreite, links −0,256 × Szenenbreite, Wasserlinie bei 516 dp × B/390), mit dem Meer im Code ab der Wasserlinie; fehlt es oder schlägt das Laden fehl, zeigt sie den Code-Eisberg ohne Fehlermeldung. *(E-V3-1)*
 - UI-V3-43: Wochenknoten liegen auf der Route des jeweiligen Hintergrunds (`routeImage` nach der Tabelle in E-V3-1, Abweichung ≤ 4 dp bei 390 dp, bzw. `routeCode`), über dem Bild nur auf der Lichtseite; bei 8, 12 und 16 Wochen sind sie gleichmäßig verteilt und überlappen nicht (Golden je Fall).
 - UI-V3-44: Erledigte Wochen sind gefüllte Knoten mit weißer Zahl auf durchgezogener Route, die aktuelle Woche ein größerer Moos-Knoten mit Rand, kommende Wochen weiße Knoten mit Rand ≥ 3:1 und Zahl ≥ 4,5:1 auf gestrichelter Route; über dem Bild haben Route und Knoten die weiße Unterlage bzw. den weißen Rand aus E-V3-1, unabhängig vom Thema. *(E-V3-1)*
-- UI-V3-45: Jedes Lager und der Gipfel haben eine Fahne und ein Label auf weißer Plakette mit Leitlinie ≤ 24 dp; kein Label überdeckt einen Knoten oder Manny (Golden in allen Phasen, hell und dunkel).
+- UI-V3-45: Jedes Lager und der Gipfel haben eine Fahne mit den Zuständen offen, heute und erledigt (E-V3-2) und ein Label auf weißer Plakette mit Leitlinie ≤ 24 dp; kein Label überdeckt einen Knoten oder Manny (Golden in allen Phasen, hell und dunkel).
 - UI-V3-46: Manny steht neben dem aktuellen Knoten; beim Öffnen liegt dieser Knoten zwischen 40 und 60 % der Szenenhöhe.
-- UI-V3-47: Die Karte unten zeigt „Trainingstag N“, „Wochenziel · N von 3“ und „Starten“, liegt über dem Unterwasserteil (E-V3-1) und verdeckt keinen Knoten.
+- UI-V3-47: Die Karte unten zeigt den Namen der Einheit mit Woche („Trainingstag 3 · Woche 5“, „Ziel-Training · Woche 5“, „Phasen-Abschluss · Woche 8“, „Return to Sport“), bei Trainingstagen und Ziel-Training „Wochenziel · N von 4 Trainings“ (E-V3-2) und „Starten“, liegt über dem Unterwasserteil (E-V3-1) und verdeckt keinen Knoten.
 - UI-V3-48: Der Ausblick „Prävention & Gesundheitssport“ steht mit Schloss als gedämpfte Plakette oben im Himmel und öffnet den Ausblick-Hinweis.
 - UI-V3-49: Bei Schrift > 130 % ersetzt eine Liste der Meilensteine unter der Szene die Labels; nichts wird abgeschnitten.
 - UI-V3-50: Bei Hoher Kontrast zeigt die Szene immer den Code-Eisberg (auch wenn das Bild vorliegt), Labels und Knoten haben einen Rand 2 dp `#161614`, der Himmel ist einfarbig.
@@ -784,7 +813,7 @@ Konvention 2 ist bereits ersetzt durch „Kein `BackdropFilter` (kein Blur)“ u
 **Session, Abschluss, Check-up**
 - UI-V3-51: Die Session zeigt Schließen, Segmentleiste „Übung N von M“ als Text, Gesamtzeit, Bild (nie leer), Name, Kurzanleitung, Chips und den Zähler „x / y“ in Condensed 96 sp; Tippen zählt +1, „−1“ macht es rückgängig; Screenreader „x von y Wiederholungen“.
 - UI-V3-52: Pause, Überspringen und Schmerz melden sind als drei Knöpfe ≥ 48 dp erreichbar; Schmerz melden ist neutral (kein Moos, kein Kupfer) und zeigt Manny `traurig`.
-- UI-V3-53: Der Abschluss zeigt Manny `freudig`, „Geschafft“ (ohne Ausrufezeichen), „Trainingstag N · Woche M“, die Zahlen Zeit, Übungen, Streak und je nach Lage „Wochenziel geschafft“ (Kupferstern), „Phase N geschafft“ (Kupferpokal) oder den Stand des Wochenziels.
+- UI-V3-53: Der Abschluss zeigt Manny `freudig`, „Geschafft“ (ohne Ausrufezeichen), „<Name der Einheit> · Woche M“, die Zahlen Zeit, Übungen, Streak und je nach Einheit „Wochenziel geschafft“ (nur nach dem Ziel-Training, Kupferstern, 4/4), „Phase N geschafft“ (Kupferpokal), „Return to Sport geschafft“ (Kupferpokal) oder „Wochenziel · N von 4 Trainings“ mit „Als Nächstes: …“ ohne Stern (E-V3-2).
 - UI-V3-54: „Weiter zum Check-up“ öffnet den Check-up nach der Einheit; „Später“ lässt ihn bis Tagesende auf Heute.
 - UI-V3-55: Der Tages-Check-up hat sechs Fragen in der Reihenfolge aus v2-E2 B3 mit „Frage N von 6“ als Text und Segmentleiste.
 - UI-V3-56: Die Bewertungsskala zeigt fünf gezeichnete Linien-Gesichter (kein Emoji) mit dem Wort der Stufe darunter („sehr schlecht“, „schlecht“, „okay“, „gut“, „sehr gut“), unterscheidbar allein über die Form; gewählte Stufen und Gesichter sind durch Rand 3 dp, Haken-Feld und Text „Ausgewählt: …“ erkennbar, nicht nur durch Farbe; der Screenreader liest „gut, 4 von 5, ausgewählt“.
