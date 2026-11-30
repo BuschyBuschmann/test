@@ -30,6 +30,10 @@ V=[
   page='#12120F',card='#1D1C19',raised='#282724',t1='#F2F0EA',t2='#B4B1A8',t3='#8B887F',empty='#787469',
   fill='#4B5A1C',on='#FFFFFF',on2='#E4EBC9',ui='#9DB25A',ink='#4B5A1C',reward='#E8955A',led='#9DB25A',board='#1D1C19',board2='#2C2B27',bt2='#B4B1A8',
   sw=[('Grund','#12120F'),('Leitfarbe','#4B5A1C'),('Grün auf Dunkel','#9DB25A'),('Nebenfarbe','#E8955A')]),
+ dict(slug='moos-hell',name='Moos hell',dark=False,mood='Moosgrün auf Weiß, die Tafel wird selbst moosgrün, Kupfer für Belohnung. Hell, erdig, ruhig.',
+  page='#FAFAF7',card='#FFFFFF',raised='#EFEEE9',t1='#161614',t2='#4B4A45',t3='#6A6862',empty='#8A877F',
+  fill='#4B5A1C',on='#FFFFFF',on2='#E4EBC9',ui='#4B5A1C',ink='#4B5A1C',reward='#E8955A',led='#FFFFFF',board='#4B5A1C',board2='#3B4716',bt2='#FFFFFF',
+  sw=[('Grund','#FAFAF7'),('Leitfarbe','#4B5A1C'),('Erhöht','#EFEEE9'),('Nebenfarbe','#E8955A')]),
 ]
 def css_a(v):
     dark=v['dark']
@@ -108,9 +112,10 @@ for v in V:
 <div class="hd"><div><h1>{v["name"]} · {"dunkler Grund" if v["dark"] else "heller Grund"}</h1><p>{v["mood"]}</p></div><div class="sw">{sw}</div></div>
 <div class="row">{imgs}</div><div class="foot">CuraOne v4c · Farbvariante der v4b-Screens · nach unslop von Damir Sokolovsky (@heydamir), CC BY 4.0 · Manny unverändert</div></body></html>''')
 rows=''.join(f'<div class="v"><div class="t"><h2>{v["name"]}</h2><p>{v["mood"]}</p><div class="sw">'+''.join(f'<i style="background:{c}"></i>' for _,c in v['sw'])+'</div></div>'+''.join(f'<img src="b3-png/{v["slug"]}-{s}.png">' for s in ['anzeigetafel-pfad','eisberg-pfad','anzeigetafel-heute','kartenstapel-heute'])+'</div>' for v in V)
-OUT='b3-uebersicht.html' if not ONLY else 'b3-vergleich.html'
+OUT='b3-uebersicht.html' if not ONLY else os.environ.get('OUT','b3-vergleich.html')
 if ONLY:
-    V=[v for v in ALL if v['slug']=='karmin']+V
+    CMP=os.environ.get('CMP','karmin').split(',')
+    V=[v for c in CMP for v in ALL if v['slug']==c]+V
     rows=''.join(f'<div class="v"><div class="t"><h2>{v["name"]}</h2><p>{v["mood"]}</p><div class="sw">'+''.join(f'<i style="background:{c}"></i>' for _,c in v['sw'])+'</div></div>'+''.join(f'<img src="b3-png/{v["slug"]}-{s}.png">' for s in ['anzeigetafel-pfad','eisberg-pfad','anzeigetafel-heute','kartenstapel-heute'])+'</div>' for v in V)
 open(os.path.join(D,OUT),'w').write(f'''<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="fonts.css"><style>
 *{{box-sizing:border-box;margin:0;padding:0}}body{{width:1400px;background:#E9E9E6;color:#161616;font-family:"Space Grotesk",sans-serif;padding:36px 40px}}
@@ -119,5 +124,5 @@ h1{{font-weight:500;font-size:28px}}.lead{{font-size:15px;color:#4B4B4B;margin:4
 .t{{width:300px;flex:none}}h2{{font-weight:500;font-size:22px}}.t p{{font-size:14px;line-height:20px;color:#4B4B4B;margin-top:4px}}
 .sw{{display:flex;gap:6px;margin-top:12px}}.sw i{{width:28px;height:28px;border-radius:6px;border:1px solid rgba(0,0,0,.14)}}
 .v img{{width:226px;height:489px;border-radius:12px;border:1px solid rgba(0,0,0,.1)}}</style></head><body>
-<h1>{'CuraOne v4c · fünf Farbvarianten' if not ONLY else 'CuraOne v4c · Karmin und Dunkelgrün im Vergleich'}</h1><div class="lead">Je Zeile: Pfad A, Pfad Eisberg, Heute A, Heute D in derselben Farbe</div>{rows}</body></html>''')
+<h1>{'CuraOne v4c · fünf Farbvarianten' if not ONLY else os.environ.get('TITLE','CuraOne v4c · Karmin und Dunkelgrün im Vergleich')}</h1><div class="lead">Je Zeile: Pfad A, Pfad Eisberg, Heute A, Heute D in derselben Farbe</div>{rows}</body></html>''')
 print(' '.join(names))
