@@ -1,0 +1,64 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><script src="manny.js"></script>
+<style>
+.hdr{padding:4px 4px 12px;display:flex;justify-content:space-between;align-items:flex-start}
+.stats{display:flex;gap:16px;margin:0 4px 12px;font-size:14px;color:var(--t2)}
+.stats b{font-weight:500;color:var(--t1)}
+.wk{height:6px;display:flex;gap:4px;margin:0 4px 4px}
+.wk i{flex:1;border-radius:2px;background:var(--raised)}
+.wk i.on{background:var(--t1)}
+.wk i.today{background:var(--accent)}
+.board{position:relative;margin-top:16px}
+.outlook{margin-left:72px;height:44px;display:flex;align-items:center;gap:8px;color:var(--t3);font-size:14px}
+.goal{position:relative;height:56px;display:flex;align-items:center}
+.goal .wl{width:44px;text-align:right;font-size:13px;color:var(--t3)}
+.goal .flag{position:absolute;left:46px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:var(--t1)}
+.goal .t{margin-left:28px}
+.goal .t div:first-child{font-weight:500}
+.rowl{position:relative;height:44px}
+.rowl .wl{position:absolute;left:0;width:44px;text-align:right;top:13px;font-size:13px;color:var(--t3)}
+.rowl.cur .wl{color:var(--t1);font-weight:500}
+.line{position:absolute;left:56px;top:0;bottom:0;width:2px;background:#CFCBC3}
+.line.done{width:4px;left:55px;background:var(--t1)}
+.tk{position:absolute;left:58px;height:2px;background:var(--tick)}
+.tk.done{background:var(--t1)}
+.tk.goal{width:22px}
+.tk.d{width:10px}
+.rowl .lab{position:absolute;left:96px;top:12px;font-size:14px;color:var(--t3)}
+.phase{position:absolute;left:44px;right:0;height:0;border-top:1px dashed rgba(28,27,25,.28)}
+.phase span{position:absolute;right:0;top:-20px;font-size:12px;color:var(--t3);background:var(--page);padding-left:8px}
+.now{position:absolute;left:49px;width:16px;height:16px;border-radius:50%;background:var(--accent);border:3px solid var(--page);box-sizing:content-box;margin-left:-3px}
+.bubble{position:absolute;left:152px;right:4px;background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:10px 12px;font-size:14px;line-height:20px;color:var(--t1)}
+.bubble .meta{margin-top:2px}
+.bubble:after{content:'';position:absolute;left:-7px;bottom:28px;transform:rotate(135deg);border-right:1px solid var(--hair);border-bottom:1px solid var(--hair);background:var(--card);width:12px;height:12px;background:var(--card);border-right:1px solid var(--hair);border-bottom:1px solid var(--hair);transform:rotate(45deg)}
+</style></head><body><div class="phone">
+<div class="status"><span>9:41</span><span>100 %</span></div>
+<div class="scroll" style="bottom:80px">
+ <div class="hdr"><div><h1>Woche 5</h1><div class="sec">Phase 2 · Kreuzband · Beispielpfad</div></div></div>
+ <div class="stats"><span><b>12</b> Tage Streak</span><span><b>2</b> Freezes</span><span style="margin-left:auto">3 von 7 Tagen</span></div>
+ <div class="wk"><i class="on"></i><i class="on"></i><i class="today"></i><i></i><i></i><i></i><i></i></div>
+ <div class="board" id="b"></div>
+</div>
+<div id="nav"></div>
+</div>
+<script>
+document.getElementById('nav').outerHTML=nav('path');
+const b=document.getElementById('b');
+let h=`<div class="outlook">${I.lock}<span>Prävention &amp; Gesundheitssport · Danach geht es weiter</span></div>`;
+h+=`<div class="goal"><span class="wl">Ziel</span><span class="flag">${I.flag}</span><div class="t"><div>Return to Sport</div><div class="meta">Kommt in Woche 12</div></div></div>`;
+for(let w=12;w>=1;w--){
+  const done=w<5, cur=w===5;
+  let r=`<div class="rowl ${cur?'cur':''}"><span class="wl">W${w}</span><div class="line ${done?'done':''}"></div>`;
+  // Wochenziel oben, drei Trainingstage darunter (von unten nach oben gelesen)
+  const ys=[34,25,16,6];
+  ys.forEach((y,i)=>{const isGoal=i===3;let d=done||(cur&&i<2);r+=`<div class="tk ${isGoal?'goal':'d'} ${d?'done':''}" style="top:${y}px"></div>`;});
+  if(cur){r+=`<div class="line done" style="top:21px"></div><div class="now" style="top:13px"></div>`;}
+  r+='</div>';
+  if(w%4===0 && w<12) r=`<div style="position:relative"><div class="phase"><span>${w<5?'Phase '+(w/4)+' erledigt':'Phasen-Abschluss kommt in Woche '+w}</span></div></div>`+r;
+  h+=r;
+}
+b.innerHTML=h;
+// Manny und Blase an der Heute-Marke
+const cur=b.querySelector('.rowl.cur');const ct=cur.offsetTop;
+const m=document.createElement('div');m.style.cssText=`position:absolute;left:84px;top:${ct-44}px`;m.innerHTML=manny(56,'brille','steht');b.appendChild(m);
+const bu=document.createElement('div');bu.className='bubble';bu.style.top=(ct-128)+'px';bu.innerHTML='Dein Streak von 12 Tagen wartet auf dich. Heute noch eine Runde?';b.appendChild(bu);
+</script></body></html>

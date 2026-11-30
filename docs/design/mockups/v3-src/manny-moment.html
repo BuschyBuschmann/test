@@ -1,0 +1,49 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><script src="manny.js"></script>
+<style>
+.top{background:var(--accent-soft);height:400px;position:relative;padding:0 16px}
+.close{position:absolute;left:8px;top:44px;width:48px;height:48px;display:flex;align-items:center;justify-content:center;color:var(--t1)}
+.mm{position:absolute;left:50%;top:84px;transform:translateX(-50%)}
+.mini{position:absolute;left:24px;right:24px;bottom:96px;height:28px}
+.mini .base{position:absolute;left:0;right:0;top:13px;height:2px;background:rgba(28,27,25,.25)}
+.mini .done{position:absolute;left:0;top:12px;height:4px;background:var(--t1)}
+.mini i{position:absolute;top:4px;width:2px;height:20px;background:var(--t1)}
+.mini i.f{background:rgba(28,27,25,.3)}
+.mini i.n{background:var(--accent);width:4px;height:28px;top:0;border-radius:1px}
+.mini span{position:absolute;top:30px;font-size:12px;color:var(--t2);transform:translateX(-50%)}
+.head{position:absolute;left:24px;right:24px;bottom:24px}
+.head h1{font-size:26px;line-height:32px}
+.sum{display:flex;padding:20px 24px 4px;gap:0}
+.sum div{flex:1}
+.sum b{display:block;font-size:24px;line-height:30px;font-weight:500}
+.sum span{font-size:13px;color:var(--t2)}
+.q{padding:20px 24px 0}
+.faces{display:flex;justify-content:space-between;margin-top:12px}
+.face{width:60px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;line-height:16px;color:var(--t2);text-align:center}
+.face .c{width:56px;height:56px;border-radius:12px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(28,27,25,.22);background:var(--card)}
+.face.on .c{border:2px solid var(--t1);background:var(--raised)}
+.face.on{color:var(--t1);font-weight:500}
+.face svg{width:30px;height:30px;stroke:var(--t1);stroke-width:1.6;fill:none;stroke-linecap:round}
+.ft{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 28px;display:flex;flex-direction:column;gap:4px}
+.link{height:48px;display:flex;align-items:center;justify-content:center;color:var(--t2);font-size:15px}
+</style></head><body><div class="phone">
+<div class="top">
+ <div class="status" style="padding:0 8px"><span>9:41</span><span>100 %</span></div>
+ <div class="close" aria-label="Schließen" id="x"></div>
+ <div class="mm" id="m"></div>
+ <div class="mini" id="mini"></div>
+ <div class="head"><h1>Stark, Jakob. Das war Tag 12.</h1></div>
+</div>
+<div class="sum"><div><b>19:40</b><span>Gesamtzeit</span></div><div><b>3 von 3</b><span>Übungen</span></div><div><b>12 Tage</b><span>Streak</span></div></div>
+<div class="q"><h2>Wie lief's?</h2><div class="faces" id="f"></div></div>
+<div class="ft"><div class="btn primary">Speichern</div><div class="link">Details je Übung</div></div>
+</div>
+<script>
+document.getElementById('x').innerHTML=I.x;
+document.getElementById('m').innerHTML=manny(132,'brille','jubelt');
+let h='<div class="base"></div><div class="done" style="width:58%"></div>';
+const n=12;for(let i=0;i<=n;i++){const x=i/n*100;const cls=i<7?'':(i===7?'n':'f');h+=`<i class="${cls}" style="left:calc(${x}% - 1px)"></i>`;}
+h+='<span style="left:'+(7/12*100)+'%">Heute</span>';document.getElementById('mini').innerHTML=h;
+const mouths=['M10 21 Q15 16 20 21','M10 20 Q15 18 20 20','M10 19 L20 19','M10 18 Q15 21 20 18','M9 17 Q15 23 21 17'];
+const labels=['sehr schlecht','schlecht','okay','gut','sehr gut'];
+document.getElementById('f').innerHTML=mouths.map((d,i)=>`<div class="face ${i===3?'on':''}"><div class="c"><svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="12"/><circle cx="11" cy="12" r=".9" fill="#1C1B19"/><circle cx="19" cy="12" r=".9" fill="#1C1B19"/><path d="${d}"/></svg></div>${labels[i]}</div>`).join('');
+</script></body></html>

@@ -1,0 +1,108 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><script src="manny.js"></script>
+<style>
+body{width:1440px;height:900px;display:flex;font-size:14px;line-height:20px}
+.side{width:240px;background:#EFEDE8;border-right:1px solid var(--hair);padding:20px 12px;display:flex;flex-direction:column}
+.brand{font-size:17px;font-weight:600;padding:0 8px}
+.prax{font-size:13px;color:var(--t2);padding:2px 8px 20px}
+.side .btn{height:40px;font-size:14px;margin-bottom:20px}
+.nv{display:flex;flex-direction:column;gap:2px}
+.nv a{height:36px;display:flex;align-items:center;gap:10px;padding:0 8px;border-radius:8px;color:var(--t2)}
+.nv a .icon{width:18px;height:18px}
+.nv a.on{background:var(--card);color:var(--t1);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.nv a .c{margin-left:auto;font-size:12px;color:var(--t3)}
+.me{margin-top:auto;padding:8px;font-size:13px;color:var(--t2)}
+main{flex:1;padding:20px 32px;overflow:hidden}
+.crumb{font-size:13px;color:var(--t3)}
+.ph{display:flex;align-items:flex-end;justify-content:space-between;margin:4px 0 16px}
+.ph h1{font-size:28px;line-height:34px}
+.acts{display:flex;gap:8px}
+.acts .btn{height:40px;font-size:14px;padding:0 16px}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
+.tile{background:var(--card);border:1px solid var(--hair);border-radius:14px;padding:16px 20px;position:relative}
+.tile h3{font-size:14px;font-weight:500;color:var(--t2);display:flex;justify-content:space-between;margin-bottom:10px}
+.tile h3 .icon{width:16px;height:16px;color:var(--t3)}
+.big{font-size:28px;line-height:34px;font-weight:500}
+.warn{display:flex;gap:10px;background:var(--raised);border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.warn .icon{width:18px;height:18px;margin-top:1px}
+.kv{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--hair)}
+.kv span:first-child{color:var(--t2)}
+.days{display:flex;gap:4px;margin-top:2px}
+.days i{width:14px;height:14px;border-radius:3px;background:var(--raised)}
+.days i.on{background:var(--t1)}
+.bar{height:8px;border-radius:2px;display:flex;overflow:hidden;background:var(--raised);margin-top:6px}
+.bar i{display:block;height:100%}
+.ex{padding:6px 0}
+.ex .r{display:flex;justify-content:space-between}
+.lg{display:flex;gap:14px;font-size:12px;color:var(--t3);margin-top:6px}
+.lg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:0}
+.q{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--hair)}
+.q:first-of-type{border-top:none}
+.sbtn{height:32px;padding:0 12px;border-radius:8px;border:1px solid rgba(28,27,25,.22);display:flex;align-items:center;font-size:13px;flex:none;margin-left:12px}
+.mr{position:relative;height:56px;margin-top:8px}
+</style></head><body>
+<aside class="side">
+ <div class="brand">CuraOne</div><div class="prax">Praxis Müller · Köln-Ehrenfeld</div>
+ <div class="btn primary" id="np"></div>
+ <nav class="nv" id="nv"></nav>
+ <div class="me">M. Müller · Konto</div>
+</aside>
+<main>
+ <div class="crumb">Patienten · Meine Patienten</div>
+ <div class="ph"><div><h1>Jakob M.</h1><div class="sec">Kreuzband · Woche 5 · Phase 2 · letzter Termin Do, 1. Okt · Beispieldaten</div></div>
+  <div class="acts"><div class="btn secondary">Historie</div><div class="btn secondary">Plan bearbeiten</div></div></div>
+ <div class="grid">
+  <section class="tile" style="grid-column:span 4;height:292px"><h3>Befinden, Motivation, Warnzeichen<span id="i1"></span></h3>
+   <div class="warn"><span id="w"></span><div><div style="font-weight:500">Schmerz 6 von 10 gemeldet</div><div class="meta">Mo, 5. Okt · offen</div></div></div>
+   <div class="meta" style="margin-bottom:4px">Letzte 7 Tage</div>
+   <div class="kv"><span>Wohlbefinden</span><span>meist gut</span></div>
+   <div class="kv"><span>Motivation</span><span>gut, Mo okay</span></div>
+   <div class="kv"><span>Stimmung</span><span>gut</span></div>
+   <div class="kv"><span>Einschränkungen</span><span>Treppe abwärts</span></div>
+  </section>
+  <section class="tile" style="grid-column:span 8;height:292px"><h3>Schmerz-Trend · letzte 30 Tage<span id="i2"></span></h3><svg id="ch" width="100%" height="236"></svg></section>
+  <section class="tile" style="grid-column:span 3;height:224px"><h3>Training seit dem letzten Termin<span id="i3"></span></h3>
+   <div class="big">6 von 6 Tagen</div><div class="days" id="dd"></div>
+   <div class="kv" style="margin-top:12px"><span>Streak</span><span>12 Tage</span></div>
+   <div class="kv"><span>Übersprungen</span><span>2</span></div>
+   <div class="meta">Wadenheben im Stand · Zeit<br>Brücke mit Fersendruck · Schmerz</div>
+  </section>
+  <section class="tile" style="grid-column:span 5;height:224px"><h3>Übungen gut/schlecht<span id="i4"></span></h3><div id="ex"></div>
+   <div class="lg"><span><i style="background:#D8D4CC"></i>leicht</span><span><i style="background:#8F8A81"></i>passend</span><span><i style="background:#57534C"></i>schwer</span><span><i style="background:#1C1B19"></i>Schmerz</span></div></section>
+  <section class="tile" style="grid-column:span 4;height:224px"><h3>Phase und nächstes Ziel<span id="i5"></span></h3>
+   <div class="big">Phase 2 von 3</div><div class="sec">Nächstes Ziel: Phasen-Abschluss in Woche 8</div>
+   <div class="mr" id="mr"></div></section>
+  <section class="tile" style="grid-column:span 7;height:164px"><h3>Fragen des Patienten<span class="meta">2 offen</span></h3>
+   <div class="q"><div><div>Darf ich wieder Rad fahren?</div><div class="meta">Sa, 3. Okt</div></div><span class="sbtn">Besprochen</span></div>
+   <div class="q"><div><div>Wann geht die Treppe ohne Geländer?</div><div class="meta">Mo, 5. Okt</div></div><span class="sbtn">Besprochen</span></div></section>
+  <section class="tile" style="grid-column:span 5;height:164px"><h3>Notiz vom letzten Termin<span class="meta">M. Müller · Do, 1. Okt</span></h3>
+   <p>Kniebeuge sauber. Treppe abwärts noch unsicher. Brücke auf 3 × 15 erhöht.</p><div class="meta" style="margin-top:8px">Sichtbar für alle Physios der Praxis</div></section>
+ </div>
+</main>
+<script>
+document.getElementById('np').innerHTML=I.plus+'Neuer Patient';
+document.getElementById('w').innerHTML=I.warn;
+['i1','i2','i3','i4','i5'].forEach(i=>document.getElementById(i).innerHTML=I.chev);
+document.getElementById('nv').innerHTML=[['users','Patienten','on','14'],['dumbbell','Übungen','',''],['chat','Chats','','3'],['gear','Konto','','']].map(([k,l,o,c])=>`<a class="${o}">${I[k]}${l}<span class="c">${c}</span></a>`).join('');
+// Schmerz-Trend
+const v=[5,5,6,5,5,4,5,4,4,4,3,4,3,3,4,3,3,2,3,3,3,2,3,2,2,6,3,3,2,3];
+const svg=document.getElementById('ch');const W=svg.getBoundingClientRect().width,H=236,L=28,R=72,T=8,B=24;
+const x=i=>L+i*(W-L-R)/29,y=s=>T+(10-s)*(H-T-B)/10;let g='';
+[0,5,10].forEach(s=>{g+=`<line x1="${L}" x2="${W-R}" y1="${y(s)}" y2="${y(s)}" stroke="rgba(28,27,25,.08)"/><text x="${L-8}" y="${y(s)+4}" text-anchor="end" font-size="12" fill="#716C64">${s}</text>`;});
+['7. Sep','14. Sep','21. Sep','28. Sep','5. Okt'].forEach((t,k)=>{const i=k*7;g+=`<text x="${x(i)}" y="${H-4}" text-anchor="middle" font-size="12" fill="#716C64">${t}</text>`});
+const P=v.map((s,i)=>[x(i),y(s)]);let d='M'+P[0].join(' ');for(let i=0;i<P.length-1;i++){const p0=P[i-1]||P[i],p1=P[i],p2=P[i+1],p3=P[i+2]||p2;const c1=[p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6],c2=[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6];d+=` C${c1} ${c2} ${p2}`;}
+g+=`<path d="${d}" fill="none" stroke="#1C1B19" stroke-width="2" stroke-linejoin="round"/>`;
+v.forEach((s,i)=>{g+=`<circle cx="${x(i)}" cy="${y(s)}" r="${i===25?5:0}" fill="${i===25?'#fff':'#1C1B19'}" stroke="#1C1B19" stroke-width="${i===25?2:0}"/>`});
+g+=`<text x="${x(25)}" y="${y(6)-12}" text-anchor="middle" font-size="12" fill="#1C1B19">6 · Mo</text>`;
+g+=`<circle cx="${x(29)}" cy="${y(3)}" r="5" fill="#E8622C"/><text x="${x(29)+10}" y="${y(3)+4}" font-size="13" fill="#1C1B19">3 heute</text>`;
+svg.innerHTML=g;
+document.getElementById('dd').innerHTML='<i class="on"></i>'.repeat(6);
+const ex=[['Kniebeuge am Stuhl',[1,4,1,0]],['Brücke mit Fersendruck',[0,3,1,2]],['Wadenheben im Stand',[3,2,0,0]]];
+const cols=['#D8D4CC','#8F8A81','#57534C','#1C1B19'];
+document.getElementById('ex').innerHTML=ex.map(([n,a])=>{const t=a.reduce((p,c)=>p+c,0);return `<div class="ex"><div class="r"><span>${n}</span><span class="meta">${a[3]?a[3]+'× Schmerz · ':''}${t} Check-ups</span></div><div class="bar">${a.map((c,i)=>`<i style="width:${c/t*100}%;background:${cols[i]}"></i>`).join('')}</div></div>`}).join('');
+// Mini-Maßband: 12 Wochen, Phasen
+let m='<div style="position:absolute;left:0;right:0;top:20px;height:2px;background:#CFCBC3"></div><div style="position:absolute;left:0;width:36%;top:19px;height:4px;background:#1C1B19"></div>';
+for(let w=0;w<=12;w++){m+=`<i style="position:absolute;left:calc(${w/12*100}% - 1px);top:${w%4?12:6}px;width:2px;height:${w%4?10:16}px;background:${w<=4?'#1C1B19':'#8F8A81'}"></i>`;}
+m+='<div style="position:absolute;left:calc(36% - 7px);top:14px;width:14px;height:14px;border-radius:50%;background:#E8622C;border:2px solid #fff"></div>';
+['Phase 1','Phase 2','Phase 3'].forEach((p,i)=>m+=`<span class="meta" style="position:absolute;top:32px;left:${i*33.3}%">${p}</span>`);
+document.getElementById('mr').innerHTML=m;
+</script></body></html>
