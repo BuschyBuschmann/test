@@ -1,6 +1,6 @@
 # Design-Brief v3: CuraOne in Moos, Anzeigetafel, Kartenstapel, Spielplan und Eisberg
 
-Status: **ZUR FREIGABE** · Stand 2026-11-30 · Paket K-V4-1, Stufe 2 · Grundlage: freigegebenes Grunddesign v4 (Runden 1 bis 5, Nutzer: „Find ich gut so“) mit den Nutzerentscheidungen vom 2026-11-30 (Abschnitt 0.2), die Produktdokumente unter `docs/produkt/` und die Wortlaute in `app/lib/l10n/strings_de.dart`. Gestaltung nach unslop von Damir Sokolovsky (@heydamir), CC BY 4.0.
+Status: **FREIGEGEBEN (2026-11-30)** · Stand 2026-11-30 · Paket K-V4-1, Stufe 2 · Grundlage: freigegebenes Grunddesign v4 (Runden 1 bis 5, Nutzer: „Find ich gut so“) mit den Nutzerentscheidungen vom 2026-11-30 (Abschnitt 0.2), die Produktdokumente unter `docs/produkt/` und die Wortlaute in `app/lib/l10n/strings_de.dart`. Gestaltung nach unslop von Damir Sokolovsky (@heydamir), CC BY 4.0.
 
 **Orientierung (Skizzen mit Beispieldaten; maßgeblich ist dieser Text):**
 - Heute und Pfad, Struktur: `mockups/v4b-anzeigetafel-heute.png`, `v4b-kartenstapel-heute.png`, `v4b-anzeigetafel-pfad.png`, `v4b-eisberg-pfad.png`
@@ -140,7 +140,7 @@ Alle Werte gelten als `CuraColors`-Varianten `light` und `dark`, dazu je eine Va
 ### 3.4 Tiefe
 - **Hell:** Karten mit Haarlinie, keine Schatten. Nur schwebende Elemente (Sheet, Dialog, Eisberg-Karte, Labels über dem Bild) haben `0 1px 2px #161614 8 %` bzw. `0 8px 24px #161614 10 %`.
 - **Dunkel:** keine Schatten. Tiefe entsteht durch Flächenstufen (`page` → `card` → `raised`) und Haarlinien.
-- **Kein `BackdropFilter`** in der ganzen App. `CuraBlur` entfällt; Vorschlag für die Konventionen siehe 10.4.
+- **Kein `BackdropFilter`** in der ganzen App. `CuraBlur` entfällt (Konvention 2, siehe 10.4).
 
 ### 3.5 Bewegung
 - **Eine Kurve** für alles: `Cubic(0.22, 1, 0.36, 1)`.
@@ -160,7 +160,7 @@ Gilt bei Systemoption Hoher Kontrast. Der App-Schalter „Transparenz reduzieren
 - Karten bekommen 1,5 dp Rand `text1` 40 %.
 - Eisberg:
   - Labels und Knoten bekommen 2 dp Rand `#161614`.
-  - Die Illustration wird auf 70 % Deckkraft über `page` gelegt, damit Labels und Route vor einem ruhigeren Grund stehen.
+  - Es gilt **immer der Code-Eisberg** (7.6), auch wenn das Bild vorliegt (Nutzerentscheidung 2026-11-30).
   - Die Himmel sind einfarbig (obere Farbe der Phase).
 
 ### 3.7 Himmel über dem Eisberg (Tageszeit)
@@ -214,7 +214,15 @@ Die Zeitregel ist die bisherige (`world_time.dart`), feste Gerätezeit: Morgen 5
 | `Sheet` / `Dialog` / `Snackbar` | opak `card`, Sheet Radius 20 oben, Dialog 12, Snackbar 10 mit Aktion „Rückgängig“; Verhalten wie v2 | vorhanden, neu |
 | `Avatar` | Kreis 40/48 dp `raised` mit Initialen (`bodyStrong`); Manny mit `kopf.png` | ersetzt `avatar_orb`, `chat_avatar` |
 
-**Icons:** ein Set (Lucide-Stil, Linie 1,75 dp, 20 dp in Zeilen und Chips, 24 dp in der Leiste), Farbe der Textrolle. Keine Emojis in der Oberfläche; die Smileys der `RatingScale` bleiben bis auf Weiteres Emoji (v2, Entscheidung 3).
+**Icons:** ein Set (Lucide-Stil, Linie 1,75 dp, 20 dp in Zeilen und Chips, 24 dp in der Leiste), Farbe der Textrolle. Keine Emojis in der Oberfläche, auch nicht in der Bewertungsskala.
+
+**Gesichter der `RatingScale` (ersetzen die Emoji, Nutzerentscheidung 2026-11-30):** fünf gezeichnete Linien-Gesichter im Stil des Icon-Sets, als Vektor (eigene Pfade, kein Font):
+- **Form:** Kreis mit Strich 1,75 dp (bei 32 dp Größe; skaliert proportional), zwei Punkt-Augen (Durchmesser 2,5 dp), Mund als eine Linie; keine Füllung, keine Farbe je Stufe.
+- **Stufen:** 1 „sehr schlecht“ (Mund stark nach unten gebogen) · 2 „schlecht“ (leicht nach unten) · 3 „okay“ (gerade) · 4 „gut“ (leicht nach oben) · 5 „sehr gut“ (stark nach oben, Augen als kleine Bögen). Unterscheidung nur über die Form, nie über Farbe.
+- **Größe:** Gesicht 32 dp in einer Kachel (Hit-Area ≥ 48 × 56 dp), darunter das Wort der Stufe (`meta`, `text2`), immer sichtbar; fünf Kacheln in einer Reihe mit 8 dp Abstand, unter 360 dp Breite oder über 130 % Schrift untereinander als Zeilen (Gesicht links, Wort rechts).
+- **Zustände:** ungewählt Strich `text2`, Rand der Kachel 2 dp `control`; gewählt Strich `text1`, Rand 3 dp `text1`, Haken-Feld 20 dp (`ink`) oben rechts und Zeile „Ausgewählt: gut“; Fokus mit Fokusring 3 dp; gedrückt 0,98.
+- **Screenreader:** Radio-Gruppe mit dem Fragetext als Gruppenlabel; je Kachel „gut, 4 von 5, nicht ausgewählt“ bzw. „ausgewählt“; Pfeiltasten wechseln, Leertaste wählt.
+- **Hoher Kontrast:** Strich 2,25 dp `text1` in allen Stufen.
 
 ---
 
@@ -222,7 +230,7 @@ Die Zeitregel ist die bisherige (`world_time.dart`), feste Gerätezeit: Morgen 5
 
 ### 5.1 Patient
 - **Leiste:** Pfad · Heute · Chats · Profil. Feed folgt später als fünftes Ziel.
-- **Startziel:** Heute. Bisher war es der Pfad; siehe Offene Entscheidung 1.
+- **Startziel:** Heute (Nutzerentscheidung 2026-11-30; bisher war es der Pfad).
 - **Leiste nicht sichtbar** in Session, Abschluss, Chat-Vollbild, Onboarding und Code-Start sowie unter Sheets und Dialogen.
 - **Manny-Zugänge:** Tipp auf Manny auf Heute (A und D), im Pfad (beide Ansichten) und beim Abschluss öffnet den Manny-Chat. In Chats ist Manny angeheftet. Es gibt keinen schwebenden Knopf.
 
@@ -343,7 +351,7 @@ Von oben:
 1. `SkyLayer`: Himmel der Tageszeit (3.7), voll flächig hinter dem Kopf.
 2. `IcebergArt`, eine von zwei Formen:
    - **Bild (Standard, sobald geliefert):** `assets/eisberg/eisberg_szene.webp`, mit Tönung der Phase (3.7). Ausrichtung `BoxFit.cover`, unten verankert; die Wasserlinie liegt immer bei 71 % der Bildhöhe.
-   - **Code-Rückfall:** der Eisberg aus `v4-src/b2-eisberg-pfad.html` (Facetten in Tonstufen eines Blaus, Schnee, Wasserlinie, Unterwasserteil) als `CustomPainter`. Er gilt, wenn das Bild fehlt, nicht lädt, oder bei Hoher Kontrast nach Wahl des Entwicklers (Offene Entscheidung 4).
+   - **Code-Rückfall:** der Eisberg aus `v4-src/b2-eisberg-pfad.html` (Facetten in Tonstufen eines Blaus, Schnee, Wasserlinie, Unterwasserteil) als `CustomPainter`. Er gilt, wenn das Bild fehlt oder nicht lädt, und **immer bei Hoher Kontrast** (3.6).
 3. `RouteLayer`:
    - erledigte Route durchgezogen 4 dp `leadText`, kommende Route gestrichelt 2,5 dp (2/7) `#3F6E93`
    - `RouteNode` je Woche, `CampFlag` an den Phasen-Abschlüssen, Gipfelfahne
@@ -489,8 +497,8 @@ Triage, feste Hinweise und Fristen bleiben opak und neutral:
 - Szene in einer `RepaintBoundary`, Bild einmal dekodiert (`cacheWidth` auf Bildschirmbreite × Pixeldichte).
 - Route und Knoten in einem eigenen Painter. Der Himmel wird nur beim Phasenwechsel neu gezeichnet.
 
-### 10.4 Vorschlag für `KONVENTIONEN.md`
-Konvention 2 („`BackdropFilter` nur über `CuraBlur`“) wird gegenstandslos. Vorschlag: „**Kein `BackdropFilter`** in der App (Brief v3, 3.4).“ Entscheidung durch den Nutzer über den Orchestrator.
+### 10.4 `KONVENTIONEN.md` (erledigt)
+Konvention 2 ist bereits ersetzt durch „Kein `BackdropFilter` (kein Blur)“ und gilt verbindlich.
 
 ---
 
@@ -589,6 +597,9 @@ Konvention 2 („`BackdropFilter` nur über `CuraBlur`“) wird gegenstandslos. 
 | `weekGoalLeft(n)` | „noch $n Trainingstag(e)“ (Plural über `plural.dart`) |
 | `toCheckup` / `later` | „Weiter zum Check-up“ / „Später“ |
 | `repUndo` | „Eine Wiederholung zurück“ |
+| `rating1` … `rating5` | „sehr schlecht“ · „schlecht“ · „okay“ · „gut“ · „sehr gut“ (Wörter unter den Gesichtern und Screenreader; ersetzen Emoji, die es in `strings_de.dart` bisher nicht gibt) |
+| `ratingLabel(word, i, selected)` | „$word, $i von 5, ausgewählt“ bzw. „… nicht ausgewählt“ |
+| `selectedValue(word)` | „Ausgewählt: $word“ |
 | `pinned` | „Angeheftet“ (vorhanden: `chatsPinned`) |
 
 ---
@@ -624,7 +635,7 @@ Konvention 2 („`BackdropFilter` nur über `CuraBlur`“) wird gegenstandslos. 
    - eine neutrale Rampe je Thema, drei Textrollen, eine Leitfarbe (Moos), eine Nebenfarbe (Kupfer) nur für Belohnung
    - Kategorien nur mit Symbol und Wort
    - keine Verläufe außer den Himmeln (Tonverlauf in einem Farbton), kein Glow, keine farbigen Schatten
-3. **Icons:** ein Linien-Set, 1,75 dp, 20/24 dp, Farbe der Textrolle; keine Emojis außer den Smileys der Skala.
+3. **Icons:** ein Linien-Set, 1,75 dp, 20/24 dp, Farbe der Textrolle; keine Emojis, auch die Bewertungsskala nutzt gezeichnete Linien-Gesichter (Abschnitt 4).
 4. **Texte:** Abschnitt 12; Titel benennen den Ort („Heute“, „Woche 5“), keine Begrüßung als Überschrift, kein „!“, keine Hype-Wörter; Beispieldaten gekennzeichnet.
 5. **Typografie:** Barlow und Barlow Condensed, Gewichte 400–600, Hierarchie über Größe und Farbe, tabellarische Ziffern, Satzschreibung, keine Kursive.
 6. **Layout:**
@@ -663,7 +674,7 @@ Konvention 2 („`BackdropFilter` nur über `CuraBlur`“) wird gegenstandslos. 
 
 **Navigation und Einstellungen**
 - UI-V3-11: Die Leiste zeigt Pfad, Heute, Chats, Profil mit Symbol und Label, ist opak (`card`), aktiv mit Balken oben und Label 600; sie ist auf Session, Abschluss, Chat-Vollbild, Onboarding, Code-Start und unter Sheets/Dialogen nicht sichtbar bzw. nicht fokussierbar.
-- UI-V3-12: Nach dem Start öffnet sich Heute (sofern die Offene Entscheidung 1 nicht anders entschieden wird).
+- UI-V3-12: Nach dem Start öffnet sich Heute.
 - UI-V3-13: Es gibt keinen schwebenden Manny-Knopf; Tipp auf Manny auf Heute A, Heute D, Pfad A, Pfad B und Abschluss öffnet den Manny-Chat; in Chats ist Manny der oberste, angeheftete Eintrag.
 - UI-V3-14: Profil → Darstellung zeigt Thema, Heute-Ansicht (Anzeigetafel, Kartenstapel), Pfad-Ansicht (Eisberg, Spielplan), Himmel (nur bei Eisberg), Ton und Vibration; „Welt“ als App-weite Einstellung und „Transparenz reduzieren“ gibt es nicht mehr.
 - UI-V3-15: Ohne gespeicherte Wahl zeigt Heute die Anzeigetafel und der Pfad den Eisberg; eine Wahl wirkt sofort und bleibt nach Neustart; ein vorhandenes Dokument mit `reduceTransparency` wird ohne Fehler gelesen.
@@ -711,7 +722,7 @@ Konvention 2 („`BackdropFilter` nur über `CuraBlur`“) wird gegenstandslos. 
 - UI-V3-47: Die Karte unten zeigt „Trainingstag N“, „Wochenziel · N von 3“ und „Starten“ und verdeckt keinen Knoten.
 - UI-V3-48: Der Ausblick „Prävention & Gesundheitssport“ steht mit Schloss als gedämpfte Plakette oben im Himmel und öffnet den Ausblick-Hinweis.
 - UI-V3-49: Bei Schrift > 130 % ersetzt eine Liste der Meilensteine unter der Szene die Labels; nichts wird abgeschnitten.
-- UI-V3-50: Bei Hoher Kontrast haben Labels und Knoten einen Rand 2 dp `#161614`, die Illustration liegt mit 70 % Deckkraft, der Himmel ist einfarbig.
+- UI-V3-50: Bei Hoher Kontrast zeigt die Szene immer den Code-Eisberg (auch wenn das Bild vorliegt), Labels und Knoten haben einen Rand 2 dp `#161614`, der Himmel ist einfarbig.
 
 **Session, Abschluss, Check-up**
 - UI-V3-51: Die Session zeigt Schließen, Segmentleiste „Übung N von M“ als Text, Gesamtzeit, Bild (nie leer), Name, Kurzanleitung, Chips und den Zähler „x / y“ in Condensed 96 sp; Tippen zählt +1, „−1“ macht es rückgängig; Screenreader „x von y Wiederholungen“.
@@ -719,7 +730,7 @@ Konvention 2 („`BackdropFilter` nur über `CuraBlur`“) wird gegenstandslos. 
 - UI-V3-53: Der Abschluss zeigt Manny `freudig`, „Geschafft“ (ohne Ausrufezeichen), „Trainingstag N · Woche M“, die Zahlen Zeit, Übungen, Streak und je nach Lage „Wochenziel geschafft“ (Kupferstern), „Phase N geschafft“ (Kupferpokal) oder den Stand des Wochenziels.
 - UI-V3-54: „Weiter zum Check-up“ öffnet den Check-up nach der Einheit; „Später“ lässt ihn bis Tagesende auf Heute.
 - UI-V3-55: Der Tages-Check-up hat sechs Fragen in der Reihenfolge aus v2-E2 B3 mit „Frage N von 6“ als Text und Segmentleiste.
-- UI-V3-56: Gewählte Stufen und Smileys sind durch Rand 3 dp, Haken-Feld und Text „Ausgewählt: …“ erkennbar, nicht nur durch Farbe.
+- UI-V3-56: Die Bewertungsskala zeigt fünf gezeichnete Linien-Gesichter (kein Emoji) mit dem Wort der Stufe darunter („sehr schlecht“, „schlecht“, „okay“, „gut“, „sehr gut“), unterscheidbar allein über die Form; gewählte Stufen und Gesichter sind durch Rand 3 dp, Haken-Feld und Text „Ausgewählt: …“ erkennbar, nicht nur durch Farbe; der Screenreader liest „gut, 4 von 5, ausgewählt“.
 
 **Onboarding, Chats, Profil, Daten**
 - UI-V3-57: Onboarding und Code-Start zeigen eine Segmentleiste mit „Schritt N von M“, Titel in Condensed, Zurück 48 dp, keine Leiste; Look-Wahl mit zwei Wahlkarten und Manny in der jeweiligen Variante.
@@ -756,7 +767,7 @@ Konvention 2 („`BackdropFilter` nur über `CuraBlur`“) wird gegenstandslos. 
 
 **unslop-Checkliste (für diese App)**
 - UI-V3-80: Kein Verlauf von Farbton zu Farbton auf Flächen oder Knöpfen, kein Glow, keine farbigen Schatten, keine Glanz-Objekte.
-- UI-V3-81: Ein Icon-Set mit einer Strichstärke; keine Emojis außer den Smileys der Bewertungsskala.
+- UI-V3-81: Ein Icon-Set mit einer Strichstärke; keine Emojis in der Oberfläche, auch nicht in der Bewertungsskala (Code-Suche nach Emoji-Zeichen in `lib/`).
 - UI-V3-82: Knöpfe teilen den Radius 10; verschachtelte Radien gehen auf (innen = außen − Abstand, ≥ 4); nicht alles ist eine Pille.
 - UI-V3-83: Jeder Screen hat höchstens einen Moment mit reicher Farbe (Tafel, Übungskarte, Szene oder Abschluss); die übrige Fläche ist neutral.
 - UI-V3-84: Template-Check: Heute und Pfad zeigen Signaturen, die nur CuraOne hat (Anzeige-Zahlen, Segmentleiste, Spielplan bzw. Eisberg mit Manny).
@@ -764,20 +775,18 @@ Konvention 2 („`BackdropFilter` nur über `CuraBlur`“) wird gegenstandslos. 
 ---
 
 ## 16. Annahmen
-- Startziel wird Heute, weil die Standard-Ansicht von Heute die Tafel mit allen Kennzahlen ist. Bisher war es der Pfad (Offene Entscheidung 1).
 - „Return to Sport in N Wochen“ wird aus Ziel-Woche minus aktueller Woche abgeleitet; ist kein Ziel bekannt, entfällt die Zelle und „Woche N von M“ erscheint.
 - Der Himmel folgt der Tageszeit unabhängig vom Thema, weil er der Moment des Pfads ist.
 - Ein Bild für alle Tageszeiten (transparenter Himmel) ist verlässlicher als vier Bilder, weil die Route sonst je Bild neu gemessen werden müsste.
-- Die Smileys der Bewertungsskala bleiben Emoji (v2, Entscheidung 3).
 - Die bisherigen Mockup-Schriften von D (Bricolage) und Eisberg (Fredoka, Nunito) werden durch Barlow ersetzt; Hierarchie und Maße folgen 3.2.
 - Das Erledigt-Kästchen ist in beiden Heute-Ansichten eckig (Radius 6), auch wenn das D-Mockup Kreise zeigt, damit es ein Zeichen für „erledigt“ gibt.
 
 ## 17. Offene Entscheidungen
-1. **Startziel:** Heute (Annahme) oder weiter Pfad? *Auswirkung:* Erster Eindruck beim Öffnen; die Leiste bleibt gleich.
+1. **Startziel:** **Entschieden (2026-11-30):** Heute.
 2. **Eisberg-Bild:** Wenn die Generierung die Vorgaben nicht trifft (Form, Transparenz), bleibt der Code-Eisberg Standard. *Auswirkung:* nur die Optik der Szene.
-3. **Physio, Kachel-Detail am Rechner:** Seitenpanel 400 dp (Annahme) oder eigene Seite? *Auswirkung:* Rechner-Layout der Übersicht.
-4. **Hoher Kontrast im Eisberg:** Bild auf 70 % (Annahme) oder immer der Code-Eisberg? *Auswirkung:* Ruhe und Lesbarkeit bei Hoher Kontrast.
-5. **Konvention 2** in `KONVENTIONEN.md` durch „Kein `BackdropFilter`“ ersetzen (10.4)? *Auswirkung:* verbindliche Regel für alle Agenten.
+3. **Physio, Kachel-Detail am Rechner:** **Entschieden (2026-11-30):** Seitenpanel 400 dp.
+4. **Hoher Kontrast im Eisberg:** **Entschieden (2026-11-30):** immer der Code-Eisberg.
+5. **Konvention 2:** **Erledigt:** in `KONVENTIONEN.md` ersetzt durch „Kein `BackdropFilter` (kein Blur)“ (10.4).
 
 ## 18. Nicht enthalten
 - Feed, Community, Physio-KI und KI-Kurzbriefing (Ausschnitt 3)

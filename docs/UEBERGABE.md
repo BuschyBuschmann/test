@@ -60,8 +60,14 @@ Die vollständigen Entscheidungen stehen in den Plänen und Briefs.
   8. Die Textregeln von unslop werden umgesetzt.
   9. Der schwebende Manny-Knopf entfällt.
   10. Der Physio-Bereich nutzt dasselbe System, aber sachlicher.
-- **In Arbeit:** Design-Brief v3 (`docs/design/design-brief-v3.md`) durch den `ui-designer`.
-- **Offen:** API-Schlüssel und Kostenfreigabe für die OpenAI-Bildgenerierung.
+- **Design-Brief v3 FREIGEGEBEN** (`docs/design/design-brief-v3.md`, UI-V3-1 bis UI-V3-84). Weitere Entscheidungen:
+  - Startziel ist Heute.
+  - Gezeichnete Linien-Gesichter statt Emoji.
+  - Bei Hohem Kontrast immer der Code-Eisberg.
+  - Physio-Detail am Rechner als Seitenpanel (400 dp).
+  - `KONVENTIONEN.md` Nr. 2 lautet jetzt „Kein `BackdropFilter`“.
+- **Eisberg-Bild (OpenAI):** Bis zu 3 Versuche sind freigegeben. Das Formular für den API-Schlüssel hat der Nutzer abgelehnt bzw. nicht genutzt. Ohne Schlüssel keine Generierung; der Schlüssel kann in den Umgebungseinstellungen als Netzwerk-Secret für `api.openai.com` hinterlegt werden. Prompt und Vorgaben stehen in Brief 7.6. Bis dahin gilt der Code-Eisberg.
+- **Nächster Schritt:** Planungspaket an den `flutter-developer` für die Umsetzung von Brief v3.
 
 ## Nächste Schritte
 
