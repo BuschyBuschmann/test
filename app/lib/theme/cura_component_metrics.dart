@@ -136,3 +136,50 @@ abstract final class CuraDim {
   /// verdeckt).
   static const double hintReserve = 144;
 }
+
+/// Maße von Heute (Design-Brief v3 6, 7.2, 7.3, 9; V3-7).
+abstract final class CuraTodayDim {
+  /// Manny auf der Tafel (Heute A): Breite und Überstand über der Unterkante.
+  static const double boardMannyWidth = 84;
+  static const double boardMannyOverlap = 48;
+
+  /// Manny auf der Übungskarte (Heute D): Breite und Überstand über der
+  /// Kartenkante; auf schmalen Geräten kleiner und im Fluss (ohne Überstand).
+  static const double cardMannyWidth = 124;
+  static const double cardMannyCompactWidth = 88;
+  static const double cardMannyOverlap = 12;
+
+  /// Zwei Kartenkanten hinter der Übungskarte: Versatz je Kante und Anzahl.
+  static const double stackEdgeOffset = 6;
+  static const int stackEdgeCount = 2;
+
+  /// Innenabstand der Übungskarte (Brief 4).
+  static const double cardPadding = 20;
+
+  /// Breite der Nummernspalte der Übungszeile.
+  static const double rowNumberWidth = 32;
+
+  /// Balken am Rand der markierten Zeile („als Nächstes“).
+  static const double nextBar = 4;
+
+  /// Ab dieser Textskalierung wandert der Startknopf ans Ende des Inhalts.
+  static const double buttonAlongFromScale = 1.3;
+
+  /// Unter dieser Breite (dp) bzw. ab dieser Textskalierung steht Manny auf
+  /// der Übungskarte klein und im Fluss.
+  static const double cardCompactBelowWidth = 360;
+
+  /// Platzhalter beim Laden: Höhen (statisch).
+  static const double loadingBoard = 220;
+  static const double loadingRow = 64;
+  static const double loadingCard = 280;
+
+  /// Breite der Segmentleiste in der Wochenziel-Zeile von Heute D.
+  static const double goalBarWidth = 112;
+
+  /// Mindestgeschwindigkeit (dp/s) eines Wischens auf der Übungskarte.
+  static const double swipeMinVelocity = 300;
+
+  /// Sternfeld in der Zelle „Wochenziel geschafft“.
+  static const double goalReachedField = 32;
+}

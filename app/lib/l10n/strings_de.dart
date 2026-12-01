@@ -831,4 +831,65 @@ abstract final class S {
 
   /// Angeheftet (Chats); vorhanden unter `chatsPinned`.
   static const String pinned = chatsPinned;
+  // -------------------------------------------------------------------------
+  // Heute (V3-7, Brief 7.1a, 7.2, 7.3, 9)
+  // -------------------------------------------------------------------------
+
+  /// Wort in der Tafelzelle Wochenziel nach 4 von 4 (mit Kupferstern).
+  static const String goalReachedWord = 'geschafft';
+
+  /// Einheit der Streak-Zelle bei genau einem Tag.
+  static const String unitDay = 'Tag';
+
+  /// „2 von 3“ (Zähler über der Übungsliste).
+  static String countOfTotal(int a, int b) => '$a von $b';
+
+  /// Return to Sport nach Woche 12: statt der Zelle „Woche 12 von 12“.
+  static String weekOfTwelve(int week) => 'Woche $week von 12';
+
+  /// Teilsätze der Tafel für den Screenreader (Brief 9, E-V3-2).
+  static String boardSentenceStreak(int n, bool frozen) =>
+      frozen ? 'Streak, $n Tage, $streakFrozenWord.' : 'Streak, $n Tage.';
+  static String boardSentenceGoal(int done, int total) =>
+      'Wochenziel, $done von $total Trainings.';
+  static String boardSentenceToday(String unit, String? next) =>
+      next == null ? 'Heute $unit.' : 'Heute $unit, danach $next.';
+  static String boardSentenceRts(int weeks) =>
+      'Return to Sport in $weeks Wochen.';
+  static const String boardSentenceRtsNow = 'Return to Sport diese Woche.';
+  static String boardSentenceWeek(int week) => 'Woche $week von 12.';
+
+  /// Untertitel der Anzeigetafel: „Mittwoch, 7. Oktober · Woche 5 · Trainingstag 3“.
+  static String todayBoardSubtitle(String date, int week, String? unit) =>
+      unit == null
+      ? labelWithMeta(date, weekTitle(week))
+      : labelWithMeta(labelWithMeta(date, weekTitle(week)), unit);
+
+  /// Zeile über dem Namen der Übungskarte: „Trainingstag 3 · Übung 2 von 3“.
+  static String cardKicker(String? unit, int i, int n) =>
+      unit == null ? exerciseOfN(i, n) : labelWithMeta(unit, exerciseOfN(i, n));
+
+  /// „ca. 20 Min“ auf der Übungskarte.
+  static String approxMinutes(int minutes) => 'ca. $minutes Min';
+
+  /// Screenreader der Übungszeile mit Zusatz „als Nächstes“.
+  static String exerciseRowLabel(
+    String base, {
+    bool done = false,
+    bool next = false,
+  }) {
+    String out = base;
+    if (done) out = labelWithValue(out, statusDone);
+    if (next) out = labelWithValue(out, nextUp);
+    return out;
+  }
+
+  /// Manny auf Heute: Tipp öffnet den Chat (Brief 6).
+  static const String mannyOpensChat = 'Manny, dein Begleiter. Öffnet den Chat';
+
+  /// Hinweis für den Screenreader an Zeile und Karte (Übungsdetail).
+  static const String exerciseOpensDetail = 'Öffnet die Details';
+
+  /// Gruppenlabel der Übungsliste für den Screenreader.
+  static const String exerciseListGroup = 'Übungen von heute';
 }

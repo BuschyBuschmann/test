@@ -1,24 +1,27 @@
-// `PrimaryActionRow` (Ergänzung 2, Abschnitt 2 und 3.1, Plan 4.6; Brief v2, 5):
-// die feste Primärbutton-Reihe des Tabs Heute. „Training eintragen“ (Primär)
-// bzw. „Heute erledigt“ (deaktiviert, mit Haken) teilt sich die Reihe mit dem
-// Manny-Knopf: Breite des Primärbuttons = verfügbare Breite − 8 − 56 (bei
-// 320 dp genau 224 dp, 96 dp nach Seitenrändern), Höhe 56 dp, unten bündig.
-// Bricht der Text um (große Schrift), wächst nur der Primärbutton; der
-// Manny-Knopf bleibt unten bündig. Den Nachrichten-Knopf gibt es nicht mehr
-// (Nachrichten sind das Ziel Chats).
+// `PrimaryActionRow` (Design-Brief v3 4, 7.2, 9; RF-B3 a): der Startknopf von
+// Heute A. `PrimaryButton` in der Variante „Start“ (Feld `lead` mit
+// Start-Dreieck links, rechts „N Übungen offen“). Bis L3 heißt er „Training
+// eintragen“ und öffnet das Bestätigungs-Sheet; nach dem Eintragen steht statt
+// des Knopfs die Zeile „Heute erledigt“ mit Haken (nicht bedienbar).
 //
-// Fokusreihenfolge: „Training eintragen“, Manny-Knopf, danach die Leiste.
-import 'package:flutter/material.dart';
+// Bis 130 % Schrift steht die Zeile fest über der Leiste (`PrimaryActionBar`,
+// Grund `page` mit Haarlinie, damit scrollender Inhalt nicht durchscheint); ab
+// 130 % läuft sie als letztes Element im Scrollinhalt mit (`bare`).
+//
+// Der Manny-Knopf der Reihe entfällt (Brief 5.1, 0.2 Nr. 9): Manny erreicht
+// man per Tipp auf Manny und über Chats.
+import 'package:flutter/widgets.dart';
 
 import '../../l10n/strings_de.dart';
 import '../../theme/cura_colors.dart';
+import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
-import '../components/manny_chat_button.dart';
-import '../components/pill_button.dart';
+import '../../theme/cura_typography.dart';
+import '../components/cura_buttons.dart';
 import '../components/probe_keys.dart';
 import '../home/home_shell.dart';
 
-/// Zustand des Primärbuttons (Brief 6.3).
+/// Zustand des Startknopfs (Brief 7.2).
 enum TrainingButtonState {
   /// „Training eintragen“, bedienbar.
   start,
@@ -35,57 +38,97 @@ class PrimaryActionRow extends StatelessWidget {
   const PrimaryActionRow({
     super.key,
     required this.state,
+    required this.openCount,
     required this.onStart,
-    required this.onOpenChat,
     this.startFocusNode,
-    this.chatFocusNode,
+    this.probe = true,
   });
 
   final TrainingButtonState state;
-  final VoidCallback onStart;
-  final VoidCallback onOpenChat;
 
+  /// Offene Übungen für das Meta „N Übungen offen“.
+  final int openCount;
+  final VoidCallback onStart;
   final FocusNode? startFocusNode;
-  final FocusNode? chatFocusNode;
+
+  /// Marker für die Prüfungen (`primary`); im Scrollinhalt (ab 130 %) nicht
+  /// gesetzt, weil der Knopf dort nicht im Bild steht.
+  final bool probe;
 
   @override
   Widget build(BuildContext context) {
-    final bool done = state == TrainingButtonState.done;
-    final CuraColors colors = CuraColors.of(context);
-    final Widget button = PillButton(
-      key: ProbeKeys.primary,
-      label: done ? S.trainingDone : S.trainingLog,
-      // Ohne Symbol im Start-Zustand: das Play-Zeichen versprach einen Start,
-      // und „Training eintragen“ passt mit Symbol nicht mehr in 224 dp (UI-73).
-      icon: done ? Icons.check_rounded : null,
-      onPressed: state == TrainingButtonState.start ? onStart : null,
-      focusNode: startFocusNode,
-    );
-    // Die Reihe steht fest über scrollendem Inhalt: Hinter dem deaktivierten
-    // Button (Füllung Weiß 10 %, „Heute erledigt“, leere Liste) scheint sonst
-    // der Text der Liste durch. Der Untergrund `bg` darunter hält ihn zurück.
-    final Widget primary = DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.bg,
-        borderRadius: BorderRadius.circular(CuraRadius.pill),
-      ),
-      child: button,
-    );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: <Widget>[
-        Expanded(
-          child: FocusTraversalOrder(
-            order: const NumericFocusOrder(HomeShellState.focusOrderStart),
-            child: primary,
+    if (state == TrainingButtonState.done) {
+      final CuraColors c = CuraColors.of(context);
+      final CuraTypography t = CuraTypography.of(context);
+      return Semantics(
+        container: true,
+        label: S.trainingDone,
+        excludeSemantics: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: CuraSize.primaryButton),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              CuraIcon(CuraIcons.check, color: c.leadText),
+              const SizedBox(width: CuraSpace.s2),
+              Flexible(
+                child: Text(
+                  S.trainingDone,
+                  style: t.bodyStrong.copyWith(color: c.text1),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(width: CuraSpace.clusterGap),
-        FocusTraversalOrder(
-          order: const NumericFocusOrder(HomeShellState.focusOrderManny),
-          child: MannyButton(onPressed: onOpenChat, focusNode: chatFocusNode),
+      );
+    }
+    final bool enabled = state == TrainingButtonState.start;
+    return FocusTraversalOrder(
+      order: const NumericFocusOrder(HomeShellState.focusOrderStart),
+      child: PrimaryButton(
+        key: probe ? ProbeKeys.primary : null,
+        label: S.trainingLog,
+        start: true,
+        meta: enabled ? S.openExercises(openCount) : null,
+        onPressed: enabled ? onStart : null,
+        focusNode: startFocusNode,
+      ),
+    );
+  }
+}
+
+/// Feste Leiste mit der Zeile: Grund `page`, Haarlinie oben, 8 dp Abstand
+/// oben und unten.
+class PrimaryActionBar extends StatelessWidget {
+  const PrimaryActionBar({super.key, required this.child});
+
+  final Widget child;
+
+  /// Höhe der Leiste um die Zeile (oben und unten je 8 dp, Haarlinie oben).
+  static const double chrome = 2 * CuraSpace.s2 + CuraSize.hairline;
+
+  @override
+  Widget build(BuildContext context) {
+    final CuraColors c = CuraColors.of(context);
+    return KeyedSubtree(
+      key: ProbeKeys.primaryRow,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.page,
+          border: Border(
+            top: BorderSide(color: c.cardBorder, width: CuraSize.hairline),
+          ),
         ),
-      ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            CuraSpace.pageMargin,
+            CuraSpace.s2,
+            CuraSpace.pageMargin,
+            CuraSpace.s2,
+          ),
+          child: child,
+        ),
+      ),
     );
   }
 }

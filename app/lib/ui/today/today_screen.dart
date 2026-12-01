@@ -1,38 +1,37 @@
-// `TodayScreen` (Design-Brief v2, 7.2; Brief 6.3, Ergänzung 1 3.3/3.4,
-// Ergänzung 2 K3 bis K5, Plan 4.5, 4.6, 7.4 bis 7.6): der Tab „Heute“.
+// `TodayScreen` (Design-Brief v3 7.1a, 7.2, 7.3, 8, 9; Plan Redesign v3, V3-7):
+// der Tab „Heute“ in zwei Ansichten über **eine** Quelle (`TodayData`): die
+// Anzeigetafel (A, Standard) und der Kartenstapel (D). Die Einstellung
+// `todayView` (Profil → Darstellung) wählt; ein Wechsel wirkt sofort.
 //
-// - Kopf-Karte (`HeaderCard`, V2-5: kein Text direkt auf der Welt): „Heute,
-//   [Name]“, Datum und der Streak als Chip. Darunter scrollt der Inhalt
-//   (`TabPage`): Zeitwahl 10/20/30, Termine (Beispieltermine als
-//   `CategoryCard`s oder „Heute keine Termine.“ auf einer Karte), Übungen ·
-//   ca. N Min (Übungskarten mit Tauschen/Entfernen, Leerkarte „Heute noch
-//   nichts geplant.“) und „+ Eigene Übung“. Die Abschnittsüberschriften sind
-//   Label-Chips (erlaubter Untergrund für Text auf der Welt).
-//   Check-up-Karte, Session und Abhaken kommen in L3 bis L5; bis dahin gilt
-//   das Verhalten aus Ausschnitt 1 („Training eintragen“).
-// - Fest über der Nav (nur im Standard-Zustand, A-43): die Primärbutton-Reihe
-//   („Training eintragen“ / „Heute erledigt“ + Manny-Knopf, `PrimaryActionRow`;
-//   den Nachrichten-Knopf gibt es nicht mehr, F2-R3). Die Scroll-Reserve am
-//   Listenende ist aus der **gemessenen** Höhe der Reihe gerechnet (Reihe + Nav
-//   samt Abstand + 16 dp + 8 dp Luft), nicht aus festen Pixelwerten; die
-//   Snackbar steht 12 dp über der Reihe (`HomeShellState.todayGroupHeight`). Solange eine Snackbar
-//   steht, kommt ihre gemessene Höhe samt 12 dp dazu (`snackbarHeight`), damit
-//   sie den letzten Eintrag nie überdeckt.
-// - „Training eintragen“ öffnet das Sheet „Wie willst du trainieren?“; es merkt
-//   sich beim Öffnen den Tag (`openedDay`). „Eintragen“ im Sheet trägt für
-//   diesen Tag ein (auch über Mitternacht, N-11), schließt das Sheet und zeigt
-//   „Eingetragen. Rückgängig“ (8 s). „Entfernen“ zeigt „Entfernt. Rückgängig“.
-//   Nach jeder Aktion, die einen Tageswechsel ausgelöst hat, übernimmt
-//   `HomeShellState.dayChanged` die Folgen (Routen schließen, Snackbar, Ansage).
-// - Laden und Fehler (Brief 6.3) ohne Primärbutton-Reihe; der Fehler nutzt die
-//   gemeinsame Fehleransicht mit „Nochmal versuchen“.
+// RF-B3 a (volles Layout, Fehlendes fehlt sichtbar): Es gibt noch kein Abhaken
+// der Übungen, keinen Check-up-Einstieg, keine Session und keinen Plan vom
+// Physio. Darum zeigen die Zeilen kein Kästchen, es gibt keinen Check-up, und der
+// Knopf heißt bis L3 „Training eintragen“ (Variante „Start“); er öffnet das
+// Bestätigungs-Sheet (`TrainingModeSheet`). Tauschen und Entfernen stehen im
+// Übungsdetail (Tipp auf eine Zeile bzw. die Übungskarte).
+//
+// - Heute A: `TodayBoard` (Titel „Heute“ ohne Namen, Untertitel mit Datum,
+//   Woche und Name der Einheit, Freeze-Chip, Zellen Streak, Wochenziel „N von
+//   4“, Return to Sport; Manny ragt über die Unterkante), darunter Übungen
+//   (Zeitwahl `Segmented`, `ExerciseRow`s) und Termine. Der Startknopf steht
+//   fest über der Leiste; ab 130 % Schrift als letztes Element im Inhalt.
+// - Heute D: Titel, Datum, Chips Streak und Freeze, Zeile „Wochenziel · N von
+//   4 Trainings“, `ExerciseCard` mit der gewählten Übung, „Vorige“/„Nächste“
+//   (Wischen ist nie der einzige Weg), Zeitwahl, „Alle Übungen“, Termine.
+// - „Training eintragen“ öffnet „Wie willst du trainieren?“; es merkt sich beim
+//   Öffnen den Tag (`openedDay`). „Eintragen“ trägt für diesen Tag ein (auch
+//   über Mitternacht, N-11), schließt das Sheet und zeigt „Eingetragen“ mit
+//   „Rückgängig“ (8 s). „Entfernen“ zeigt „Entfernt“ mit „Rückgängig“. Nach
+//   jeder Aktion, die einen Tageswechsel ausgelöst hat, übernimmt
+//   `HomeShellState.dayChanged` die Folgen.
+// - Laden und Fehler (Brief 8): statische Platzhalter bzw. `PathErrorView`.
 //
 // Die Logik (Tagesprogramm, Eintragen, Rückgängig, Tageswechsel) kommt
 // unverändert aus `lib/logic/` und dem `AppController`.
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/semantics.dart';
 
 import '../../l10n/strings_de.dart';
@@ -40,35 +39,41 @@ import '../../logic/app_state.dart';
 import '../../logic/clock.dart';
 import '../../logic/date_format.dart';
 import '../../logic/day_program.dart';
+import '../../logic/display_settings.dart' as settings show TodayView;
 import '../../logic/placeholder_pools.dart';
 import '../../logic/plural.dart';
-import '../../logic/streak.dart';
 import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
+import '../../state/display_scope.dart';
 import '../../state/transient_ui.dart';
-import '../../state/world_scope.dart';
 import '../../theme/cura_colors.dart';
+import '../../theme/cura_component_metrics.dart';
+import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
 import '../../theme/tokens.dart';
-import '../../theme/world_tokens.dart';
-import '../components/category_card.dart';
-import '../components/cura_chip.dart';
-import '../components/cura_snackbar.dart';
-import '../components/dashed_action.dart';
 import '../components/bottom_nav.dart';
-import '../components/glass_card.dart';
-import '../components/header_card.dart';
+import '../components/cura_buttons.dart';
+import '../components/cura_snackbar.dart';
+import '../components/info_chip.dart';
+import '../components/page_header.dart';
 import '../components/probe_keys.dart';
+import '../components/segment_bar.dart';
+import '../components/segmented.dart';
 import '../components/size_reporter.dart';
 import '../components/tab_page.dart';
-import '../components/time_segment.dart';
-import '../components/world_label_chip.dart';
 import '../home/home_shell.dart';
 import '../path/path_error_view.dart';
 import '../routes/route_focus.dart';
+import 'components/exercise_card.dart';
+import 'components/exercise_detail_sheet.dart';
+import 'components/exercise_row.dart';
+import 'components/time_fields.dart';
+import 'components/today_board.dart';
+import 'components/today_sections.dart';
 import 'custom_exercise_dialog.dart';
 import 'primary_action_row.dart';
+import 'today_data.dart';
 import 'today_loading_view.dart';
 import 'today_source.dart';
 import 'training_mode_sheet.dart';
@@ -88,23 +93,23 @@ class _TodayScreenState extends State<TodayScreen> {
   final FocusNode _startFocus = FocusNode(debugLabel: 'Training eintragen');
   final FocusNode _customFocus = FocusNode(debugLabel: 'Eigene Übung');
 
-  /// Fokusknoten von „Tauschen“ je Übung (nur für den Fokus nach „Entfernen“).
-  final Map<String, FocusNode> _swapFocus = <String, FocusNode>{};
+  /// Fokusknoten der Übungszeilen (Fokus nach „Entfernen“ und nach dem Sheet).
+  final Map<String, FocusNode> _rowFocus = <String, FocusNode>{};
 
-  FocusNode _swapNode(String id) =>
-      _swapFocus.putIfAbsent(id, () => FocusNode(debugLabel: 'Tauschen $id'));
+  /// Gewählte Übung der Karte (Heute D), 0-basiert.
+  int _cardIndex = 0;
 
-  /// Gemessene Höhe der Primärbutton-Reihe (mit dem Manny-Knopf).
-  double _groupHeight = 0;
+  /// Gemessene Höhe der festen Leiste mit dem Startknopf (Heute A).
+  double _barHeight = 0;
 
-  /// Mindesthöhe der Reihe vor der ersten Messung: der Manny-Knopf.
-  static const double _groupMinHeight = CuraSize.mannyChatButton;
+  FocusNode _rowNode(String id) =>
+      _rowFocus.putIfAbsent(id, () => FocusNode(debugLabel: 'Übung $id'));
 
   @override
   void dispose() {
     _startFocus.dispose();
     _customFocus.dispose();
-    for (final FocusNode n in _swapFocus.values) {
+    for (final FocusNode n in _rowFocus.values) {
       n.dispose();
     }
     super.dispose();
@@ -164,16 +169,15 @@ class _TodayScreenState extends State<TodayScreen> {
     return deriveExercises(state.day, state.prefs.timeChoice);
   }
 
-  /// Fokus nach „Entfernen“ (F-7): Die Karte, die an die Stelle der entfernten
-  /// rückt, übernimmt ihn auf „Tauschen“; fehlt sie oder hat sie kein
-  /// „Tauschen“, geht er auf „+ Eigene Übung“. Der entfernte Knopf ist weg,
-  /// der Fokus fiele sonst an den Anfang der Seite.
+  /// Fokus nach „Entfernen“ (F-7): Die Zeile, die an die Stelle der entfernten
+  /// rückt, übernimmt ihn; fehlt sie, geht er auf „Eigene Übung“. Der entfernte
+  /// Auslöser ist weg, der Fokus fiele sonst an den Anfang der Seite.
   void _focusAfterRemove(int index) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final List<DisplayedExercise> now = _currentExercises();
-      if (index >= 0 && index < now.length && now[index].canSwap) {
-        _swapNode(now[index].id).requestFocus();
+      if (index >= 0 && index < now.length) {
+        _rowNode(now[index].id).requestFocus();
       } else {
         _customFocus.requestFocus();
       }
@@ -284,38 +288,408 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
+  /// Übungsdetail (Tauschen, Entfernen); „Entfernen“ wirkt nach dem Schließen.
+  Future<void> _openDetail(DisplayedExercise e, FocusNode? trigger) async {
+    final HomeShellState shell = _shell;
+    final Route<ExerciseDetailResult?> route = ExerciseDetailSheet.route(
+      context,
+      exerciseId: e.id,
+      name: e.name,
+      onSwap: _swap,
+    );
+    shell.todayRoutes.register(route);
+    final ExerciseDetailResult? result =
+        await pushReturningFocus<ExerciseDetailResult?>(
+          Navigator.of(context),
+          route,
+          trigger: trigger,
+        );
+    if (result == ExerciseDetailResult.remove && mounted) _remove(e);
+  }
+
   // -------------------------------------------------------------------------
-  // Aufbau
+  // Bausteine
   // -------------------------------------------------------------------------
 
-  CategoryKind _kindOf(Appointment a) =>
-      a.category == AppointmentCategory.physio
-      ? CategoryKind.physio
-      : CategoryKind.doctor;
-
-  Widget _exerciseCard(DisplayedExercise e) {
-    return CategoryCard(
+  /// Zeile einer Übung (Heute A: Tipp öffnet das Detail; Heute D: Tipp wählt
+  /// die Übung für die Karte).
+  Widget _row(
+    DisplayedExercise e,
+    int index,
+    TodayData d, {
+    required VoidCallback onTap,
+    bool next = false,
+  }) {
+    return ExerciseRow(
       key: ValueKey<String>('exercise:${e.id}'),
-      kind: CategoryKind.exercise,
-      title: e.name,
+      number: index + 1,
+      name: e.name,
       meta: S.exerciseMeta(e.reps, e.minutes),
       semanticLabel: S.exerciseLabel(e.name, e.reps, e.minutes),
-      actions: <Widget>[
-        if (e.canSwap)
-          CuraChip(
-            label: S.exerciseSwap,
-            icon: Icons.swap_horiz_rounded,
-            semanticLabel: S.exerciseSwapLabel(e.name),
-            focusNode: _swapNode(e.id),
-            onPressed: () => _swap(e),
+      done: d.dayDone,
+      next: next && !d.dayDone,
+      focusNode: _rowNode(e.id),
+      onPressed: onTap,
+    );
+  }
+
+  Widget _customButton() {
+    return SecondaryButton(
+      label: S.customAdd,
+      semanticLabel: S.customAddLabel,
+      icon: CuraIcons.plus,
+      focusNode: _customFocus,
+      onPressed: _addCustom,
+    );
+  }
+
+  Widget _startRow(TodayData d, {required bool probe}) {
+    final TrainingButtonState state = d.dayDone
+        ? TrainingButtonState.done
+        : (d.exercises.isEmpty
+              ? TrainingButtonState.disabled
+              : TrainingButtonState.start);
+    return PrimaryActionRow(
+      state: state,
+      openCount: d.dayDone ? 0 : d.exercises.length,
+      onStart: _startTraining,
+      startFocusNode: _startFocus,
+      probe: probe,
+    );
+  }
+
+  /// Meldet die Höhe der festen Leiste an Snackbar-Host und Reserve. 0, wenn
+  /// keine Leiste steht (Heute D, ab 130 % Schrift, anderes Ziel).
+  void _reportGroup(HomeShellState shell, double value) {
+    if (shell.todayGroupHeight.value == value) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) shell.todayGroupHeight.value = value;
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Heute A
+  // -------------------------------------------------------------------------
+
+  Widget _boardView(BuildContext context, TodayData d, LocalDay day) {
+    final CuraColors c = CuraColors.of(context);
+    final HomeShellState shell = HomeShellScope.of(context);
+    final bool active = shell.activeTab == HomeTab.today;
+    final double scale = MediaQuery.textScalerOf(context)
+        .scale(CuraSize.textScaleUnit);
+    final bool along = scale >= CuraTodayDim.buttonAlongFromScale;
+    final bool bar = active && !along;
+    final double group = bar
+        ? math.max(0, _barHeight - CuraSpace.pageMargin)
+        : 0;
+    _reportGroup(shell, group);
+
+    final List<DisplayedExercise> ex = d.exercises;
+    final Widget exercises = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        TodaySectionHeader(
+          title: exercisesHeading(ex),
+          trailing: ex.isNotEmpty && d.dayDone
+              ? S.countOfTotal(ex.length, ex.length)
+              : null,
+        ),
+        const SizedBox(height: CuraSpace.s3),
+        Segmented<int>(
+          groupLabel: S.timeChoiceGroup,
+          options: <SegmentedOption<int>>[
+            for (final int m in kTimeChoices)
+              SegmentedOption<int>(value: m, label: S.timeChoiceText(m)),
+          ],
+          value: _controller.state.prefs.timeChoice,
+          onChanged: _selectTime,
+        ),
+        const SizedBox(height: CuraSpace.s3),
+        if (ex.isEmpty)
+          EmptyExercises(onCustom: _addCustom, focusNode: _customFocus)
+        else ...<Widget>[
+          ExerciseListCard(
+            rows: <Widget>[
+              for (int i = 0; i < ex.length; i++)
+                _row(
+                  ex[i],
+                  i,
+                  d,
+                  onTap: () => _openDetail(ex[i], _rowNode(ex[i].id)),
+                ),
+            ],
           ),
-        CuraChip(
-          label: S.exerciseRemove,
-          icon: Icons.close_rounded,
-          semanticLabel: S.exerciseRemoveLabel(e.name),
-          onPressed: () => _remove(e),
+          const SizedBox(height: CuraSpace.s3),
+          _customButton(),
+        ],
+      ],
+    );
+
+    final Widget body = Padding(
+      padding: const EdgeInsets.fromLTRB(
+        CuraSpace.pageMargin,
+        CuraSpace.s2,
+        CuraSpace.pageMargin,
+        0,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          exercises,
+          const SizedBox(height: CuraSpace.s6),
+          AppointmentsSection(appointments: appointmentsFor(day)),
+          if (along) ...<Widget>[
+            const SizedBox(height: CuraSpace.s6),
+            _startRow(d, probe: false),
+          ],
+        ],
+      ),
+    );
+
+    return ColoredBox(
+      color: c.page,
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: ValueListenableBuilder<double>(
+              valueListenable: shell.snackbarHeight,
+              builder: (BuildContext context, double snack, Widget? _) {
+                final double reserve =
+                    BottomNav.occupiedHeight(context) +
+                    CuraSpace.pageMargin +
+                    (bar ? group : 0) +
+                    (snack > 0 ? CuraSpace.snackbarGap + snack : 0);
+                return SingleChildScrollView(
+                  key: ProbeKeys.scroll,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      KeyedSubtree(
+                        key: ProbeKeys.scrollHeader,
+                        child: TodayBoard(
+                          data: d,
+                          day: day,
+                          onMannyTap: () => shell.openChat(),
+                        ),
+                      ),
+                      body,
+                      SizedBox(height: reserve),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          if (bar)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: BottomNav.occupiedHeight(context),
+              child: SizeReporter(
+                onSize: (Size size) {
+                  if (mounted && size.height != _barHeight) {
+                    setState(() => _barHeight = size.height);
+                  }
+                },
+                child: PrimaryActionBar(child: _startRow(d, probe: true)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Heute D
+  // -------------------------------------------------------------------------
+
+  Widget _cardsView(BuildContext context, TodayData d, LocalDay day) {
+    final CuraColors c = CuraColors.of(context);
+    final CuraTypography t = CuraTypography.of(context);
+    final HomeShellState shell = HomeShellScope.of(context);
+    _reportGroup(shell, 0);
+    final List<DisplayedExercise> ex = d.exercises;
+    final int index = ex.isEmpty ? 0 : _cardIndex.clamp(0, ex.length - 1);
+    final double scale = MediaQuery.textScalerOf(context)
+        .scale(CuraSize.textScaleUnit);
+
+    final Color flame = c.isDark ? c.reward : c.leadText;
+    final Widget chips = Wrap(
+      spacing: CuraSpace.s2,
+      runSpacing: CuraSpace.s2,
+      children: <Widget>[
+        InfoChip(
+          icon: CuraIcons.flame,
+          iconColor: flame,
+          label: d.frozen
+              ? '${d.streak.count} ${S.streakFrozenWord}'
+              : '${d.streak.count}',
+          semanticLabel: d.frozen
+              ? S.streakFrozenLabel(tage(d.streak.count))
+              : S.streakLabel(tage(d.streak.count)),
+        ),
+        InfoChip(
+          icon: CuraIcons.snowflake,
+          label: '${d.streak.freezes}',
+          semanticLabel: S.freezesLabel(d.streak.freezes),
         ),
       ],
+    );
+
+    final Widget goalBar = SegmentBar(
+      count: d.weekTotal,
+      filled: d.weekDone,
+      todayIndex: d.todayIndex,
+      starIndex: d.weekTotal - 1,
+    );
+    final Widget goalText = Semantics(
+      container: true,
+      label: S.weekGoalCount(d.weekDone, d.weekTotal),
+      excludeSemantics: true,
+      child: Text(
+        S.weekGoalCount(d.weekDone, d.weekTotal),
+        style: t.body.copyWith(color: c.text1),
+      ),
+    );
+    final Widget goalLine = scale >= CuraTodayDim.buttonAlongFromScale
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              goalText,
+              const SizedBox(height: CuraSpace.s2),
+              goalBar,
+            ],
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(child: goalText),
+              const SizedBox(width: CuraSpace.s3),
+              SizedBox(
+                width: CuraTodayDim.goalBarWidth,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: CuraSpace.s2),
+                  child: goalBar,
+                ),
+              ),
+            ],
+          );
+
+    final Widget stage;
+    if (ex.isEmpty) {
+      stage = EmptyExercises(onCustom: _addCustom, focusNode: _customFocus);
+    } else {
+      final DisplayedExercise e = ex[index];
+      void swipe(int delta) => setState(() {
+        _cardIndex = (index + delta).clamp(0, ex.length - 1);
+      });
+      final String? unitName = d.unitName;
+      final String label = d.dayDone
+          ? S.trainingDone
+          : S.labelWithValue(
+              S.cardKicker(unitName, index + 1, ex.length),
+              S.exerciseLabel(e.name, e.reps, e.minutes),
+            );
+      stage = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          ExerciseCard(
+            kicker: d.dayDone
+                ? (unitName ?? S.trainingDone)
+                : S.cardKicker(unitName, index + 1, ex.length),
+            symbol: d.unitSymbol,
+            duration: S.approxMinutes(totalMinutes(ex)),
+            title: d.dayDone ? S.trainingDone : e.name,
+            meta: d.dayDone
+                ? S.weekGoalCount(d.weekDone, d.weekTotal)
+                : S.exerciseMeta(e.reps, e.minutes),
+            semanticLabel: label,
+            segments: ex.length,
+            segmentsDone: d.dayDone ? ex.length : 0,
+            finished: d.dayDone,
+            startLabel: d.dayDone ? null : S.trainingLog,
+            onStart: _startTraining,
+            startFocusNode: _startFocus,
+            onOpenDetail: () => _openDetail(e, _rowNode(e.id)),
+            onMannyTap: () => shell.openChat(),
+            onSwipe: swipe,
+          ),
+          const SizedBox(height: CuraTodayDim.cardMannyOverlap),
+          if (!d.dayDone)
+            Row(
+              children: <Widget>[
+                CuraTextButton(
+                  label: S.prevExercise,
+                  onPressed: index > 0 ? () => swipe(-1) : null,
+                ),
+                const Spacer(),
+                CuraTextButton(
+                  label: S.nextExercise,
+                  onPressed: index < ex.length - 1 ? () => swipe(1) : null,
+                ),
+              ],
+            ),
+        ],
+      );
+    }
+
+    final Widget all = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        TodaySectionHeader(
+          title: S.allExercises,
+          trailing: ex.isNotEmpty && d.dayDone
+              ? S.countOfTotal(ex.length, ex.length)
+              : null,
+        ),
+        const SizedBox(height: CuraSpace.s3),
+        if (ex.isNotEmpty) ...<Widget>[
+          ExerciseListCard(
+            rows: <Widget>[
+              for (int i = 0; i < ex.length; i++)
+                _row(
+                  ex[i],
+                  i,
+                  d,
+                  next: i == index,
+                  onTap: () => setState(() => _cardIndex = i),
+                ),
+            ],
+          ),
+          const SizedBox(height: CuraSpace.s3),
+          _customButton(),
+        ],
+      ],
+    );
+
+    return ColoredBox(
+      color: c.page,
+      child: ValueListenableBuilder<double>(
+        valueListenable: shell.snackbarHeight,
+        builder: (BuildContext context, double snack, Widget? _) {
+          return TabPage(
+            header: PageHeader(
+              title: S.todayTitle,
+              subtitle: formatDateLong(day),
+              trailing: chips,
+            ),
+            extraReserve: snack > 0 ? CuraSpace.snackbarGap + snack : 0,
+            children: <Widget>[
+              goalLine,
+              stage,
+              TimeFields(
+                choices: kTimeChoices,
+                selected: _controller.state.prefs.timeChoice,
+                onSelected: _selectTime,
+              ),
+              const SizedBox(height: CuraSpace.s2),
+              all,
+              const SizedBox(height: CuraSpace.s2),
+              AppointmentsSection(appointments: appointmentsFor(day)),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -332,198 +706,14 @@ class _TodayScreenState extends State<TodayScreen> {
       case TodayLoadState.ready:
         break;
     }
-    final CuraColors colors = CuraColors.of(context);
-    final CuraTypography type = CuraTypography.of(context);
     final AppController controller = AppScope.of(context);
-    final AppState state = controller.state;
-    final HomeShellState shell = HomeShellScope.of(context);
-    final bool active = shell.activeTab == HomeTab.today;
-
-    final LocalDay day = state.day.dayKey;
-    final List<DisplayedExercise> exercises = deriveExercises(
-      state.day,
-      state.prefs.timeChoice,
-    );
-    final List<Appointment> appointments = appointmentsFor(day);
-    final TrainingButtonState button = state.day.done
-        ? TrainingButtonState.done
-        : (exercises.isEmpty
-              ? TrainingButtonState.disabled
-              : TrainingButtonState.start);
-    final StreakView streak = StreakEngine.view(state.streak);
-    final bool frozen = streak.display == StreakDisplay.frozen;
-
-    // Reserve unter dem Inhalt: Primärbutton-Reihe (gemessen) samt Luft; die
-    // Leiste samt Abstand legt `TabPage` selbst dazu.
-    final double group = math.max(_groupHeight, _groupMinHeight);
-    final double reserveBase = group + CuraSize.todayEndAir;
-
-    final Widget header = HeaderCard(
-      title: S.todayTitle,
-      subtitle: formatDateLong(day),
-      chips: <Widget>[
-        HeaderChip(
-          icon: Icons.local_fire_department_rounded,
-          label: frozen
-              ? '${streak.count} ${S.streakFrozenWord}'
-              : '${streak.count}',
-          semanticLabel: frozen
-              ? S.streakFrozenLabel(tage(streak.count))
-              : S.streakLabel(tage(streak.count)),
-        ),
-      ],
-    );
-
-    final List<Widget> content = <Widget>[
-      TimeSegment(
-        choices: kTimeChoices,
-        selected: state.prefs.timeChoice,
-        onSelected: _selectTime,
-      ),
-      _section(
-        label: S.appointmentsHeading,
-        children: <Widget>[
-          if (appointments.isEmpty)
-            GlassCard(
-              child: Text(
-                S.noAppointments,
-                style: type.body.copyWith(color: colors.text1),
-              ),
-            )
-          else
-            for (final Appointment a in appointments)
-              CategoryCard(
-                kind: _kindOf(a),
-                title: a.title,
-                meta: a.meta,
-                time: a.timeText,
-                semanticLabel: a.semanticsLabel,
-              ),
-        ],
-      ),
-      _section(
-        label: exercisesHeading(exercises),
-        children: <Widget>[
-          if (exercises.isEmpty)
-            GlassCard(
-              child: Text(
-                S.emptyExercises,
-                style: type.body.copyWith(color: colors.text1),
-              ),
-            )
-          else
-            for (final DisplayedExercise e in exercises) _exerciseCard(e),
-          DashedAction(
-            label: S.customAdd,
-            semanticLabel: S.customAddLabel,
-            focusNode: _customFocus,
-            onPressed: _addCustom,
-          ),
-        ],
-      ),
-    ];
-
-    return Stack(
-      children: <Widget>[
-        Positioned.fill(
-          // Solange eine Snackbar steht, gehört ihre gemessene Höhe samt
-          // 12 dp Abstand zur Reserve: sie überdeckt den letzten Eintrag nie.
-          child: ValueListenableBuilder<double>(
-            valueListenable: shell.snackbarHeight,
-            builder: (BuildContext context, double snack, Widget? _) {
-              return TabPage(
-                header: header,
-                extraReserve: snack > 0
-                    ? reserveBase + CuraSpace.snackbarGap + snack
-                    : reserveBase,
-                children: content,
-              );
-            },
-          ),
-        ),
-        if (active) _buttonRowVeil(context),
-        if (active)
-          Positioned(
-            left: CuraSpace.pageMargin,
-            right: CuraSpace.pageMargin,
-            bottom: BottomNav.occupiedHeight(context) + CuraSpace.pageMargin,
-            child: SizeReporter(
-              onSize: (Size size) {
-                shell.todayGroupHeight.value = size.height;
-                if (mounted && size.height != _groupHeight) {
-                  setState(() => _groupHeight = size.height);
-                }
-              },
-              child: KeyedSubtree(
-                key: ProbeKeys.primaryRow,
-                child: PrimaryActionRow(
-                  state: button,
-                  onStart: _startTraining,
-                  onOpenChat: shell.openChat,
-                  startFocusNode: _startFocus,
-                  chatFocusNode: shell.chatButtonFocus,
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  /// Schleier hinter der festen Knopfzeile (N2): Ohne ihn schneidet die Zeile
-  /// scrollenden Inhalt mitten in der Zeile ab. Er läuft über 8 dp von 0 auf
-  /// `world-floor` zu 70 % und deckt dahinter die Zeile; rein gemalt, nie
-  /// Treffer, nicht in der Semantik.
-  Widget _buttonRowVeil(BuildContext context) {
-    final Color floor = WorldScope.paletteOf(context).floor;
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: BottomNav.occupiedHeight(context) + CuraSpace.pageMargin,
-      height: CuraSize.todayVeilFade + math.max(_groupHeight, _groupMinHeight),
-      child: ExcludeSemantics(
-        child: IgnorePointer(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: <Color>[
-                  floor.withValues(alpha: 0),
-                  floor.withValues(alpha: WorldGeometry.navVeilAlpha),
-                  floor.withValues(alpha: WorldGeometry.navVeilAlpha),
-                ],
-                stops: <double>[
-                  0,
-                  CuraSize.todayVeilFade /
-                      (CuraSize.todayVeilFade +
-                          math.max(_groupHeight, _groupMinHeight)),
-                  1,
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Abschnitt mit Label-Chip als Überschrift (V2-5: Text auf der Welt steht
-  /// nur auf einem Label-Chip), darunter die Karten mit 12 dp Abstand.
-  Widget _section({required String label, required List<Widget> children}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: WorldLabelChip(label, header: true),
-        ),
-        const SizedBox(height: CuraSpace.s2),
-        for (int i = 0; i < children.length; i++) ...<Widget>[
-          if (i > 0) const SizedBox(height: CuraSpace.s3),
-          children[i],
-        ],
-      ],
-    );
+    final LocalDay day = controller.state.day.dayKey;
+    final TodayData data = TodayData.from(controller.state, controller.today);
+    final bool cards =
+        DisplayScope.maybeOf(context)?.settings.todayView ==
+        settings.TodayView.cards;
+    return cards
+        ? _cardsView(context, data, day)
+        : _boardView(context, data, day);
   }
 }

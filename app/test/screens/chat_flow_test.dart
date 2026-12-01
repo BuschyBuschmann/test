@@ -145,12 +145,12 @@ Finder _row(ExampleContact c) => find.byWidgetPredicate(
 
 void main() {
   group('Manny-Zugang ohne schwebenden Knopf (UI-V3-13, Brief v3 5.1)', () {
-    testWidgets('auf dem Pfad steht kein Manny-Knopf; sein Schlüssel hängt an '
-        'keinem Widget', (WidgetTester tester) async {
+    testWidgets('auf dem Pfad steht kein Manny-Knopf', (
+      WidgetTester tester,
+    ) async {
       await _home(tester);
       expect(find.byType(MannyButton), findsNothing);
       expect(find.byTooltip(S.mannyChatOpen), findsNothing);
-      expect(MannyButton.rectOf(_shell(tester).mannyButtonKey), isNull);
       await disposeApp(tester);
     });
 

@@ -3,9 +3,9 @@
 // getrimmt), Wiederholungen (vorbefüllt „3 × 10“) und Dauer in Minuten
 // (vorbefüllt „5“). Ein geleertes Feld fällt beim Hinzufügen auf die Vorgabe
 // zurück (der Controller wendet das an), damit jede Karte Name, Wiederholungen
-// und Dauer zeigt (UI-27). Buttons gestapelt: „Hinzufügen“ (Primär, deaktiviert
-// bei leerem Namen) und „Abbrechen“ (Umriss). Der Dialog ist kein Warnkontext:
-// der Akzent-Button ist zulässig.
+// und Dauer zeigt (UI-27). Knöpfe gestapelt (v3): „Hinzufügen“ (`PrimaryButton`,
+// deaktiviert bei leerem Namen) und „Abbrechen“ (`SecondaryButton`). Der Dialog
+// ist kein Warnkontext.
 //
 // Ergebnis der Route: [CustomExerciseInput] oder `null` (Abbrechen, Scrim,
 // Zurück, Tageswechsel). Hinzugefügt wird erst nach dem Schließen, damit ein
@@ -16,7 +16,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/strings_de.dart';
 import '../components/cura_dialog.dart';
 import '../components/cura_text_field.dart';
-import '../components/pill_button.dart';
+import '../components/cura_buttons.dart';
 import '../../theme/cura_metrics.dart';
 import '../routes/cura_dialog_route.dart';
 
@@ -117,10 +117,12 @@ class _CustomExerciseDialogState extends State<CustomExerciseDialog> {
         ],
       ),
       actions: <Widget>[
-        PillButton(label: S.customAddButton, onPressed: _canAdd ? _add : null),
-        PillButton(
+        PrimaryButton(
+          label: S.customAddButton,
+          onPressed: _canAdd ? _add : null,
+        ),
+        SecondaryButton(
           label: S.cancel,
-          variant: PillButtonVariant.outline,
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],

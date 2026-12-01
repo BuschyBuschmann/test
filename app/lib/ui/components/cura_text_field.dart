@@ -88,6 +88,10 @@ class _CuraTextFieldState extends State<CuraTextField> {
     }
   }
 
+  /// Innenabstand = größere Randbreite (gewählt 3 dp), damit die Höhe 56 dp
+  /// bleibt.
+  static const double _borderPad = CuraSize.selectedBorder;
+
   @override
   Widget build(BuildContext context) {
     final CuraColors colors = CuraColors.of(context);
@@ -106,7 +110,11 @@ class _CuraTextFieldState extends State<CuraTextField> {
         ),
         const SizedBox(height: CuraComponent.fieldGap),
         GlassCard(
-          padding: EdgeInsets.zero,
+          // Der Innenabstand gleicht die Randbreite aus: Das Feld (und sein
+          // Semantik-Knoten) liegt innerhalb des Rands. Sonst zählt die
+          // Kontrastmessung der Leitlinie den Rand als zweithäufigste Farbe
+          // und meldet für den Text das Paar Fläche/Rand (V3-7).
+          padding: const EdgeInsets.all(_borderPad),
           radius: CuraComponent.fieldRadius,
           lightEdge: false,
           borderColor: _focused ? colors.accentText : colors.controlBorder,
@@ -115,7 +123,7 @@ class _CuraTextFieldState extends State<CuraTextField> {
               : CuraSize.controlBorder,
           child: ConstrainedBox(
             constraints: const BoxConstraints(
-              minHeight: CuraSize.textFieldHeight,
+              minHeight: CuraSize.textFieldHeight - 2 * _borderPad,
             ),
             child: Semantics(
               label: widget.label,

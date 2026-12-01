@@ -33,7 +33,13 @@ class StatCell extends StatelessWidget {
     this.semanticLabel,
     this.compact = false,
     this.onCard = false,
+    this.content,
   });
+
+  /// Eigener Inhalt statt Zahl und Einheit (V3-7: „geschafft“ mit Stern,
+  /// „diese Woche“); Label, Zusatz und Leiste bleiben. [value] wird dann nicht
+  /// gezeigt.
+  final Widget? content;
 
   /// „Streak“, „Wochenziel“, „Return to Sport“.
   final String label;
@@ -72,27 +78,31 @@ class StatCell extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Text(label, style: t.meta.copyWith(color: labelInk)),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: <Widget>[
-            MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: textScalerFor(
-                  TypeScale.boardNumber,
-                  MediaQuery.textScalerOf(context),
+        this.content ??
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: <Widget>[
+                MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: textScalerFor(
+                      TypeScale.boardNumber,
+                      MediaQuery.textScalerOf(context),
+                    ),
+                  ),
+                  child: Text(value, style: number.copyWith(color: numberInk)),
                 ),
-              ),
-              child: Text(value, style: number.copyWith(color: numberInk)),
+                if (unit != null) ...<Widget>[
+                  const SizedBox(width: CuraSpace.s1),
+                  Flexible(
+                    child: Text(
+                      unit!,
+                      style: t.statUnit.copyWith(color: labelInk),
+                    ),
+                  ),
+                ],
+              ],
             ),
-            if (unit != null) ...<Widget>[
-              const SizedBox(width: CuraSpace.s1),
-              Flexible(
-                child: Text(unit!, style: t.statUnit.copyWith(color: labelInk)),
-              ),
-            ],
-          ],
-        ),
         if (caption != null)
           Text(caption!, style: t.meta.copyWith(color: labelInk)),
         if (bar != null) ...<Widget>[
@@ -119,7 +129,12 @@ class Scoreboard extends StatelessWidget {
     this.subtitle,
     this.chips,
     this.semanticLabel,
+    this.extraBottom = 0,
   });
+
+  /// Zusätzlicher Raum unter den Zellen in der Fläche der Tafel (Heute A:
+  /// Manny steht über der Unterkante, Brief 6).
+  final double extraBottom;
 
   final String title;
   final String? subtitle;
@@ -185,7 +200,7 @@ class Scoreboard extends StatelessWidget {
           CuraSpace.pageMargin,
           MediaQuery.paddingOf(context).top + CuraDim.boardPaddingTop,
           CuraSpace.pageMargin,
-          CuraSpace.s4,
+          CuraSpace.s4 + extraBottom,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

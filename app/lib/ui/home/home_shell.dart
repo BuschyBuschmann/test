@@ -130,14 +130,8 @@ class HomeShellState extends State<HomeShell> {
   late final AppLifecycleListener _lifecycle;
   int _tab = HomeTab.today;
 
-  /// Rest des Manny-Knopfes auf dem Pfad (entfallen, Brief 5.1): der Schlüssel
-  /// hängt an keinem Widget mehr, `MannyButton.rectOf` liefert `null` und der
-  /// Pfad plant Blase und Hinweis ohne Knopf. V3-5 und V3-6 entfernen ihn mit
-  /// dem Umbau des Pfads.
-  final GlobalKey mannyButtonKey = GlobalKey();
-
-  /// Fokusrückgabe nach dem Manny-Chat (A-38); bis V3-7 der Manny-Knopf auf
-  /// Heute.
+  /// Fokusrückgabe nach dem Manny-Chat (A-38). Manny ist kein Fokusziel mehr
+  /// (Tipp auf Manny, Brief 5.1); der Knoten bleibt als Rückfall.
   final FocusNode chatButtonFocus = FocusNode(debugLabel: 'Manny-Button');
 
   /// Fokusrückgabe nach „Deine Daten“ (Icon in der Pfad-Kopfzeile).

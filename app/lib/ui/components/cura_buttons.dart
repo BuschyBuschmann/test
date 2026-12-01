@@ -139,6 +139,10 @@ class PrimaryButton extends StatelessWidget {
                     ],
                     Flexible(
                       fit: start ? FlexFit.tight : FlexFit.loose,
+                      // Mit Meta bekommt der Name mehr Platz (3 : 2), damit
+                      // „Training eintragen“ neben „4 Übungen offen“ nicht
+                      // schon bei 390 dp umbricht.
+                      flex: start && meta != null ? 3 : 1,
                       child: Text(
                         label,
                         textAlign: start ? TextAlign.start : TextAlign.center,
@@ -148,6 +152,7 @@ class PrimaryButton extends StatelessWidget {
                     if (start && meta != null) ...<Widget>[
                       const SizedBox(width: CuraDim.buttonGap),
                       Flexible(
+                        flex: 2,
                         child: Text(
                           meta!,
                           textAlign: TextAlign.end,
