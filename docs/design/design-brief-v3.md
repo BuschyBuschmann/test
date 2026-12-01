@@ -382,7 +382,7 @@ Von oben:
 6. **Karte unten** über dem Wasser: Name der Einheit („Trainingstag 3 · Woche 5“, `title`), „Wochenziel · 2 von 4 Trainings“ (E-V3-2), rechts `PrimaryButton` klein „Starten“ (Fläche `lead`, Text `onLead`). Tipp → Heute bzw. Session.
 
 **Koordinaten:** Route und Knoten werden als **normierte Polylinie** (x, y in 0…1 der Szene) je Hintergrund hinterlegt: `routeImage` (nach Lieferung des Bildes auf dem Bild gemessen) und `routeCode` (aus dem Code-Rückfall). Dazu kommen je Lager und Gipfel ein Ankerpunkt und eine bevorzugte Label-Seite.
-- **Knoten:** Die Wochen werden gleichmäßig nach Bogenlänge auf der Polylinie verteilt, damit Pfade mit anderer Wochenzahl funktionieren. Phasen-Abschlüsse liegen auf festen Ankern (Ende der Phase).
+- **Knoten:** ~~Verteilung nach Bogenlänge~~ ersetzt durch Stationen, Abstand ≥ 32 dp und Grenze 12 Wochen (E-V3-3). Phasen-Abschlüsse liegen am Knoten der letzten Woche ihrer Phase (E-V3-3).
 - **Labels:** Ein Label steht auf der freien Seite. Überlappt es einen Knoten, rückt es in 8-dp-Schritten nach oben. Liegt die Leitlinie über 24 dp, wechselt es die Seite.
 - **Beim Öffnen** wird die Szene so verschoben, dass der aktuelle Knoten zwischen 40 und 60 % der Szenenhöhe steht. Die Szene scrollt nur vertikal, wenn sie höher ist als der verfügbare Raum.
 
@@ -447,7 +447,7 @@ Der Nutzer hat das Bild selbst erzeugt: `docs/design/eisberg/eisberg_szene_quell
 | 12 | 45,9 | 27,7 | 191 / 260 | |
 | Gipfel | 48,8 | 23,0 | 210 / 215 | Fahne Return to Sport |
 
-  Die Polylinie verbindet die Punkte in dieser Reihenfolge. Bei anderer Wochenzahl gilt die Verteilung nach Bogenlänge (oben); Lager liegen am Ende ihrer Phase auf dem nächstgelegenen Sims-Punkt (Woche 4 bzw. 8 der Tabelle als Anker).
+  Die Polylinie verbindet die Punkte in dieser Reihenfolge. Bei anderer Wochenzahl gelten die Stationen und Anker aus E-V3-3.
 - **Labels** (bei 390 dp):
   - „Return to Sport · Woche 12“ rechts vom Gipfel, waagerechte Leitlinie
   - „Phasen-Abschluss · Woche 8“ über der Fahne von Lager 2, senkrechte Leitlinie, Abstand zu Woche 11 ≥ 6 dp
@@ -456,6 +456,31 @@ Der Nutzer hat das Bild selbst erzeugt: `docs/design/eisberg/eisberg_szene_quell
 - **Manny:** steht links neben dem aktuellen Knoten auf dem nächsten Sims (bei Woche 5 auf dem unteren Sims); ist links kein Platz, rechts.
 - **Freizonen:** Kopf und Ausblick oben bis etwa 185 dp; die Karte unten liegt über dem Unterwasserteil, nicht über offenem Wasser.
 - **Code-Rückfall** und `routeCode` bleiben unverändert (eigene Form, eigene Wasserlinie).
+
+**Erratum E-V3-3 (2026-12-01): Knotenabstand, Wochenzahl und Anker im Eisberg** (ersetzt die Verteilung „nach Bogenlänge“ in 7.6 und in E-V3-1)
+
+Die Verteilung nach Bogenlänge ist verworfen: Die Route faltet sich auf den Simsen, dadurch kommen sich Knoten zu nahe (bis 17 dp), und die Tabelle aus E-V3-1 wird nicht getroffen.
+
+- **Messgröße „überlappen nicht“:** direkter Abstand Mittelpunkt zu Mittelpunkt zweier Knoten **≥ 32 dp** (bei 390 dp Szenenbreite; skaliert mit B/390). Das entspricht den sichtbaren Radien inklusive Rand (offen und erledigt 14 dp, aktuell 16 dp) plus mindestens 2 dp Luft. Der Gipfel zählt als Knoten mit Radius 14.
+- **Hit-Areas dürfen sich überlappen.** Jeder Knoten hat 48 × 48 dp, ein Tipp gilt dem **nächstgelegenen Mittelpunkt**. Begründung: Um jeden Mittelpunkt bleibt ein 24-dp-Kreis frei von den anderen (Abstand ≥ 32 dp > 24 dp), damit ist WCAG 2.5.8 (Zielgröße, Abstand) erfüllt. Zusätzlich ist jeder Knoten über Screenreader und Tastatur einzeln in Wochenreihenfolge erreichbar, und die Karte unten bietet die heutige Einheit als großen Knopf.
+- **Stationen statt Bogenlänge:** Die 12 Punkte der Tabelle aus E-V3-1 sind die **Stationen 1–12**.
+  - Bei **N = 12 Wochen** liegt Woche k auf Station k, also genau die Tabellenpunkte.
+  - Bei **N = 2 bis 11 Wochen** liegt Woche i (i = 1…N) auf Station `round((i − 1) × 11 / (N − 1)) + 1`. Die erste Woche liegt damit immer auf Station 1, die letzte auf Station 12.
+  - Bei N = 1 liegt die Woche auf Station 12.
+  - Nicht belegte Stationen werden nicht gezeichnet; die Route verbindet nur die belegten Stationen in Reihenfolge.
+- **Nachgerechnet** (kleinster direkter Abstand aller Knotenpaare inklusive Gipfel, 390 dp):
+
+| Wochen | belegte Stationen | kleinster Abstand |
+|---|---|---|
+| 6 | 1, 3, 5, 8, 10, 12 | 48,3 dp |
+| 8 | 1, 3, 4, 6, 7, 9, 10, 12 | 42,2 dp |
+| 10 | 1, 2, 3, 5, 6, 7, 8, 10, 11, 12 | 33,0 dp |
+| 12 | 1–12 | 33,0 dp (Station 10 zu 11) |
+
+  Alle Werte von 2 bis 12 Wochen liegen bei ≥ 33,0 dp.
+- **Mehr als 12 Wochen** sind im Eisberg auf dem Handy nicht gut darstellbar. Mit 16 gleich verteilten Knoten fielen die Abstände auf etwa 17 dp; ausreichend Abstand bräuchte eine fast doppelt so große Szene mit seitlichem Scrollen, und das ist ausgeschlossen. **Grenze: Der Eisberg zeigt Pläne mit höchstens 12 Wochen.** Hat ein Plan 13 oder mehr Wochen, zeigt der Pfad automatisch den **Spielplan** (Pfad A); auch eine gespeicherte Wahl „Eisberg“ wird dann übergangen. In Profil → Darstellung ist die Karte „Eisberg“ dann deaktiviert, mit dem Text „Der Eisberg zeigt bis zu 12 Wochen. Dein Plan hat N Wochen, deshalb siehst du den Spielplan.“ Ein Eisberg je Phase wäre eine spätere Option und ist nicht Teil dieses Briefs.
+- **Anker der Lager (Phasen-Abschluss):** Das Lager einer Phase hängt am Knoten der **letzten Woche dieser Phase**, bei beliebiger Phasenlänge. Die Fahne steht rechts vom Knoten (Mast bei x + 14 dp, Höhe 34 dp, Tuch 20 × 12 dp). Hält das Rechteck aus Mast und Tuch weniger als 4 dp Abstand zu einem anderen Knoten oder Label, steht die Fahne gespiegelt links (x − 14 dp). Gelingt beides nicht, steht sie über dem Knoten (Mast nach oben, Tuch rechts). Endet die letzte Phase mit der letzten Woche, stehen Lager und Gipfel getrennt: das Lager am Knoten der letzten Woche, der Gipfel an seinem festen Punkt.
+- **Gipfel (Return to Sport):** immer am festen Punkt „Gipfel“ der Tabelle (x 48,8 %, y 23,0 %), unabhängig von der Wochenzahl. Er ist eine eigene Einheit mit den Zuständen offen, heute und erledigt (7.1a); nach dem letzten Phasen-Abschluss ist er die heutige Einheit und startbar.
 
 ### 7.7 Session (Vollbild, ohne Leiste)
 Abläufe wie v2 7.3 (Packliste, Übungsbildschirm, Satz/Pause, Schmerz melden, Beenden, Hintergrund und offline).
@@ -664,6 +689,7 @@ Konvention 2 ist bereits ersetzt durch „Kein `BackdropFilter` (kein Blur)“ u
 | `nextUnit(unit)` | „Als Nächstes: $unit“ (E-V3-2) |
 | `goalTrainingHint` | „Das Ziel-Training ist das vierte Training der Woche. Danach ist das Wochenziel geschafft.“ (E-V3-2) |
 | `bossDone` | „Return to Sport geschafft“ (E-V3-2) |
+| `icebergWeeksLimit(n)` | „Der Eisberg zeigt bis zu 12 Wochen. Dein Plan hat $n Wochen, deshalb siehst du den Spielplan.“ (E-V3-3) |
 | `nodeWeekProgress(week, done, total)` | „Woche $week, aktuell, $done von $total Trainings“ (E-V3-2) |
 | `checkupCount` | „6 kurze Fragen“ |
 | `checkupSkip` / `checkupGo` / `checkupDone` | „Heute nicht“ / „Los“ / „Check-up erledigt“ |
@@ -801,9 +827,9 @@ Konvention 2 ist bereits ersetzt durch „Kein `BackdropFilter` (kein Blur)“ u
 - UI-V3-40: Die Einstellung Himmel (Automatisch, Morgen, Mittag, Abend, Nacht) wirkt sofort; ein fester Himmel bleibt nach Neustart.
 - UI-V3-41: Titel und Untertitel über dem Himmel erreichen in jeder Phase ≥ 4,5:1 (Test mit den Werten aus 3.7).
 - UI-V3-42: Liegt `eisberg_szene.webp` vor, zeigt die Szene das Bild mit der Tönung der Phase (Nacht: Abdunkeln um 28 %), platziert nach E-V3-1 (Bildbreite 1,628 × Szenenbreite, links −0,256 × Szenenbreite, Wasserlinie bei 516 dp × B/390), mit dem Meer im Code ab der Wasserlinie; fehlt es oder schlägt das Laden fehl, zeigt sie den Code-Eisberg ohne Fehlermeldung. *(E-V3-1)*
-- UI-V3-43: Wochenknoten liegen auf der Route des jeweiligen Hintergrunds (`routeImage` nach der Tabelle in E-V3-1, Abweichung ≤ 4 dp bei 390 dp, bzw. `routeCode`), über dem Bild nur auf der Lichtseite; bei 8, 12 und 16 Wochen sind sie gleichmäßig verteilt und überlappen nicht (Golden je Fall).
+- UI-V3-43: Die Knoten liegen nach E-V3-3: bei 12 Wochen auf den Tabellenpunkten aus E-V3-1 (Abweichung ≤ 4 dp bei 390 dp), bei N = 1…11 Wochen auf den Stationen nach der Formel aus E-V3-3, beim Code-Rückfall auf `routeCode`; über dem Bild nur auf der Lichtseite. Ein Test berechnet für N = 1…12 alle Mittelpunkte und prüft, dass jeder direkte Abstand zweier Knoten (inklusive Gipfel) ≥ 32 dp × B/390 ist; ein Tipp wird dem nächstgelegenen Mittelpunkt zugeordnet (Widget-Test auf den Mittelpunkt zwischen zwei Knoten). Bei N ≥ 13 zeigt der Pfad den Spielplan, und die Wahl „Eisberg“ ist in der Darstellung deaktiviert mit Begründungstext (E-V3-3).
 - UI-V3-44: Erledigte Wochen sind gefüllte Knoten mit weißer Zahl auf durchgezogener Route, die aktuelle Woche ein größerer Moos-Knoten mit Rand, kommende Wochen weiße Knoten mit Rand ≥ 3:1 und Zahl ≥ 4,5:1 auf gestrichelter Route; über dem Bild haben Route und Knoten die weiße Unterlage bzw. den weißen Rand aus E-V3-1, unabhängig vom Thema. *(E-V3-1)*
-- UI-V3-45: Jedes Lager und der Gipfel haben eine Fahne mit den Zuständen offen, heute und erledigt (E-V3-2) und ein Label auf weißer Plakette mit Leitlinie ≤ 24 dp; kein Label überdeckt einen Knoten oder Manny (Golden in allen Phasen, hell und dunkel).
+- UI-V3-45: Jedes Lager und der Gipfel haben eine Fahne mit den Zuständen offen, heute und erledigt (E-V3-2) und ein Label auf weißer Plakette mit Leitlinie ≤ 24 dp; kein Label überdeckt einen Knoten oder Manny (Golden in allen Phasen, hell und dunkel). Das Rechteck aus Mast und Tuch jeder Fahne hält ≥ 4 dp Abstand zu jedem anderen Knoten (Test über N = 1…12 mit Phasenlängen 3/3/3/3, 4/4/4, 2/3/3, 4/4/4/4 bis 12 Wochen; Lager an der letzten Woche der Phase, Gipfel am festen Punkt; E-V3-3).
 - UI-V3-46: Manny steht neben dem aktuellen Knoten; beim Öffnen liegt dieser Knoten zwischen 40 und 60 % der Szenenhöhe.
 - UI-V3-47: Die Karte unten zeigt den Namen der Einheit mit Woche („Trainingstag 3 · Woche 5“, „Ziel-Training · Woche 5“, „Phasen-Abschluss · Woche 8“, „Return to Sport“), bei Trainingstagen und Ziel-Training „Wochenziel · N von 4 Trainings“ (E-V3-2) und „Starten“, liegt über dem Unterwasserteil (E-V3-1) und verdeckt keinen Knoten.
 - UI-V3-48: Der Ausblick „Prävention & Gesundheitssport“ steht mit Schloss als gedämpfte Plakette oben im Himmel und öffnet den Ausblick-Hinweis.
