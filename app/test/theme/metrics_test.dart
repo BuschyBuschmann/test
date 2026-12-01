@@ -7,7 +7,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('Raster 4 dp (Brief 3.4)', () {
+  test('Raster 4 dp (Brief v3 3.3): Skala 4 bis 64, Seitenrand 16', () {
     expect(
       <double>[
         CuraSpace.s1,
@@ -18,27 +18,52 @@ void main() {
         CuraSpace.s6,
         CuraSpace.s8,
         CuraSpace.s10,
+        CuraSpace.s12,
+        CuraSpace.s16,
       ],
-      <double>[4, 8, 12, 16, 20, 24, 32, 40],
+      <double>[4, 8, 12, 16, 20, 24, 32, 40, 48, 64],
     );
+    expect(CuraSpace.scale, <double>[4, 8, 12, 16, 20, 24, 32, 40, 48, 64]);
+    for (final double v in CuraSpace.scale) {
+      expect(v % 4, 0, reason: '$v liegt im 4-dp-Raster');
+    }
     expect(CuraSpace.pageMargin, 16);
   });
 
-  test('Radien (Brief v2 3.4, Ergänzung 1, 2)', () {
-    expect(CuraRadius.card, 28);
-    expect(CuraRadius.headerCard, 32);
-    expect(CuraRadius.imageTile, 18);
-    expect(CuraRadius.pill, 999);
-    expect(CuraRadius.chipInner, 12);
-    expect(CuraRadius.sheet, 32);
-    expect(CuraRadius.iconTile, 7);
-    expect(CuraRadius.composer, 28); // Eingabeleiste
-    expect(CuraRadius.notice, 16); // Hinweiskarte
-    expect(CuraRadius.bubble, 20); // Blasen
-    expect(CuraRadius.bubbleCorner, 6); // Ecke zur Absenderseite
-    expect(CuraRadius.snackbar, 20);
-    expect(CuraRadius.dialog, 28);
-    expect(CuraRadius.nodeHint, 16);
+  test(
+    'Radien (Brief v3 3.3): Kästchen 6, Segment 7/10, Knopf 10, Karte 12',
+    () {
+      expect(CuraRadius.tile, 6);
+      expect(CuraRadius.segmentInner, 7);
+      expect(CuraRadius.segmentFrame, 10);
+      expect(CuraRadius.segmentPadding, 4);
+      // Verschachtelt (Brief 3.3): innen 7 im Rahmen 10 mit Innenabstand 4;
+      // der Rahmenradius liegt über dem Innenradius und unter innen + Abstand.
+      expect(CuraRadius.segmentFrame, lessThan(CuraRadius.segmentInner + 4));
+      expect(CuraRadius.segmentFrame, greaterThan(CuraRadius.segmentInner));
+      expect(CuraRadius.control, 10);
+      expect(CuraRadius.card, 12);
+      expect(CuraRadius.sheet, 20);
+      expect(CuraRadius.exerciseCard, 28);
+      expect(CuraRadius.pill, 999);
+      expect(CuraRadius.dialog, 12);
+      expect(CuraRadius.snackbar, 10);
+      expect(CuraRadius.notice, 12);
+    },
+  );
+
+  test('Höhen (Brief v3 3.3)', () {
+    expect(CuraSize.touchTarget, 48);
+    expect(CuraSize.minTargetGap, 8);
+    expect(CuraSize.primaryButton, 56);
+    expect(CuraSize.secondaryButton, 48);
+    expect(CuraSize.exerciseRow, 64);
+    expect(CuraSize.settingsRow, 56);
+    expect(CuraSize.scheduleRow, 48);
+    expect(CuraSize.scheduleRowCurrent, 72);
+    expect(CuraSize.scheduleRowLocked, 44);
+    expect(CuraSize.bottomNavHeight, 80);
+    expect(CuraSize.dayBox, 32);
   });
 
   test('Brief v2, 5: Manny-Knopf, Abstände, Ränder (MINOR-6)', () {
@@ -128,7 +153,7 @@ void main() {
     expect(CuraSize.listRowMinHeight, 56);
   });
 
-  test('Schatten (Brief 3.5, Ergänzung 2): Versatz, Weichzeichnung, Farbe', () {
+  test('Übergang: v2-Schatten bleiben für die v2-Komponenten (bis V3-8)', () {
     final BoxShadow action = CuraShadow.actionButton.single;
     expect(action.offset, const Offset(0, 6));
     expect(action.blurRadius, 16);
@@ -140,12 +165,12 @@ void main() {
     expect(floating.blurRadius, 30);
     expect(floating.color.a, closeTo(0.45, 1e-9));
 
-    // Primärbutton (Brief 4): Schein unten 0/14/24, Mandarine 70 %.
+    // Primärbutton (v2, Übergang): Schein unten 0/14/24, `lead` 70 %.
     final BoxShadow glow = CuraShadow.primaryGlow.single;
     expect(glow.offset, const Offset(0, 14));
     expect(glow.blurRadius, 24);
     expect(glow.color.a, closeTo(0.70, 1e-9));
-    expect(glow.color.withValues(alpha: 1).toARGB32(), 0xFFFF7A2E);
+    expect(glow.color.withValues(alpha: 1).toARGB32(), 0xFF4B5A1C);
     expect(CuraShadow.primaryGlowPressed.single.color.a, closeTo(0.35, 1e-9));
 
     // Karte E1 (Brief 3.5): 0/18/30 mit negativem Spread, warm getönt.
@@ -158,18 +183,31 @@ void main() {
     }
   });
 
-  test('Motion (Brief v2 3.6) und Blur-Budget (3.5)', () {
+  test('Schatten v3 (3.4): hell nur schwebend, dunkel keine', () {
+    final BoxShadow small = CuraShadow.floatingSmall(dark: false).single;
+    expect(small.offset, const Offset(0, 1));
+    expect(small.blurRadius, 2);
+    expect(small.color.a, closeTo(0.08, 1e-9));
+    expect(small.color.withValues(alpha: 1).toARGB32(), 0xFF161614);
+    final BoxShadow large = CuraShadow.floatingLarge(dark: false).single;
+    expect(large.offset, const Offset(0, 8));
+    expect(large.blurRadius, 24);
+    expect(large.color.a, closeTo(0.10, 1e-9));
+    expect(CuraShadow.floatingSmall(dark: true), isEmpty);
+    expect(CuraShadow.floatingLarge(dark: true), isEmpty);
+  });
+
+  test('Motion (Brief v3 3.5)', () {
     expect(MotionTokens.fast, const Duration(milliseconds: 120));
     expect(MotionTokens.base, const Duration(milliseconds: 200));
     expect(MotionTokens.slow, const Duration(milliseconds: 320));
-    expect(MotionTokens.celebrate, const Duration(milliseconds: 1800));
-    expect(MotionTokens.springMax, const Duration(milliseconds: 600));
-    expect(MotionTokens.springOvershoot, 0.08);
+    expect(MotionTokens.celebrate, const Duration(milliseconds: 1200));
+    expect(MotionTokens.countUp, const Duration(milliseconds: 600));
+    expect(MotionTokens.pressedScale, 0.98);
+    expect(MotionTokens.curve, const Cubic(0.22, 1, 0.36, 1));
+    // Übergang bis V3-8 (v2-Welt und -Leiste).
     expect(MotionTokens.worldFade, const Duration(minutes: 30));
-    expect(MotionTokens.curve, Curves.easeOutCubic);
     expect(BlurTokens.maxPerScreen, 3);
-    expect(BlurTokens.navSigma, 30);
-    expect(BlurTokens.sigma, 16);
     expect(SnackbarTokens.short, const Duration(seconds: 4));
     expect(SnackbarTokens.medium, const Duration(seconds: 5));
     expect(SnackbarTokens.long, const Duration(seconds: 8));

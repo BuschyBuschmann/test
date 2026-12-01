@@ -126,7 +126,7 @@ void main() {
     });
 
     testWidgets(
-      'Sheet ist opak ohne Blur (V2-11); Scrim 45 %, Hoher Kontrast 72 %',
+      'Sheet ist opak ohne Blur (V2-11); Scrim 45 %, Hoher Kontrast unverändert',
       (WidgetTester tester) async {
         Future<void> open({required bool hc}) async {
           await pumpApp(
@@ -159,10 +159,10 @@ void main() {
             (BoxDecoration x) =>
                 x.color == c.surfaceOpaque &&
                 x.borderRadius ==
-                    const BorderRadius.vertical(top: Radius.circular(32)),
+                    const BorderRadius.vertical(top: Radius.circular(20)),
           ),
           isTrue,
-          reason: 'card 100 % opak, Radius 32 oben',
+          reason: 'card 100 % opak, Radius 20 oben',
         );
         expect(c.surfaceOpaque.a, 1);
         expect(
@@ -188,7 +188,7 @@ void main() {
               .color
               .value!
               .a,
-          closeTo(0.72, 0.01),
+          closeTo(0.45, 0.01), // Brief v3 3.1: kein eigener Wert für HC
         );
       },
     );

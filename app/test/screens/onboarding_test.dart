@@ -759,7 +759,7 @@ void main() {
       WidgetTester tester,
     ) async {
       expect(S.startLoadError, 'Deine Daten konnten nicht geladen werden.');
-      expect(S.pathLoadError, 'Dein Pfad konnte nicht geladen werden.');
+      expect(S.pathLoadError, 'Dein Pfad konnte nicht geladen werden');
       await pumpApp(
         tester,
         PathErrorView(onRetry: () {}, message: S.pathLoadError),

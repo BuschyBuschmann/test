@@ -77,24 +77,24 @@ void main() {
       expect(title.top - card.top, 16);
     });
 
-    testWidgets('Titel 30/32 Bricolage 800, Untertitel secondary, Chips mit '
+    testWidgets('Titel 30/32 Condensed 600, Untertitel secondary, Chips mit '
         'Symbol und Text', (WidgetTester tester) async {
       await pumpWorld(tester, _card());
       final TextStyle t = tester.widget<Text>(find.text('Woche 5')).style!;
       expect(t.fontSize, 30);
-      expect(t.fontWeight, FontWeight.w800);
-      expect(t.fontFamily, 'BricolageGrotesque');
+      expect(t.fontWeight, FontWeight.w600);
+      expect(t.fontFamily, 'BarlowCondensed');
       final TextStyle s = tester
           .widget<Text>(find.text('Phase 2 · Kreuzband'))
           .style!;
       expect(s.fontSize, 14);
-      expect(s.fontWeight, FontWeight.w500);
+      expect(s.fontWeight, FontWeight.w400);
       expect(find.text('12'), findsOneWidget);
       expect(find.byIcon(Icons.local_fire_department_rounded), findsOneWidget);
       expect(find.byIcon(Icons.ac_unit_rounded), findsOneWidget);
       final TextStyle c = tester.widget<Text>(find.text('12')).style!;
       expect(c.fontSize, 13);
-      expect(c.fontWeight, FontWeight.w700);
+      expect(c.fontWeight, FontWeight.w500);
     });
 
     testWidgets('trailing steht rechts neben dem Titel', (
@@ -112,7 +112,7 @@ void main() {
   });
 
   group('Text immer #FFFFFF, Kontrast je Welt (V2-3, V2-5)', () {
-    testWidgets('alle Texte in Weiß, Gewicht ≥ 500, in allen Darstellungen', (
+    testWidgets('alle Texte in Weiß, Gewicht ≥ 400, in allen Darstellungen', (
       WidgetTester tester,
     ) async {
       for (final WorldLook l in allWorldLooks()) {
@@ -133,7 +133,7 @@ void main() {
         ]) {
           final TextStyle s = tester.widget<Text>(find.text(text)).style!;
           expect(s.color, const Color(0xFFFFFFFF), reason: '$text ${l.name}');
-          expect(s.fontWeight!.value, greaterThanOrEqualTo(500), reason: text);
+          expect(s.fontWeight!.value, greaterThanOrEqualTo(400), reason: text);
         }
       }
     });

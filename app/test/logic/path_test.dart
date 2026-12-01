@@ -238,7 +238,7 @@ void main() {
     }
 
     test('Beispiele aus Ergänzung 1', () {
-      expect(label('w5-d1'), 'Woche 5, Trainingstag 1, aktuell. Öffnet Heute.');
+      expect(label('w5-d1'), 'Woche 5, Trainingstag 1, aktuell. Öffnet heute');
       expect(label('w7-d1'), 'Woche 7, Trainingstag 1, gesperrt.');
       expect(label('w3-d2'), 'Woche 3, Trainingstag 2, erledigt.');
       expect(label('boss'), 'Return to Sport, gesperrt.');

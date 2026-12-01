@@ -93,32 +93,33 @@ void main() {
       expect(i.size, 28);
     });
 
-    testWidgets('aktuell: Mandarine-Kugel mit Halo, dunkle Flagge, Ring', (
-      WidgetTester tester,
-    ) async {
-      await pumpWorld(
-        tester,
-        _orb(OrbKind.day, OrbState.current, label: 'Heute, aktuell'),
-      );
-      final CuraColors c = colorsAt(tester, find.byType(OrbNode));
-      final Icon i = tester.widget(find.byIcon(Icons.flag_rounded));
-      expect(i.color, c.onAccent);
-      expect(c.orbMandarin.body, const Color(0xFFFF7A2E));
-      // Halo: größere Malfläche als die Kugel (Schein und Ring).
-      expect(
-        find.descendant(
-          of: find.byType(OrbNode),
-          matching: find.byType(CustomPaint),
-        ),
-        findsNWidgets(2),
-      );
-      await pumpWorld(
-        tester,
-        _orb(OrbKind.day, OrbState.current),
-        highContrast: true,
-      );
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'aktuell: Moos-Kugel (v2: Mandarine) mit Halo, dunkle Flagge, Ring',
+      (WidgetTester tester) async {
+        await pumpWorld(
+          tester,
+          _orb(OrbKind.day, OrbState.current, label: 'Heute, aktuell'),
+        );
+        final CuraColors c = colorsAt(tester, find.byType(OrbNode));
+        final Icon i = tester.widget(find.byIcon(Icons.flag_rounded));
+        expect(i.color, c.onAccent);
+        expect(c.orbMandarin.body, const Color(0xFF4B5A1C)); // Moos (V3-1)
+        // Halo: größere Malfläche als die Kugel (Schein und Ring).
+        expect(
+          find.descendant(
+            of: find.byType(OrbNode),
+            matching: find.byType(CustomPaint),
+          ),
+          findsNWidgets(2),
+        );
+        await pumpWorld(
+          tester,
+          _orb(OrbKind.day, OrbState.current),
+          highContrast: true,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('gesperrt: Grauglas, Schloss ink-2; Phasen-Abschluss: Stern', (
       WidgetTester tester,

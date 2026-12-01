@@ -15,7 +15,7 @@ import '../support/world_app.dart';
 
 void main() {
   group('CuraChip', () {
-    testWidgets('13 sp/700 DM Sans, Pille, chip-neutral, 36 dp sichtbar, '
+    testWidgets('13 sp/500 Barlow, Pille, chip-neutral, 36 dp sichtbar, '
         'Hit-Area 48 dp', (WidgetTester tester) async {
       int taps = 0;
       await pumpWorld(
@@ -31,8 +31,8 @@ void main() {
       final CuraColors c = colorsAt(tester, find.byType(CuraChip));
       final TextStyle s = tester.widget<Text>(find.text('Tauschen')).style!;
       expect(s.fontSize, 13);
-      expect(s.fontWeight, FontWeight.w700);
-      expect(s.fontFamily, 'DMSans');
+      expect(s.fontWeight, FontWeight.w500);
+      expect(s.fontFamily, 'Barlow');
       expect(s.color, c.text1);
       final BoxDecoration d = decorationsUnder(
         tester,
@@ -60,7 +60,7 @@ void main() {
       WidgetTester tester,
     ) async {
       expect(CuraColors.light.chipNeutralFill.a, closeTo(0.07, 0.005));
-      expect(CuraColors.light.chipNeutralFill.toARGB32() & 0xFFFFFF, 0x211B16);
+      expect(CuraColors.light.chipNeutralFill.toARGB32() & 0xFFFFFF, 0x161614);
       expect(CuraColors.dark.chipNeutralFill.a, closeTo(0.10, 0.005));
       expect(CuraColors.dark.chipNeutralFill.toARGB32() & 0xFFFFFF, 0xFFFFFF);
     });
@@ -88,7 +88,7 @@ void main() {
       for (final String t in <String>['Erledigt', 'Schmerz', 'Zuhause']) {
         final TextStyle s = tester.widget<Text>(find.text(t)).style!;
         expect(s.fontSize, 13, reason: t);
-        expect(s.fontWeight, FontWeight.w700);
+        expect(s.fontWeight, FontWeight.w500);
       }
       expect(
         decorationsUnder(tester, find.byType(StatusChip)).first.borderRadius,

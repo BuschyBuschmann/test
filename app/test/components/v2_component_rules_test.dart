@@ -193,10 +193,13 @@ void main() {
         ).firstWhere((BoxDecoration x) => x.borderRadius != null);
         expect(d.color, c.surfaceOpaque);
         expect(d.color!.a, 1);
-        expect(d.borderRadius, BorderRadius.circular(28));
+        expect(d.borderRadius, BorderRadius.circular(CuraRadius.dialog));
         expect(backdropCount(tester), 0);
-        expect(c.scrim.a, closeTo(0.45, 0.005));
-        expect(c.scrim.toARGB32() & 0xFFFFFF, 0x211B16);
+        expect(c.scrim.a, closeTo(b == Brightness.dark ? 0.60 : 0.45, 0.005));
+        expect(
+          c.scrim.toARGB32() & 0xFFFFFF,
+          b == Brightness.dark ? 0x000000 : 0x161614,
+        );
       }
     });
 
@@ -227,7 +230,7 @@ void main() {
         );
         expect(
           surface.borderRadius,
-          const BorderRadius.vertical(top: Radius.circular(32)),
+          const BorderRadius.vertical(top: Radius.circular(CuraRadius.sheet)),
         );
         expect(c.surfaceOpaque.a, 1);
         expect(backdropCount(tester), 0);
@@ -412,25 +415,37 @@ void main() {
     });
   });
 
-  group('V2-32: Mandarine nie als Textfarbe', () {
-    testWidgets('kein Text und kein Symbol in `accent`, Orange als Text nur '
-        'accent-text', (WidgetTester tester) async {
+  group('V2-32 (v3): Leitfläche nie als Textfarbe, wo sie zu dunkel ist', () {
+    testWidgets('kein Text und kein Symbol in `lead`, wenn `lead` auf der '
+        'Karte unter 4,5:1 liegt; sonst `leadText`', (
+      WidgetTester tester,
+    ) async {
       for (final WorldLook l in allWorldLooks()) {
         await _pumpShowcase(tester, l);
         final CuraColors c = colorsAt(tester, find.byType(FloatingNav));
         for (final Text t in tester.widgetList<Text>(find.byType(Text))) {
           final Color? color = t.style?.color;
           if (color == null) continue;
-          expect(color, isNot(c.accent), reason: '"${t.data}" ${l.name}');
-          expect(color, isNot(c.accentTop), reason: '"${t.data}" ${l.name}');
+          if (color == c.accent) {
+            expect(
+              contrastOver(c.accent, c.card),
+              greaterThanOrEqualTo(4.5),
+              reason: '"${t.data}" ${l.name}',
+            );
+          }
         }
         for (final Icon i in tester.widgetList<Icon>(find.byType(Icon))) {
           if (i.color == null) continue;
-          // Symbole dürfen nie die reine Mandarine-Füllung als Farbe tragen,
-          // außer als Fläche; hier gilt das Gleiche wie für Text.
-          expect(i.color, isNot(c.accent), reason: '${i.icon} ${l.name}');
+          // Symbole: dasselbe wie für Text.
+          if (i.color == c.accent) {
+            expect(
+              contrastOver(c.accent, c.card),
+              greaterThanOrEqualTo(4.5),
+              reason: '${i.icon} ${l.name}',
+            );
+          }
         }
-        expect(c.accentText, isNot(c.accent));
+        expect(c.accentText, c.leadText);
         expect(
           contrastOver(c.accentText, c.card),
           greaterThanOrEqualTo(4.5),

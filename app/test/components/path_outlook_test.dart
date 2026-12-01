@@ -3,7 +3,6 @@
 // im Worst Case auf der Karte.
 import 'package:curaone/theme/contrast.dart';
 import 'package:curaone/theme/cura_colors.dart';
-import 'package:curaone/theme/tokens.dart';
 import 'package:curaone/ui/components/glass_card.dart';
 import 'package:curaone/ui/components/path_outlook.dart';
 import 'package:flutter/material.dart';
@@ -12,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/pump_app.dart';
 
 void main() {
-  testWidgets('Ausblick: GlassCard mit 92 % Deckung, gestrichelter Rand', (
+  testWidgets('Ausblick: GlassCard opak, gestrichelter Rand', (
     WidgetTester tester,
   ) async {
     await pumpApp(
@@ -32,8 +31,7 @@ void main() {
     final CuraColors c = CuraColors.of(
       tester.element(find.byType(PathOutlook)),
     );
-    expect(c.cardFillTop.a, closeTo(Palette.cardAlpha, 0.005));
-    expect(Palette.cardAlpha, 0.92);
+    expect(c.cardFillTop.a, 1.0, reason: 'Karte opak (Brief v3)');
     final bool dashed = find
         .descendant(
           of: find.byType(PathOutlook),

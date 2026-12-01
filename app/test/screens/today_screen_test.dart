@@ -28,6 +28,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../matrix/matrix_checks.dart' show TapTarget, tapTargets;
+import '../support/today_finders.dart';
 import '../support/app_harness.dart';
 import '../support/builders.dart';
 import '../support/controller_harness.dart';
@@ -137,12 +138,12 @@ void main() {
     ) async {
       final Harness h = await _today(tester);
       expect(find.text('Mittwoch, 7. Oktober'), findsOneWidget);
-      expect(find.text(S.todayTitle('Jakob')), findsOneWidget);
+      expect(findTodayTitle(), findsOneWidget);
       expect(h.state.prefs.timeChoice, 20);
       FontWeight? weight(String t) =>
           tester.widget<Text>(find.text(t)).style?.fontWeight;
-      expect(weight('20 Min'), FontWeight.w700);
-      expect(weight('10 Min'), isNot(FontWeight.w700));
+      expect(weight('20 Min'), FontWeight.w600);
+      expect(weight('10 Min'), isNot(FontWeight.w600));
       expect(find.text('Übungen · ca. 20 Min'), findsOneWidget);
       expect(find.text('Termine'), findsOneWidget);
       await disposeApp(tester);
@@ -471,7 +472,7 @@ void main() {
         await _tap(tester, find.text(S.retry));
         expect(source.calls, 2);
         expect(find.text(S.todayLoadError), findsNothing);
-        expect(find.text(S.todayTitle('Jakob')), findsOneWidget);
+        expect(findTodayTitle(), findsOneWidget);
         expect(find.byType(MannyButton), findsOneWidget);
         await disposeApp(tester);
       },
@@ -1002,7 +1003,7 @@ void main() {
         await _today(tester, size: Viewports.small, textScale: 2);
         expect(tester.takeException(), isNull);
         expect(find.byType(MannyButton), findsOneWidget);
-        expect(find.text(S.todayTitle('Jakob')), findsOneWidget);
+        expect(findTodayTitle(), findsOneWidget);
         await disposeApp(tester);
       },
     );

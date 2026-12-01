@@ -124,7 +124,7 @@ abstract final class S {
   static const String statusCurrent = 'aktuell';
   static const String statusLocked = 'gesperrt';
   static const String statusDone = 'erledigt';
-  static const String opensToday = 'Öffnet Heute.';
+  static const String opensToday = 'Öffnet heute';
 
   /// „Woche 5, Trainingstag 3, aktuell.“
   static String unitLabel(String weekText, String kindText, String status) =>
@@ -186,7 +186,7 @@ abstract final class S {
   static const String dataSave = 'Speichern';
 
   /// Ansagen nach dem Speichern (kein Snackbar auf dem Pfad, K2).
-  static const String dataSaved = 'Gespeichert.';
+  static const String dataSaved = 'Gespeichert';
   static const String dataSavedRecomputed = 'Gespeichert. Pfad neu berechnet.';
 
   /// Dialog „Änderungen verwerfen?“.
@@ -346,7 +346,7 @@ abstract final class S {
   static const String contactMamaName = 'Mama';
   static const String contactMamaInitials = 'M';
   static const String exampleMamaLine1 = 'Heute Training geschafft.';
-  static const String exampleMamaLine2 = 'Schön, dass du dranbleibst!';
+  static const String exampleMamaLine2 = 'Schön, dass du dranbleibst';
 
   static const String contactTimName = 'Tim (Bruder)';
   static const String contactTimInitials = 'T';
@@ -450,7 +450,7 @@ abstract final class S {
   static const String loading = 'Wird geladen';
 
   /// Fehlerzustand des Pfad-Tabs (Brief 6.2).
-  static const String pathLoadError = 'Dein Pfad konnte nicht geladen werden.';
+  static const String pathLoadError = 'Dein Pfad konnte nicht geladen werden';
 
   /// Fehlerzustand beim Start, solange unklar ist, ob das Onboarding
   /// abgeschlossen war (Erratum E-4, Brief v1 Abschnitt 14).
@@ -459,19 +459,20 @@ abstract final class S {
   static const String retry = 'Nochmal versuchen';
 
   /// Hinweise nach dem Neustart des Onboardings (Snackbar, 4 s, A-34).
-  static const String dataDeleted = 'Alle Daten sind gelöscht.';
+  static const String dataDeleted = 'Alle Daten sind gelöscht';
   static const String dataUnreadable =
       'Deine gespeicherten Daten waren nicht lesbar. Du startest neu.';
 
   /// Tageswechsel auf Heute (Ergänzung 1, 3.4): Snackbar und Ansage.
-  static const String newDaySnackbar = 'Neuer Tag, neues Programm.';
+  static const String newDaySnackbar = 'Neuer Tag, neues Programm';
   static const String newDayAnnouncement =
       'Neuer Tag. Dein Programm für heute ist neu.';
 
   // -------------------------------------------------------------------------
   // Heute (Brief 6.3, Ergänzung 1 und 2, U3b)
   // -------------------------------------------------------------------------
-  static String todayTitle(String name) => 'Heute, $name';
+  /// Titel von Heute ohne Namen; das Datum steht im Untertitel (Brief v3 12.1).
+  static const String todayTitle = 'Heute';
 
   /// Fehlerzustand des Tabs Heute (Brief 6.3: „Text plus Nochmal versuchen“;
   /// Wortlaut analog zum Pfad, Annahme bis zur Klärung mit dem ui-designer).
@@ -486,7 +487,7 @@ abstract final class S {
   static String timeChoiceLabel(int minutes) => '$minutes Minuten';
 
   static const String appointmentsHeading = 'Termine';
-  static const String noAppointments = 'Heute keine Termine.';
+  static const String noAppointments = 'Heute keine Termine';
 
   static const String categoryExercise = 'Übung';
   static const String exerciseSwap = 'Tauschen';
@@ -510,7 +511,7 @@ abstract final class S {
       '$categoryExercise, $name, ${repsSpoken(reps)}, '
       '${minutes == 1 ? '1 Minute' : '$minutes Minuten'}';
 
-  static const String emptyExercises = 'Heute noch nichts geplant.';
+  static const String emptyExercises = 'Heute noch nichts geplant';
   static const String customAdd = 'Eigene Übung';
   static const String customAddLabel = 'Eigene Übung hinzufügen';
 
@@ -535,8 +536,8 @@ abstract final class S {
   static const String trainingSheetConfirm = 'Eintragen';
 
   /// Snackbars mit Rückgängig (Ergänzung 1, 3.3; Brief 6.3).
-  static const String loggedSnackbar = 'Eingetragen.';
-  static const String removedSnackbar = 'Entfernt.';
+  static const String loggedSnackbar = 'Eingetragen';
+  static const String removedSnackbar = 'Entfernt';
   static const String undo = 'Rückgängig';
   static const String undoLoggedLabel = 'Eintrag rückgängig machen';
   static const String undoRemovedLabel = 'Entfernen rückgängig machen';
@@ -626,31 +627,27 @@ abstract final class S {
 
   // Sheet „Manny-Look“ (Ergänzung 1, 6b).
   static const String lookSheetTitle = 'Manny-Look';
-  static const String lookSheetHint = 'Gilt für die ganze App.';
+  static const String lookSheetHint = 'Gilt für die ganze App';
   static const String done = 'Fertig';
 
   // Darstellung (Brief 3.1, 3.2, 3.5, 7.6).
   static const String displayTitle = 'Darstellung';
-  static const String displayWorldLabel = 'Welt';
+  static const String displayWorldLabel = 'Himmel';
   static const String displayWorldHint =
-      'Automatisch folgt der Tageszeit. Du kannst auch eine feste Welt wählen.';
+      'Automatisch folgt der Tageszeit. Du kannst auch einen festen Himmel wählen.';
   static const String worldAutomatic = 'Automatisch';
   static const String worldMorning = 'Morgen';
   static const String worldMidday = 'Mittag';
   static const String worldEvening = 'Abend';
   static const String worldNight = 'Nacht';
   static const String displayThemeLabel = 'Thema';
-  static const String displayThemeHint =
-      'Die Flächen folgen dem System oder deiner Wahl, unabhängig von der Welt.';
+  static const String displayThemeHint = 'Folgt deinem Gerät oder deiner Wahl';
   static const String themeSystem = 'System';
   static const String themeLight = 'Hell';
   static const String themeDark = 'Dunkel';
   static const String displayOptionsLabel = 'Weitere Einstellungen';
-  static const String displayReduceTransparency = 'Transparenz reduzieren';
-  static const String displayReduceTransparencyHint =
-      'Flächen werden deckend, ohne Weichzeichner.';
   static const String displaySound = 'Ton';
-  static const String displaySoundHint = 'Wirkt, sobald es Töne gibt.';
+  static const String displaySoundHint = 'Wirkt, sobald es Töne gibt';
   static const String displayVibration = 'Vibration';
   static const String displayVibrationHint =
       'Wirkt, sobald es Rückmeldungen gibt.';
@@ -662,4 +659,137 @@ abstract final class S {
       '$title, ${selected ? 'ausgewählt' : 'nicht ausgewählt'}';
   static String displaySwitchLabel(String title, bool on) =>
       '$title, ${on ? switchOn : switchOff}';
+
+  // -------------------------------------------------------------------------
+  // Redesign v3 (Brief v3 12.3, E-V3-2, E-V3-4): neue Texte. Verwendung folgt
+  // in den Screen-Paketen V3-2 bis V3-7 und in L3 bis L5.
+  // -------------------------------------------------------------------------
+
+  // Darstellung (5.2)
+  static const String displayThemeSection = 'Thema';
+  static const String displayTodayView = 'Heute-Ansicht';
+  static const String todayViewBoard = 'Anzeigetafel';
+  static const String todayViewCards = 'Kartenstapel';
+  static const String displayPathView = 'Pfad-Ansicht';
+  static const String pathViewIceberg = 'Eisberg';
+  static const String pathViewSchedule = 'Spielplan';
+  static const String displaySkySection = 'Himmel im Eisberg';
+  static const String displaySoundVibration = 'Ton und Vibration';
+  static const String selected = 'Ausgewählt';
+
+  // Anzeigetafel (7.2, E-V3-2)
+  static const String statStreak = 'Streak';
+  static const String unitDays = 'Tage';
+  static const String statWeekGoal = 'Wochenziel';
+  static String ofN(int n) => 'von $n';
+  static const String statRts = 'Return to Sport';
+  static const String unitWeeks = 'Wochen';
+  static const String rtsThisWeek = 'diese Woche';
+
+  /// Screenreader der Tafel: „Streak, 12 Tage. Wochenziel, 2 von 4 Trainings.
+  /// Heute Trainingstag 3, danach das Ziel-Training. Return to Sport in 7
+  /// Wochen.“
+  static String boardLabel(
+    int streak,
+    int done,
+    int total,
+    String unit,
+    String next,
+    int weeks,
+  ) =>
+      'Streak, $streak Tage. Wochenziel, $done von $total Trainings. '
+      'Heute $unit, danach $next. Return to Sport in $weeks Wochen.';
+
+  /// Name der heutigen Einheit (`unitTrainingDay`, `unitPhaseEnd` und
+  /// `unitBoss` stehen oben).
+  static const String unitGoalTraining = 'Ziel-Training';
+
+  /// „Wochenziel · 2 von 4 Trainings“
+  static String weekGoalCount(int done, int total) =>
+      'Wochenziel · $done von $total Trainings';
+
+  /// Einheit in der Tafelzelle („von 4“ steht darüber).
+  static const String unitsWord = 'Trainings';
+
+  /// „Als Nächstes: Ziel-Training“
+  static String nextUnit(String unit) => 'Als Nächstes: $unit';
+  static const String goalTrainingHint =
+      'Das Ziel-Training ist das vierte Training der Woche. '
+      'Danach ist das Wochenziel geschafft.';
+  static const String bossDone = 'Return to Sport geschafft';
+
+  // Eisberg je Phase (7.6, E-V3-4)
+  static String icebergPhaseTab(int n) => 'Phase $n';
+  static const String icebergGoalTab = 'Ziel';
+
+  /// „Phase 2, aktuell, Reiter 2 von 4“; [status]: geschafft, aktuell,
+  /// gesperrt.
+  static String phaseTabLabel(int n, String status, int i, int total) =>
+      'Phase $n, $status, Reiter $i von $total';
+  static const String phaseTabDone = 'geschafft';
+  static String phaseEndAfterWeek(int n) => 'nach Woche $n';
+  static const String toCurrentPhase = 'Zur aktuellen Phase';
+  static String phaseDoneWeeks(int n, int w) =>
+      'Phase $n geschafft · $w Wochen';
+  static String phaseComesInWeek(int n, int w) =>
+      'Phase $n · kommt in Woche $w';
+  static const String rtsLastTraining = 'Heute · dein letztes Training im Plan';
+  static String allPhasesDone(int n) => 'Alle $n Phasen geschafft';
+  static String phaseTooLongHint(int w) =>
+      'Diese Phase hat $w Wochen. Du siehst sie als Spielplan.';
+
+  /// „Woche 5, aktuell, 2 von 4 Trainings“
+  static String nodeWeekProgress(int week, int done, int total) =>
+      'Woche $week, aktuell, $done von $total Trainings';
+
+  // Check-up (7.2, L5)
+  static const String checkupCount = '6 kurze Fragen';
+  static const String checkupSkip = 'Heute nicht';
+  static const String checkupGo = 'Los';
+  static const String checkupDone = 'Check-up erledigt';
+
+  // Übungen (7.2, 7.3)
+  static String openExercises(int n) =>
+      n == 1 ? '1 Übung offen' : '$n Übungen offen';
+  static const String finishedToday = 'Fertig für heute';
+  static const String allExercises = 'Alle Übungen';
+  static String exerciseOfN(int i, int n) => 'Übung $i von $n';
+  static const String nextUp = 'als Nächstes';
+  static const String prevExercise = 'Vorige';
+  static const String nextExercise = 'Nächste';
+
+  // Spielplan (7.5)
+  static const String tableWeek = 'Woche';
+  static String tableDay(int n) => 'Tag $n';
+  static const String tableGoal = 'Ziel';
+  static String dayToday(int n) => 'Tag $n heute';
+  static String phaseDone(int n) => 'Phase $n geschafft';
+
+  /// „Woche 5, erledigt“; [status] kommt aus `statusDone` und Verwandten.
+  static String nodeLabel(int week, String status) => 'Woche $week, $status';
+
+  // Abschluss und Session (7.7, 7.8)
+  static const String start = 'Starten';
+  static const String doneTitle = 'Geschafft';
+  static const String weekGoalDone = 'Wochenziel geschafft';
+  static const String toCheckup = 'Weiter zum Check-up';
+  static const String later = 'Später';
+  static const String repUndo = 'Eine Wiederholung zurück';
+
+  // Bewertung mit Linien-Gesichtern (4)
+  static const String rating1 = 'sehr schlecht';
+  static const String rating2 = 'schlecht';
+  static const String rating3 = 'okay';
+  static const String rating4 = 'gut';
+  static const String rating5 = 'sehr gut';
+
+  /// „gut, 4 von 5, nicht ausgewählt“ bzw. „… ausgewählt“.
+  static String ratingLabel(String word, int i, bool selected) =>
+      '$word, $i von 5, ${selected ? 'ausgewählt' : 'nicht ausgewählt'}';
+
+  /// „Ausgewählt: gut“
+  static String selectedValue(String word) => 'Ausgewählt: $word';
+
+  /// Angeheftet (Chats); vorhanden unter `chatsPinned`.
+  static const String pinned = chatsPinned;
 }

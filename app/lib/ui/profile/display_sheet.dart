@@ -1,10 +1,13 @@
 // `DisplaySheet` (Design-Brief v2, 3.1, 3.2, 3.5, 7.6; Plan 3.4): das Sheet
 // „Darstellung“ aus dem Profil. Opak (`card` 100 %, kein Blur). Es bündelt
 //
-// - **Welt:** Automatisch (folgt der Tageszeit) oder fest Morgen, Mittag, Abend,
-//   Nacht;
-// - **Thema:** System, Hell, Dunkel (unabhängig von der Welt);
-// - **Transparenz reduzieren**, **Ton** und **Vibration** als Schalter.
+// - **Himmel** (Schlüssel `world`): Automatisch (folgt der Tageszeit) oder fest
+//   Morgen, Mittag, Abend, Nacht;
+// - **Thema:** System, Hell, Dunkel;
+// - **Ton** und **Vibration** als Schalter.
+//
+// Übergang (V3-1): Die Zeile „Transparenz reduzieren“ ist entfallen (Brief v3
+// 3.6); den Umbau nach Brief 5.2 macht V3-3.
 //
 // Jede Änderung wirkt sofort und wird über den [DisplayController] gespeichert
 // (`curaone.display.v1`); das Sheet schließt mit „Fertig“. Ton und Vibration
@@ -92,13 +95,6 @@ class DisplaySheet extends StatelessWidget {
             hint(S.displayThemeHint),
             const SizedBox(height: CuraSpace.s6),
             const CuraLabel(S.displayOptionsLabel),
-            const SizedBox(height: CuraSpace.s2),
-            SwitchRow(
-              title: S.displayReduceTransparency,
-              hint: S.displayReduceTransparencyHint,
-              value: settings.reduceTransparency,
-              onChanged: display.setReduceTransparency,
-            ),
             const SizedBox(height: CuraSpace.s2),
             SwitchRow(
               title: S.displaySound,

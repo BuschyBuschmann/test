@@ -1,5 +1,6 @@
-// Motion-Tokens (Design-Brief v1 3.6, Plan 8.1): Dauern und Kurve als
-// Konstanten und `CuraMotion.of(context)` mit Erkennung von „Bewegung
+// Motion-Tokens (Design-Brief v3 3.5): **eine** Kurve `Cubic(0.22, 1, 0.36, 1)`,
+// drei Dauern (120/200/320 ms), Feier höchstens 1200 ms; keine Federn.
+// Dauern und Kurve als Konstanten und `CuraMotion.of(context)` mit Erkennung von „Bewegung
 // reduzieren“. Reduziert gilt, wenn `MediaQuery.disableAnimations` (Android,
 // Web) **oder** `accessibilityFeatures.reduceMotion` (iOS meldet „Bewegung
 // reduzieren“ nur dort) gesetzt ist oder die Prüfumgebung es per
@@ -34,15 +35,16 @@ class PreviewMotionOverride extends InheritedWidget {
 class CuraMotion {
   const CuraMotion({required this.reduced});
 
-  /// Dauern und Kurve (Brief 3.6). Mit [duration] auf reduzierte Bewegung
+  /// Dauern und Kurve (Brief 3.5). Mit [duration] auf reduzierte Bewegung
   /// abbilden.
   static const Duration fastDuration = MotionTokens.fast;
   static const Duration baseDuration = MotionTokens.base;
   static const Duration slowDuration = MotionTokens.slow;
 
-  /// Feier höchstens 1800 ms, Feder höchstens 600 ms (Brief 3.6).
+  /// Feier höchstens 1200 ms gesamt, die Zahl der Tafel zählt höchstens
+  /// 600 ms hoch (Brief 3.5).
   static const Duration celebrateDuration = MotionTokens.celebrate;
-  static const Duration springDuration = MotionTokens.springMax;
+  static const Duration countUpDuration = MotionTokens.countUp;
 
   /// Ein laufender Vorgang zeigt seinen Fortschrittskreis erst nach dieser
   /// Zeit (Erratum E-3, UI-52).
@@ -57,13 +59,8 @@ class CuraMotion {
   Duration get slow => slowDuration;
   Curve get curve => easing;
 
-  /// Feder (einmaliges Überschwingen ≤ 8 %) nur für Fortschrittsfüllung,
-  /// Kugel-Pop und Zähler-Orb; bei reduzierter Bewegung entfällt sie
-  /// (lineare Überblendung, höchstens `fast`).
-  Curve get spring => reduced ? easing : MotionTokens.spring;
-
   /// Dauer für ein Ein-/Überblenden: bei reduzierter Bewegung höchstens
-  /// `fast` (Brief 3.6).
+  /// `fast` (Brief 3.5).
   Duration duration(Duration wanted) {
     if (!reduced) return wanted;
     return wanted > fastDuration ? fastDuration : wanted;

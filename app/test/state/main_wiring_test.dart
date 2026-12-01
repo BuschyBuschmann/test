@@ -84,7 +84,7 @@ void main() {
       final DisplayController display = buildProductionDisplay();
       display
         ..setWorld(WorldChoice.night)
-        ..setReduceTransparency(true);
+        ..setPathView(PathView.schedule);
       await display.flush();
       expect(
         await SharedPreferencesAsync().getString(kDisplayStorageKey),

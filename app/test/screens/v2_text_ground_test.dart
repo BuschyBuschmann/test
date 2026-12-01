@@ -24,7 +24,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(HeaderCard),
-        matching: find.text(S.todayTitle('Jakob')),
+        matching: find.text(S.todayTitle),
       ),
       findsOneWidget,
     );
@@ -105,7 +105,7 @@ void main() {
           : (id.startsWith('today-') ? 8 : 3);
       expect(visible.length, greaterThanOrEqualTo(min), reason: '$visible');
       if (id.startsWith('today-')) {
-        expect(visible, contains(S.todayTitle('Jakob')));
+        expect(visible, contains(S.todayTitle));
         expect(visible, contains(S.navToday));
       }
       final List<String> onWorld = <String>[

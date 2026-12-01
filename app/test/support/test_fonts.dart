@@ -2,13 +2,23 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
-/// Familien wie in `pubspec.yaml`.
-const String kBricolageFamily = 'BricolageGrotesque';
-const String kDmSansFamily = 'DMSans';
+/// Familien wie in `pubspec.yaml` (Brief v3 3.2).
+const String kBarlowFamily = 'Barlow';
+const String kBarlowCondensedFamily = 'BarlowCondensed';
 
-const Map<String, String> _kFontFiles = <String, String>{
-  kBricolageFamily: 'assets/fonts/BricolageGrotesque[opsz,wdth,wght].ttf',
-  kDmSansFamily: 'assets/fonts/DMSans[opsz,wght].ttf',
+/// Dateien je Familie (statische TTF, Gewichte 400 bis 600). Beim Laden in der
+/// Test-Engine liest die Engine das Gewicht aus der Schriftdatei selbst; alle
+/// Dateien einer Familie gehören in denselben `FontLoader`.
+const Map<String, List<String>> kTestFontFiles = <String, List<String>>{
+  kBarlowFamily: <String>[
+    'assets/fonts/Barlow-Regular.ttf',
+    'assets/fonts/Barlow-Medium.ttf',
+    'assets/fonts/Barlow-SemiBold.ttf',
+  ],
+  kBarlowCondensedFamily: <String>[
+    'assets/fonts/BarlowCondensed-Medium.ttf',
+    'assets/fonts/BarlowCondensed-SemiBold.ttf',
+  ],
 };
 
 bool _loaded = false;
@@ -26,9 +36,11 @@ Future<void> loadTestFonts() async {
   if (_loaded) return;
   _loaded = true;
 
-  for (final MapEntry<String, String> entry in _kFontFiles.entries) {
-    final FontLoader loader = FontLoader(entry.key)
-      ..addFont(_bytes(entry.value));
+  for (final MapEntry<String, List<String>> entry in kTestFontFiles.entries) {
+    final FontLoader loader = FontLoader(entry.key);
+    for (final String path in entry.value) {
+      loader.addFont(_bytes(path));
+    }
     await loader.load();
   }
 

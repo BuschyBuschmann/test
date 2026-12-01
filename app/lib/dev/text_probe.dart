@@ -120,7 +120,7 @@ class TextProbe {
   final bool hasWorld;
 
   /// Die Welt zeigt Körnung, Dunst, Sterne und Sonne/Mond (aus bei Hoher
-  /// Kontrast/Transparenz reduzieren).
+  /// Kontrast).
   final bool worldDecor;
   final Size view;
 }

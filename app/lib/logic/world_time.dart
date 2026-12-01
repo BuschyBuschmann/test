@@ -1,5 +1,9 @@
 // Reine Weltfunktion (Design-Brief v2, 3.1 „Zeitregel“, Plan 2.3 F2-R1):
 // aus einer festen Uhr die Tageszeit-Phase oder die Mischung zweier Phasen.
+// Seit Design-Brief v3 (3.7) gilt für den Himmel über dem Eisberg nur noch die
+// Phase **ohne Überblendung** ([skyPhaseAt], [resolveSkyPhase]). Mischung
+// ([WorldMix], [kWorldBlendWindow], [worldMixAt]) bleibt als Übergang für die
+// v2-Welt bis V3-8 bestehen.
 // Kein Flutter-Import (KONVENTIONEN Regel 3). Die Uhr für die Welt kommt nur
 // über diese Datei ([WorldClock]); Tests setzen eine feste Uhr.
 //
@@ -109,6 +113,18 @@ WorldPhase worldPhaseAtMinute(double minuteOfDay) {
   return result;
 }
 
+/// Himmelsphase zur lokalen Zeit [time], **ohne Überblendung** (Brief v3 3.7):
+/// Morgen 5–10, Mittag 10–17, Abend 17–21, Nacht 21–5 Uhr. Die Grenze gehört
+/// zur späteren Phase (`05:00` ist Morgen, `04:59` noch Nacht).
+WorldPhase skyPhaseAt(DateTime time) => worldPhaseAtMinute(
+  time.hour * 60.0 + time.minute + time.second / 60 + time.millisecond / 60000,
+);
+
+/// Himmel für eine Auswahl: fester Himmel oder die Zeitregel ohne
+/// Überblendung.
+WorldPhase resolveSkyPhase(WorldChoice choice, DateTime now) =>
+    choice.fixedPhase ?? skyPhaseAt(now);
+
 /// Phase bzw. Mischung zur lokalen Zeit [time] (Sekunden zählen mit, damit
 /// die Überblendung stetig läuft).
 WorldMix worldMixAt(DateTime time) {
@@ -150,4 +166,7 @@ class WorldClock {
   DateTime now() => _clock();
 
   WorldMix mixFor(WorldChoice choice) => resolveWorld(choice, now());
+
+  /// Himmelsphase ohne Überblendung (Brief v3 3.7).
+  WorldPhase skyPhaseFor(WorldChoice choice) => resolveSkyPhase(choice, now());
 }

@@ -5,6 +5,8 @@ import 'package:curaone/dev/scenarios.dart';
 import 'package:curaone/dev/text_probe.dart';
 import 'package:curaone/theme/cura_colors.dart';
 import 'package:curaone/theme/cura_metrics.dart';
+import 'package:curaone/theme/cura_theme.dart';
+import 'package:curaone/theme/cura_typography.dart';
 import 'package:curaone/ui/components/content_frame.dart';
 import 'package:curaone/ui/components/cura_dialog.dart';
 import 'package:curaone/ui/components/glass_card.dart';
@@ -500,9 +502,9 @@ void main() {
         ),
         isEmpty,
       );
-      // Mandarine als Text auf der Karte fällt durch (V2-32).
+      // Kupfer als Text auf der Karte fällt durch (Brief v3 3.1: nie auf Weiß).
       final List<Finding> f = checkCardTextContrast(
-        p(_text('a', ground: TextGround.glass, color: c.accent)),
+        p(_text('a', ground: TextGround.glass, color: c.reward)),
         c,
         v,
       );
@@ -594,8 +596,24 @@ void main() {
     testWidgets('Hoher Kontrast: Blur, Glow, Fläche, Schatten', (
       WidgetTester tester,
     ) async {
-      await pump(tester, const GlassCard(child: Text('x')));
-      // Normaler Modus ist kein gültiger HC-Zustand: Fläche nicht aus surface-opaque.
+      // Eine halbtransparente Kartenfläche ist kein gültiger HC-Zustand (seit
+      // Brief v3 ist `card` auch im Normalfall opak; der Fall wird deshalb
+      // über ein Theme mit durchscheinender Karte erzeugt).
+      final CuraColors translucent = CuraColors.light.copyWith(
+        card: const Color(0xEBFFFFFF),
+      );
+      await pump(
+        tester,
+        Theme(
+          data: CuraTheme.build().copyWith(
+            extensions: <ThemeExtension<dynamic>>[
+              translucent,
+              CuraTypography.light,
+            ],
+          ),
+          child: const GlassCard(child: Text('x')),
+        ),
+      );
       expect(
         checkHighContrast(tester).map((Finding f) => f.check),
         contains('HC Fläche opak'),

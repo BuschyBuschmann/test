@@ -173,10 +173,10 @@ extension CuraColorRoles on CuraColors {
     edge: Palette.orbPearlEdge,
   );
 
-  /// Aktuell: Mandarine-Kugel.
-  OrbShades get orbMandarin => const OrbShades(
+  /// Aktuell: Kugel in der Leitfarbe (v2: Mandarine, seit V3-1 Moos).
+  OrbShades get orbMandarin => OrbShades(
     high: Palette.orbMandarinHigh,
-    body: Palette.accent,
+    body: accent,
     edge: Palette.orbMandarinEdge,
   );
 

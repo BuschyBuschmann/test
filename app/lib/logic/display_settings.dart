@@ -1,14 +1,16 @@
-// Darstellungs-Einstellungen (Design-Brief v2 7.6 „Darstellung“, Plan 3.4):
-// Welt, Thema, „Transparenz reduzieren“, Ton, Vibration. Eigenes kleines
-// Dokument unter `curaone.display.v1`, getrennt vom Zustandsdokument; es
-// bleibt über den Neustart erhalten (V2-7) und wird von „Alles löschen“
-// mitgelöscht (B-21). Reine Dart-Logik, kein Flutter-Import.
+// Darstellungs-Einstellungen (Design-Brief v3 5.2, Plan 1.4): Thema,
+// Heute-Ansicht, Pfad-Ansicht, Himmel (Schlüssel `world`), Ton, Vibration.
+// Eigenes kleines Dokument unter `curaone.display.v1` (gleicher Schlüssel,
+// kein Versionssprung), getrennt vom Zustandsdokument; es bleibt über den
+// Neustart erhalten (V2-7) und wird von „Alles löschen“ mitgelöscht (B-21).
+// Ein alter Schlüssel `reduceTransparency` wird beim Lesen ignoriert und
+// nicht mehr geschrieben. Reine Dart-Logik, kein Flutter-Import.
 import 'dart:convert';
 
 import 'world_time.dart';
 
-/// Thema der Inhaltsflächen (Brief 3.2): folgt dem System oder ist
-/// überschrieben. Unabhängig von der Welt.
+/// Thema der Inhaltsflächen (Brief v3 0.2 Nr. 1): folgt dem System oder ist
+/// überschrieben.
 enum ThemeChoice {
   system,
   light,
@@ -22,11 +24,40 @@ enum ThemeChoice {
   }
 }
 
+/// Ansicht von Heute (Brief v3 0.2 Nr. 2): Anzeigetafel (Standard) oder
+/// Kartenstapel.
+enum TodayView {
+  board,
+  cards;
+
+  static TodayView fromJsonName(Object? value) {
+    for (final TodayView v in TodayView.values) {
+      if (v.name == value) return v;
+    }
+    return TodayView.board;
+  }
+}
+
+/// Ansicht des Pfads (Brief v3 0.2 Nr. 3): Eisberg (Standard) oder
+/// Spielplan.
+enum PathView {
+  iceberg,
+  schedule;
+
+  static PathView fromJsonName(Object? value) {
+    for (final PathView v in PathView.values) {
+      if (v.name == value) return v;
+    }
+    return PathView.iceberg;
+  }
+}
+
 class DisplaySettings {
   const DisplaySettings({
     this.world = WorldChoice.automatic,
     this.theme = ThemeChoice.system,
-    this.reduceTransparency = false,
+    this.todayView = TodayView.board,
+    this.pathView = PathView.iceberg,
     this.sound = true,
     this.vibration = true,
   });
@@ -52,18 +83,23 @@ class DisplaySettings {
     return DisplaySettings(
       world: WorldChoice.fromJsonName(doc['world']),
       theme: ThemeChoice.fromJsonName(doc['theme']),
-      reduceTransparency: flag('reduceTransparency', false),
+      todayView: TodayView.fromJsonName(doc['todayView']),
+      pathView: PathView.fromJsonName(doc['pathView']),
       sound: flag('sound', true),
       vibration: flag('vibration', true),
     );
   }
 
-  /// Fester Look oder Automatisch.
+  /// „Himmel“ im Eisberg: Automatisch oder ein fester Himmel (Schlüssel
+  /// `world`, gleiche Werte wie bisher).
   final WorldChoice world;
   final ThemeChoice theme;
 
-  /// App-Schalter „Transparenz reduzieren“ (Brief 3.5, Entscheidung 5).
-  final bool reduceTransparency;
+  /// Heute: Anzeigetafel (`board`) oder Kartenstapel (`cards`).
+  final TodayView todayView;
+
+  /// Pfad: Eisberg (`iceberg`) oder Spielplan (`schedule`).
+  final PathView pathView;
 
   /// Ton und Vibration (Standard an, B-17); wirken ab L4.
   final bool sound;
@@ -72,14 +108,16 @@ class DisplaySettings {
   DisplaySettings copyWith({
     WorldChoice? world,
     ThemeChoice? theme,
-    bool? reduceTransparency,
+    TodayView? todayView,
+    PathView? pathView,
     bool? sound,
     bool? vibration,
   }) {
     return DisplaySettings(
       world: world ?? this.world,
       theme: theme ?? this.theme,
-      reduceTransparency: reduceTransparency ?? this.reduceTransparency,
+      todayView: todayView ?? this.todayView,
+      pathView: pathView ?? this.pathView,
       sound: sound ?? this.sound,
       vibration: vibration ?? this.vibration,
     );
@@ -88,7 +126,8 @@ class DisplaySettings {
   Map<String, Object?> toJson() => <String, Object?>{
     'world': world.jsonName,
     'theme': theme.name,
-    'reduceTransparency': reduceTransparency,
+    'todayView': todayView.name,
+    'pathView': pathView.name,
     'sound': sound,
     'vibration': vibration,
   };
@@ -100,11 +139,12 @@ class DisplaySettings {
       other is DisplaySettings &&
       other.world == world &&
       other.theme == theme &&
-      other.reduceTransparency == reduceTransparency &&
+      other.todayView == todayView &&
+      other.pathView == pathView &&
       other.sound == sound &&
       other.vibration == vibration;
 
   @override
   int get hashCode =>
-      Object.hash(world, theme, reduceTransparency, sound, vibration);
+      Object.hash(world, theme, todayView, pathView, sound, vibration);
 }

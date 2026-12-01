@@ -419,7 +419,7 @@ void main() {
       return d;
     }
 
-    testWidgets('Welt, Thema, Transparenz reduzieren, Ton und Vibration '
+    testWidgets('Himmel, Thema, Ton und Vibration '
         'wirken sofort auf den Controller', (WidgetTester tester) async {
       final DisplayController d = await open(tester);
       expect(d.settings, const DisplaySettings());
@@ -429,9 +429,6 @@ void main() {
       await tester.tap(find.text(S.themeDark));
       await tester.pumpAndSettle();
       expect(d.settings.theme, ThemeChoice.dark);
-      await tester.tap(find.text(S.displayReduceTransparency));
-      await tester.pumpAndSettle();
-      expect(d.settings.reduceTransparency, isTrue);
       await tester.tap(find.text(S.displaySound));
       await tester.pumpAndSettle();
       expect(d.settings.sound, isFalse);
@@ -448,7 +445,8 @@ void main() {
       await open(tester);
       expect(find.byIcon(Icons.check_rounded), findsNWidgets(2));
       expect(find.text(S.switchOn), findsNWidgets(2)); // Ton, Vibration
-      expect(find.text(S.switchOff), findsOneWidget); // Transparenz
+      expect(find.text(S.switchOff), findsNothing);
+      expect(find.text('HIMMEL'), findsOneWidget); // CuraLabel in Versalien
       expect(
         find.bySemanticsLabel(S.displayChoiceLabel(S.worldAutomatic, true)),
         findsOneWidget,
@@ -467,9 +465,9 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('Sheet ist opak ohne Blur; Transparenz reduzieren macht die '
-        'Flächen deckend', (WidgetTester tester) async {
-      final DisplayController d = await open(tester);
+    testWidgets('Sheet ist opak ohne Blur; die Zeile „Transparenz reduzieren“ '
+        'gibt es nicht mehr (Brief v3 3.6)', (WidgetTester tester) async {
+      await open(tester);
       expect(
         find.descendant(
           of: find.byType(DisplaySheet),
@@ -478,10 +476,8 @@ void main() {
         findsNothing,
       );
       expect(activeBackdrops().evaluate().length, lessThanOrEqualTo(3));
-      await tester.tap(find.text(S.displayReduceTransparency));
-      await tester.pumpAndSettle();
-      expect(d.settings.reduceTransparency, isTrue);
-      expect(activeBackdrops(), findsNothing);
+      expect(find.text('Transparenz reduzieren'), findsNothing);
+      expect(find.byType(Switch), findsNothing);
       await disposeApp(tester);
     });
 

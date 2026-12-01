@@ -53,13 +53,13 @@ void main() {
       find.byType(MannyBubble),
     ).firstWhere((BoxDecoration x) => x.color == c.cardFillTop);
     expect(c.cardFillTop, c.card);
-    expect(d.borderRadius, BorderRadius.circular(20));
+    expect(d.borderRadius, BorderRadius.circular(CuraRadius.bubble));
     expect(d.border, Border.all(color: c.borderHair, width: 1));
     expect(d.boxShadow, isNull);
     final TextStyle s = tester.widget<Text>(find.text(_text)).style!;
     expect(s.fontSize, 14.5);
     expect(s.color, c.text1);
-    expect(s.fontFamily, 'DMSans');
+    expect(s.fontFamily, 'Barlow');
   });
 
   testWidgets('Breite höchstens 280 dp, Text bricht um; Hoher Kontrast opak '
@@ -81,7 +81,7 @@ void main() {
       decorationsUnder(tester, find.byType(MannyBubble)).any(
         (BoxDecoration x) =>
             x.color == c.surfaceOpaque &&
-            x.border == Border.all(color: c.borderControlHc, width: 1),
+            x.border == Border.all(color: c.cardBorder, width: 1),
       ),
       isTrue,
     );

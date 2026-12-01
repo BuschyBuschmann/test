@@ -2,6 +2,7 @@
 // UI-41, UI-44, UI-64, UI-65; Brief B-8 Dauern 4/5/8 s).
 
 import 'package:curaone/theme/cura_colors.dart';
+import 'package:curaone/theme/cura_metrics.dart';
 import 'package:curaone/theme/tokens.dart';
 import 'package:curaone/ui/components/cura_snackbar.dart';
 import 'package:flutter/gestures.dart';
@@ -56,7 +57,7 @@ void main() {
       ),
     );
 
-    testWidgets('opak surface-opaque, Rand hair, Radius 20, Innenabstand 16, '
+    testWidgets('opak surface-opaque, Rand hair, Radius 10, Innenabstand 16, '
         'Text body text-1, Aktion accent-hi, kein Blur', (
       WidgetTester tester,
     ) async {
@@ -66,7 +67,7 @@ void main() {
       final BoxDecoration d = decorationsUnder(tester, f).first;
       expect(d.color, c.surfaceOpaque);
       expect(d.color, c.surfaceOpaque);
-      expect(d.borderRadius, BorderRadius.circular(20));
+      expect(d.borderRadius, BorderRadius.circular(CuraRadius.snackbar));
       expect(d.border, Border.all(color: c.borderHair, width: 1));
       expect(d.boxShadow, isNull);
       expect(backdropCount(tester), 0);
@@ -79,7 +80,7 @@ void main() {
       expect(t.color, c.text1);
       final TextStyle a = tester.widget<Text>(find.text('Rückgängig')).style!;
       expect(a.color, c.accentText);
-      expect(a.fontWeight, FontWeight.w700);
+      expect(a.fontWeight, FontWeight.w500);
     });
 
     testWidgets('Hoher Kontrast: Rand border-control-hc, weiterhin opak', (
@@ -92,7 +93,7 @@ void main() {
         find.byType(CuraSnackbar),
       ).first;
       expect(d.color, c.surfaceOpaque);
-      expect(d.border, Border.all(color: c.borderControlHc, width: 1));
+      expect(d.border, Border.all(color: c.cardBorder, width: 1));
     });
 
     testWidgets('Aktion rechts neben dem Text, Hit-Area ≥ 48 dp', (
@@ -153,7 +154,8 @@ void main() {
       await pumpApp(tester, bar());
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.text('Eingetragen.'), findsOneWidget);
-      expect(tester.getSize(find.byType(CuraSnackbar)).height, 56);
+      // Innenabstand 16 + Zeile `body` (22) + Innenabstand 16.
+      expect(tester.getSize(find.byType(CuraSnackbar)).height, 54);
     });
   });
 

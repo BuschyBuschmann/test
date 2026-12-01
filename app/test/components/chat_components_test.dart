@@ -711,7 +711,7 @@ void main() {
       );
       final Finder card = find.byType(GlassCard);
       expect(card, findsOneWidget);
-      expect(tester.widget<GlassCard>(card).radius, 16);
+      expect(tester.widget<GlassCard>(card).radius, CuraRadius.notice);
       expect(
         tester.widget<GlassCard>(card).padding,
         const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
@@ -754,7 +754,7 @@ void main() {
       final CuraColors c = colorsAt(tester, find.byType(ChatHeader));
       expect(find.byTooltip(S.back), findsOneWidget);
       final Text title = tester.widget(find.text(S.chatTitle));
-      expect(title.style!.fontSize, 20);
+      expect(title.style!.fontSize, 17); // `heading` (Brief v3 3.2)
       expect(title.style!.color, c.text1);
       final Text sub = tester.widget(find.text(S.chatSubtitle));
       expect(sub.style!.fontSize, 14);
@@ -929,7 +929,7 @@ void main() {
 
     testWidgets('Liste 48 dp bleibt bei heading', (WidgetTester tester) async {
       await pumpAvatar(tester, size: CuraSize.avatar, initials: 'PM');
-      expect(tester.widget<Text>(find.text('PM')).style!.fontSize, 20);
+      expect(tester.widget<Text>(find.text('PM')).style!.fontSize, 17);
       expectInsideRing(tester, 48, 'PM', 'PM');
     });
 

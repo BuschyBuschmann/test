@@ -359,7 +359,7 @@ class _TodayScreenState extends State<TodayScreen> {
     final double reserveBase = group + CuraSize.todayEndAir;
 
     final Widget header = HeaderCard(
-      title: S.todayTitle(state.onboarding.firstName),
+      title: S.todayTitle,
       subtitle: formatDateLong(day),
       chips: <Widget>[
         HeaderChip(

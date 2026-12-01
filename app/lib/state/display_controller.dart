@@ -1,5 +1,5 @@
-// Halter der Darstellungs-Einstellungen (Plan 3.4, V2-7): Welt, Thema,
-// „Transparenz reduzieren“, Ton, Vibration. Wirkt sofort (Listener), speichert
+// Halter der Darstellungs-Einstellungen (Plan 3.4, V2-7; Brief v3 5.2): Thema,
+// Heute-Ansicht, Pfad-Ansicht, Himmel, Ton, Vibration. Wirkt sofort (Listener), speichert
 // jede Änderung über den [DisplayStore] und ist zugleich ein [DataEraser]:
 // „Alles löschen“ setzt die Einstellungen auf den Standard zurück (der
 // Speicherschlüssel steht in `kAllStorageKeys` und wird vom Zustandsspeicher
@@ -31,8 +31,12 @@ class DisplayController extends ChangeNotifier implements DataEraser {
 
   DisplaySettings get settings => _settings;
 
-  /// Welt zum jetzigen Zeitpunkt (fester Look oder Zeitregel).
+  /// Welt zum jetzigen Zeitpunkt (fester Look oder Zeitregel). Übergang für
+  /// die v2-Welt bis V3-8.
   WorldMix worldNow() => worldClock.mixFor(_settings.world);
+
+  /// Himmelsphase jetzt, ohne Überblendung (Brief v3 3.7).
+  WorldPhase skyNow() => worldClock.skyPhaseFor(_settings.world);
 
   /// Liest die gespeicherten Einstellungen (Start). Fehler beim Lesen lassen
   /// den Standard stehen.
@@ -49,8 +53,11 @@ class DisplayController extends ChangeNotifier implements DataEraser {
 
   void setTheme(ThemeChoice value) => _apply(_settings.copyWith(theme: value));
 
-  void setReduceTransparency(bool value) =>
-      _apply(_settings.copyWith(reduceTransparency: value));
+  void setTodayView(TodayView value) =>
+      _apply(_settings.copyWith(todayView: value));
+
+  void setPathView(PathView value) =>
+      _apply(_settings.copyWith(pathView: value));
 
   void setSound(bool value) => _apply(_settings.copyWith(sound: value));
 

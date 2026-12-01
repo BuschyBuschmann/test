@@ -66,8 +66,8 @@ void main() {
       final TextStyle s = tester
           .widget<Text>(find.text('Kreuzbandriss (ACL)'))
           .style!;
-      expect(s.fontFamily, 'BricolageGrotesque');
-      expect(s.fontSize, 20);
+      expect(s.fontFamily, 'Barlow');
+      expect(s.fontSize, 17); // `heading` (Brief v3 3.2)
       expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
       expect(
         decorationsUnder(
@@ -553,8 +553,8 @@ void main() {
       final CuraColors c = colorsAt(tester, find.byType(CuraLabel));
       final TextStyle s = tester.widget<Text>(find.text('DEIN PROFIL')).style!;
       expect(s.fontSize, 13);
-      expect(s.fontWeight, FontWeight.w700);
-      expect(s.letterSpacing, closeTo(13 * 0.06, 0.001));
+      expect(s.fontWeight, FontWeight.w500);
+      expect(s.letterSpacing ?? 0, 0, reason: 'keine Sperrung (Brief v3 3.2)');
       expect(s.color, c.text2);
       expect(
         tester.getSemantics(find.text('DEIN PROFIL')),

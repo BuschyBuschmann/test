@@ -221,4 +221,95 @@ void main() {
       );
     });
   });
+
+  group('Brief v3 3.7: Himmelsphase ohne Überblendung (skyPhaseAt)', () {
+    WorldPhase at(int h, int m, [int sec = 0]) => skyPhaseAt(_at(h, m, sec));
+
+    test('04:59 ist noch Nacht, 05:00 ist Morgen', () {
+      expect(at(4, 59), WorldPhase.night);
+      expect(at(4, 59, 59), WorldPhase.night);
+      expect(at(5, 0), WorldPhase.morning);
+    });
+
+    test('Grenze 10 Uhr: 09:59 Morgen, 10:00 Mittag', () {
+      expect(at(9, 59), WorldPhase.morning);
+      expect(at(10, 0), WorldPhase.midday);
+    });
+
+    test('Grenze 17 Uhr: 16:59 Mittag, 17:00 Abend', () {
+      expect(at(16, 59), WorldPhase.midday);
+      expect(at(17, 0), WorldPhase.evening);
+    });
+
+    test('Grenze 21 Uhr: 20:59 Abend, 21:00 Nacht', () {
+      expect(at(20, 59), WorldPhase.evening);
+      expect(at(20, 59, 59), WorldPhase.evening);
+      expect(at(21, 0), WorldPhase.night);
+    });
+
+    test('Mitternacht und Tagesende sind Nacht', () {
+      expect(at(0, 0), WorldPhase.night);
+      expect(at(23, 59), WorldPhase.night);
+    });
+
+    test(
+      'keine Überblendung: in den alten Mischfenstern gilt die reine Phase',
+      () {
+        // v2 mischte von T − 15 min bis T + 15 min; der Himmel wechselt sofort.
+        expect(at(9, 45), WorldPhase.morning);
+        expect(at(10, 14), WorldPhase.midday);
+        expect(at(16, 45), WorldPhase.midday);
+        expect(at(17, 14), WorldPhase.evening);
+        expect(at(20, 45), WorldPhase.evening);
+        expect(at(21, 14), WorldPhase.night);
+        expect(at(4, 45), WorldPhase.night);
+        expect(at(5, 14), WorldPhase.morning);
+      },
+    );
+
+    test('jede der 1440 Minuten gehört genau einer Phase und stimmt mit den '
+        'Startstunden überein', () {
+      for (int minute = 0; minute < 1440; minute++) {
+        final WorldPhase phase = at(minute ~/ 60, minute % 60);
+        final WorldPhase expected = minute < 5 * 60
+            ? WorldPhase.night
+            : minute < 10 * 60
+            ? WorldPhase.morning
+            : minute < 17 * 60
+            ? WorldPhase.midday
+            : minute < 21 * 60
+            ? WorldPhase.evening
+            : WorldPhase.night;
+        expect(phase, expected, reason: 'Minute $minute');
+      }
+    });
+
+    test(
+      'resolveSkyPhase: fester Himmel bleibt, Automatisch folgt der Uhr',
+      () {
+        expect(
+          resolveSkyPhase(WorldChoice.evening, _at(3, 0)),
+          WorldPhase.evening,
+        );
+        expect(
+          resolveSkyPhase(WorldChoice.night, _at(12, 0)),
+          WorldPhase.night,
+        );
+        expect(
+          resolveSkyPhase(WorldChoice.automatic, _at(12, 0)),
+          WorldPhase.midday,
+        );
+        expect(
+          resolveSkyPhase(WorldChoice.automatic, _at(21, 0)),
+          WorldPhase.night,
+        );
+      },
+    );
+
+    test('WorldClock.skyPhaseFor nutzt die feste Uhr', () {
+      final WorldClock clock = WorldClock(() => _at(17, 0));
+      expect(clock.skyPhaseFor(WorldChoice.automatic), WorldPhase.evening);
+      expect(clock.skyPhaseFor(WorldChoice.morning), WorldPhase.morning);
+    });
+  });
 }

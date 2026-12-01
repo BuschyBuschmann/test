@@ -263,7 +263,7 @@ void main() {
       final CuraColors c = colorsAt(tester, card);
       final List<BoxDecoration> d = decorationsUnder(tester, card).toList();
       expect(d.first.gradient, c.cardFill);
-      expect(d.first.borderRadius, BorderRadius.circular(28));
+      expect(d.first.borderRadius, BorderRadius.circular(CuraRadius.card));
       final BoxDecoration border = d.firstWhere(
         (BoxDecoration x) => x.border != null,
       );
@@ -276,8 +276,8 @@ void main() {
       expect(shadow.spreadRadius, lessThan(0));
       expect(shadow.color.toARGB32() & 0xFFFFFF, 0x2A211C);
       expect(d.skip(1).every((BoxDecoration x) => x.boxShadow == null), isTrue);
-      // card 92 % (Hell: Weiß), kein Blur (V2-10).
-      expect(c.card, const Color(0xFFFFFFFF).withValues(alpha: 0.92));
+      // card opak (Hell: Weiß, Brief v3 3.1), kein Blur (V2-10).
+      expect(c.card, const Color(0xFFFFFFFF));
       expect(backdropCount(tester), 0);
       // Lichtkante: ColoredBox 1 dp hoch in `lightEdge`.
       final Finder edge = find.descendant(
@@ -314,7 +314,7 @@ void main() {
       expect(d.first.boxShadow, isNull, reason: 'kein Schatten bei HC');
       expect(
         d.firstWhere((BoxDecoration x) => x.border != null).border,
-        Border.all(color: c.borderControlHc, width: 1),
+        Border.all(color: c.cardBorder, width: 1),
       );
       expect(
         find.descendant(

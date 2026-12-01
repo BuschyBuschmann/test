@@ -1,12 +1,15 @@
-// Abstände, Radien, Größen und Schatten (Design-Brief v1 3.4/3.5, Ergänzung 1
-// und 2). Die Werte der Brief-Ergänzung 2 stehen hier nur als Ablage der
-// Brief-Werte (Plan 14, MINOR-6); es sind keine neuen Design-Tokens.
+// Abstände, Radien, Größen und Schatten (Design-Brief v3 3.3/3.4). Die Werte
+// der v2-Ergänzungen stehen hier nur als Ablage der Brief-Werte (Plan 14,
+// MINOR-6); es sind keine neuen Design-Tokens. Übergang: v2-Namen (`card`,
+// `sheet`, `dialog` …) zeigen auf v3-Radien, bis V3-8 die v2-Komponenten
+// entfernt.
 import 'package:flutter/painting.dart';
 
 import 'tokens.dart';
 
-/// Raster 4 dp (Brief 3.4): `space-1 = 4`, `2 = 8`, `3 = 12`, `4 = 16`,
-/// `5 = 20`, `6 = 24`, `8 = 32`, `10 = 40`.
+/// Raster 4 dp (Brief v3 3.3): Skala 4, 8, 12, 16, 20, 24, 32, 40, 48, 64;
+/// Seitenrand 16 dp. Abstände in Gruppen 8 bis 12, zwischen Gruppen 16 bis 24,
+/// zwischen Abschnitten 24 bis 32.
 abstract final class CuraSpace {
   static const double s1 = 4;
   static const double s2 = 8;
@@ -16,6 +19,22 @@ abstract final class CuraSpace {
   static const double s6 = 24;
   static const double s8 = 32;
   static const double s10 = 40;
+  static const double s12 = 48;
+  static const double s16 = 64;
+
+  /// Die ganze Skala des Rasters (für Tests).
+  static const List<double> scale = <double>[
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    32,
+    40,
+    48,
+    64,
+  ];
 
   /// Seitenrand.
   static const double pageMargin = 16;
@@ -36,31 +55,77 @@ abstract final class CuraSpace {
   static const double mannyTextIndent = 56;
 }
 
-/// Radien (Brief 3.4): Karte 28, Kopf-Karte 32, Bildkachel 18, Chip, Button
-/// und Leiste Pille, Sheet oben 32, Kugeln rund.
+/// Radien (Brief v3 3.3): Kästchen, Tag, Chip 6; Segment innen 7 (Rahmen 10,
+/// Innenabstand 4, verschachtelt); Knopf, Eingabe, Zeile 10; Karte 12; Sheet
+/// oben 20; Übungskarte (D) 28. Pillenform nur für die Segmentleiste.
 abstract final class CuraRadius {
-  static const double card = 28;
-  static const double headerCard = 32;
-  static const double imageTile = 18;
-  static const double pill = 999;
-  static const double chipInner = 12;
-  static const double sheet = 32; // nur oben
-  static const double iconTile = 7;
+  /// Kästchen, Tag, Chip.
+  static const double tile = 6;
 
-  // Ergänzung 1 und 2.
-  static const double snackbar = 20;
-  static const double dialog = 28;
+  /// Segment innen (im Rahmen [segmentFrame], Innenabstand [segmentPadding]).
+  static const double segmentInner = 7;
+  static const double segmentFrame = 10;
+  static const double segmentPadding = 4;
+
+  /// Knopf, Eingabe, Zeile.
+  static const double control = 10;
+  static const double card = 12;
+
+  /// Sheet oben.
+  static const double sheet = 20;
+
+  /// Übungskarte (Heute D).
+  static const double exerciseCard = 28;
+
+  /// Pillenform: nur die Segmentleiste (3 dp hoch).
+  static const double pill = 999;
+
+  // Dialog, Snackbar und Hinweise (Brief 4).
+  static const double dialog = 12;
+  static const double snackbar = 10;
+  static const double notice = 12;
+
+  // --- Übergang (v2-Werte ohne v3-Entsprechung, V3-8 entfernt) -----------------
+  // Der Brief v3 nennt für diese Flächen keinen Radius; sie behalten ihren
+  // bisherigen Wert, bis V3-2 bis V3-4 die Komponenten ersetzen.
+  static const double headerCard = 32;
   static const double nodeHint = 16;
+  static const double imageTile = 18;
+  static const double chipInner = 12;
+  static const double iconTile = 7;
   static const double bubble = 20; // Sprechblase und Chat-Blasen
   static const double bubbleCorner = 6; // Ecke zur Absenderseite
-  static const double notice = 16; // Hinweiskarte `ExampleNotice`
   static const double composer = 28; // Eingabeleiste
 }
 
 abstract final class CuraSize {
-  // Touch-Ziele (Brief 3.4).
+  // Touch-Ziele (Brief v3 3.3): ≥ 48 × 48 dp, Abstand ≥ 8 dp; die Hit-Area
+  // darf größer sein als die Optik (Kästchen 32 sichtbar, 48 tippbar).
   static const double touchTarget = 48;
   static const double minTargetGap = 8;
+
+  // --- Brief v3, 3.3: Höhen --------------------------------------------------
+  /// Primärknopf 56, Sekundärknopf und Textknopf 48.
+  static const double primaryButton = 56;
+  static const double secondaryButton = 48;
+
+  /// Listenzeile: Übung 64, Einstellungen 56.
+  static const double exerciseRow = 64;
+  static const double settingsRow = 56;
+
+  /// Spielplan-Zeile 48, aktuelle Woche 72, gesperrt 44.
+  static const double scheduleRow = 48;
+  static const double scheduleRowCurrent = 72;
+  static const double scheduleRowLocked = 44;
+
+  /// Leiste (`BottomNav`) 80 dp inklusive Safe Area unten.
+  static const double bottomNavHeight = 80;
+
+  /// Kästchen (`DayBox`) sichtbar 32 dp (Hit 48), Segmentleiste 4 bis 6 dp.
+  static const double dayBox = 32;
+  static const double segmentBarMin = 4;
+  static const double segmentBarMax = 6;
+  static const double segmentGapV3 = 4;
 
   // --- Brief v2, 3.4: Größen der neuen Komponenten (F2-R2/R3 bauen sie) ----
   /// Seitenrand der Karten (Text: `CuraSpace.pageMargin` 16).
@@ -409,10 +474,35 @@ abstract final class CuraSize {
 abstract final class CuraShadow {
   static const Color _black = Color(0xFF000000);
 
-  /// Primärbutton (Brief 4): Schein unten 0/14/24, Mandarine 70 %.
+  /// Brief v3 3.4: Im hellen Thema haben nur schwebende Elemente (Sheet,
+  /// Dialog, Eisberg-Karte, Labels über dem Bild) einen Schatten
+  /// `0 1px 2px #161614 8 %` bzw. `0 8px 24px #161614 10 %`; im dunklen Thema
+  /// gibt es keine Schatten (Flächenstufen und Haarlinien).
+  static List<BoxShadow> floatingSmall({required bool dark}) => dark
+      ? const <BoxShadow>[]
+      : <BoxShadow>[
+          BoxShadow(
+            color: Moss.text1Light.withValues(alpha: 0.08),
+            offset: const Offset(0, 1),
+            blurRadius: 2,
+          ),
+        ];
+  static List<BoxShadow> floatingLarge({required bool dark}) => dark
+      ? const <BoxShadow>[]
+      : <BoxShadow>[
+          BoxShadow(
+            color: Moss.text1Light.withValues(alpha: 0.10),
+            offset: const Offset(0, 8),
+            blurRadius: 24,
+          ),
+        ];
+
+  // --- Übergang: v2-Schatten (V3-8 entfernt) ---------------------------------
+
+  /// Primärbutton (v2, Übergang): Schein unten 0/14/24, `lead` 70 %.
   static final List<BoxShadow> primaryGlow = <BoxShadow>[
     BoxShadow(
-      color: Palette.accent.withValues(alpha: Palette.primaryGlowAlpha),
+      color: Moss.leadLight.withValues(alpha: Palette.primaryGlowAlpha),
       offset: const Offset(0, 14),
       blurRadius: 24,
     ),
@@ -421,7 +511,7 @@ abstract final class CuraShadow {
   /// Gedrückt: Schein halb so stark.
   static final List<BoxShadow> primaryGlowPressed = <BoxShadow>[
     BoxShadow(
-      color: Palette.accent.withValues(alpha: Palette.primaryGlowAlpha / 2),
+      color: Moss.leadLight.withValues(alpha: Palette.primaryGlowAlpha / 2),
       offset: const Offset(0, 14),
       blurRadius: 24,
     ),

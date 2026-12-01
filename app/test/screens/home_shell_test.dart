@@ -16,6 +16,7 @@ import 'package:curaone/ui/routes/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/today_finders.dart';
 import '../support/app_harness.dart';
 import '../support/controller_harness.dart';
 
@@ -86,7 +87,7 @@ void main() {
       await _selectToday(tester);
       expect(nav.canPop(), isFalse);
       expect(_shell(tester).activeTab, HomeTab.today);
-      expect(find.text(S.todayTitle('Jakob')), findsOneWidget);
+      expect(findTodayTitle(), findsOneWidget);
       // IndexedStack: der inaktive Tab bleibt gebaut (Scrollposition bleibt).
       expect(find.byType(PathScreen, skipOffstage: false), findsOne);
       await disposeApp(tester);
@@ -113,10 +114,22 @@ void main() {
       final SemanticsHandle handle = tester.ensureSemantics();
       await _home(tester);
       expect(find.bySemanticsLabel(S.weekTitle(5)), findsOneWidget);
-      expect(find.bySemanticsLabel(S.todayTitle('Jakob')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(TodayScreen),
+          matching: find.bySemanticsLabel(S.todayTitle),
+        ),
+        findsNothing,
+      );
       await _selectToday(tester);
       expect(find.bySemanticsLabel(S.weekTitle(5)), findsNothing);
-      expect(find.bySemanticsLabel(S.todayTitle('Jakob')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(TodayScreen),
+          matching: find.bySemanticsLabel(S.todayTitle),
+        ),
+        findsOneWidget,
+      );
       handle.dispose();
       await disposeApp(tester);
     });

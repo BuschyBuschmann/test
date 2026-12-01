@@ -33,17 +33,20 @@ void main() {
     c.addListener(() => notified++);
     c.setWorld(WorldChoice.night);
     c.setTheme(ThemeChoice.dark);
-    c.setReduceTransparency(true);
+    c.setTodayView(TodayView.cards);
+    c.setPathView(PathView.schedule);
     c.setSound(false);
     c.setVibration(false);
     expect(c.settings.world, WorldChoice.night);
     expect(c.settings.theme, ThemeChoice.dark);
-    expect(c.settings.reduceTransparency, isTrue);
+    expect(c.settings.todayView, TodayView.cards);
+    expect(c.settings.pathView, PathView.schedule);
     expect(c.settings.sound, isFalse);
     expect(c.settings.vibration, isFalse);
-    expect(notified, 5);
+    expect(notified, 6);
     c.setWorld(WorldChoice.night); // unverändert
-    expect(notified, 5);
+    c.setTodayView(TodayView.cards); // unverändert
+    expect(notified, 6);
   });
 
   test('worldNow: fester Look ohne Überblendung, Automatisch nach Uhr', () {
@@ -60,20 +63,36 @@ void main() {
     expect(c.worldNow(), const WorldMix.pure(WorldPhase.midday));
   });
 
+  test('skyNow: fester Himmel ohne Überblendung, Automatisch nach Uhr', () {
+    final FakeClock clock = FakeClock(DateTime(2026, 10, 14, 10, 0));
+    final DisplayController c = DisplayController(
+      worldClock: WorldClock(clock.call),
+    );
+    expect(c.skyNow(), WorldPhase.midday);
+    clock.set(DateTime(2026, 10, 14, 20, 59));
+    expect(c.skyNow(), WorldPhase.evening);
+    clock.set(DateTime(2026, 10, 14, 21, 0));
+    expect(c.skyNow(), WorldPhase.night);
+    c.setWorld(WorldChoice.morning);
+    expect(c.skyNow(), WorldPhase.morning);
+  });
+
   test('Speichern und Neustart: Einstellungen bleiben erhalten', () async {
     final MemoryDisplayStore store = MemoryDisplayStore();
     final DisplayController first = DisplayController(store: store);
     first
       ..setWorld(WorldChoice.morning)
       ..setTheme(ThemeChoice.light)
-      ..setReduceTransparency(true);
+      ..setTodayView(TodayView.cards)
+      ..setPathView(PathView.schedule);
     await first.flush();
     final DisplayController second = DisplayController(store: store);
     expect(second.settings, const DisplaySettings());
     await second.load();
     expect(second.settings.world, WorldChoice.morning);
     expect(second.settings.theme, ThemeChoice.light);
-    expect(second.settings.reduceTransparency, isTrue);
+    expect(second.settings.todayView, TodayView.cards);
+    expect(second.settings.pathView, PathView.schedule);
   });
 
   test('Schreiben läuft der Reihe nach, der letzte Stand gewinnt', () async {
@@ -119,7 +138,7 @@ void main() {
       final MemoryDisplayStore store = MemoryDisplayStore();
       final DisplayController c = DisplayController(store: store)
         ..setWorld(WorldChoice.night)
-        ..setReduceTransparency(true);
+        ..setPathView(PathView.schedule);
       await c.flush();
       await c.eraseAll();
       expect(c.settings, const DisplaySettings());
@@ -143,7 +162,8 @@ void main() {
       const DisplaySettings s = DisplaySettings(
         world: WorldChoice.evening,
         theme: ThemeChoice.dark,
-        reduceTransparency: true,
+        todayView: TodayView.cards,
+        pathView: PathView.schedule,
       );
       await store.save(s);
       expect(await prefs.getString(kDisplayStorageKey), isNotNull);

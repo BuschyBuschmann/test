@@ -1,0 +1,230 @@
+// Texte des Redesigns v3 (Design-Brief v3 12.1, 12.2, 12.3 mit E-V3-2 und
+// E-V3-4, UI-V3-64): Wortlaut der geänderten und neuen Konstanten, kein
+// Ausrufezeichen, kein Punkt hinter kurzen Meldungen, nichts Entferntes mehr
+// in `strings_de.dart`.
+import 'dart:io';
+
+import 'package:curaone/l10n/strings_de.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Kurze Meldungen und Hinweise aus 12.1: kein Punkt am Ende.
+const Map<String, String> _shortMessages = <String, String>{
+  'opensToday': S.opensToday,
+  'dataSaved': S.dataSaved,
+  'loggedSnackbar': S.loggedSnackbar,
+  'removedSnackbar': S.removedSnackbar,
+  'dataDeleted': S.dataDeleted,
+  'newDaySnackbar': S.newDaySnackbar,
+  'noAppointments': S.noAppointments,
+  'emptyExercises': S.emptyExercises,
+  'pathLoadError': S.pathLoadError,
+  'lookSheetHint': S.lookSheetHint,
+  'displaySoundHint': S.displaySoundHint,
+  'exampleMamaLine2': S.exampleMamaLine2,
+  'displayThemeHint': S.displayThemeHint,
+};
+
+void main() {
+  group('12.1 Ändern', () {
+    test('Wortlaut', () {
+      expect(S.todayTitle, 'Heute');
+      expect(S.opensToday, 'Öffnet heute');
+      expect(S.dataSaved, 'Gespeichert');
+      expect(S.loggedSnackbar, 'Eingetragen');
+      expect(S.removedSnackbar, 'Entfernt');
+      expect(S.dataDeleted, 'Alle Daten sind gelöscht');
+      expect(S.newDaySnackbar, 'Neuer Tag, neues Programm');
+      expect(S.noAppointments, 'Heute keine Termine');
+      expect(S.emptyExercises, 'Heute noch nichts geplant');
+      expect(S.pathLoadError, 'Dein Pfad konnte nicht geladen werden');
+      expect(S.lookSheetHint, 'Gilt für die ganze App');
+      expect(S.displaySoundHint, 'Wirkt, sobald es Töne gibt');
+      expect(S.exampleMamaLine2, 'Schön, dass du dranbleibst');
+      expect(S.displayWorldLabel, 'Himmel');
+      expect(
+        S.displayWorldHint,
+        'Automatisch folgt der Tageszeit. Du kannst auch einen festen Himmel '
+        'wählen.',
+      );
+      expect(S.displayThemeHint, 'Folgt deinem Gerät oder deiner Wahl');
+      expect(S.checkupCount, '6 kurze Fragen');
+    });
+
+    test('Titel von Heute enthält keinen Namen (UI-V3-65)', () {
+      expect(S.todayTitle, isNot(contains(',')));
+      expect(S.todayTitle, 'Heute');
+    });
+
+    test('kein Punkt hinter kurzen Meldungen und Hinweisen', () {
+      for (final MapEntry<String, String> e in _shortMessages.entries) {
+        expect(e.value.endsWith('.'), isFalse, reason: e.key);
+        expect(e.value.endsWith('!'), isFalse, reason: e.key);
+      }
+    });
+
+    test('Bleibt: mehrsätzige Texte und Abkürzungen behalten ihre Punkte', () {
+      expect(S.hintDone, endsWith('.'));
+      expect(S.dataSavedRecomputed, 'Gespeichert. Pfad neu berechnet.');
+      expect(S.repsThreeTwelve, '3 × 12 Wdh.');
+      expect(S.repsThirtySeconds, '3 × 30 Sek.');
+    });
+  });
+
+  group('12.2 Entfernen', () {
+    final String source = File('lib/l10n/strings_de.dart').readAsStringSync();
+
+    test('displayReduceTransparency samt Hinweis ist weg', () {
+      expect(source, isNot(contains('displayReduceTransparency')));
+      expect(source, isNot(contains('Transparenz reduzieren')));
+      expect(source, isNot(contains('ohne Weichzeichner')));
+    });
+
+    test('weekGoalLeft entfällt (E-V3-2)', () {
+      expect(source, isNot(contains('weekGoalLeft')));
+      expect(source, isNot(contains('icebergWeeksLimit')));
+    });
+
+    test('Wort „Welt“ kommt in den Darstellungs-Texten nicht mehr vor', () {
+      expect(S.displayWorldLabel, isNot(contains('Welt')));
+      expect(S.displayWorldHint, isNot(contains('Welt')));
+      expect(S.displayThemeHint, isNot(contains('Welt')));
+    });
+  });
+
+  group('12.3 Neu', () {
+    test('Darstellung', () {
+      expect(S.displayThemeSection, 'Thema');
+      expect(S.displayTodayView, 'Heute-Ansicht');
+      expect(S.todayViewBoard, 'Anzeigetafel');
+      expect(S.todayViewCards, 'Kartenstapel');
+      expect(S.displayPathView, 'Pfad-Ansicht');
+      expect(S.pathViewIceberg, 'Eisberg');
+      expect(S.pathViewSchedule, 'Spielplan');
+      expect(S.displaySkySection, 'Himmel im Eisberg');
+      expect(S.displaySoundVibration, 'Ton und Vibration');
+      expect(S.selected, 'Ausgewählt');
+    });
+
+    test('Tafel (E-V3-2)', () {
+      expect(S.statStreak, 'Streak');
+      expect(S.unitDays, 'Tage');
+      expect(S.statWeekGoal, 'Wochenziel');
+      expect(S.ofN(4), 'von 4');
+      expect(S.statRts, 'Return to Sport');
+      expect(S.unitWeeks, 'Wochen');
+      expect(S.rtsThisWeek, 'diese Woche');
+      expect(
+        S.boardLabel(12, 2, 4, 'Trainingstag 3', 'das Ziel-Training', 7),
+        'Streak, 12 Tage. Wochenziel, 2 von 4 Trainings. Heute Trainingstag '
+        '3, danach das Ziel-Training. Return to Sport in 7 Wochen.',
+      );
+      expect(S.unitTrainingDay(3), 'Trainingstag 3');
+      expect(S.unitGoalTraining, 'Ziel-Training');
+      expect(S.unitPhaseEnd, 'Phasen-Abschluss');
+      expect(S.unitBoss, 'Return to Sport');
+      expect(S.weekGoalCount(2, 4), 'Wochenziel · 2 von 4 Trainings');
+      expect(S.unitsWord, 'Trainings');
+      expect(S.nextUnit('Ziel-Training'), 'Als Nächstes: Ziel-Training');
+      expect(
+        S.goalTrainingHint,
+        'Das Ziel-Training ist das vierte Training der Woche. Danach ist das '
+        'Wochenziel geschafft.',
+      );
+      expect(S.bossDone, 'Return to Sport geschafft');
+      expect(
+        S.nodeWeekProgress(5, 2, 4),
+        'Woche 5, aktuell, 2 von 4 Trainings',
+      );
+    });
+
+    test('Eisberg je Phase (E-V3-4)', () {
+      expect(S.icebergPhaseTab(2), 'Phase 2');
+      expect(S.icebergGoalTab, 'Ziel');
+      expect(
+        S.phaseTabLabel(2, S.statusCurrent, 2, 4),
+        'Phase 2, aktuell, Reiter 2 von 4',
+      );
+      expect(
+        S.phaseTabLabel(1, S.phaseTabDone, 1, 4),
+        'Phase 1, geschafft, Reiter 1 von 4',
+      );
+      expect(
+        S.phaseTabLabel(3, S.statusLocked, 3, 4),
+        'Phase 3, gesperrt, Reiter 3 von 4',
+      );
+      expect(S.phaseEndAfterWeek(8), 'nach Woche 8');
+      expect(S.toCurrentPhase, 'Zur aktuellen Phase');
+      expect(S.phaseDoneWeeks(1, 4), 'Phase 1 geschafft · 4 Wochen');
+      expect(S.phaseComesInWeek(3, 9), 'Phase 3 · kommt in Woche 9');
+      expect(S.rtsLastTraining, 'Heute · dein letztes Training im Plan');
+      expect(S.allPhasesDone(3), 'Alle 3 Phasen geschafft');
+      expect(
+        S.phaseTooLongHint(13),
+        'Diese Phase hat 13 Wochen. Du siehst sie als Spielplan.',
+      );
+    });
+
+    test('Heute, Spielplan, Abschluss, Bewertung', () {
+      expect(S.checkupSkip, 'Heute nicht');
+      expect(S.checkupGo, 'Los');
+      expect(S.checkupDone, 'Check-up erledigt');
+      expect(S.openExercises(3), '3 Übungen offen');
+      expect(S.openExercises(1), '1 Übung offen');
+      expect(S.openExercises(0), '0 Übungen offen');
+      expect(S.finishedToday, 'Fertig für heute');
+      expect(S.allExercises, 'Alle Übungen');
+      expect(S.exerciseOfN(2, 3), 'Übung 2 von 3');
+      expect(S.nextUp, 'als Nächstes');
+      expect(S.prevExercise, 'Vorige');
+      expect(S.nextExercise, 'Nächste');
+      expect(S.tableWeek, 'Woche');
+      expect(S.tableDay(2), 'Tag 2');
+      expect(S.tableGoal, 'Ziel');
+      expect(S.dayToday(3), 'Tag 3 heute');
+      expect(S.phaseDone(1), 'Phase 1 geschafft');
+      expect(S.nodeLabel(4, 'erledigt'), 'Woche 4, erledigt');
+      expect(S.start, 'Starten');
+      expect(S.doneTitle, 'Geschafft');
+      expect(S.weekGoalDone, 'Wochenziel geschafft');
+      expect(S.toCheckup, 'Weiter zum Check-up');
+      expect(S.later, 'Später');
+      expect(S.repUndo, 'Eine Wiederholung zurück');
+      expect(
+        <String>[S.rating1, S.rating2, S.rating3, S.rating4, S.rating5],
+        <String>['sehr schlecht', 'schlecht', 'okay', 'gut', 'sehr gut'],
+      );
+      expect(S.ratingLabel('gut', 4, false), 'gut, 4 von 5, nicht ausgewählt');
+      expect(S.ratingLabel('gut', 4, true), 'gut, 4 von 5, ausgewählt');
+      expect(S.selectedValue('gut'), 'Ausgewählt: gut');
+      expect(S.pinned, 'Angeheftet');
+    });
+  });
+
+  group('Textregeln (UI-V3-64)', () {
+    final String source = File('lib/l10n/strings_de.dart').readAsStringSync();
+
+    test('kein Ausrufezeichen in einem Text von strings_de.dart', () {
+      final List<String> hits = <String>[];
+      for (final String line in source.split('\n')) {
+        final String code = line.trimLeft();
+        if (code.startsWith('//')) continue;
+        if (code.contains('!')) hits.add(code);
+      }
+      expect(hits, isEmpty, reason: hits.join('\n'));
+    });
+
+    test('keine Begrüßung mit Namen im Titel von Heute', () {
+      expect(source, isNot(contains("'Heute, ")));
+    });
+
+    test(
+      'Beispiele für Satzzeichen: Meldungen ohne Punkt, Sätze mit Punkt',
+      () {
+        expect(S.goalTrainingHint.endsWith('.'), isTrue);
+        expect(S.phaseTooLongHint(13).endsWith('.'), isTrue);
+        expect(S.phaseDoneWeeks(1, 4).endsWith('.'), isFalse);
+        expect(S.rtsLastTraining.endsWith('.'), isFalse);
+      },
+    );
+  });
+}

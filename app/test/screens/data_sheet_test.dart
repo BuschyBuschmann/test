@@ -45,6 +45,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/today_finders.dart';
 import '../support/app_harness.dart';
 import '../support/builders.dart';
 import '../support/component_support.dart';
@@ -571,7 +572,7 @@ void main() {
         ),
       );
       await _settle(tester);
-      expect(find.text(S.todayTitle('Mia')), findsOneWidget);
+      expect(findTodayTitle(), findsOneWidget);
       expect(_shell(tester).dataButtonFocus.hasFocus, isFalse);
       await disposeApp(tester);
     });
@@ -1582,7 +1583,7 @@ void main() {
       );
 
       testWidgets('UI-65: Hoher Kontrast: Sheet und Dialoge opak mit '
-          'border-control-hc, Scrim 72 %, kein Blur', (
+          'border-control-hc, Scrim 45 %, kein Blur', (
         WidgetTester tester,
       ) async {
         await _pumpPath(tester, hc: true);
@@ -1604,7 +1605,7 @@ void main() {
               .color
               .value!
               .a,
-          closeTo(0.72, 0.01),
+          closeTo(0.45, 0.01), // Brief v3 3.1: kein eigener Wert für HC
         );
         // Das Kopf-Icon hat den Kreisrand (im Pfad dahinter).
         final BoxDecoration icon = decorationsUnder(
@@ -1618,7 +1619,7 @@ void main() {
           find.byType(CuraDialog),
         ).firstWhere((BoxDecoration x) => x.borderRadius != null);
         expect(dd.color, c.surfaceOpaque);
-        expect((dd.border! as Border).top.color, c.borderControlHc);
+        expect((dd.border! as Border).top.color, c.cardBorder);
         expect(backdropCount(tester), 0);
         await disposeApp(tester);
       });

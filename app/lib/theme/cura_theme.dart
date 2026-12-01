@@ -1,4 +1,4 @@
-// ThemeData-Aufbau aus den Tokens (Plan 8.1). Stellt `CuraColors` und
+// ThemeData-Aufbau aus den Tokens (Plan 8.1, Brief v3). Stellt `CuraColors` und
 // `CuraTypography` als Erweiterungen bereit und stimmt die Material-
 // Bausteine (Datumsauswahl) auf die Tokens ab. Die Locale `de` und die
 // Material-Lokalisierung setzt die App (`app.dart`).
@@ -9,9 +9,9 @@ import 'cura_metrics.dart';
 import 'cura_typography.dart';
 
 abstract final class CuraTheme {
-  /// Theme der Inhaltsflächen: [brightness] wählt Hell oder Dunkel (Brief 3.2,
-  /// unabhängig von der Welt); [highContrast] den Token-Satz „Hoher Kontrast“
-  /// (gilt auch für „Transparenz reduzieren“, Brief 3.5).
+  /// Theme der Inhaltsflächen: [brightness] wählt Moos hell oder dunkel (Brief
+  /// v3 3.1); [highContrast] den Token-Satz „Hoher Kontrast“ (3.6, nur aus
+  /// `MediaQuery.highContrast`).
   static ThemeData build({
     Brightness brightness = Brightness.light,
     bool highContrast = false,
@@ -29,21 +29,21 @@ abstract final class CuraTheme {
 
     final ColorScheme scheme = ColorScheme(
       brightness: brightness,
-      primary: colors.accent,
-      onPrimary: colors.onAccent,
-      secondary: colors.accentText,
-      onSecondary: colors.surfaceOpaque,
-      surface: colors.surfaceOpaque,
+      primary: colors.lead,
+      onPrimary: colors.onLead,
+      secondary: colors.leadText,
+      onSecondary: colors.card,
+      surface: colors.card,
       onSurface: colors.text1,
-      error: colors.statusError,
-      onError: colors.surfaceOpaque,
+      error: colors.error,
+      onError: colors.card,
     );
 
     TextStyle withColor(TextStyle s, Color c) => s.copyWith(color: c);
     final TextTheme textTheme = TextTheme(
-      displayLarge: withColor(type.display, colors.text1),
-      displayMedium: withColor(type.display, colors.text1),
-      displaySmall: withColor(type.display, colors.text1),
+      displayLarge: withColor(type.titleXL, colors.text1),
+      displayMedium: withColor(type.titleXL, colors.text1),
+      displaySmall: withColor(type.titleXL, colors.text1),
       headlineLarge: withColor(type.title, colors.text1),
       headlineMedium: withColor(type.title, colors.text1),
       headlineSmall: withColor(type.title, colors.text1),
@@ -55,22 +55,22 @@ abstract final class CuraTheme {
       bodySmall: withColor(type.secondary, colors.text2),
       labelLarge: withColor(type.button, colors.text1),
       labelMedium: withColor(type.secondary, colors.text2),
-      labelSmall: withColor(type.caption, colors.text2),
+      labelSmall: withColor(type.meta, colors.text2),
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
-      scaffoldBackgroundColor: colors.bg,
-      canvasColor: colors.bg,
+      scaffoldBackgroundColor: colors.page,
+      canvasColor: colors.page,
       textTheme: textTheme,
       splashFactory: NoSplash.splashFactory,
       extensions: <ThemeExtension<dynamic>>[colors, type],
       datePickerTheme: datePickerTheme(colors, type),
-      // `primary` bleibt `accent` (Flächen, Ringe, Auswahl). Alles, was
-      // Material daraus als **Text** färbt, wird auf `accentText` bzw. `text-1`
-      // umgelenkt (Brief-E-2, V2-32): Textbuttons, Eingabefeld-Labels.
+      // `primary` ist `lead` (Flächen, Ringe, Auswahl). Alles, was Material
+      // daraus als **Text** färbt, wird auf `leadText` bzw. `text1`
+      // umgelenkt: Textbuttons, Eingabefeld-Labels.
       textButtonTheme: TextButtonThemeData(
         style: _textButtonStyle(colors, type),
       ),
@@ -82,21 +82,21 @@ abstract final class CuraTheme {
       ),
       inputDecorationTheme: inputDecorationTheme(colors, type),
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: colors.accentText,
-        selectionHandleColor: colors.accentText,
+        cursorColor: colors.leadText,
+        selectionHandleColor: colors.leadText,
       ),
     );
   }
 
   static ButtonStyle _textButtonStyle(CuraColors colors, CuraTypography type) =>
       TextButton.styleFrom(
-        foregroundColor: colors.accentText,
+        foregroundColor: colors.leadText,
         textStyle: type.bodyStrong,
         minimumSize: const Size(CuraSize.touchTarget, CuraSize.touchTarget),
       );
 
   /// Eingabefelder (auch im Eingabe-Modus der Datumsauswahl): Label `text-2`,
-  /// fokussiert bzw. schwebend `accentText`, nie `accent` als Text.
+  /// fokussiert bzw. schwebend `leadText`.
   static InputDecorationTheme inputDecorationTheme(
     CuraColors colors,
     CuraTypography type,
@@ -108,9 +108,9 @@ abstract final class CuraTheme {
       ) {
         return type.secondary.copyWith(
           color: states.contains(WidgetState.error)
-              ? colors.statusError
+              ? colors.error
               : (states.contains(WidgetState.focused)
-                    ? colors.accentText
+                    ? colors.leadText
                     : colors.text2),
         );
       }),
@@ -119,16 +119,15 @@ abstract final class CuraTheme {
     );
   }
 
-  /// Datumsauswahl im gewählten Thema. Textbuttons in `accent-text` (Brief-E-2:
-  /// nie `accent` als Text auf `surface-opaque`); der gewählte Tag bleibt eine
-  /// Fläche `accent` mit `on-accent`.
+  /// Datumsauswahl im gewählten Thema. Textbuttons in `leadText`; der gewählte
+  /// Tag bleibt eine Fläche `lead` mit `onLead`.
   static DatePickerThemeData datePickerTheme(
     CuraColors colors,
     CuraTypography type,
   ) {
     final ButtonStyle textButton = _textButtonStyle(colors, type);
     return DatePickerThemeData(
-      backgroundColor: colors.surfaceOpaque,
+      backgroundColor: colors.card,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(CuraRadius.dialog),
@@ -141,22 +140,22 @@ abstract final class CuraTheme {
         Set<WidgetState> states,
       ) {
         return states.contains(WidgetState.selected)
-            ? colors.onAccent
+            ? colors.onLead
             : colors.text1;
       }),
       dayBackgroundColor: WidgetStateProperty.resolveWith<Color?>((
         Set<WidgetState> states,
       ) {
-        return states.contains(WidgetState.selected) ? colors.accent : null;
+        return states.contains(WidgetState.selected) ? colors.lead : null;
       }),
       todayForegroundColor: WidgetStateProperty.resolveWith<Color?>((
         Set<WidgetState> states,
       ) {
         return states.contains(WidgetState.selected)
-            ? colors.onAccent
-            : colors.accentText;
+            ? colors.onLead
+            : colors.leadText;
       }),
-      todayBorder: BorderSide(color: colors.accentText),
+      todayBorder: BorderSide(color: colors.leadText),
       inputDecorationTheme: inputDecorationTheme(colors, type),
     );
   }

@@ -23,20 +23,30 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-  # Fonts liegen als Assets im Projekt (SIL OFL 1.1, Lizenztexte daneben);
-  # es wird nichts zur Laufzeit geladen. Gewicht und optische Größe setzen die
-  # Textstile per fontWeight und FontVariation (siehe lib/theme/).
+  # Fonts liegen als Assets im Projekt (SIL OFL 1.1, Lizenztext daneben, Brief
+  # v3 3.2/10.2); es wird nichts zur Laufzeit geladen. Statische TTF aus
+  # google/fonts (ofl/barlow, ofl/barlowcondensed), nur Gewichte 400 bis 600.
   fonts:
-    - family: BricolageGrotesque
+    - family: Barlow
       fonts:
-        - asset: "assets/fonts/BricolageGrotesque[opsz,wdth,wght].ttf"
-    - family: DMSans
+        - asset: assets/fonts/Barlow-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Barlow-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Barlow-SemiBold.ttf
+          weight: 600
+    - family: BarlowCondensed
       fonts:
-        - asset: "assets/fonts/DMSans[opsz,wght].ttf"
+        - asset: assets/fonts/BarlowCondensed-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/BarlowCondensed-SemiBold.ttf
+          weight: 600
 
   assets:
-    - assets/fonts/OFL-BricolageGrotesque.txt
-    - assets/fonts/OFL-DMSans.txt
+    - assets/fonts/OFL-Barlow.txt
+    # Eisberg-Szene (Brief v3 7.6, E-V3-1): ein Bild für alle Tageszeiten und
+    # alle Phasen (gerade Phasen gespiegelt), Himmel transparent.
+    - assets/eisberg/eisberg_szene.webp
     # Manny: finale Grafiken in zwei Varianten; die Dichte-Varianten 2.0x/ und
     # 3.0x/ liegen daneben und werden von Flutter selbst gewählt.
     - assets/manny/brille/

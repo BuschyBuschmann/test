@@ -32,6 +32,11 @@ void main() {
     expect(m.base, const Duration(milliseconds: 200));
     expect(m.slow, const Duration(milliseconds: 320));
     expect(m.curve, MotionTokens.curve);
+    // Eine Kurve für alles (Brief v3 3.5).
+    expect(m.curve, const Cubic(0.22, 1, 0.36, 1));
+    expect(CuraMotion.easing, MotionTokens.curve);
+    expect(CuraMotion.celebrateDuration, const Duration(milliseconds: 1200));
+    expect(CuraMotion.countUpDuration, const Duration(milliseconds: 600));
     expect(m.duration(m.base), m.base);
     expect(m.slide(8), 8);
   });
@@ -60,6 +65,9 @@ void main() {
       const Duration(milliseconds: 50),
     );
     expect(m.slide(24), 0);
+    // Die Feier ist statisch, Überblendungen höchstens 120 ms.
+    expect(m.duration(CuraMotion.celebrateDuration), m.fast);
+    expect(m.duration(CuraMotion.countUpDuration), m.fast);
   });
 
   testWidgets('Preview-Override erzwingt an und aus', (

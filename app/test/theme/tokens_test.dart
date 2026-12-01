@@ -1,14 +1,17 @@
-// V2-4-Vorbedingung („Token-Dump exakt“): Die Tokens der Inhaltsflächen
-// entsprechen den Werten aus Design-Brief v2, 3.2 (Hell und Dunkel), dazu
-// Hoher Kontrast/Transparenz reduzieren (3.5) und Scrim.
+// Token-Dump „Moos“ (Design-Brief v3 3.1, 3.6): Die Farbrollen von
+// `CuraColors` entsprechen den Werten des Briefs für Hell, Dunkel und Hohen
+// Kontrast; dazu die Übergangs-Aliase der v2-Namen (V3-1, bis V3-8).
 import 'dart:ui';
 
 import 'package:curaone/theme/cura_colors.dart';
-import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Hex ohne Alpha, deckend.
 int _opaque(int rgb) => 0xFF000000 | rgb;
+
+void expectRgb(String name, Color color, int rgb) {
+  expect(color.toARGB32(), _opaque(rgb), reason: name);
+}
 
 void alphaOf(String name, Color color, double alpha, int rgb) {
   expect(color.a, closeTo(alpha, 1e-9), reason: '$name alpha');
@@ -23,123 +26,152 @@ void main() {
   final CuraColors light = CuraColors.light;
   final CuraColors dark = CuraColors.dark;
 
-  test('Brief 3.2: Text, Akzent, Orange als Text, Erfolg, Fehler (Hell)', () {
-    expect(light.text1.toARGB32(), _opaque(0x211B16));
-    expect(light.text2.toARGB32(), _opaque(0x5A5048));
-    expect(light.accent.toARGB32(), _opaque(0xFF7A2E));
-    expect(light.accentTop.toARGB32(), _opaque(0xFFA063));
-    expect(light.onAccent.toARGB32(), _opaque(0x211B16));
-    expect(light.accentText.toARGB32(), _opaque(0xA83F0B));
-    expect(light.successText.toARGB32(), _opaque(0x1B6E47));
-    expect(light.statusError.toARGB32(), _opaque(0xB3261E));
-    expect(light.catPhysio.toARGB32(), _opaque(0x2A62B0));
-    expect(light.catArzt.toARGB32(), _opaque(0x6B49C9));
-    expect(light.catUebung.toARGB32(), _opaque(0x1B6E47));
-    expect(light.catFrist.toARGB32(), _opaque(0xB3261E));
-    expect(light.gold.toARGB32(), _opaque(0xFFC23D));
-    expect(light.onGold.toARGB32(), _opaque(0x8A3A0C));
-    expect(light.chipSuccessFill.toARGB32(), _opaque(0xDDF3E6));
-    expect(light.chipSuccessText.toARGB32(), _opaque(0x14532D));
-    expect(light.chipWarnFill.toARGB32(), _opaque(0xFFE3DD));
-    expect(light.chipWarnText.toARGB32(), _opaque(0x7A1A12));
+  test('Brief 3.1: Rollen in Moos hell', () {
+    expectRgb('page', light.page, 0xFAFAF7);
+    expectRgb('card', light.card, 0xFFFFFF);
+    expectRgb('raised', light.raised, 0xEFEEE9);
+    alphaOf('hair', light.hair, 0.10, 0x161614);
+    expectRgb('text1', light.text1, 0x161614);
+    expectRgb('text2', light.text2, 0x4B4A45);
+    expectRgb('text3', light.text3, 0x6A6862);
+    expectRgb('control', light.control, 0x8A877F);
+    expectRgb('lead', light.lead, 0x4B5A1C);
+    expectRgb('leadStrong', light.leadStrong, 0x3B4716);
+    expectRgb('onLead', light.onLead, 0xFFFFFF);
+    expectRgb('onLead2', light.onLead2, 0xE4EBC9);
+    expectRgb('leadText', light.leadText, 0x4B5A1C);
+    expect(light.board, light.lead, reason: 'board = lead');
+    expectRgb('boardNum', light.boardNum, 0xFFFFFF);
+    expectRgb('boardText2', light.boardText2, 0xE4EBC9);
+    expectRgb('ink', light.ink, 0x161614);
+    expectRgb('onInk', light.onInk, 0xFFFFFF);
+    expectRgb('reward', light.reward, 0xE8955A);
+    expectRgb('rewardText', light.rewardText, 0xA4521C);
+    expectRgb('error', light.error, 0xB3261E);
+    expectRgb('catPhysio', light.catPhysio, 0x2D5B87);
+    expectRgb('catArzt', light.catArzt, 0x6B4A7A);
+    expect(light.catUebung, light.leadText);
+    expect(light.catFrist, light.error);
+    alphaOf('scrim', light.scrim, 0.45, 0x161614);
   });
 
-  test('Brief 3.2: Text, Akzent, Orange als Text, Erfolg, Fehler (Dunkel)', () {
-    expect(dark.text1.toARGB32(), _opaque(0xF5EFE8));
-    expect(dark.text2.toARGB32(), _opaque(0xCFC5BB));
-    expect(dark.accent.toARGB32(), _opaque(0xFF7A2E));
-    expect(dark.accentTop.toARGB32(), _opaque(0xFFA063));
-    expect(dark.onAccent.toARGB32(), _opaque(0x211B16));
-    expect(dark.accentText.toARGB32(), _opaque(0xFF9A62));
-    expect(dark.successText.toARGB32(), _opaque(0x5FD39A));
-    expect(dark.statusError.toARGB32(), _opaque(0xFF8A80));
-    expect(dark.catPhysio.toARGB32(), _opaque(0x8DB8FF));
-    expect(dark.catArzt.toARGB32(), _opaque(0xB9A4FF));
-    expect(dark.catUebung.toARGB32(), _opaque(0x5FD39A));
-    expect(dark.catFrist.toARGB32(), _opaque(0xFF8A80));
-    expect(dark.gold, light.gold);
-    expect(dark.onGold, light.onGold);
+  test('Brief 3.1: Rollen in Moos dunkel', () {
+    expectRgb('page', dark.page, 0x12120F);
+    expectRgb('card', dark.card, 0x1D1C19);
+    expectRgb('raised', dark.raised, 0x282724);
+    alphaOf('hair', dark.hair, 0.09, 0xF2F0EA);
+    expectRgb('text1', dark.text1, 0xF2F0EA);
+    expectRgb('text2', dark.text2, 0xB4B1A8);
+    expectRgb('text3', dark.text3, 0x8B887F);
+    expectRgb('control', dark.control, 0x787469);
+    expectRgb('lead', dark.lead, 0x4B5A1C);
+    expectRgb('onLead', dark.onLead, 0xFFFFFF);
+    expectRgb('onLead2', dark.onLead2, 0xE4EBC9);
+    expectRgb('leadText', dark.leadText, 0x9DB25A);
+    expectRgb('board', dark.board, 0x1D1C19);
+    expectRgb('boardNum', dark.boardNum, 0x9DB25A);
+    expectRgb('boardText2', dark.boardText2, 0xB4B1A8);
+    expectRgb('ink', dark.ink, 0xF2F0EA);
+    expectRgb('onInk', dark.onInk, 0x12120F);
+    expectRgb('reward', dark.reward, 0xE8955A);
+    expectRgb('rewardText', dark.rewardText, 0xE8955A);
+    expectRgb('error', dark.error, 0xFF8A80);
+    expectRgb('catPhysio', dark.catPhysio, 0x8FB4DA);
+    expectRgb('catArzt', dark.catArzt, 0xCFA8DD);
+    alphaOf('scrim', dark.scrim, 0.60, 0x000000);
+    // Der Brief nennt `leadStrong` nur für hell; dunkel: Annahme `raised`.
+    expect(dark.leadStrong, dark.raised);
   });
 
-  test('Brief 3.2: Karte 92 %, Rand, Chip-Neutral, Fokus', () {
-    alphaOf('card hell', light.card, 0.92, 0xFFFFFF);
-    alphaOf('card dunkel', dark.card, 0.92, 0x241D18);
-    expect(light.surfaceOpaque.toARGB32(), _opaque(0xFFFFFF));
-    expect(dark.surfaceOpaque.toARGB32(), _opaque(0x241D18));
-    alphaOf('border-control hell', light.borderControl, 0.55, 0x211B16);
-    alphaOf('border-control dunkel', dark.borderControl, 0.45, 0xF5EFE8);
-    alphaOf('chip-neutral hell', light.chipNeutralFill, 0.07, 0x211B16);
-    alphaOf('chip-neutral dunkel', dark.chipNeutralFill, 0.10, 0xFFFFFF);
-    // Fokusring: ink-1/text-1 mit Außenrand in der Gegenfarbe.
-    expect(light.focusRing, light.text1);
-    expect(dark.focusRing, dark.text1);
-    expect(light.focusRingOuter.toARGB32(), _opaque(0xFFFFFF));
-    expect(dark.focusRingOuter.toARGB32(), _opaque(0x241D18));
-    // Grund unter der Welt: world-floor.
-    expect(light.bg.toARGB32(), _opaque(0xF7F2EB));
-    expect(dark.bg.toARGB32(), _opaque(0x1C1620));
-  });
+  test(
+    'alle Flächen sind opak (keine Transparenz in Karten, Leiste, Sheets)',
+    () {
+      for (final CuraColors c in <CuraColors>[
+        light,
+        dark,
+        CuraColors.lightHighContrast,
+        CuraColors.darkHighContrast,
+      ]) {
+        for (final Color fill in <Color>[
+          c.page,
+          c.card,
+          c.raised,
+          c.lead,
+          c.leadStrong,
+          c.board,
+          c.ink,
+        ]) {
+          expect(fill.a, 1.0);
+        }
+      }
+    },
+  );
 
-  test('Orange ist nie Statusfarbe: Status-Töne sind nicht der Akzent', () {
-    for (final CuraColors c in <CuraColors>[light, dark]) {
-      final Set<int> status = <int>{
-        c.statusError.toARGB32(),
-        c.catFrist.toARGB32(),
-        c.triRot.toARGB32(),
-        c.successText.toARGB32(),
-      };
-      expect(status.contains(c.accent.toARGB32()), isFalse);
-      expect(status.contains(c.accentText.toARGB32()), isFalse);
-      expect(status.contains(c.accentTop.toARGB32()), isFalse);
-    }
-    // `status-error` ist gleich `cat-frist` (Brief 3.2).
-    expect(light.statusError, light.catFrist);
-    expect(dark.statusError, dark.catFrist);
-  });
-
-  test('Scrim: ink-1 45 %, bei hohem Kontrast 72 % (Annahme)', () {
-    final CuraColors hc = CuraColors.lightHighContrast;
-    alphaOf('scrim', light.scrim, 0.45, 0x211B16);
-    alphaOf('scrim hc', hc.scrim, 0.72, 0x211B16);
-    alphaOf('scrim dunkel', dark.scrim, 0.45, 0x211B16);
-  });
-
-  test('Hoher Kontrast/Transparenz reduzieren: opak, Rand, kein Blur', () {
+  test('Brief 3.6: Hoher Kontrast hell und dunkel', () {
     for (final (CuraColors n, CuraColors hc) in <(CuraColors, CuraColors)>[
       (light, CuraColors.lightHighContrast),
       (dark, CuraColors.darkHighContrast),
     ]) {
       expect(hc.highContrast, isTrue);
-      expect(hc.cardFillTop, n.surfaceOpaque, reason: 'card 100 %');
-      expect(hc.cardFillBottom, n.surfaceOpaque);
-      expect(hc.floatFill, n.surfaceOpaque);
-      expect(hc.cardBorder, n.borderControlHc);
-      expect(hc.controlBorder, n.borderControlHc);
-      expect(hc.blurEnabled, isFalse);
-      expect(hc.worldDecorEnabled, isFalse);
-      expect(hc.shadowsEnabled, isFalse);
-      // Normalfall: Glas, Blur, Welt-Dekor und Schein an.
       expect(n.highContrast, isFalse);
-      expect(n.blurEnabled && n.worldDecorEnabled && n.shadowsEnabled, isTrue);
-      expect(n.cardBorder, n.borderHair);
-      expect(n.controlBorder, n.borderControl);
-      expect(n.cardFillTop, n.card);
-      // Sonstige Tokens bleiben gleich (nur Rollen ändern sich).
-      expect(hc.accent, n.accent);
-      expect(hc.text1, n.text1);
+      expect(hc.text2, n.text1, reason: 'text2 wird text1');
+      expect(hc.text3, n.text1, reason: 'text3 wird text1');
+      alphaOf('control', hc.control, 0.70, n.text1.toARGB32() & 0xFFFFFF);
+      alphaOf('cardBorder', hc.cardBorder, 0.40, n.text1.toARGB32() & 0xFFFFFF);
+      // Alles andere bleibt gleich.
+      expect(hc.page, n.page);
+      expect(hc.card, n.card);
+      expect(hc.lead, n.lead);
+      expect(hc.leadText, n.leadText);
+      expect(hc.reward, n.reward);
+      expect(hc.error, n.error);
+      expect(hc.brightness, n.brightness);
+      // Normalfall: Haarlinie als Kartenrand.
+      expect(n.cardBorder, n.hair);
     }
   });
 
-  test('Akzentfüllung: Verlauf #FFA063 → #FF7A2E', () {
-    final LinearGradient g = light.accentFill;
-    expect(g.colors.first.toARGB32(), _opaque(0xFFA063));
-    expect(g.colors.last.toARGB32(), _opaque(0xFF7A2E));
+  test('Fokusring: 3 dp text1, 2 dp Außenrand card', () {
+    expect(light.focus, light.text1);
+    expect(light.focusOuter, light.card);
+    expect(dark.focus, dark.text1);
+    expect(dark.focusOuter, dark.card);
+  });
+
+  test('Übergangs-Aliase der v2-Namen zeigen auf v3-Werte', () {
+    for (final CuraColors c in <CuraColors>[light, dark]) {
+      expect(c.bg, c.page);
+      expect(c.surfaceOpaque, c.card);
+      expect(c.cardFillTop, c.card);
+      expect(c.borderHair, c.hair);
+      expect(c.controlBorder, c.control);
+      expect(c.statusError, c.error);
+      expect(c.accent, c.lead);
+      expect(c.onAccent, c.onLead);
+      expect(c.accentText, c.leadText);
+      expect(c.gold, c.reward);
+      expect(c.streakFreeze, c.catPhysio);
+      expect(c.focusRing, c.focus);
+      expect(c.focusRingOuter, c.focusOuter);
+      // Kein Verlauf mehr: beide Enden gleich.
+      expect(c.accentFill.colors.first, c.accentFill.colors.last);
+      expect(c.cardFill.colors.first, c.cardFill.colors.last);
+    }
+  });
+
+  test('Übergangs-Schalter der v2-Komponenten: im Hohen Kontrast aus', () {
+    expect(light.blurEnabled && light.worldDecorEnabled, isTrue);
+    expect(light.shadowsEnabled, isTrue);
+    final CuraColors hc = CuraColors.darkHighContrast;
+    expect(hc.blurEnabled, isFalse);
+    expect(hc.worldDecorEnabled, isFalse);
+    expect(hc.shadowsEnabled, isFalse);
   });
 
   test('ThemeExtension: copyWith, lerp, variant', () {
-    final CuraColors changed = light.copyWith(accent: const Color(0xFF123456));
-    expect(changed.accent.toARGB32(), _opaque(0x123456));
-    expect(changed.bg, light.bg);
+    final CuraColors changed = light.copyWith(lead: const Color(0xFF123456));
+    expect(changed.lead.toARGB32(), _opaque(0x123456));
+    expect(changed.page, light.page);
     expect(light.lerp(null, 0.5), same(light));
     expect(light.lerp(CuraColors.darkHighContrast, 0.2), same(light));
     expect(

@@ -52,46 +52,49 @@ Future<TestGesture> _press(WidgetTester tester) async {
 
 void main() {
   group('Primär (PrimaryPill, V2-31)', () {
-    testWidgets('Verlauf Mandarine, Text on-accent, 56 dp, Pill, Schein '
-        '0/14/24, kein harter Rand', (WidgetTester tester) async {
-      await pumpApp(
-        tester,
-        _button(PillButtonVariant.primary, onPressed: () {}),
-      );
-      final CuraColors c = colorsAt(tester, find.byType(PillButton));
-      final BoxDecoration d = _pill(tester);
-      expect(d.color, isNull);
-      final LinearGradient g = d.gradient! as LinearGradient;
-      expect(g.colors, <Color>[c.accentTop, c.accent]);
-      expect(g.colors.first, const Color(0xFFFFA063));
-      expect(g.colors.last, const Color(0xFFFF7A2E));
-      expect(d.borderRadius, BorderRadius.circular(CuraRadius.pill));
-      expect(d.border, isNull, reason: 'kein harter Rand');
-      expect(d.boxShadow, CuraShadow.primaryGlow);
-      expect(d.boxShadow!.single.offset, const Offset(0, 14));
-      expect(d.boxShadow!.single.blurRadius, 24);
-      expect(d.boxShadow!.single.color.a, closeTo(0.70, 0.005));
-      expect(tester.getSize(find.byType(PillButton)).height, 56);
-      final TextStyle s = tester
-          .widget<Text>(find.text('Training starten'))
-          .style!;
-      expect(s.color, c.onAccent);
-      expect(s.color, const Color(0xFF211B16));
-      expect(s.fontFamily, 'BricolageGrotesque');
-      expect(s.fontSize, 18);
-      expect(s.fontWeight, FontWeight.w800);
-      expect(backdropCount(tester), 0);
-      // Lichtkante oben (1 dp, Weiß).
-      expect(
-        find.descendant(
-          of: find.byType(PillButton),
-          matching: find.byWidgetPredicate(
-            (Widget w) => w is ColoredBox && w.color == c.primaryEdge,
+    testWidgets(
+      'Fläche lead (v2-Übergang, kein Verlauf), Text on-accent, 56 dp, '
+      'Pill, Schein 0/14/24, kein harter Rand',
+      (WidgetTester tester) async {
+        await pumpApp(
+          tester,
+          _button(PillButtonVariant.primary, onPressed: () {}),
+        );
+        final CuraColors c = colorsAt(tester, find.byType(PillButton));
+        final BoxDecoration d = _pill(tester);
+        expect(d.color, isNull);
+        final LinearGradient g = d.gradient! as LinearGradient;
+        expect(g.colors, <Color>[c.accentTop, c.accent]);
+        expect(g.colors.first, g.colors.last, reason: 'kein Verlauf mehr');
+        expect(g.colors.last, const Color(0xFF4B5A1C));
+        expect(d.borderRadius, BorderRadius.circular(CuraRadius.pill));
+        expect(d.border, isNull, reason: 'kein harter Rand');
+        expect(d.boxShadow, CuraShadow.primaryGlow);
+        expect(d.boxShadow!.single.offset, const Offset(0, 14));
+        expect(d.boxShadow!.single.blurRadius, 24);
+        expect(d.boxShadow!.single.color.a, closeTo(0.70, 0.005));
+        expect(tester.getSize(find.byType(PillButton)).height, 56);
+        final TextStyle s = tester
+            .widget<Text>(find.text('Training starten'))
+            .style!;
+        expect(s.color, c.onAccent);
+        expect(s.color, const Color(0xFFFFFFFF));
+        expect(s.fontFamily, 'Barlow');
+        expect(s.fontSize, 17);
+        expect(s.fontWeight, FontWeight.w600);
+        expect(backdropCount(tester), 0);
+        // Lichtkante oben (1 dp, Weiß).
+        expect(
+          find.descendant(
+            of: find.byType(PillButton),
+            matching: find.byWidgetPredicate(
+              (Widget w) => w is ColoredBox && w.color == c.primaryEdge,
+            ),
           ),
-        ),
-        findsOneWidget,
-      );
-    });
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('Kontrast Text auf Mandarine ≥ 6,5:1 (auch auf #FFA063)', (
       WidgetTester tester,
@@ -114,7 +117,7 @@ void main() {
       expect(_pill(tester).boxShadow, isNull);
       expect(
         (_pill(tester).gradient! as LinearGradient).colors.last,
-        const Color(0xFFFF7A2E),
+        const Color(0xFF4B5A1C),
       );
       expect(
         find.descendant(

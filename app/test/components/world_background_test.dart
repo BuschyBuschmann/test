@@ -1,6 +1,6 @@
 // WorldBackground (Design-Brief v2, 4, 3.1, 3.5; V2-2, V2-7, V2-8, V2-12,
 // V2-14): eine gecachte Ebene, Zeitregel, Einstellung „Welt“, Thema unabhängig
-// von der Welt, Transparenz reduzieren, kein Timer bei reduzierter Bewegung.
+// von der Welt, Hoher Kontrast, kein Timer bei reduzierter Bewegung.
 import 'package:curaone/app.dart';
 import 'package:curaone/logic/display_settings.dart';
 import 'package:curaone/logic/world_time.dart';
@@ -32,6 +32,7 @@ WorldPainter _painter(WidgetTester tester) {
 Widget _app(
   DisplayController display, {
   bool reduceMotion = false,
+  bool highContrast = false,
   Brightness platform = Brightness.light,
   Widget? extra,
 }) {
@@ -45,6 +46,7 @@ Widget _app(
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(
             disableAnimations: reduceMotion,
+            highContrast: highContrast,
             platformBrightness: platform,
           ),
           child: WorldHost(child: CuraThemeSelector(child: app!)),
@@ -265,7 +267,7 @@ void main() {
     CuraColors colorsOf(WidgetTester tester) =>
         CuraColors.of(tester.element(find.byType(WorldBackground)));
 
-    testWidgets('Welt Nacht mit Thema Hell: helle Karten (Weiß 92 %)', (
+    testWidgets('Welt Nacht mit Thema Hell: helle Karten (opak)', (
       WidgetTester tester,
     ) async {
       setViewport(tester, Viewports.phone);
@@ -281,7 +283,7 @@ void main() {
       final CuraColors c = colorsOf(tester);
       expect(c.isDark, isFalse);
       expect(c.card.withValues(alpha: 1).toARGB32(), 0xFFFFFFFF);
-      expect(c.card.a, closeTo(0.92, 1e-9));
+      expect(c.card.a, 1.0, reason: 'Karten sind seit Brief v3 opak');
       // Kopf-Karte und Leiste dunkel: aus der Welt, nicht aus dem Thema.
       expect(WorldPalette.night.headerTint.a, closeTo(0.58, 1e-9));
       await tester.pumpWidget(const SizedBox.shrink());
@@ -302,7 +304,7 @@ void main() {
       expect(_painter(tester).palette, WorldPalette.midday);
       final CuraColors c = colorsOf(tester);
       expect(c.isDark, isTrue);
-      expect(c.card.withValues(alpha: 1).toARGB32(), 0xFF241D18);
+      expect(c.card.withValues(alpha: 1).toARGB32(), 0xFF1D1C19);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
@@ -320,16 +322,21 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('Transparenz reduzieren (App-Schalter) → opake Variante', (
+    testWidgets('Hoher Kontrast nur aus der Systemoption → opake Variante; '
+        'ein Altdokument mit reduceTransparency ändert nichts (Brief v3 3.6)', (
       WidgetTester tester,
     ) async {
       setViewport(tester, Viewports.phone);
-      final DisplayController d = DisplayController();
+      final DisplayController d = DisplayController(
+        initial: DisplaySettings.fromJsonString(
+          '{"world":"night","reduceTransparency":true}',
+        ),
+      );
       await tester.pumpWidget(_app(d));
       await tester.pump();
       expect(colorsOf(tester).highContrast, isFalse);
       expect(_painter(tester).decor, isTrue);
-      d.setReduceTransparency(true);
+      await tester.pumpWidget(_app(d, highContrast: true));
       await tester.pump();
       expect(colorsOf(tester).highContrast, isTrue);
       expect(_painter(tester).decor, isFalse);

@@ -1,8 +1,10 @@
-// Rohwerte der Design-Tokens (Design-Brief v2, Abschnitt 3: Inhaltsflächen
-// Hell/Dunkel 3.2, Typografie 3.3, Blur-Budget 3.5, Bewegung 3.6; die Welt
-// je Tageszeit steht in `world_tokens.dart`). Hier stehen Hex-Werte und Zahlen;
-// Abstände, Radien und Größen liegen in `cura_metrics.dart`. Außerhalb von
-// `lib/theme/` gilt KONVENTIONEN Regel 1.
+// Rohwerte der Design-Tokens. Seit Design-Brief v3 gilt [Moss] (Abschnitt 3.1,
+// Hell/Dunkel/Hoher Kontrast), [TypeScale] (3.2, Barlow) und [MotionTokens]
+// (3.5); der Himmel über dem Eisberg steht in `sky_tokens.dart`. [Palette] und
+// [BlurTokens] sind **Übergangswerte** der v2-Komponenten (Orb, Kopf-Karte,
+// Glas-Pille, Welt) und entfallen mit V3-8. Abstände, Radien und Größen
+// liegen in `cura_metrics.dart`. Außerhalb von `lib/theme/` gilt KONVENTIONEN
+// Regel 1.
 import 'package:flutter/animation.dart';
 
 /// Farbwerte der Inhaltsflächen (Brief 3.2) in Hell und Dunkel. Alphas sind
@@ -146,8 +148,10 @@ abstract final class Palette {
   static const Color orbPearlHigh = Color(0xFFFFFFFF);
   static const Color orbPearlBody = Color(0xFFF1EAF5);
   static const Color orbPearlEdge = Color(0xFFC9BDD3);
-  static const Color orbMandarinHigh = Color(0xFFFFB98A);
-  static const Color orbMandarinEdge = Color(0xFFE5651A);
+  // Aktuell: Moos statt Mandarine (V3-1); Glanz und Rand sind hellere und
+  // dunklere Töne der Leitfarbe `lead`.
+  static const Color orbMandarinHigh = Color(0xFF8CA03F);
+  static const Color orbMandarinEdge = Color(0xFF3B4716);
   static const Color orbGoldHigh = Color(0xFFFFE08A);
   static const Color orbGoldEdge = Color(0xFFF2BC3A);
   static const Color orbGlassLightHigh = Color(0xFFF1EEF3);
@@ -204,7 +208,73 @@ abstract final class Palette {
   static const double actionButtonShadowAlpha = 0.40;
 }
 
-/// Beschreibung eines Textstils (Brief 3.3). Größe und Zeilenhöhe in sp.
+/// Farbwerte „Moos“ (Brief v3 3.1): hell und dunkel, dazu die Werte des Hohen
+/// Kontrasts (3.6). Alphas als Anteil 0..1. Die Rollen heißen wie im Brief;
+/// `CuraColors` baut daraus die Varianten.
+abstract final class Moss {
+  // --- Moos hell ---------------------------------------------------------------
+  static const Color pageLight = Color(0xFFFAFAF7);
+  static const Color cardLight = Color(0xFFFFFFFF);
+  static const Color raisedLight = Color(0xFFEFEEE9);
+  static const Color text1Light = Color(0xFF161614);
+  static const Color text2Light = Color(0xFF4B4A45);
+  static const Color text3Light = Color(0xFF6A6862);
+  static const Color controlLight = Color(0xFF8A877F);
+  static const Color leadLight = Color(0xFF4B5A1C);
+  static const Color leadStrongLight = Color(0xFF3B4716);
+  static const Color leadTextLight = Color(0xFF4B5A1C);
+  static const Color boardNumLight = Color(0xFFFFFFFF);
+  static const Color boardText2Light = Color(0xFFE4EBC9);
+  static const Color inkLight = Color(0xFF161614);
+  static const Color onInkLight = Color(0xFFFFFFFF);
+  static const Color rewardTextLight = Color(0xFFA4521C);
+  static const Color errorLight = Color(0xFFB3261E);
+  static const Color catPhysioLight = Color(0xFF2D5B87);
+  static const Color catArztLight = Color(0xFF6B4A7A);
+  static const Color scrimLight = Color(0xFF161614);
+  static const double scrimLightAlpha = 0.45;
+  static const double hairLightAlpha = 0.10;
+
+  // --- Moos dunkel ---------------------------------------------------------------
+  static const Color pageDark = Color(0xFF12120F);
+  static const Color cardDark = Color(0xFF1D1C19);
+  static const Color raisedDark = Color(0xFF282724);
+  static const Color text1Dark = Color(0xFFF2F0EA);
+  static const Color text2Dark = Color(0xFFB4B1A8);
+  static const Color text3Dark = Color(0xFF8B887F);
+  static const Color controlDark = Color(0xFF787469);
+  static const Color leadDark = Color(0xFF4B5A1C);
+  static const Color leadTextDark = Color(0xFF9DB25A);
+  static const Color boardDark = Color(0xFF1D1C19);
+  static const Color boardNumDark = Color(0xFF9DB25A);
+  static const Color boardText2Dark = Color(0xFFB4B1A8);
+  static const Color inkDark = Color(0xFFF2F0EA);
+  static const Color onInkDark = Color(0xFF12120F);
+  static const Color rewardTextDark = Color(0xFFE8955A);
+  static const Color errorDark = Color(0xFFFF8A80);
+  static const Color catPhysioDark = Color(0xFF8FB4DA);
+  static const Color catArztDark = Color(0xFFCFA8DD);
+  static const Color scrimDark = Color(0xFF000000);
+  static const double scrimDarkAlpha = 0.60;
+  static const double hairDarkAlpha = 0.09;
+
+  // --- In beiden Themen gleich ----------------------------------------------------
+  static const Color onLead = Color(0xFFFFFFFF);
+  static const Color onLead2 = Color(0xFFE4EBC9);
+
+  /// Kupfer: nur auf `ink`-Feld (hell) bzw. `raised`/`card` (dunkel).
+  static const Color reward = Color(0xFFE8955A);
+
+  /// Tinte auf einer Kupferfläche (Übergang der v2-Komponenten, 7,7:1).
+  static const Color onReward = Color(0xFF161614);
+
+  // --- Hoher Kontrast (3.6) --------------------------------------------------------
+  /// `control` wird `text1` 70 % (≥ 4,5:1), Kartenrand `text1` 40 % in 1,5 dp.
+  static const double controlHcAlpha = 0.70;
+  static const double cardBorderHcAlpha = 0.40;
+}
+
+/// Beschreibung eines Textstils (Brief v3 3.2). Größe und Zeilenhöhe in sp.
 class TypeSpec {
   const TypeSpec(
     this.family,
@@ -212,6 +282,7 @@ class TypeSpec {
     this.lineHeight,
     this.weight, {
     this.letterSpacingEm = 0,
+    this.maxTextScale,
   });
 
   final String family;
@@ -219,58 +290,119 @@ class TypeSpec {
   final double lineHeight;
   final int weight;
   final double letterSpacingEm;
+
+  /// Höchste Systemschrift-Skalierung, mit der dieser Stil mitwächst (Brief
+  /// 3.2: nur `boardNumber`, `counter`, `cardTitle` bis 1,3). `null`: wächst
+  /// bis 200 % und mehr mit.
+  final double? maxTextScale;
 }
 
+/// Textstile des Briefs v3, 3.2: Barlow und Barlow Condensed (SIL OFL 1.1,
+/// statische TTF), Gewichte 400 bis 600, keine Kursive, Ziffern tabellarisch.
 abstract final class TypeScale {
-  static const String bricolage = 'BricolageGrotesque';
-  static const String dmSans = 'DMSans';
+  static const String barlow = 'Barlow';
+  static const String barlowCondensed = 'BarlowCondensed';
 
-  // Achsen der variablen Fonts (opsz = Schriftgröße, begrenzt auf die Achse).
-  static const double dmSansOpszMin = 9;
-  static const double dmSansOpszMax = 40;
-  static const double bricolageOpszMin = 12;
-  static const double bricolageOpszMax = 96;
-  static const double bricolageWidth = 100;
-
-  /// Untergrenzen aus Brief 3.3: nichts unter 13 sp, nichts unter 400.
+  /// Untergrenzen aus Brief 3.2: nichts unter 13 sp, Gewichte 400 bis 600.
   static const double minFontSize = 13;
   static const int minFontWeight = 400;
+  static const int maxFontWeight = 600;
 
-  // Titel und Zahlen: Bricolage Grotesque, Gewicht 800 (Brief 3.3).
-  static const TypeSpec display = TypeSpec(bricolage, 36, 38, 800);
-  // Titel der Kopf-Karte 30/32.
-  static const TypeSpec titleHeader = TypeSpec(bricolage, 30, 32, 800);
-  static const TypeSpec title = TypeSpec(bricolage, 24, 28, 800);
-  static const TypeSpec heading = TypeSpec(bricolage, 20, 23, 800);
-  // Zähler-Orb 52/52, Einheit 30.
-  static const TypeSpec counter = TypeSpec(bricolage, 52, 52, 800);
-  static const TypeSpec counterUnit = TypeSpec(bricolage, 30, 30, 800);
-  // Zahl in Kacheln 28/30; kleine Zahl 17–18.
-  static const TypeSpec numeral = TypeSpec(bricolage, 28, 30, 800);
-  static const TypeSpec numeralSmall = TypeSpec(bricolage, 18, 24, 800);
-  // Uhrzeit auf Karten (24/28).
-  static const TypeSpec numeralLarge = TypeSpec(bricolage, 24, 28, 800);
-  static const TypeSpec button = TypeSpec(bricolage, 18, 24, 800);
-  // Text: DM Sans.
-  static const TypeSpec body = TypeSpec(dmSans, 16, 24, 400);
-  static const TypeSpec bodyStrong = TypeSpec(dmSans, 16, 24, 700);
-  static const TypeSpec secondary = TypeSpec(dmSans, 14, 20, 500);
-  // meta / chip 13/16, 600–700.
-  static const TypeSpec label = TypeSpec(
-    dmSans,
-    13,
-    16,
-    700,
-    letterSpacingEm: 0.06,
+  /// Grenze der Skalierung für `boardNumber`, `counter`, `cardTitle` und die
+  /// Leistenlabels (Brief 3.2).
+  static const double limitedTextScale = 1.3;
+
+  // --- Condensed (Zahlen, Titel) ---------------------------------------------
+  static const TypeSpec boardNumber = TypeSpec(
+    barlowCondensed,
+    56,
+    56,
+    600,
+    maxTextScale: limitedTextScale,
   );
-  static const TypeSpec caption = TypeSpec(dmSans, 13, 16, 600);
-  static const TypeSpec chip = TypeSpec(dmSans, 13, 16, 700);
-  // Sprechblase (14,5 sp aufwärts). Zeilenhöhe 20 ist Annahme (analog
-  // `secondary`), im Brief nicht genannt.
-  static const TypeSpec bubble = TypeSpec(dmSans, 14.5, 20, 400);
-  // Segment (A-23): nicht gewählt = body, gewählt 700.
-  static const TypeSpec segment = TypeSpec(dmSans, 16, 24, 400);
-  static const TypeSpec segmentSelected = TypeSpec(dmSans, 16, 24, 700);
+
+  /// Tafelzahlen bei 320 dp Breite (AN-1, Brief 9: 44 sp).
+  static const TypeSpec boardNumberCompact = TypeSpec(
+    barlowCondensed,
+    44,
+    44,
+    600,
+    maxTextScale: limitedTextScale,
+  );
+
+  /// Zahl im Abschluss (Brief 3.2: „Abschluss 44/48“).
+  static const TypeSpec resultNumber = TypeSpec(
+    barlowCondensed,
+    44,
+    48,
+    600,
+    maxTextScale: limitedTextScale,
+  );
+  static const TypeSpec counter = TypeSpec(
+    barlowCondensed,
+    96,
+    96,
+    600,
+    maxTextScale: limitedTextScale,
+  );
+  static const TypeSpec titleXL = TypeSpec(barlowCondensed, 36, 40, 600);
+  static const TypeSpec cardTitle = TypeSpec(
+    barlowCondensed,
+    40,
+    44,
+    600,
+    maxTextScale: limitedTextScale,
+  );
+  static const TypeSpec title = TypeSpec(barlowCondensed, 24, 28, 600);
+  static const TypeSpec rowLabel = TypeSpec(barlowCondensed, 20, 24, 600);
+
+  /// Nummern der Übungsliste (Brief 3.2: 28/28).
+  static const TypeSpec rowNumber = TypeSpec(barlowCondensed, 28, 28, 600);
+
+  // --- Barlow (Text) ----------------------------------------------------------
+  static const TypeSpec heading = TypeSpec(barlow, 17, 22, 600);
+  static const TypeSpec body = TypeSpec(barlow, 16, 22, 400);
+  static const TypeSpec bodyStrong = TypeSpec(barlow, 16, 22, 500);
+  static const TypeSpec button = TypeSpec(barlow, 17, 22, 600);
+  static const TypeSpec secondary = TypeSpec(barlow, 14, 20, 400);
+  static const TypeSpec meta = TypeSpec(barlow, 13, 16, 500);
+
+  // --- Zusatz-Tokens aus den Komponenten des Briefs (Plan AN-1) -----------------
+  // Zeilenhöhen, die der Brief nicht nennt, sind Annahmen (Größe + 4).
+
+  /// `MapLabel`: Titel 15/20 (`heading`-Familie), Zeile 2 13/16.
+  static const TypeSpec mapLabelTitle = TypeSpec(barlow, 15, 20, 600);
+  static const TypeSpec mapLabelLine = TypeSpec(barlow, 13, 16, 400);
+
+  /// `StatCell`-Einheit: Condensed 18/20, 500.
+  static const TypeSpec statUnit = TypeSpec(barlowCondensed, 18, 20, 500);
+
+  /// `FinaleCard`: Zahl 28 (Zeilenhöhe Annahme 32).
+  static const TypeSpec finaleNumber = TypeSpec(barlowCondensed, 28, 32, 600);
+
+  /// Session: Gesamtzeit Condensed 20 (Zeilenhöhe Annahme 24).
+  static const TypeSpec sessionTotal = TypeSpec(barlowCondensed, 20, 24, 600);
+
+  /// `CodeField`: Condensed 28 (Zeilenhöhe Annahme 32).
+  static const TypeSpec codeField = TypeSpec(barlowCondensed, 28, 32, 600);
+
+  /// Physio-Kernwert: Condensed 26 (Zeilenhöhe Annahme 30).
+  static const TypeSpec physioValue = TypeSpec(barlowCondensed, 26, 30, 600);
+
+  // --- Übergangs-Stile der v2-Komponenten (Größe wie bisher, Schrift v3) -------
+  // Entfallen mit V3-8; neue Komponenten nutzen sie nicht.
+  static const TypeSpec display = TypeSpec(barlowCondensed, 36, 38, 600);
+  static const TypeSpec titleHeader = TypeSpec(barlowCondensed, 30, 32, 600);
+  static const TypeSpec counterUnit = TypeSpec(barlowCondensed, 30, 30, 600);
+  static const TypeSpec numeral = TypeSpec(barlowCondensed, 28, 30, 600);
+  static const TypeSpec numeralSmall = TypeSpec(barlowCondensed, 18, 24, 600);
+  static const TypeSpec numeralLarge = TypeSpec(barlowCondensed, 24, 28, 600);
+  static const TypeSpec label = TypeSpec(barlow, 13, 16, 500);
+  static const TypeSpec caption = TypeSpec(barlow, 13, 16, 500);
+  static const TypeSpec chip = TypeSpec(barlow, 13, 16, 500);
+  static const TypeSpec bubble = TypeSpec(barlow, 14.5, 20, 400);
+  static const TypeSpec segment = TypeSpec(barlow, 16, 22, 400);
+  static const TypeSpec segmentSelected = TypeSpec(barlow, 16, 22, 600);
 }
 
 /// Blur-Budget und Weichzeichnung (Brief 3.5).
@@ -289,35 +421,44 @@ abstract final class BlurTokens {
   static const double headerSigma = 24;
 }
 
+/// Bewegung (Brief v3 3.5): **eine** Kurve, drei Dauern, Feier höchstens
+/// 1200 ms; keine Federn, Hüpfer oder Dauerschleifen.
 abstract final class MotionTokens {
+  /// Druck, Umschalter.
   static const Duration fast = Duration(milliseconds: 120);
+
+  /// Menüs, Sheets erscheinen.
   static const Duration base = Duration(milliseconds: 200);
+
+  /// Eintritt, Fortschritt füllt sich.
   static const Duration slow = Duration(milliseconds: 320);
 
-  /// Obergrenze der Feier (Manny hüpft, Sterne, Zähler zählt hoch).
-  static const Duration celebrate = Duration(milliseconds: 1800);
+  /// Obergrenze der Feier insgesamt.
+  static const Duration celebrate = Duration(milliseconds: 1200);
 
-  /// Feder: einmaliges Überschwingen, höchstens 8 %, höchstens 600 ms; nur
-  /// für Fortschrittsfüllung, Kugel-Pop und Zähler-Orb.
-  static const Duration springMax = Duration(milliseconds: 600);
-  static const double springOvershoot = 0.08;
+  /// Die Zahl der Tafel zählt höchstens so lange hoch.
+  static const Duration countUp = Duration(milliseconds: 600);
 
-  /// Überblendung der Welt an einer Phasengrenze: 30 Minuten linear.
+  /// Die eine Kurve der App: `Cubic(0.22, 1, 0.36, 1)`.
+  static const Curve curve = Cubic(0.22, 1, 0.36, 1);
+
+  /// Druck-Skalierung (Brief 3.5).
+  static const double pressedScale = 0.98;
+
+  /// Übergang (V3-8 entfernt): Überblendung der Welt an einer Phasengrenze.
   static const Duration worldFade = Duration(minutes: 30);
 
-  /// Die Welt wird im Hintergrund minütlich neu berechnet (nie animiert).
+  /// Die Welt bzw. der Himmel wird im Hintergrund minütlich neu berechnet
+  /// (nie animiert).
   static const Duration worldTick = Duration(minutes: 1);
 
-  /// Zeit ohne Interaktion, nach der die Leiste in die Ruhe zurückkehrt.
+  /// Zeit ohne Interaktion, nach der die v2-Leiste in die Ruhe zurückkehrt
+  /// (Übergang, V3-8 entfernt).
   static const Duration navRestDelay = Duration(seconds: 2);
 
   // Fortschrittskreis eines laufenden Vorgangs: sichtbar erst nach dieser
   // Verzögerung (Erratum E-3, Löschen-Dialog UI-52).
   static const Duration busyDelay = Duration(milliseconds: 300);
-  static const Curve curve = Curves.easeOutCubic;
-
-  /// Die Feder-Kurve (einmaliges Überschwingen um [springOvershoot]).
-  static const Curve spring = CuraSpringCurve();
 
   // Reduzierte Bewegung: höchstens `fast`.
   static const Duration reducedMax = fast;
@@ -325,31 +466,6 @@ abstract final class MotionTokens {
   static const double routeSlide = 24;
   // Schiebung Sprechblase, Snackbar (dp).
   static const double bubbleSlide = 8;
-}
-
-/// Feder mit genau einem Überschwingen: steigt in `easeOutCubic` auf
-/// `1 + overshoot` und kehrt weich auf 1 zurück. Anfangs- und Endwert 0 und 1,
-/// an Gipfel und Ende Steigung 0.
-class CuraSpringCurve extends Curve {
-  const CuraSpringCurve({
-    this.overshoot = MotionTokens.springOvershoot,
-    this.peakAt = 0.55,
-  });
-
-  /// Anteil über 1 am Gipfel (0,08 = 8 %).
-  final double overshoot;
-
-  /// Zeitpunkt (0 … 1) des Gipfels.
-  final double peakAt;
-
-  @override
-  double transformInternal(double t) {
-    if (t <= peakAt) {
-      return (1 + overshoot) * Curves.easeOutCubic.transform(t / peakAt);
-    }
-    final double u = (t - peakAt) / (1 - peakAt);
-    return 1 + overshoot * (1 - Curves.easeInOutCubic.transform(u));
-  }
 }
 
 abstract final class SnackbarTokens {

@@ -1170,7 +1170,7 @@ void main() {
       },
     );
 
-    testWidgets('Labels: „Woche 5, Trainingstag 1, aktuell. Öffnet Heute.“, '
+    testWidgets('Labels: „Woche 5, Trainingstag 1, aktuell. Öffnet heute“, '
         '„… gesperrt.“, „… erledigt.“, Boss (A-14)', (
       WidgetTester tester,
     ) async {
@@ -1191,7 +1191,7 @@ void main() {
       }
       expect(
         tester.widget<OrbNode>(_unit('w5-d1')).semanticLabel,
-        'Woche 5, Trainingstag 1, aktuell. Öffnet Heute.',
+        'Woche 5, Trainingstag 1, aktuell. Öffnet heute',
       );
       expect(
         tester.widget<OrbNode>(_unit('boss')).semanticLabel,
@@ -1516,7 +1516,7 @@ void main() {
         expect(dashed.dash, 6);
         expect(dashed.gap, 4);
         expect(dashed.width, 1.5);
-        expect(dashed.radius, 28);
+        expect(dashed.radius, CuraRadius.card);
         final BoxDecoration glass = decorationsUnder(
           tester,
           _outlook,
@@ -2373,10 +2373,7 @@ void main() {
       WidgetTester tester,
     ) async {
       await _pump(tester, source: _AlwaysFails());
-      expect(
-        find.text('Dein Pfad konnte nicht geladen werden.'),
-        findsOneWidget,
-      );
+      expect(find.text(S.pathLoadError), findsOneWidget);
       expect(
         find.text('Deine Daten konnten nicht geladen werden.'),
         findsNothing,
@@ -2399,10 +2396,7 @@ void main() {
       (WidgetTester tester) async {
         final _FailsOnce source = _FailsOnce();
         final Harness h = await _pump(tester, source: source, bubble: true);
-        expect(
-          find.text('Dein Pfad konnte nicht geladen werden.'),
-          findsOneWidget,
-        );
+        expect(find.text(S.pathLoadError), findsOneWidget);
         await tester.tap(find.text(S.retry));
         await tester.pumpAndSettle();
         expect(source.calls, 2);
@@ -2431,10 +2425,7 @@ void main() {
       await _pump(tester, source: _FutureSource(done.future));
       done.completeError(StateError('Test'));
       await tester.pumpAndSettle();
-      expect(
-        find.text('Dein Pfad konnte nicht geladen werden.'),
-        findsOneWidget,
-      );
+      expect(find.text(S.pathLoadError), findsOneWidget);
       await _close(tester);
     });
   });
@@ -2506,7 +2497,7 @@ void main() {
       ).firstWhere((BoxDecoration x) => x.borderRadius != null);
       expect(d.color, c.surfaceOpaque);
       expect((d.border! as Border).top.color, c.cardBorder);
-      expect(c.cardBorder, c.borderControlHc);
+      expect(c.cardBorder.a, closeTo(0.40, 1e-9)); // Brief v3 3.6
       await _close(tester);
     });
 

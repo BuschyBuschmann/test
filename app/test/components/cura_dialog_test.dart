@@ -2,6 +2,7 @@
 // Maße, gestapelte Buttons, Scrollen bei Enge, Semantik `alertdialog`,
 // Anfangsfokus, Hoher Kontrast.
 import 'package:curaone/theme/cura_colors.dart';
+import 'package:curaone/theme/cura_metrics.dart';
 import 'package:curaone/ui/components/cura_dialog.dart';
 import 'package:curaone/ui/components/pill_button.dart';
 import 'package:flutter/material.dart';
@@ -49,7 +50,7 @@ Widget _dialog({
 );
 
 void main() {
-  testWidgets('opak surface-opaque, Rand hair, Radius 24, Icon 28 dp, Titel '
+  testWidgets('opak surface-opaque, Rand hair, Radius 12, Icon 28 dp, Titel '
       'title, Text body; kein Blur', (WidgetTester tester) async {
     await pumpApp(tester, _dialog());
     await tester.pumpAndSettle();
@@ -57,7 +58,7 @@ void main() {
     final CuraColors c = colorsAt(tester, f);
     final BoxDecoration d = decorationsUnder(tester, f).first;
     expect(d.color, c.surfaceOpaque);
-    expect(d.borderRadius, BorderRadius.circular(28));
+    expect(d.borderRadius, BorderRadius.circular(CuraRadius.dialog));
     expect(d.border, Border.all(color: c.borderHair, width: 1));
     expect(d.boxShadow, isNull);
     expect(backdropCount(tester), 0);
@@ -70,7 +71,7 @@ void main() {
         .widget<Text>(find.text('Alles löschen?'))
         .style!;
     expect(title.fontSize, 24);
-    expect(title.fontFamily, 'BricolageGrotesque');
+    expect(title.fontFamily, 'BarlowCondensed');
     expect(title.color, c.text1);
     final TextStyle body = tester.widget<Text>(find.text(_msg)).style!;
     expect(body.fontSize, 16);
@@ -381,7 +382,7 @@ void main() {
       find.byType(CuraDialog),
     ).first;
     expect(d.color, c.surfaceOpaque);
-    expect(d.border, Border.all(color: c.borderControlHc, width: 1));
+    expect(d.border, Border.all(color: c.cardBorder, width: 1));
     expect(backdropCount(tester), 0);
   });
 }
