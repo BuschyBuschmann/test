@@ -1,0 +1,42 @@
+// Gemeinsame Hilfen der Szenario-Golden-Dateien (V3-2: aus
+// `scenario_golden_test.dart` herausgelöst, ohne inhaltliche Änderung). Je
+// Bereich gibt es eine Testdatei (`scenario_app_`, `scenario_path_`,
+// `scenario_today_`, `scenario_iceberg_golden_test.dart`), damit V3-5, V3-6 und
+// V3-7 getrennt schreiben können (Plan 2.3).
+//
+// **Stand V3-1:** Die Referenzbilder der v2-Optik sind gelöscht; die Tests der
+// Bereichsdateien sind mit [kGoldensRemovedV3] übersprungen, bis das Paket des
+// Bereichs seine Goldens als Kandidaten neu erzeugt (Plan 5.1). Referenz ist
+// ausschließlich diese Linux-Umgebung; Erzeugung mit `--update-goldens`,
+// Sichtung durch den `ui-designer`, Freigabe durch den Nutzer nach V3-K.
+import 'package:curaone/dev/preview_app.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/pump_app.dart';
+import '../support/world_app.dart';
+
+/// Grund, warum die Szenario-Goldens bis zur Neuerzeugung übersprungen sind.
+const String kGoldensRemovedV3 =
+    'Goldens entfallen mit V3-1 (Plan 5.1: v2-Optik); Neuerzeugung als '
+    'Kandidaten in V3-3 bis V3-7, Freigabe nach V3-K';
+
+/// Ein Szenario-Golden: [name] ist die Bilddatei ohne Endung.
+void scenarioGolden(
+  String name,
+  PreviewConfig config, {
+  Size size = Viewports.phone,
+}) {
+  testWidgets('scenario_$name', (WidgetTester tester) async {
+    setViewport(tester, size);
+    await tester.pumpWidget(PreviewApp(config: config));
+    await tester.pumpAndSettle();
+    // Manny-Bilder laden, bevor das Bild entsteht.
+    await precacheImages(tester);
+    await expectLater(
+      find.byType(PreviewApp),
+      matchesGoldenFile('goldens/scenario_$name.png'),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}

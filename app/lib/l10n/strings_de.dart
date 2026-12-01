@@ -790,6 +790,25 @@ abstract final class S {
   /// „Ausgewählt: gut“
   static String selectedValue(String word) => 'Ausgewählt: $word';
 
+  /// Zusammensetzungen der v3-Basiskomponenten (V3-2): „Titel, Wert“,
+  /// „Kategorie · Beispiel“, Termin und Zähler.
+  static String labelWithValue(String title, String value) => '$title, $value';
+  static String labelWithMeta(String title, String meta) => '$title · $meta';
+  static String appointmentLabel(String kind, String title, String time) =>
+      '$kind, $title, $time';
+  static String countLabel(int n) => '$n';
+
+  /// Screenreader von Wahlkarten und Segmenten (V3-2, UI-V3-16): „Anzeigetafel,
+  /// ausgewählt, 1 von 2“.
+  static String choiceCardLabel(
+    String title,
+    bool selected,
+    int index,
+    int total,
+  ) =>
+      '$title, ${selected ? 'ausgewählt' : 'nicht ausgewählt'}, '
+      '$index von $total';
+
   /// Angeheftet (Chats); vorhanden unter `chatsPinned`.
   static const String pinned = chatsPinned;
 }

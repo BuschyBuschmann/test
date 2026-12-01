@@ -46,7 +46,7 @@ void main() {
       lib['lib/ui/components/screen_frame.dart'],
       contains('WorldBackground()'),
     );
-    expect(lib['lib/dev/scenarios.dart'], contains('WorldBackground()'));
+    expect(lib['lib/dev/scenarios_components.dart'], contains('WorldBackground()'));
     final List<String> users = <String>[
       for (final MapEntry<String, String> e in lib.entries)
         if (e.value.contains('WorldBackground()')) e.key,
@@ -55,7 +55,7 @@ void main() {
       users,
       containsAll(<String>[
         'lib/ui/components/screen_frame.dart',
-        'lib/dev/scenarios.dart',
+        'lib/dev/scenarios_components.dart',
       ]),
     );
   });
