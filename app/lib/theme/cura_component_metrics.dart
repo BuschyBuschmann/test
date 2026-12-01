@@ -9,6 +9,19 @@ abstract final class CuraDim {
   static const double startBox = 40;
   static const double buttonPaddingH = 16;
   static const double buttonGap = 12;
+  // Ladeansicht (Brief 8): Platzhalter in Form der Inhalte; Zeile 64 dp,
+  // Karte 160 dp.
+  static const double loadingRowHeight = 64;
+  static const double loadingCardHeight = 160;
+  // Chat (Brief 7.10): Blasen Radius 12, Ecke zur Absenderseite 4 dp; Manny-
+  // Avatar im Verlauf 40 dp; Ungelesen-Feld mindestens 20 dp.
+  static const double bubbleCorner = 4;
+  static const double unreadBadge = 20;
+  // Onboarding (Brief 6): Manny 112 dp breit über der Karte.
+  static const double mannyOnboardingWidth = 112;
+  // Fortschrittskreis im Knopf (Erratum E-3, Löschen läuft).
+  static const double progressSize = 20;
+  static const double progressStroke = 2.5;
 
   // Haken-Feld der Wahlkarte (24) und der Gesichter-Kachel (20), Haken 16.
   static const double checkField = 24;

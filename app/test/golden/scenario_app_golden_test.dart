@@ -1,9 +1,9 @@
-// Goldens der Szenarien: Shell, Profil, Chats, Onboarding, Deine Daten (V3-2: aus `scenario_golden_test.dart`
-// aufgeteilt, Bildnamen und Kennungen unverändert). Schreiber: V3-3 und V3-4.
-// Referenzbilder entfallen seit V3-1 (v2-Optik). **Profil und Darstellung**
-// (V3-3) sind als Kandidaten neu erzeugt (Sichtung durch den `ui-designer`,
-// Freigabe nach V3-K); Chats, Onboarding und Deine Daten bleiben bis V3-4
-// übersprungen (siehe `scenario_golden_support`).
+// Goldens der Szenarien: Shell, Profil, Chats, Onboarding, Deine Daten (V3-2: aus
+// `scenario_golden_test.dart` aufgeteilt, Bildnamen und Kennungen unverändert).
+// Schreiber: V3-3 und V3-4. Referenzbilder entfallen seit V3-1 (v2-Optik).
+// **Profil und Darstellung** (V3-3) sowie **Chats, Onboarding, Deine Daten,
+// Dialoge und Start** (V3-4) sind als Kandidaten neu erzeugt (Sichtung durch
+// den `ui-designer`, Freigabe nach V3-K).
 @Tags(<String>['golden'])
 library;
 
@@ -60,54 +60,61 @@ void main() {
     );
   });
 
-  group('Szenario-Goldens App (Referenzbilder entfallen mit V3-1)', () {
-    for (final String id in <String>[
-      'chats',
-      'data-sheet',
-      'data-sheet-dirty',
-      'data-delete-dialog',
-      'data-discard-dialog',
-      'data-privacy',
-      // Onboarding.
-      'ob0-look',
-      'ob0-look-ohne',
-      'ob1-name',
-      'ob1-name-ohne',
-      'ob2',
-      'ob3-acl',
-      'ob3-muscle',
-      'ob4-date',
-      'ob2-privacy',
-    ]) {
-      scenarioGolden(id, PreviewConfig(scenarioId: id));
-    }
+  // V3-4: Chats, Onboarding (Demo-Modus), Deine Daten, Dialoge und Start
+  // (Brief 7.10, 7.1, 7.12, 8) als Kandidaten.
+  group(
+    'Szenario-Goldens Chats, Onboarding, Daten, Dialoge (V3-4, Kandidaten)',
+    () {
+      for (final String id in <String>[
+        // Chats, Manny-Chat und Beispielchat.
+        'chats',
+        'chat-manny',
+        'example-chat-physio',
+        // Onboarding, je Schritt hell.
+        'ob0-look',
+        'ob1-name',
+        'ob2',
+        'ob3-acl',
+        'ob4-date',
+        'ob2-privacy',
+        // Deine Daten und Dialoge.
+        'data-sheet',
+        'data-delete-dialog',
+        'data-discard-dialog',
+        // Fehler beim Start.
+        'start-error',
+      ]) {
+        scenarioGolden(id, PreviewConfig(scenarioId: id));
+      }
 
-    // Look-Schritt: Dunkel, 200 % Schrift und 320 dp (Ergänzung 1, 10).
-    scenarioGolden(
-      'ob0-look_dark',
-      const PreviewConfig(scenarioId: 'ob0-look', theme: ThemeChoice.dark),
-    );
-    scenarioGolden(
-      'ob0-look_scale2',
-      const PreviewConfig(scenarioId: 'ob0-look', textScale: 2),
-    );
-    scenarioGolden(
-      'ob0-look_320',
-      const PreviewConfig(scenarioId: 'ob0-look'),
-      size: Viewports.small,
-    );
-
-    // Jeder Screen einmal mit Hohem Kontrast.
-    for (final String id in <String>[
-      'chats',
-      'ob0-look',
-      'ob1-name',
-      'data-sheet',
-    ]) {
+      // Chats dunkel und mit Hohem Kontrast.
       scenarioGolden(
-        '${id}_hc',
-        PreviewConfig(scenarioId: id, highContrast: true),
+        'chats_dark',
+        const PreviewConfig(scenarioId: 'chats', theme: ThemeChoice.dark),
       );
-    }
-  }, skip: kGoldensRemovedV3);
+      scenarioGolden(
+        'chats_hc',
+        const PreviewConfig(scenarioId: 'chats', highContrast: true),
+      );
+
+      // Look-Schritt: dunkel, Hoher Kontrast, 200 % Schrift und 320 dp.
+      scenarioGolden(
+        'ob0-look_dark',
+        const PreviewConfig(scenarioId: 'ob0-look', theme: ThemeChoice.dark),
+      );
+      scenarioGolden(
+        'ob0-look_hc',
+        const PreviewConfig(scenarioId: 'ob0-look', highContrast: true),
+      );
+      scenarioGolden(
+        'ob0-look_scale2',
+        const PreviewConfig(scenarioId: 'ob0-look', textScale: 2),
+      );
+      scenarioGolden(
+        'ob0-look_320',
+        const PreviewConfig(scenarioId: 'ob0-look'),
+        size: Viewports.small,
+      );
+    },
+  );
 }

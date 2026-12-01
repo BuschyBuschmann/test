@@ -160,10 +160,14 @@ List<ExampleContact> exampleContactsIn(ExampleSection section) =>
     ];
 
 /// Label der Zeile für den Screenreader (Ergänzung 2, 3.5).
-String exampleContactLabel(ExampleContact c, String vorname) =>
-    S.contactRowLabel(
-      c.name,
-      c.section.title,
-      c.lastMessage(vorname),
-      c.dayLong(),
-    );
+String exampleContactLabel(
+  ExampleContact c,
+  String vorname, {
+  int unread = 0,
+}) => S.contactRowLabel(
+  c.name,
+  c.section.title,
+  c.lastMessage(vorname),
+  c.dayLong(),
+  unread: unread,
+);

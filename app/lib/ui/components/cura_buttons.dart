@@ -3,6 +3,7 @@
 // 48 dp (`raised`/`text1`), Text 48 dp ohne Fläche (`text2`). Druck 0,98,
 // Fokusring über `CuraPressable`. Der Text bricht um, statt abzuschneiden;
 // Höhen sind Mindesthöhen.
+import 'package:flutter/material.dart' show CircularProgressIndicator;
 import 'package:flutter/widgets.dart';
 
 import '../../l10n/strings_de.dart';
@@ -26,12 +27,25 @@ class PrimaryButton extends StatelessWidget {
     this.semanticLabel,
     this.expand = true,
     this.compact = false,
+    this.focusNode,
+    this.autofocus = false,
+    this.busy = false,
+    this.busyStatus = S.busyStatusDefault,
   });
 
   final String label;
 
   /// `null` = deaktiviert (Fläche `raised`, Text `text3`, Rand `control`).
   final VoidCallback? onPressed;
+
+  /// Fokus von außen (Fokusrückgabe, V3-4) und Anfangsfokus eines Dialogs.
+  final FocusNode? focusNode;
+  final bool autofocus;
+
+  /// Ein Vorgang läuft: Fortschrittskreis statt Symbol, der Knopf ist gesperrt
+  /// und der Screenreader hört „[Label], [busyStatus]“ (Erratum E-3).
+  final bool busy;
+  final String busyStatus;
   final bool start;
   final String? meta;
   final String? semanticLabel;
@@ -46,81 +60,103 @@ class PrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
+    // Läuft ein Vorgang, bleibt die Fläche `ink` (kein Flackern), der Knopf
+    // reagiert aber nicht mehr.
     final bool enabled = onPressed != null;
     final Color fill = enabled ? c.ink : c.raised;
     final Color ink = enabled ? c.onInk : c.text3;
-    return CuraPressable(
-      onPressed: onPressed,
-      ringRadius: CuraRadius.control,
-      semanticLabel:
-          semanticLabel ??
-          (meta == null ? label : S.labelWithValue(label, meta!)),
-      builder: (BuildContext context, bool pressed) => PressScale(
-        pressed: pressed,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: compact
-                ? CuraSize.secondaryButton
-                : CuraSize.primaryButton,
-            minWidth: expand ? double.infinity : CuraSize.touchTarget,
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: fill,
-              borderRadius: BorderRadius.circular(CuraRadius.control),
-              border: enabled
-                  ? null
-                  : Border.all(color: c.control, width: CuraSize.controlBorder),
+    final String shown =
+        semanticLabel ??
+        (meta == null ? label : S.labelWithValue(label, meta!));
+    return Semantics(
+      liveRegion: busy,
+      child: CuraPressable(
+        onPressed: busy ? null : onPressed,
+        focusNode: focusNode,
+        autofocus: autofocus,
+        ringRadius: CuraRadius.control,
+        semanticLabel: busy ? S.busyLabel(label, busyStatus) : shown,
+        builder: (BuildContext context, bool pressed) => PressScale(
+          pressed: pressed,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: compact
+                  ? CuraSize.secondaryButton
+                  : CuraSize.primaryButton,
+              minWidth: expand ? double.infinity : CuraSize.touchTarget,
             ),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: start ? CuraSpace.s2 : CuraDim.buttonPaddingH,
-                vertical: CuraSpace.s2,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: fill,
+                borderRadius: BorderRadius.circular(CuraRadius.control),
+                border: enabled
+                    ? null
+                    : Border.all(
+                        color: c.control,
+                        width: CuraSize.controlBorder,
+                      ),
               ),
-              child: Row(
-                mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-                mainAxisAlignment: start
-                    ? MainAxisAlignment.start
-                    : MainAxisAlignment.center,
-                children: <Widget>[
-                  if (start) ...<Widget>[
-                    SizedBox.square(
-                      dimension: CuraDim.startBox,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: c.lead,
-                          borderRadius: BorderRadius.circular(CuraRadius.tile),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: start ? CuraSpace.s2 : CuraDim.buttonPaddingH,
+                  vertical: CuraSpace.s2,
+                ),
+                child: Row(
+                  mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                  mainAxisAlignment: start
+                      ? MainAxisAlignment.start
+                      : MainAxisAlignment.center,
+                  children: <Widget>[
+                    if (busy) ...<Widget>[
+                      SizedBox.square(
+                        dimension: CuraDim.progressSize,
+                        child: CircularProgressIndicator(
+                          strokeWidth: CuraDim.progressStroke,
+                          color: ink,
                         ),
-                        child: Center(
-                          child: CuraIcon(
-                            CuraIcons.play,
-                            color: c.onLead,
-                            filled: true,
+                      ),
+                      const SizedBox(width: CuraSpace.s2),
+                    ] else if (start) ...<Widget>[
+                      SizedBox.square(
+                        dimension: CuraDim.startBox,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: c.lead,
+                            borderRadius: BorderRadius.circular(
+                              CuraRadius.tile,
+                            ),
+                          ),
+                          child: Center(
+                            child: CuraIcon(
+                              CuraIcons.play,
+                              color: c.onLead,
+                              filled: true,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: CuraDim.buttonGap),
-                  ],
-                  Flexible(
-                    fit: start ? FlexFit.tight : FlexFit.loose,
-                    child: Text(
-                      label,
-                      textAlign: start ? TextAlign.start : TextAlign.center,
-                      style: t.button.copyWith(color: ink),
-                    ),
-                  ),
-                  if (start && meta != null) ...<Widget>[
-                    const SizedBox(width: CuraDim.buttonGap),
+                      const SizedBox(width: CuraDim.buttonGap),
+                    ],
                     Flexible(
+                      fit: start ? FlexFit.tight : FlexFit.loose,
                       child: Text(
-                        meta!,
-                        textAlign: TextAlign.end,
-                        style: t.secondary.copyWith(color: ink),
+                        label,
+                        textAlign: start ? TextAlign.start : TextAlign.center,
+                        style: t.button.copyWith(color: ink),
                       ),
                     ),
+                    if (start && meta != null) ...<Widget>[
+                      const SizedBox(width: CuraDim.buttonGap),
+                      Flexible(
+                        child: Text(
+                          meta!,
+                          textAlign: TextAlign.end,
+                          style: t.secondary.copyWith(color: ink),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -139,10 +175,14 @@ class SecondaryButton extends StatelessWidget {
     this.icon,
     this.semanticLabel,
     this.expand = true,
+    this.focusNode,
+    this.autofocus = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
+  final FocusNode? focusNode;
+  final bool autofocus;
   final CuraIconData? icon;
   final String? semanticLabel;
   final bool expand;
@@ -155,6 +195,8 @@ class SecondaryButton extends StatelessWidget {
     final Color ink = enabled ? c.text1 : c.text3;
     return CuraPressable(
       onPressed: onPressed,
+      focusNode: focusNode,
+      autofocus: autofocus,
       ringRadius: CuraRadius.control,
       semanticLabel: semanticLabel ?? label,
       builder: (BuildContext context, bool pressed) => PressScale(
@@ -209,11 +251,15 @@ class CuraTextButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.semanticLabel,
+    this.focusNode,
+    this.autofocus = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final String? semanticLabel;
+  final FocusNode? focusNode;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -221,6 +267,8 @@ class CuraTextButton extends StatelessWidget {
     final CuraTypography t = CuraTypography.of(context);
     return CuraPressable(
       onPressed: onPressed,
+      focusNode: focusNode,
+      autofocus: autofocus,
       ringRadius: CuraRadius.control,
       semanticLabel: semanticLabel ?? label,
       builder: (BuildContext context, bool pressed) => PressScale(

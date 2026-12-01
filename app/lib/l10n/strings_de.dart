@@ -319,10 +319,11 @@ abstract final class S {
     String name,
     String section,
     String lastMessage,
-    String day,
-  ) =>
-      'Beispielkontakt $name, $section. Letzte Nachricht: $lastMessage, $day. '
-      'Öffnet Beispiel-Chat.';
+    String day, {
+    int unread = 0,
+  }) =>
+      'Beispielkontakt $name, $section${unread > 0 ? ', $unread ungelesen' : ''}. '
+      'Letzte Nachricht: $lastMessage, $day. Öffnet Beispiel-Chat.';
 
   /// Wochentage kurz (0 = Montag), für die Zeitangabe in der Übersicht.
   static const List<String> weekdaysShort = <String>[

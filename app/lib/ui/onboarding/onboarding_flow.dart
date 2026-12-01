@@ -1,26 +1,26 @@
-// `OnboardingFlow` (Plan 4.1 bis 4.5; Design-Brief v2, Ergänzung 1, 6a): die
-// fünf Schritte in **einer** Route: 1 Look („Wie soll Manny aussehen?“), 2 Name,
-// 3 Datenschutz, 4 Verletzungstyp, 5 Datum. Gemeinsames Layout: oben die
-// Kopf-Karte (`HeaderCard`) mit dem Fortschritt „Schritt N von 5“ und dem Titel
-// (Text nur auf der Kopf-Karte, V2-5), darunter der scrollende Inhalt (ab Schritt
-// 2 Manny mit Sprechblase und, nach dem Inhalt, die Karte „Noch etwas
-// hinzufügen?“ mit dem Mikrofon), unten fest „Zurück“ (Glas, 112 dp) und
-// „Weiter“ (Primär, 56 dp) mit 12 dp Abstand. Seitenwechsel als Schiebung 24 dp
-// plus Einblenden in `dur-base` (bei Zurück in Gegenrichtung; bei reduzierter
-// Bewegung sofort).
+// `OnboardingFlow` (Design-Brief v3 7.1; Plan 4.1 bis 4.5): die fünf Schritte
+// in **einer** Route: 1 Look („Wie soll Manny aussehen?“), 2 Name, 3 Datenschutz,
+// 4 Verletzungstyp, 5 Datum. Gemeinsames Layout: oben der Kopf mit `SegmentBar`
+// (ein Segment je Schritt) und „Schritt N von 5“, Titel (`titleXL`) und dem
+// Zurück-Pfeil (48 dp, ab Schritt 2); darunter der scrollende Inhalt (ab
+// Schritt 2 Manny mit Sprechblase und, nach dem Inhalt, die Karte „Noch etwas
+// hinzufügen?“ mit dem Mikrofon); unten fest der Primärknopf „Weiter“. Keine
+// Leiste. Seitenwechsel als Schiebung 24 dp plus Einblenden in `dur-base` (bei
+// Zurück in Gegenrichtung; bei reduzierter Bewegung sofort).
 //
 // - Jede Eingabe wird sofort über den `AppController` gespeichert (auch der
 //   Look); ein Neustart setzt am gespeicherten Schritt fort (UI-16).
-// - Zurück (Android, Escape ausgenommen, Browser-Zurück, Schaltfläche): immer
+// - Zurück (Android, Escape ausgenommen, Browser-Zurück, Pfeil): immer
 //   einen Schritt zurück, Eingaben bleiben; Mannys Blase zählt dort nicht als
 //   Overlay (N-13). Auf Schritt 1 schließt die App (`SystemNavigator.pop`).
-//   Escape schließt die Blase (Brief 8). Bei eingeblendeter Tastatur und wenig
-//   Platz steht nur „Weiter“ in der Leiste (die Taste Zurück des Systems bleibt).
+//   Escape schließt die Blase (Brief 8).
 // - Vertrag (Review U1): `completeDeletion()` wird sofort nach dem ersten Frame
 //   gerufen, vor jeder Eingabe.
 // - Hinweise nach Löschen bzw. unlesbaren Daten erscheinen als Snackbar über der
 //   Leiste (4 s, ohne Aktion).
 // - Der Manny-Knopf und die Button-Gruppe gibt es hier nicht (Ergänzung 2, K6).
+// - Der Code-Start (Einwilligung, Neuanmeldung) gehört zu F2-4a; hier gilt nur
+//   die Optik des Demo-Modus (B-20).
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -30,20 +30,20 @@ import '../../logic/manny_occasions.dart' show MannyPose;
 import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
 import '../../theme/cura_colors.dart';
+import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_motion.dart';
 import '../../theme/cura_typography.dart';
 import '../../theme/tokens.dart';
+import '../components/cura_buttons.dart';
+import '../components/cura_card.dart';
+import '../components/cura_icon_button.dart';
 import '../components/cura_snackbar.dart';
-import '../components/glass_card.dart';
-import '../components/glass_pill.dart';
-import '../components/header_card.dart';
-import '../components/mic_button.dart';
-import '../components/primary_pill.dart';
+import '../components/page_header.dart';
 import '../components/probe_keys.dart';
 import '../components/screen_frame.dart';
+import '../components/segment_bar.dart';
 import '../components/size_reporter.dart';
-import '../components/step_progress.dart';
 import '../routes/app_routes.dart';
 import 'onboarding_manny.dart';
 import 'step1_name.dart';
@@ -254,16 +254,12 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     bool current,
     double reserve, {
     required bool headerScrolls,
-    required bool backInScroll,
   }) {
     final AppController c = _controller;
     // Der Look-Schritt hat weder Figur noch Blase: die Karten sind Manny.
     final Widget? prompt = step == 0
         ? null
         : OnboardingManny(
-            height: step == 1
-                ? CuraSize.mannyOnboardingStep1Height
-                : CuraSize.mannyOnboardingMaxHeight,
             text: current && _micHint ? S.micHint : _bubbleText(step, c),
             bubbleVisible: !current || _bubbleOpen,
             onCloseBubble: _closeBubble,
@@ -290,45 +286,33 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           // Immer ein Element an dieser Stelle: der Inhalt darunter behält
           // seinen Zustand (Textfeld, Fokus, Tastatur), wenn der Kopf beim
           // Öffnen der Tastatur in die Scrollfläche wechselt.
-          headerScrolls ? _header(step, fixed: false) : const SizedBox.shrink(),
+          headerScrolls
+              ? _header(step, fixed: false, enabled: current)
+              : const SizedBox.shrink(),
           Padding(
             key: const ValueKey<String>('onboarding-step-content'),
             padding: const EdgeInsets.fromLTRB(
-              CuraSize.cardMargin,
+              CuraSpace.pageMargin,
               CuraSpace.s2,
-              CuraSize.cardMargin,
+              CuraSpace.pageMargin,
               0,
             ),
             child: content,
           ),
-          // Mikrofon-Karte am Ende des Inhalts (ab Schritt 2): der Text steht
-          // auf einer Karte (V2-5). Immer drei Kinder: der Inhalt trägt einen
-          // Schlüssel, sonst verlöre er beim Wechsel des Kopfes Zustand und
-          // Fokus (Textfeld, Tastatur).
+          // Mikrofon-Karte am Ende des Inhalts (ab Schritt 2). Immer drei
+          // Kinder: der Inhalt trägt einen Schlüssel, sonst verlöre er beim
+          // Wechsel des Kopfes Zustand und Fokus (Textfeld, Tastatur).
           step == 0
               ? const SizedBox.shrink()
               : Padding(
                   padding: const EdgeInsets.fromLTRB(
-                    CuraSize.cardMargin,
+                    CuraSpace.pageMargin,
                     CuraSpace.s3,
-                    CuraSize.cardMargin,
+                    CuraSpace.pageMargin,
                     0,
                   ),
                   child: _moreToAddCard(),
                 ),
-          // Große Schrift: „Zurück“ steht am Ende des Inhalts, damit die feste
-          // Leiste nur „Weiter“ trägt und der Scrollbereich Platz behält.
-          backInScroll && current
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    CuraSize.cardMargin,
-                    CuraSpace.s3,
-                    CuraSize.cardMargin,
-                    0,
-                  ),
-                  child: GlassPill(label: S.back, onPressed: _back),
-                )
-              : const SizedBox.shrink(),
         ],
       ),
     );
@@ -336,26 +320,30 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   /// „Noch etwas hinzufügen?“ mit dem Mikrofon, auf einer Karte.
   Widget _moreToAddCard() {
-    final CuraColors colors = CuraColors.of(context);
-    final CuraTypography type = CuraTypography.of(context);
-    return GlassCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: CuraSize.cardPadding,
-        vertical: CuraSpace.s2,
+    final CuraColors c = CuraColors.of(context);
+    final CuraTypography t = CuraTypography.of(context);
+    return CuraCard(
+      padding: const EdgeInsets.fromLTRB(
+        CuraSpace.s4,
+        CuraSpace.s1,
+        CuraSpace.s2,
+        CuraSpace.s1,
       ),
       child: Row(
         children: <Widget>[
           Expanded(
             child: Semantics(
               container: true,
-              child: Text(
-                S.moreToAdd,
-                style: type.body.copyWith(color: colors.text1),
-              ),
+              child: Text(S.moreToAdd, style: t.body.copyWith(color: c.text1)),
             ),
           ),
           const SizedBox(width: CuraSpace.s3),
-          MicButton(onPressed: _onMic),
+          CuraIconButton(
+            icon: CuraIcons.mic,
+            tooltip: S.micUnavailable,
+            outlined: true,
+            onPressed: _onMic,
+          ),
         ],
       ),
     );
@@ -377,108 +365,73 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         rest < CuraSize.onboardingHeaderScrollMaxHeight;
   }
 
-  /// Kopf-Karte mit Fortschritt und Titel (Ergänzung 1, 6a).
-  Widget _header(int step, {required bool fixed}) {
+  /// Kopf (Brief 7.1): Zurück-Pfeil (ab Schritt 2) und „Schritt N von 5“, die
+  /// `SegmentBar` mit einem Segment je Schritt (erledigt gefüllt, aktuell mit
+  /// Rahmen), darunter der Titel. [enabled] `false` für den abgehenden Schritt
+  /// im Seitenwechsel (kein Fokus, kein Tipp).
+  Widget _header(int step, {required bool fixed, bool enabled = true}) {
+    final CuraColors c = CuraColors.of(context);
+    final CuraTypography t = CuraTypography.of(context);
     return KeyedSubtree(
       key: fixed ? ProbeKeys.header : ProbeKeys.scrollHeader,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
-          CuraSize.cardMargin,
           CuraSpace.s2,
-          CuraSize.cardMargin,
+          CuraSpace.s2,
+          CuraSpace.pageMargin,
           CuraSpace.s2,
         ),
-        // Eigener Semantik-Knoten für den Fortschritt: sonst verschmilzt der
-        // Text mit anderen Texten außerhalb des Scrollbereichs.
-        child: HeaderCard(
-          top: Semantics(
-            container: true,
-            child: StepProgress(step: step + 1, onHeaderCard: true),
-          ),
-          title: _title(step),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                // Auf Schritt 1 gibt es nichts, wohin „Zurück“ führt; die Spalte
+                // bleibt, damit Text und Leiste nicht springen.
+                if (step > 0)
+                  CuraIconButton(
+                    icon: CuraIcons.arrowLeft,
+                    tooltip: S.back,
+                    onPressed: enabled ? _back : null,
+                  )
+                else
+                  const SizedBox.square(dimension: CuraSize.touchTarget),
+                const SizedBox(width: CuraSpace.s2),
+                Expanded(
+                  // Eigener Semantik-Knoten für den Fortschritt: sonst
+                  // verschmilzt der Text mit anderen Texten.
+                  child: Semantics(
+                    container: true,
+                    child: Text(
+                      S.stepOf(step + 1, _lastStep + 1),
+                      style: t.meta.copyWith(color: c.text2),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: CuraSpace.s2),
+              child: SegmentBar(
+                count: _lastStep + 1,
+                filled: step,
+                todayIndex: step,
+              ),
+            ),
+            const SizedBox(height: CuraSpace.s3),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: CuraSpace.s2),
+              child: PageHeader(title: _title(step)),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  /// Breite der „Zurück“-Schaltfläche (Brief 6a: 112 dp; bei großer Schrift so
-  /// breit wie ihr Text).
-  double _backWidth(BuildContext context) {
-    final TextStyle style = CuraTypography.of(context).button;
-    final TextPainter p = TextPainter(
-      text: TextSpan(text: S.back, style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final double w = p.width + CuraSpace.s6 * 2 + CuraSize.measureSlack;
-    p.dispose();
-    return w > CuraSize.onboardingBackWidth ? w : CuraSize.onboardingBackWidth;
-  }
-
-  /// „Zurück“ und „Weiter“ stehen nebeneinander, solange das längste Wort des
-  /// Weiter-Textes in die Restbreite passt; sonst untereinander („Weiter“ in der Leiste, „Zurück“ am Ende des Inhalts).
-  /// Der Text bricht nie mitten im Wort.
-  bool _buttonsSideBySide(BuildContext context, double backWidth) {
-    final double width =
-        (MediaQuery.sizeOf(context).width > CuraSize.lineLengthMax
-            ? CuraSize.lineLengthMax
-            : MediaQuery.sizeOf(context).width) -
-        CuraSpace.pageMargin * 2;
-    final double room =
-        width - backWidth - CuraSize.onboardingButtonGap - CuraSpace.s6 * 2;
-    final TextStyle style = CuraTypography.of(context).button;
-    final TextScaler scaler = MediaQuery.textScalerOf(context);
-    double longest = 0;
-    for (final String word in _primaryLabel.split(' ')) {
-      final TextPainter p = TextPainter(
-        text: TextSpan(text: word, style: style),
-        textDirection: TextDirection.ltr,
-        textScaler: scaler,
-      )..layout();
-      if (p.width > longest) longest = p.width;
-      p.dispose();
-    }
-    return longest + CuraSize.measureSlack <= room;
-  }
-
-  /// „Zurück“ steht in der Scrollfläche statt in der Leiste: große Schrift, bei
-  /// der die zwei Buttons nicht nebeneinander passen.
-  bool _backInScroll(BuildContext context) =>
-      !_buttonsSideBySide(context, _backWidth(context));
-
-  Widget _bottom(
-    BuildContext context,
-    AppController c, {
-    required bool compact,
-  }) {
+  /// Fester Fuß: „Weiter“ (bzw. „Verstanden, weiter“) als Primärknopf.
+  Widget _bottom(BuildContext context, AppController c) {
     final double safeBottom = MediaQuery.paddingOf(context).bottom;
-    final bool keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-    // Wenig Platz und Tastatur: nur „Weiter“; die Zurück-Taste des Systems
-    // bleibt.
-    final bool showBack = !(keyboard && compact);
-    final Widget primary = PrimaryPill(
-      key: ProbeKeys.primary,
-      label: _primaryLabel,
-      onPressed: _canContinue(c) ? _next : null,
-    );
-    final double backWidth = _backWidth(context);
-    final Widget block = !showBack || _backInScroll(context)
-        ? primary
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: <Widget>[
-              ConstrainedBox(
-                constraints: BoxConstraints(minWidth: backWidth),
-                child: GlassPill(
-                  label: S.back,
-                  expand: false,
-                  onPressed: _back,
-                ),
-              ),
-              const SizedBox(width: CuraSize.onboardingButtonGap),
-              Expanded(child: primary),
-            ],
-          );
     return SizeReporter(
       onSize: (Size size) {
         if (size.height != _bottomHeight && mounted) {
@@ -489,14 +442,18 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         key: ProbeKeys.primaryRow,
         child: Padding(
           padding: EdgeInsets.fromLTRB(
-            CuraSize.cardMargin,
+            CuraSpace.pageMargin,
             CuraSpace.s2,
-            CuraSize.cardMargin,
+            CuraSpace.pageMargin,
             safeBottom > CuraSpace.pageMargin
                 ? safeBottom
                 : CuraSpace.pageMargin,
           ),
-          child: block,
+          child: PrimaryButton(
+            key: ProbeKeys.primary,
+            label: _primaryLabel,
+            onPressed: _canContinue(c) ? _next : null,
+          ),
         ),
       ),
     );
@@ -523,6 +480,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           // Texte der ganzen Seite zu einem einzigen Knoten.
           includeSemantics: false,
           child: ScreenFrame(
+            world: false,
             overlays: <Widget>[
               Positioned.fill(
                 child: SnackbarHost(
@@ -551,17 +509,12 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                           current,
                           _snackbarReserve,
                           headerScrolls: headerScrolls,
-                          backInScroll:
-                              _backInScroll(context) &&
-                              !(MediaQuery.viewInsetsOf(context).bottom > 0 &&
-                                  headerScrolls),
                         ),
                       ),
                     ),
                   ),
                   Builder(
-                    builder: (BuildContext context) =>
-                        _bottom(context, c, compact: headerScrolls),
+                    builder: (BuildContext context) => _bottom(context, c),
                   ),
                 ],
               ),

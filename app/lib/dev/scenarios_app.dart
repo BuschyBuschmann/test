@@ -131,25 +131,29 @@ AppSeed _shellToday(ScenarioEnv env) =>
 // ---------------------------------------------------------------------------
 // App-Szenarien (U2c, F2-R3): Manny-Chat, Chats, Beispiel-Chats, Profil
 // ---------------------------------------------------------------------------
-// Sie öffnen die Ansichten über die echten Wege (Manny-Knopf auf dem Pfad,
-// Ziele der Leiste, Zeilen der Listen), nicht über eine Abkürzung.
-const List<String> _openData = <String>[S.dataSheetOpen];
+// Sie öffnen die Ansichten über die echten Wege (Ziele der Leiste, Zeilen der
+// Listen), nicht über eine Abkürzung.
+// „Deine Daten“ liegt in der Profil-Liste (Brief 7.11): erst das Ziel Profil,
+// dann die Zeile. Die Szenarien starten wie in der Produktion auf Heute.
+const List<String> _openData = <String>[S.navProfile, S.dataSheetOpen];
 
 /// Ein anderer Typ als der gespeicherte (ACL) ist gewählt: Entwurf geändert.
 final String _otherTypeCard = S.choiceLabel(S.injuryMuscle, false);
 AppSeed _dataSheet(ScenarioEnv env) =>
-    AppSeed(state: completedState(env), taps: _openData);
+    AppSeed(state: completedState(env), taps: _openData, realStart: true);
 
 /// Sheet ans Ende gescrollt: der Abschnitt „Daten löschen“ ist sichtbar (F-8).
 AppSeed _dataSheetBottom(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: <String>[..._openData, kPreviewScrollSheetEnd],
+  realStart: true,
 );
 
 /// Gruppe unter dem Scrim: Pfad im aktiven Zustand mit offenem Sheet.
 AppSeed _pathSheetOpen(ScenarioEnv env) => AppSeed(
   state: pathState(env, streak: streakActive(env)),
   taps: _openData,
+  realStart: true,
 );
 
 /// „Anderes“ mit gespeichertem Freitext (Feld „Was ist passiert?“).
@@ -161,6 +165,7 @@ AppSeed _dataSheetOther(ScenarioEnv env) => AppSeed(
     ),
   ),
   taps: _openData,
+  realStart: true,
 );
 
 /// Gespeichert: Muskelfaserriss. Der Hinweis „noch keinen eigenen Pfad“ steht
@@ -171,6 +176,7 @@ AppSeed _dataSheetMuscle(ScenarioEnv env) => AppSeed(
         .copyWith(injuryType: InjuryType.muscle),
   ),
   taps: <String>[..._openData, kPreviewScrollSheetEnd],
+  realStart: true,
 );
 
 /// Link „Datenschutzerklärung“ ganz unten im Sheet: öffnet die
@@ -178,18 +184,21 @@ AppSeed _dataSheetMuscle(ScenarioEnv env) => AppSeed(
 AppSeed _dataPrivacy(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: <String>[..._openData, kPreviewScrollSheetEnd, S.dataPrivacyEntry],
+  realStart: true,
 );
 
 /// Entwurf geändert: „Speichern“ ist aktiv.
 AppSeed _dataSheetDirty(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: <String>[...(_openData), _otherTypeCard],
+  realStart: true,
 );
 
 /// Geändert, dann Schließen: „Änderungen verwerfen?“.
 AppSeed _dataDiscardDialog(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: <String>[..._openData, _otherTypeCard, S.close],
+  realStart: true,
 );
 
 /// Löschdialog ans Ende gescrollt: die Buttons sind sichtbar (R-1; bei 2,0 ohne
@@ -197,10 +206,12 @@ AppSeed _dataDiscardDialog(ScenarioEnv env) => AppSeed(
 AppSeed _dataDeleteDialogBottom(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: <String>[..._openData, S.dataDeleteButton, kPreviewScrollDialogEnd],
+  realStart: true,
 );
 AppSeed _dataDeleteDialog(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: <String>[..._openData, S.dataDeleteButton],
+  realStart: true,
 );
 
 /// Löschen läuft (der Speicher antwortet nie): nach 300 ms Fortschrittskreis.
@@ -208,6 +219,7 @@ AppSeed _dataDeleteBusy(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: <String>[..._openData, S.dataDeleteButton, S.deleteConfirm],
   deleteMode: DeleteSeedMode.slow,
+  realStart: true,
 );
 
 /// Löschen schlägt fehl: Fehlerhinweis und „Nochmal versuchen“.
@@ -215,20 +227,29 @@ AppSeed _dataDeleteError(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: <String>[..._openData, S.dataDeleteButton, S.deleteConfirm],
   deleteMode: DeleteSeedMode.failing,
+  realStart: true,
 );
 
 /// Tastatur im Sheet: das Namensfeld hat den Fokus.
-AppSeed _dataSheetKeyboard(ScenarioEnv env) =>
-    AppSeed(state: completedState(env), taps: _openData, focusField: true);
+AppSeed _dataSheetKeyboard(ScenarioEnv env) => AppSeed(
+  state: completedState(env),
+  taps: _openData,
+  focusField: true,
+  realStart: true,
+);
 
 /// Manny-Chat über den angehefteten Eintrag in Chats (der schwebende Knopf ist
 /// entfallen, Brief v3 5.1).
 AppSeed _chatManny(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: const <String>[S.navChats, S.chatsMannyRowLabel],
+  realStart: true,
 );
-AppSeed _chats(ScenarioEnv env) =>
-    AppSeed(state: completedState(env), taps: const <String>[S.navChats]);
+AppSeed _chats(ScenarioEnv env) => AppSeed(
+  state: completedState(env),
+  taps: const <String>[S.navChats],
+  realStart: true,
+);
 AppSeed _exampleChat(ScenarioEnv env, String contactId) {
   final ExampleContact contact = kExampleContacts.firstWhere(
     (ExampleContact c) => c.id == contactId,
@@ -239,6 +260,7 @@ AppSeed _exampleChat(ScenarioEnv env, String contactId) {
       S.navChats,
       exampleContactLabel(contact, PreviewTexts.nameValue),
     ],
+    realStart: true,
   );
 }
 

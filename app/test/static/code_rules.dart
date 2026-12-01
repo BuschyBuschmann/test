@@ -366,6 +366,15 @@ const List<String> kSharedWidgetClasses = <String>[
   'DateCard',
 ];
 
+/// Die v3-Nachfolger (V3-4): Onboarding und „Deine Daten“ nutzen sie statt der
+/// v2-Klassen; gezählt wird die Verwendung der Klasse **oder** ihres
+/// Nachfolgers. V3-8 löscht die v2-Klassen und stellt die Liste um.
+const Map<String, String> kSharedWidgetSuccessors = <String, String>{
+  'ChoiceCard': 'CuraChoiceCard',
+  'CuraTextField': 'InputField',
+  'DateCard': 'DateField',
+};
+
 List<Violation> checkRule6(Map<String, String> files) {
   final List<Violation> out = <Violation>[];
   final Map<String, String> code = _stripped(files);
@@ -377,7 +386,8 @@ List<Violation> checkRule6(Map<String, String> files) {
   );
   for (final String cls in kSharedWidgetClasses) {
     final RegExp def = RegExp('\\bclass\\s+_?$cls\\b');
-    final RegExp use = RegExp('\\b$cls\\b');
+    final String successor = kSharedWidgetSuccessors[cls] ?? cls;
+    final RegExp use = RegExp('\\b(?:$cls|$successor)\\b');
     final List<String> defining = <String>[];
     int count = 0;
     code.forEach((String path, String src) {

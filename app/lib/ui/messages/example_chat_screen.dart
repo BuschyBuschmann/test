@@ -1,29 +1,27 @@
 // Unverbindlicher Platzhalter, keine Spec (Brief-Ergänzung 2, K10).
 //
-// `ExampleChatScreen` (Ergänzung 2, 3.4): Vollbild-Route „Beispiel-Chat
-// [Name]“. Kopf mit Avatar 36 dp, Name und „[Rolle] · Beispiel“, feste Karte
-// „Beispiel-Chat. Nur zum Ansehen.“, Verlauf aus `ChatBubble`s (eigene rechts,
-// Gegenüber links, eine Tagesüberschrift), unten die Hinweiszeile „Schreiben
-// in Chats folgt bald.“ und die deaktivierte Leiste „Nachricht“, **ohne**
-// Disclaimer (der gehört nur in den Manny-Chat). Der Chat sieht bewusst
-// anders aus als der Manny-Chat (Blasen beidseitig, kein Emblem), damit KI und
-// Mensch nicht verwechselt werden. Nichts wird gesendet oder gespeichert.
-import 'package:flutter/material.dart';
+// `ExampleChatScreen` (Design-Brief v3 7.10): Vollbild-Route „Beispiel-Chat
+// [Name]“. Kopf mit Avatar 40 dp, Name und „[Rolle] · Beispiel“, feste Karte
+// „Beispiel-Chat. Nur zum Ansehen.“ (`NoticeCard info`), Verlauf aus
+// `ChatBubble`s (eigene rechts in `lead`, Gegenüber links in `raised`, eine
+// Tagesüberschrift), unten die Hinweiszeile „Schreiben in Chats folgt bald.“
+// und die deaktivierte Eingabeleiste „Nachricht“, **ohne** Disclaimer (der
+// gehört nur in den Manny-Chat). Der Chat sieht bewusst anders aus als der
+// Manny-Chat (Blasen beidseitig, kein Manny-Avatar), damit KI und Mensch nicht
+// verwechselt werden. Nichts wird gesendet oder gespeichert.
+import 'package:flutter/widgets.dart';
 
 import '../../l10n/strings_de.dart';
 import '../../state/app_scope.dart';
 import '../../theme/cura_colors.dart';
 import '../../theme/cura_metrics.dart';
-import '../components/chat_avatar.dart';
-import '../components/chat_composer.dart';
-import '../components/chat_header.dart';
+import '../../theme/cura_typography.dart';
+import '../chat/chat_frame.dart';
+import '../components/avatar.dart';
 import '../components/chat_list_view.dart';
-import '../components/chat_screen_scaffold.dart';
-import '../components/cura_label.dart';
-import '../components/example_notice.dart';
+import '../components/notice_card.dart';
 import '../routes/cura_fullscreen_route.dart';
 import 'chat_bubble.dart';
-import 'contact_row.dart';
 import 'example_contacts.dart';
 
 class ExampleChatScreen extends StatelessWidget {
@@ -50,22 +48,22 @@ class ExampleChatScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final CuraColors colors = CuraColors.of(context);
+    final CuraColors c = CuraColors.of(context);
+    final CuraTypography t = CuraTypography.of(context);
     final String vorname = AppScope.of(context).state.onboarding.firstName;
     final List<ExampleLine> lines = contact.lines(vorname);
-    return ChatScreenScaffold(
-      header: ChatHeader(
+    return ChatFrame(
+      header: ChatTopBar(
         title: contact.name,
         subtitle: S.roleExample(contact.role),
-        leading: ChatAvatar(
-          initials: contact.initials,
-          ringColor: ContactRow.ringColor(colors, contact.section),
-          size: CuraSize.avatarHeader,
-        ),
+        leading: Avatar(initials: contact.initials),
       ),
-      notice: const ExampleNotice(text: S.exampleChatNotice),
+      notice: const NoticeCard(
+        kind: NoticeKind.info,
+        message: S.exampleChatNotice,
+      ),
       hint: const ChatHintLine(text: S.exampleChatHint),
-      composer: ChatComposer(
+      composer: ChatInputBar(
         placeholder: S.exampleChatPlaceholder,
         semanticsLabel: S.exampleChatComposerSemantics(contact.name),
         sendSemanticsLabel: S.chatSendSemantics,
@@ -76,7 +74,14 @@ class ExampleChatScreen extends StatelessWidget {
           leading: extras.leading,
           firstMessageIndex: 1, // nach der Tagesüberschrift
           children: <Widget>[
-            CuraLabel(contact.dayLong(), textAlign: TextAlign.center),
+            Semantics(
+              header: true,
+              child: Text(
+                contact.dayLong(),
+                textAlign: TextAlign.center,
+                style: t.meta.copyWith(color: c.text2),
+              ),
+            ),
             for (int i = 0; i < lines.length; i++)
               Padding(
                 padding: EdgeInsets.only(top: _gapBefore(lines, i)),

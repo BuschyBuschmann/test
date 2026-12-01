@@ -1,10 +1,11 @@
-// Schritt 4: Verletzungstyp (Brief 6.1, UI-14). Vier `ChoiceCard`s,
-// Einfachauswahl; bei „Anderes“ erscheint ein optionales Textfeld („Was ist
-// passiert?“), „Weiter“ ist trotzdem aktiv. Auswahl und Freitext werden sofort
-// gespeichert. Bei allen Typen außer Kreuzband erscheint direkt unter der
-// gewählten Karte der Hinweis, dass es noch keinen eigenen Pfad gibt
-// (Beispielpfad).
-import 'package:flutter/material.dart';
+// Schritt 4: Verletzungstyp (Design-Brief v3 7.1, UI-14). Vier `CuraChoiceCard`s
+// (Radio-Gruppe), Einfachauswahl; bei „Anderes“ erscheint ein optionales
+// Textfeld („Was ist passiert?“), „Weiter“ ist trotzdem aktiv. Auswahl und
+// Freitext werden sofort gespeichert. Bei allen Typen außer Kreuzband erscheint
+// direkt unter der gewählten Karte der Hinweis, dass es noch keinen eigenen
+// Pfad gibt (Beispielpfad), als `NoticeCard info`.
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../l10n/strings_de.dart';
 import '../../logic/injury_type.dart';
@@ -13,10 +14,9 @@ import '../../state/app_scope.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_motion.dart';
 import '../../theme/tokens.dart';
-import '../components/choice_card.dart';
-import '../components/cura_text_field.dart';
-import '../components/glass_card.dart';
-import '../components/info_note.dart';
+import '../components/cura_choice_card.dart';
+import '../components/input_field.dart';
+import '../components/notice_card.dart';
 
 class Step3Injury extends StatefulWidget {
   const Step3Injury({super.key, required this.prompt});
@@ -29,6 +29,13 @@ class Step3Injury extends StatefulWidget {
 
 class _Step3InjuryState extends State<Step3Injury> {
   late final TextEditingController _other;
+
+  static const List<(InjuryType, String)> _types = <(InjuryType, String)>[
+    (InjuryType.acl, S.injuryAcl),
+    (InjuryType.ankle, S.injuryAnkle),
+    (InjuryType.muscle, S.injuryMuscle),
+    (InjuryType.other, S.injuryOther),
+  ];
 
   @override
   void initState() {
@@ -54,18 +61,20 @@ class _Step3InjuryState extends State<Step3Injury> {
   Widget build(BuildContext context) {
     final AppController c = AppScope.of(context);
     final InjuryType? selected = c.state.onboarding.injuryType;
-    Widget card(InjuryType type, String title, {IconData? icon}) {
+    Widget card(int i) {
+      final (InjuryType type, String title) = _types[i];
       return Padding(
         padding: const EdgeInsets.only(bottom: CuraSpace.s3),
         child: Builder(
           builder: (BuildContext cardContext) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              ChoiceCard(
+              CuraChoiceCard(
                 title: title,
                 selected: selected == type,
-                leadingIcon: icon,
-                onPressed: () => c.selectInjury(type),
+                index: i + 1,
+                total: _types.length,
+                onSelected: () => c.selectInjury(type),
               ),
               // Nur der Kreuzband-Pfad ist ausgearbeitet. Der Hinweis steht
               // direkt unter der gewählten Karte: Sie liegt nach dem Tippen im
@@ -85,14 +94,18 @@ class _Step3InjuryState extends State<Step3Injury> {
       children: <Widget>[
         widget.prompt,
         const SizedBox(height: CuraSpace.s6),
-        card(InjuryType.acl, S.injuryAcl),
-        card(InjuryType.ankle, S.injuryAnkle),
-        card(InjuryType.muscle, S.injuryMuscle),
-        card(InjuryType.other, S.injuryOther, icon: Icons.edit_rounded),
+        Semantics(
+          container: true,
+          explicitChildNodes: true,
+          label: S.onboardingTitleInjury,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[for (int i = 0; i < _types.length; i++) card(i)],
+          ),
+        ),
         if (selected == InjuryType.other)
-          CuraTextField(
+          InputField(
             label: S.injuryOtherLabel,
-            labelOnWorld: true,
             controller: _other,
             textInputAction: TextInputAction.done,
             onChanged: c.setInjuryOther,
@@ -104,8 +117,8 @@ class _Step3InjuryState extends State<Step3Injury> {
 
 /// Hinweis „noch keinen eigenen Pfad“: Beim Erscheinen wird die gewählte Karte
 /// samt Hinweis in den sichtbaren Bereich gescrollt, falls sie (bei großer
-/// Schrift oder kleinem Fenster) am unteren Rand sitzt. Bei reduzierter Bewegung ohne
-/// Animation.
+/// Schrift oder kleinem Fenster) am unteren Rand sitzt. Bei reduzierter
+/// Bewegung ohne Animation.
 class _RevealNote extends StatefulWidget {
   const _RevealNote({required this.target});
 
@@ -126,20 +139,23 @@ class _RevealNoteState extends State<_RevealNote> {
       Scrollable.ensureVisible(
         widget.target,
         duration: reduced ? Duration.zero : MotionTokens.fast,
-        curve: Curves.easeOut,
+        curve: CuraMotion.easing,
       );
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    // Auf der Welt steht der Hinweis auf einer Karte (V2-5).
-    return const GlassCard(
-      padding: EdgeInsets.symmetric(
-        horizontal: CuraSize.cardPadding,
-        vertical: CuraSpace.s3,
+    // Neuer Hinweis: Live-Region, der Screenreader sagt ihn an.
+    return Semantics(
+      container: true,
+      label: S.injuryNoOwnPath,
+      excludeSemantics: true,
+      liveRegion: true,
+      child: const NoticeCard(
+        kind: NoticeKind.info,
+        message: S.injuryNoOwnPath,
       ),
-      child: InfoNote(text: S.injuryNoOwnPath, announce: true),
     );
   }
 }

@@ -17,20 +17,21 @@ import 'package:curaone/logic/streak.dart';
 import 'package:curaone/state/app_controller.dart';
 import 'package:curaone/state/transient_ui.dart';
 import 'package:curaone/theme/cura_colors.dart';
+import 'package:curaone/theme/cura_icons.dart';
 import 'package:curaone/ui/chat/manny_chat_screen.dart';
-import 'package:curaone/ui/components/choice_card.dart';
+import 'package:curaone/ui/components/cura_buttons.dart';
+import 'package:curaone/ui/components/cura_choice_card.dart';
 import 'package:curaone/ui/components/cura_dialog.dart';
 import 'package:curaone/ui/components/cura_pressable.dart';
 import 'package:curaone/ui/components/cura_snackbar.dart';
-import 'package:curaone/ui/components/cura_text_field.dart';
-import 'package:curaone/ui/components/date_card.dart';
+import 'package:curaone/ui/components/input_field.dart';
+import 'package:curaone/ui/components/notice_card.dart';
+import 'package:curaone/ui/components/settings_row.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/header_icon_button.dart';
 import 'package:curaone/ui/components/manny.dart';
 import 'package:curaone/ui/components/manny_bubble.dart';
 import 'package:curaone/ui/components/manny_chat_button.dart';
-import 'package:curaone/ui/components/mic_button.dart';
-import 'package:curaone/ui/components/pill_button.dart';
 import 'package:curaone/ui/components/probe_keys.dart';
 import 'package:curaone/ui/data_sheet/data_sheet.dart';
 import 'package:curaone/ui/data_sheet/delete_dialog.dart';
@@ -131,6 +132,7 @@ Future<Harness> _pumpPath(
   bool screenReader = false,
   double keyboard = 0,
   GlobalKey<NavigatorState>? navigatorKey,
+  bool startOnPath = true,
 }) async {
   final Harness h = await Harness.onboarded(tweak: tweak ?? _noBubble);
   addTearDown(h.dispose);
@@ -144,6 +146,7 @@ Future<Harness> _pumpPath(
     accessibleNavigation: screenReader,
     keyboard: keyboard,
     navigatorKey: navigatorKey,
+    startOnPath: startOnPath,
   );
   return h;
 }
@@ -151,18 +154,18 @@ Future<Harness> _pumpPath(
 HomeShellState _shell(WidgetTester tester) =>
     tester.state<HomeShellState>(find.byType(HomeShell, skipOffstage: false));
 
-Finder get _dataIcon => find.byTooltip(S.dataSheetOpen);
+Finder get _profileRow => find.byWidgetPredicate(
+  (Widget w) => w is SettingsRow && w.title == S.profileRowData,
+);
 Finder get _sheet => find.byType(DataSheet);
-Finder get _save => find.widgetWithText(PillButton, S.dataSave);
-Finder get _deleteButton => find.widgetWithText(PillButton, S.dataDeleteButton);
+Finder get _save => find.widgetWithText(PrimaryButton, S.dataSave);
+Finder get _deleteButton =>
+    find.widgetWithText(SecondaryButton, S.dataDeleteButton);
 Finder get _nameField => find
-    .descendant(
-      of: find.byType(CuraTextField),
-      matching: find.byType(TextField),
-    )
+    .descendant(of: find.byType(InputField), matching: find.byType(TextField))
     .first;
 Finder _card(String title) => find.byWidgetPredicate(
-  (Widget w) => w is ChoiceCard && w.title == title,
+  (Widget w) => w is CuraChoiceCard && w.title == title,
   skipOffstage: false,
 );
 Finder get _closeX => find.descendant(
@@ -172,26 +175,46 @@ Finder get _closeX => find.descendant(
   ),
 );
 
-/// Bei großer Schrift läuft die Kopfzeile des Pfads mit der Liste (Plan 4.5):
-/// erst nach oben scrollen, dann ist das Icon erreichbar.
-void _pathToTop(WidgetTester tester) {
-  final Finder keyed = find.byKey(ProbeKeys.scroll);
-  final Finder inner = find.descendant(
-    of: keyed,
-    matching: find.byType(Scrollable),
-  );
-  final Finder f = inner.evaluate().isNotEmpty
-      ? inner
-      : find.ancestor(of: keyed, matching: find.byType(Scrollable));
-  tester.state<ScrollableState>(f.first).position.jumpTo(0);
-}
-
+/// Öffnet „Deine Daten“ über die Profil-Liste (Brief 7.11): Ziel Profil der
+/// Leiste, dann die Zeile. Bei großer Schrift läuft die Liste unter dem Kopf:
+/// die Zeile wird erst in den Blick geholt.
 Future<void> _openSheet(WidgetTester tester) async {
-  _pathToTop(tester);
-  await tester.pump();
-  await tester.tap(_dataIcon);
+  await tester.tap(
+    find.descendant(
+      of: find.byType(BottomNav),
+      matching: find.text(S.navProfile),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(_profileRow);
+  await tester.pumpAndSettle();
+  await tester.tap(_profileRow);
   await tester.pumpAndSettle();
   expect(_sheet, findsOneWidget);
+}
+
+/// Öffnet das Sheet auf dem Weg, den die Shell für jeden Auslöser nutzt
+/// (Tests des Öffnens mit Blasen und Hinweisen auf dem Pfad).
+Future<void> _openSheetDirect(WidgetTester tester) async {
+  unawaited(_shell(tester).openDataSheet());
+  await tester.pumpAndSettle();
+  expect(_sheet, findsOneWidget);
+}
+
+/// Liegt der Fokus in der Profil-Zeile „Deine Daten“?
+bool _focusOnProfileRow() {
+  final BuildContext? ctx = FocusManager.instance.primaryFocus?.context;
+  if (ctx == null) return false;
+  bool inRow = false;
+  ctx.visitAncestorElements((Element e) {
+    final Widget w = e.widget;
+    if (w is SettingsRow && w.title == S.profileRowData) {
+      inRow = true;
+      return false;
+    }
+    return true;
+  });
+  return inRow;
 }
 
 /// Blendet die Tastatur (300 dp) bei geöffnetem Sheet ein, wie nach dem Tipp
@@ -210,7 +233,7 @@ Future<void> _tapIn(WidgetTester tester, Finder f) async {
 }
 
 bool _saveEnabled(WidgetTester tester) =>
-    tester.widget<PillButton>(_save).onPressed != null;
+    tester.widget<PrimaryButton>(_save).onPressed != null;
 
 /// Ändert den Entwurf: andere Verletzung.
 Future<void> _makeDirty(WidgetTester tester) =>
@@ -221,64 +244,64 @@ Future<void> _openDelete(WidgetTester tester) async {
   expect(find.byType(DeleteDialog), findsOneWidget);
 }
 
-/// Der Fokus liegt im Button mit diesem Label.
-bool _focusOnButton(String label) =>
-    FocusManager.instance.primaryFocus?.context
-        ?.findAncestorWidgetOfExactType<PillButton>()
-        ?.label ==
-    label;
+/// Der Fokus liegt im Knopf mit diesem Label (Primär, Sekundär oder Text).
+bool _focusOnButton(String label) {
+  final BuildContext? ctx = FocusManager.instance.primaryFocus?.context;
+  if (ctx == null) return false;
+  return ctx.findAncestorWidgetOfExactType<PrimaryButton>()?.label == label ||
+      ctx.findAncestorWidgetOfExactType<SecondaryButton>()?.label == label ||
+      ctx.findAncestorWidgetOfExactType<CuraTextButton>()?.label == label;
+}
 
-PillButton _confirmButton(WidgetTester tester) => tester.widget<PillButton>(
-  find
-      .descendant(
+PrimaryButton _confirmButton(WidgetTester tester) =>
+    tester.widget<PrimaryButton>(
+      find.descendant(
         of: find.byType(DeleteDialog),
-        matching: find.byType(PillButton),
-      )
-      .last,
+        matching: find.byType(PrimaryButton),
+      ),
+    );
+
+/// „Ja, alles löschen“: der Primärknopf des Dialogs.
+Finder get _confirm => find.descendant(
+  of: find.byType(DeleteDialog),
+  matching: find.byType(PrimaryButton),
 );
 
-Finder get _confirm => find
-    .descendant(
-      of: find.byType(DeleteDialog),
-      matching: find.byType(PillButton),
-    )
-    .last;
-
-Finder get _cancel => find
-    .descendant(
-      of: find.byType(DeleteDialog),
-      matching: find.byType(PillButton),
-    )
-    .first;
+/// „Abbrechen“: der Textknopf des Dialogs.
+Finder get _cancel => find.descendant(
+  of: find.byType(DeleteDialog),
+  matching: find.byType(CuraTextButton),
+);
 
 Future<void> _settle(WidgetTester tester) => tester.pumpAndSettle();
 
 void main() {
   // -------------------------------------------------------------------------
   group('Einstieg und Aufbau (UI-46, UI-47, UI-48, UI-53, UI-56)', () {
-    testWidgets('UI-46: Icon in der Pfad-Kopfzeile, 48 dp, Tooltip und '
-        'Label; auf Heute gibt es keinen Einstieg', (
+    testWidgets('UI-46 (Brief 7.11): „Deine Daten“ steht in der Profil-Liste, '
+        'Zeile ≥ 56 dp mit Label; auf Heute gibt es keinen Einstieg', (
       WidgetTester tester,
     ) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
-      await _pumpPath(tester);
-      expect(_dataIcon, findsOneWidget);
-      final Size size = tester.getSize(
-        find
-            .ancestor(of: _dataIcon, matching: find.byType(CuraPressable))
-            .first,
-      );
-      expect(size.width, greaterThanOrEqualTo(48));
-      expect(size.height, greaterThanOrEqualTo(48));
-      expect(find.bySemanticsLabel(S.dataSheetOpen), findsOneWidget);
+      await _pumpPath(tester, startOnPath: false);
+      expect(_profileRow, findsNothing, reason: 'nicht auf Heute');
+      expect(find.byTooltip(S.dataSheetOpen), findsNothing);
       await tester.tap(
         find.descendant(
           of: find.byType(BottomNav),
-          matching: find.text(S.navToday),
+          matching: find.text(S.navProfile),
         ),
       );
       await tester.pumpAndSettle();
-      expect(_dataIcon, findsNothing);
+      expect(_profileRow, findsOneWidget);
+      final Size size = tester.getSize(
+        find
+            .descendant(of: _profileRow, matching: find.byType(CuraPressable))
+            .first,
+      );
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(size.height, greaterThanOrEqualTo(56));
+      expect(find.bySemanticsLabel(S.dataSheetOpen), findsOneWidget);
       semantics.dispose();
       await disposeApp(tester);
     });
@@ -309,14 +332,17 @@ void main() {
       ]) {
         expect(_card(t), findsOneWidget);
       }
-      expect(tester.widget<ChoiceCard>(_card(S.injuryAcl)).selected, isTrue);
       expect(
-        tester.widget<ChoiceCard>(_card(S.injuryMuscle)).selected,
+        tester.widget<CuraChoiceCard>(_card(S.injuryAcl)).selected,
+        isTrue,
+      );
+      expect(
+        tester.widget<CuraChoiceCard>(_card(S.injuryMuscle)).selected,
         isFalse,
       );
       // Datum (30 Tage vor dem 7. Oktober 2026).
       expect(find.text('7. September 2026'), findsOneWidget);
-      expect(find.byType(DateCard), findsOneWidget);
+      expect(find.byType(DateField), findsOneWidget);
       // Hinweis dauerhaft (UI-56), Löschen-Abschnitt.
       await tester.ensureVisible(find.text(S.dataRecomputeNote));
       expect(find.text(S.dataRecomputeNote), findsOneWidget);
@@ -347,22 +373,25 @@ void main() {
         findsNothing,
       );
       expect(
-        find.descendant(of: _sheet, matching: find.byType(MicButton)),
+        find.descendant(of: _sheet, matching: find.byTooltip(S.micUnavailable)),
         findsNothing,
       );
       expect(
-        find.descendant(of: _sheet, matching: find.byType(DateCard)),
+        find.descendant(of: _sheet, matching: find.byType(DateField)),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: _sheet, matching: find.byType(CuraTextField)),
+        find.descendant(of: _sheet, matching: find.byType(InputField)),
         findsNWidgets(2),
       );
       final TextField other = tester.widget<TextField>(
         find.descendant(of: _sheet, matching: find.byType(TextField)).at(1),
       );
       expect(other.controller!.text, 'Schulter');
-      expect(tester.widget<ChoiceCard>(_card(S.injuryOther)).selected, isTrue);
+      expect(
+        tester.widget<CuraChoiceCard>(_card(S.injuryOther)).selected,
+        isTrue,
+      );
       await disposeApp(tester);
     });
 
@@ -376,7 +405,7 @@ void main() {
             s.copyWith(manny: const MannyState(greetingPending: true)),
       );
       expect(find.byType(MannyBubble), findsOneWidget);
-      await _openSheet(tester);
+      await _openSheetDirect(tester);
       expect(find.byType(MannyBubble), findsNothing);
       expect(h.controller.transient.visibleBubble, isNull);
       expect(
@@ -413,7 +442,7 @@ void main() {
         scale: 2,
         size: Viewports.small,
       );
-      await _openSheet(tester);
+      await _openSheetDirect(tester);
       expect(find.byType(MannyBubble), findsNothing);
       expect(backdropCount(tester), lessThanOrEqualTo(3));
       expect(h.controller.transient.visibleBubble, isNull);
@@ -429,7 +458,7 @@ void main() {
       h.controller.transient.showHint('w9-d1');
       await tester.pump();
       expect(h.controller.transient.hintUnitId, isNotNull);
-      await _openSheet(tester);
+      await _openSheetDirect(tester);
       expect(h.controller.transient.hintUnitId, isNull);
       await tester.binding.handlePopRoute();
       await _settle(tester);
@@ -440,11 +469,10 @@ void main() {
     });
 
     testWidgets('UI-48: Schließen ohne Änderungen: X, Zurück, Escape, Scrim, '
-        'Wischen auf dem Kopf; Fokus kehrt zum Icon zurück', (
+        'Wischen auf dem Kopf; Fokus kehrt zur Profil-Zeile zurück', (
       WidgetTester tester,
     ) async {
       await _pumpPath(tester);
-      final HomeShellState shell = _shell(tester);
 
       Future<void> closeWith(Future<void> Function() how) async {
         await _openSheet(tester);
@@ -452,7 +480,7 @@ void main() {
         await _settle(tester);
         expect(_sheet, findsNothing);
         expect(find.byType(DiscardDialog), findsNothing);
-        expect(shell.dataButtonFocus.hasFocus, isTrue);
+        expect(_focusOnProfileRow(), isTrue);
       }
 
       await closeWith(() => tester.tap(_closeX));
@@ -575,7 +603,6 @@ void main() {
       );
       await _settle(tester);
       expect(findTodayTitle(), findsOneWidget);
-      expect(_shell(tester).dataButtonFocus.hasFocus, isFalse);
       await disposeApp(tester);
     });
 
@@ -604,7 +631,7 @@ void main() {
       tester.takeAnnouncements();
       await _tapIn(tester, _card(S.injuryAnkle));
       // Anderes Datum über die Datumsauswahl.
-      await _tapIn(tester, find.byType(DateCard));
+      await _tapIn(tester, find.byType(DateField));
       expect(find.byType(DatePickerDialog), findsOneWidget);
       final DatePickerDialog picker = tester.widget(
         find.byType(DatePickerDialog),
@@ -643,7 +670,15 @@ void main() {
       );
       await h.controller.idle;
       expect((await h.store.load())!.onboarding.injuryType, InjuryType.ankle);
-      // Kein Ring-Puls läuft, aktuelle Unit steht auf 55 %.
+      // Kein Ring-Puls läuft, aktuelle Unit steht auf 55 % (der Pfad liegt
+      // hinter dem Ziel Profil: erst dorthin wechseln).
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomNav),
+          matching: find.text(S.navPath),
+        ),
+      );
+      await tester.pumpAndSettle();
       final PathProgress p = computePathProgress(
         injuryDate: after.onboarding.injuryDate,
         today: kToday,
@@ -818,7 +853,10 @@ void main() {
       await _settle(tester);
       expect(find.byType(DiscardDialog), findsNothing);
       expect(_sheet, findsOneWidget);
-      expect(tester.widget<ChoiceCard>(_card(S.injuryMuscle)).selected, isTrue);
+      expect(
+        tester.widget<CuraChoiceCard>(_card(S.injuryMuscle)).selected,
+        isTrue,
+      );
       expect(_saveEnabled(tester), isTrue);
       // Aufräumen für den nächsten Weg: Änderung zurücknehmen, direkt schließen.
       await _tapIn(tester, _card(S.injuryAcl));
@@ -849,8 +887,9 @@ void main() {
     });
 
     testWidgets(
-      'Aufbau: „Weiter bearbeiten“ hell mit Anfangsfokus, '
-      '„Verwerfen“ Umriss; alertdialog mit Routenname; ohne Blur und Akzent',
+      'Aufbau (Brief 7.12): „Verwerfen“ als Primärknopf, „Weiter bearbeiten“ '
+      'als Textknopf mit Anfangsfokus; alertdialog mit Routenname; ohne Blur, '
+      'Kupfer und Fehlerfarbe',
       (WidgetTester tester) async {
         final SemanticsHandle semantics = tester.ensureSemantics();
         await _pumpPath(tester);
@@ -858,20 +897,20 @@ void main() {
         await _makeDirty(tester);
         await tester.tap(_closeX);
         await _settle(tester);
-        final PillButton keep = tester.widget(
-          find.widgetWithText(PillButton, S.discardKeep),
+        final PrimaryButton discard = tester.widget(
+          find.widgetWithText(PrimaryButton, S.discardConfirm),
         );
-        final PillButton discard = tester.widget(
-          find.widgetWithText(PillButton, S.discardConfirm),
+        final CuraTextButton keep = tester.widget(
+          find.widgetWithText(CuraTextButton, S.discardKeep),
         );
-        expect(keep.variant, PillButtonVariant.neutral);
         expect(keep.autofocus, isTrue);
-        expect(discard.variant, PillButtonVariant.outline);
+        expect(discard.onPressed, isNotNull);
         expect(find.text(S.discardTitle), findsOneWidget);
         expect(find.text(S.discardText), findsOneWidget);
+        expect(_focusOnButton(S.discardKeep), isTrue);
         expect(
-          tester.getTopLeft(find.text(S.discardKeep)).dy,
-          lessThan(tester.getTopLeft(find.text(S.discardConfirm)).dy),
+          tester.getTopLeft(find.text(S.discardConfirm)).dy,
+          lessThan(tester.getTopLeft(find.text(S.discardKeep)).dy),
         );
         expect(
           find.semantics.byPredicate(
@@ -887,6 +926,16 @@ void main() {
           ),
           findsNothing,
         );
+        // Neutral: weder Fehlerfarbe noch Kupfer noch `lead` im Dialog.
+        final CuraColors c = colorsAt(tester, find.byType(DiscardDialog));
+        for (final BoxDecoration d in decorationsUnder(
+          tester,
+          find.byType(DiscardDialog),
+        )) {
+          expect(d.color, isNot(c.error));
+          expect(d.color, isNot(c.reward));
+          expect(d.color, isNot(c.lead));
+        }
         semantics.dispose();
         await disposeApp(tester);
       },
@@ -915,7 +964,10 @@ void main() {
       await h.controller.idle;
       // Erneut öffnen: wieder der gespeicherte Stand.
       await _openSheet(tester);
-      expect(tester.widget<ChoiceCard>(_card(S.injuryAcl)).selected, isTrue);
+      expect(
+        tester.widget<CuraChoiceCard>(_card(S.injuryAcl)).selected,
+        isTrue,
+      );
       expect(_saveEnabled(tester), isFalse);
       await disposeApp(tester);
     });
@@ -923,26 +975,24 @@ void main() {
 
   // -------------------------------------------------------------------------
   group('Alles löschen (UI-49 bis UI-52, UI-82)', () {
-    testWidgets('UI-49: Umriss-Button ohne Akzent und Fehlerfarbe; Dialog '
-        'opak, „Abbrechen“ hell mit Anfangsfokus, „Ja, alles löschen“ Umriss', (
+    testWidgets('UI-49 (Brief 7.12): Sekundärknopf mit Papierkorb im Sheet; '
+        'Dialog opak und neutral, „Ja, alles löschen“ als Primärknopf, '
+        '„Abbrechen“ als Textknopf mit Anfangsfokus', (
       WidgetTester tester,
     ) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
       await _pumpPath(tester);
       await _openSheet(tester);
-      final PillButton trigger = tester.widget(_deleteButton);
-      expect(trigger.variant, PillButtonVariant.outline);
-      expect(trigger.icon, Icons.delete_outline_rounded);
+      final SecondaryButton trigger = tester.widget(_deleteButton);
+      expect(trigger.icon, same(CuraIcons.trash));
       await _openDelete(tester);
       final CuraColors c = colorsAt(tester, find.byType(DeleteDialog));
-      final PillButton cancel = tester.widget(_cancel);
-      final PillButton confirm = tester.widget(_confirm);
-      expect(cancel.label, S.cancel);
-      expect(cancel.variant, PillButtonVariant.neutral);
-      expect(cancel.autofocus, isTrue);
+      final PrimaryButton confirm = tester.widget(_confirm);
+      final CuraTextButton cancel = tester.widget(_cancel);
       expect(confirm.label, S.deleteConfirm);
-      expect(confirm.variant, PillButtonVariant.outline);
-      expect(confirm.icon, Icons.delete_outline_rounded);
+      expect(confirm.busy, isFalse);
+      expect(cancel.label, S.cancel);
+      expect(cancel.autofocus, isTrue);
       expect(find.text(S.deleteTitle), findsOneWidget);
       expect(find.text(S.deleteText), findsOneWidget);
       expect(find.byType(DeleteErrorNotice), findsNothing);
@@ -951,7 +1001,7 @@ void main() {
         tester,
         find.byType(CuraDialog),
       ).firstWhere((BoxDecoration x) => x.borderRadius != null);
-      expect(d.color, c.surfaceOpaque);
+      expect(d.color, c.card);
       expect(
         find.descendant(
           of: find.byType(DeleteDialog),
@@ -966,12 +1016,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.bySemanticsLabel(S.deleteTitle), findsWidgets);
-      // Anfangsfokus auf „Abbrechen“, Tab-Reihenfolge Abbrechen vor Bestätigen.
-      expect(FocusManager.instance.primaryFocus, isNotNull);
-      expect(
-        tester.getTopLeft(find.text(S.cancel)).dy,
-        lessThan(tester.getTopLeft(find.text(S.deleteConfirm)).dy),
-      );
+      // Anfangsfokus auf „Abbrechen“ (die sichere Wahl).
+      expect(_focusOnButton(S.cancel), isTrue);
       semantics.dispose();
       await disposeApp(tester);
     });
@@ -1093,15 +1139,18 @@ void main() {
       await tester.tap(_confirm);
       await _settle(tester);
       // Schritt 1 (Look-Wahl) bestätigen, dann der Name.
-      await tester.tap(find.widgetWithText(PillButton, S.next));
+      await tester.tap(find.widgetWithText(PrimaryButton, S.next));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Mia');
       await tester.pump();
-      await tester.tap(find.widgetWithText(PillButton, S.next));
+      await tester.tap(find.widgetWithText(PrimaryButton, S.next));
       await _settle(tester);
-      expect(find.widgetWithText(PillButton, S.consentAccept), findsOneWidget);
+      expect(
+        find.widgetWithText(PrimaryButton, S.consentAccept),
+        findsOneWidget,
+      );
       expect(rig.controller.state.consent, isNull);
-      await tester.tap(find.widgetWithText(PillButton, S.consentAccept));
+      await tester.tap(find.widgetWithText(PrimaryButton, S.consentAccept));
       await _settle(tester);
       expect(rig.controller.state.consent, isNotNull);
       expect(rig.controller.state.streak.count, 0);
@@ -1231,17 +1280,14 @@ void main() {
       expect(find.byType(DeleteDialog), findsOneWidget);
       expect(find.byType(DeleteErrorNotice), findsOneWidget);
       expect(find.text(S.deleteError), findsOneWidget);
-      final Icon icon = tester.widget(
+      final NoticeCard notice = tester.widget(
         find.descendant(
           of: find.byType(DeleteErrorNotice),
-          matching: find.byType(Icon),
+          matching: find.byType(NoticeCard),
         ),
       );
-      expect(icon.icon, Icons.error_outline_rounded);
-      expect(
-        icon.color,
-        colorsAt(tester, find.byType(DeleteDialog)).statusError,
-      );
+      expect(notice.kind, NoticeKind.error);
+      expect(notice.message, S.deleteError);
       expect(_confirmButton(tester).label, S.retry);
       expect(_confirmButton(tester).busy, isFalse);
       expect(rig.controller.state, before);
@@ -1285,17 +1331,17 @@ void main() {
       await _settle(tester);
 
       // Schritt 1 (Look-Wahl) bestätigen, dann der Name.
-      await tester.tap(find.widgetWithText(PillButton, S.next));
+      await tester.tap(find.widgetWithText(PrimaryButton, S.next));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Mia');
       await tester.pump();
-      await tester.tap(find.widgetWithText(PillButton, S.next));
+      await tester.tap(find.widgetWithText(PrimaryButton, S.next));
       await _settle(tester);
-      await tester.tap(find.widgetWithText(PillButton, S.consentAccept));
+      await tester.tap(find.widgetWithText(PrimaryButton, S.consentAccept));
       await _settle(tester);
       await tester.tap(find.text(S.injuryAcl));
       await tester.pump();
-      await tester.tap(find.widgetWithText(PillButton, S.next));
+      await tester.tap(find.widgetWithText(PrimaryButton, S.next));
       await _settle(tester);
       await tester.tap(find.text(S.datePlaceholder));
       await _settle(tester);
@@ -1307,11 +1353,11 @@ void main() {
       );
       await tester.tap(find.text('OK'));
       await _settle(tester);
-      await tester.tap(find.widgetWithText(PillButton, S.next));
+      await tester.tap(find.widgetWithText(PrimaryButton, S.next));
       await _settle(tester);
       expect(find.byType(HomeShell), findsOneWidget);
 
-      await tester.tap(find.byTooltip(S.mannyChatOpen));
+      unawaited(_shell(tester).openChat());
       await _settle(tester);
       expect(find.byType(MannyChatScreen), findsOneWidget);
       expect(find.text('Moin Mia. Wie läuft dein Tag?'), findsOneWidget);
@@ -1517,7 +1563,7 @@ void main() {
         for (final Finder f in <Finder>[
           _card(S.injuryAcl),
           _card(S.injuryOther),
-          find.byType(DateCard),
+          find.byType(DateField),
           _deleteButton,
         ]) {
           await tester.ensureVisible(f);
@@ -1536,7 +1582,14 @@ void main() {
         WidgetTester tester,
       ) async {
         await _pumpPath(tester, rm: true);
-        await tester.tap(_dataIcon);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomNav),
+            matching: find.text(S.navProfile),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(_profileRow);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 60));
         expect(
@@ -1599,7 +1652,7 @@ void main() {
           tester,
           find.byType(CuraSheetFrame),
         ).firstWhere((BoxDecoration x) => x.color != null);
-        expect(d.color, c.surfaceOpaque);
+        expect(d.color, c.card);
         expect(
           tester
               .widget<AnimatedModalBarrier>(
@@ -1610,18 +1663,12 @@ void main() {
               .a,
           closeTo(0.45, 0.01), // Brief v3 3.1: kein eigener Wert für HC
         );
-        // Das Kopf-Icon hat den Kreisrand (im Pfad dahinter).
-        final BoxDecoration icon = decorationsUnder(
-          tester,
-          find.ancestor(of: _dataIcon, matching: find.byType(CuraPressable)),
-        ).firstWhere((BoxDecoration x) => x.shape == BoxShape.circle);
-        expect(icon.border, isNotNull);
         await _openDelete(tester);
         final BoxDecoration dd = decorationsUnder(
           tester,
           find.byType(CuraDialog),
         ).firstWhere((BoxDecoration x) => x.borderRadius != null);
-        expect(dd.color, c.surfaceOpaque);
+        expect(dd.color, c.card);
         expect((dd.border! as Border).top.color, c.cardBorder);
         expect(backdropCount(tester), 0);
         await disposeApp(tester);

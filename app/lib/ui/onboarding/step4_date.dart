@@ -1,16 +1,16 @@
-// Schritt 5: Zeitpunkt (Brief 6.1, UI-15, A-27). Die `DateCard` öffnet die
-// Datumsauswahl der Plattform im Dark-Theme: `lastDate` = heute,
-// `firstDate` = früher von (heute − 2 Jahre, gespeichertes Datum),
-// `initialDate` = gespeichertes Datum oder heute, immer innerhalb der Grenzen.
-// Keine Phasen-Auswahl. „Weiter“ ist bis zur Auswahl deaktiviert.
-import 'package:flutter/material.dart';
+// Schritt 5: Zeitpunkt (Design-Brief v3 7.1, UI-15, A-27). Das `DateField`
+// öffnet die Datumsauswahl der Plattform: `lastDate` = heute, `firstDate` =
+// früher von (heute − 2 Jahre, gespeichertes Datum), `initialDate` =
+// gespeichertes Datum oder heute, immer innerhalb der Grenzen. Keine
+// Phasen-Auswahl. „Weiter“ ist bis zur Auswahl deaktiviert.
+import 'package:flutter/widgets.dart';
 
 import '../../logic/clock.dart';
 import '../../logic/date_format.dart';
 import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
 import '../../theme/cura_metrics.dart';
-import '../components/date_card.dart';
+import '../components/input_field.dart';
 import '../routes/cura_date_picker.dart';
 
 /// Grenzen der Datumsauswahl (A-27), als reine Funktion testbar.
@@ -51,11 +51,11 @@ class Step4Date extends StatefulWidget {
 }
 
 class _Step4DateState extends State<Step4Date> {
-  final FocusNode _cardFocus = FocusNode();
+  final FocusNode _fieldFocus = FocusNode();
 
   @override
   void dispose() {
-    _cardFocus.dispose();
+    _fieldFocus.dispose();
     super.dispose();
   }
 
@@ -72,7 +72,7 @@ class _Step4DateState extends State<Step4Date> {
       lastDate: range.last,
     );
     if (picked != null) c.setInjuryDate(LocalDay.from(picked));
-    if (mounted) _cardFocus.requestFocus();
+    if (mounted) _fieldFocus.requestFocus();
   }
 
   @override
@@ -83,9 +83,9 @@ class _Step4DateState extends State<Step4Date> {
       children: <Widget>[
         widget.prompt,
         const SizedBox(height: CuraSpace.s6),
-        DateCard(
+        DateField(
           valueText: date == null ? null : formatDateFull(date),
-          focusNode: _cardFocus,
+          focusNode: _fieldFocus,
           onPressed: _pick,
         ),
       ],

@@ -4,9 +4,10 @@
 //
 // - Unlesbare Daten (N-12): der Controller verwirft sie und setzt
 //   [StartNotice.unreadable]; das Onboarding startet bei Schritt 1 mit Hinweis.
-// - Plattformfehler oder Programmierfehler beim Lesen: Fehlerzustand im
-//   Pfad-Layout mit „Nochmal versuchen“, die Daten bleiben erhalten (A-6).
-// - Ladeansicht: statische Glas-Kreise, keine künstliche Verzögerung.
+// - Plattformfehler oder Programmierfehler beim Lesen: Fehleransicht
+//   (`StartErrorView`: `NoticeCard error` mit „Nochmal versuchen“), die Daten
+//   bleiben erhalten (A-6).
+// - Ladeansicht: statische Platzhalter, nach 300 ms Fortschrittskreis (Brief 8).
 import 'package:flutter/material.dart';
 
 import '../../l10n/strings_de.dart';
@@ -14,9 +15,9 @@ import '../../logic/app_state.dart' show OnboardingState;
 import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
 import '../components/screen_frame.dart';
-import '../path/path_error_view.dart';
 import '../routes/app_routes.dart';
-import 'start_loading_view.dart';
+import 'start_error_view.dart';
+import 'start_loading_screen.dart';
 
 class StartGate extends StatefulWidget {
   const StartGate({super.key, this.startup});
@@ -88,9 +89,10 @@ class _StartGateState extends State<StartGate> {
     final bool error =
         _failed || AppScope.of(context).loadStatus == LoadStatus.error;
     return ScreenFrame(
+      world: false,
       child: error
-          ? PathErrorView(onRetry: _retry, message: S.startLoadError)
-          : const StartLoadingView(),
+          ? StartErrorView(onRetry: _retry, message: S.startLoadError)
+          : const StartLoadingScreen(),
     );
   }
 }

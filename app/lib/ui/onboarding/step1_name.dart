@@ -1,12 +1,13 @@
-// Schritt 2: Manny und Name (Brief 6.1, UI-12). Die Tastatur öffnet sich erst
-// beim Antippen des Feldes. Jede Eingabe wird sofort gespeichert (UI-16);
-// „Weiter“ gilt ab einem Zeichen nach dem Trimmen.
-import 'package:flutter/material.dart';
+// Schritt 2: Manny und Name (Design-Brief v3 7.1, UI-12). Die Tastatur öffnet
+// sich erst beim Antippen des Feldes. Jede Eingabe wird sofort gespeichert
+// (UI-16); „Weiter“ gilt ab einem Zeichen nach dem Trimmen.
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../l10n/strings_de.dart';
 import '../../state/app_scope.dart';
 import '../../theme/cura_metrics.dart';
-import '../components/cura_text_field.dart';
+import '../components/input_field.dart';
 
 class Step1Name extends StatefulWidget {
   const Step1Name({super.key, required this.prompt, required this.onSubmit});
@@ -51,9 +52,8 @@ class _Step1NameState extends State<Step1Name> {
       children: <Widget>[
         widget.prompt,
         const SizedBox(height: CuraSpace.s6),
-        CuraTextField(
+        InputField(
           label: S.nameLabel,
-          labelOnWorld: true,
           controller: _controller,
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.done,

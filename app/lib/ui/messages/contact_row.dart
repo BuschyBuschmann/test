@@ -1,20 +1,23 @@
 // Unverbindlicher Platzhalter, keine Spec (Brief-Ergänzung 2, K10).
 //
-// `ContactRow` (Ergänzung 2, 3.3, Plan 9): Zeile der Nachrichten-Übersicht,
-// mindestens 72 dp hoch, die **ganze Zeile** antippbar, `focus-ring`, Pressed
-// Weiß 10 %. Avatar 48 dp mit Initialen (Ring Physio `cat-physio`, Ärzte
-// `cat-arzt`, sonst Weiß 30 %), Name `body-strong`, darunter die letzte
-// Nachricht (`secondary`, `text-2`, **bricht um**), rechts die Zeitangabe
-// (`caption`, `text-3`). Kein Badge, keine Zähler. Ein Semantik-Knoten:
-// „Beispielkontakt [Name], [Abschnitt]. Letzte Nachricht: …, [Tag]. Öffnet
-// Beispiel-Chat.“
-import 'package:flutter/material.dart';
+// `ContactRow` (Design-Brief v3 7.10): Zeile der Chats-Übersicht. Die **ganze
+// Zeile** ist antippbar (mindestens 72 dp, Fokusring, gedrückt `raised`).
+// Links der Initialen-Avatar (48 dp), daneben Name (`bodyStrong`) mit Rolle
+// (`secondary`, `text2`) und die letzte Nachricht (`secondary`, `text2`, bricht
+// um); rechts die Zeitangabe (`meta`, `text2`) und, bei ungelesenen
+// Nachrichten, die Zahl in einem Feld `error` mit weißer Zahl. Die Kategorie
+// steht als Wort (Rolle und Abschnitt), nie nur als Farbe. Ein Semantik-Knoten:
+// „Beispielkontakt [Name], [Abschnitt][, N ungelesen]. Letzte Nachricht: …,
+// [Tag]. Öffnet Beispiel-Chat.“
+import 'package:flutter/widgets.dart';
 
+import '../../l10n/strings_de.dart';
 import '../../theme/cura_colors.dart';
+import '../../theme/cura_component_metrics.dart';
 import '../../theme/cura_metrics.dart';
-import '../../theme/cura_roles.dart';
 import '../../theme/cura_typography.dart';
-import '../components/chat_avatar.dart';
+import '../components/avatar.dart';
+import '../components/bottom_nav.dart';
 import '../components/cura_pressable.dart';
 import 'example_contacts.dart';
 
@@ -25,6 +28,7 @@ class ContactRow extends StatelessWidget {
     required this.vorname,
     required this.onPressed,
     this.focusNode,
+    this.unread = 0,
   });
 
   final ExampleContact contact;
@@ -34,62 +38,101 @@ class ContactRow extends StatelessWidget {
   final VoidCallback onPressed;
   final FocusNode? focusNode;
 
-  /// Ringfarbe des Avatars nach Abschnitt (Farbe ist nie das einzige Signal:
-  /// der Abschnitt steht als Text).
-  static Color ringColor(CuraColors colors, ExampleSection section) =>
-      switch (section) {
-        ExampleSection.physio => colors.catPhysio,
-        ExampleSection.doctors => colors.catArzt,
-        ExampleSection.family ||
-        ExampleSection.friends => colors.avatarRingNeutral,
-      };
+  /// Ungelesene Nachrichten (0 = keine, kein Feld). Die Beispieldaten haben
+  /// keine (V2-20); echte Chats füllen den Wert.
+  final int unread;
 
   @override
   Widget build(BuildContext context) {
-    final CuraColors colors = CuraColors.of(context);
-    final CuraTypography type = CuraTypography.of(context);
+    final CuraColors c = CuraColors.of(context);
+    final CuraTypography t = CuraTypography.of(context);
     return CuraPressable(
       onPressed: onPressed,
       focusNode: focusNode,
-      semanticLabel: exampleContactLabel(contact, vorname),
-      ringRadius: CuraRadius.chipInner,
+      semanticLabel: exampleContactLabel(contact, vorname, unread: unread),
+      ringRadius: CuraRadius.control,
       builder: (BuildContext context, bool pressed) {
         return ConstrainedBox(
           constraints: const BoxConstraints(minHeight: CuraSize.contactRowMin),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: pressed ? colors.pressedOverlay : null,
-              borderRadius: BorderRadius.circular(CuraRadius.chipInner),
+              color: pressed ? c.raised : null,
+              borderRadius: BorderRadius.circular(CuraRadius.control),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: CuraSpace.s3),
+              padding: const EdgeInsets.symmetric(
+                horizontal: CuraSpace.s2,
+                vertical: CuraSpace.s3,
+              ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  ChatAvatar(
-                    initials: contact.initials,
-                    ringColor: ringColor(colors, contact.section),
-                  ),
+                  Avatar(initials: contact.initials, size: CuraDim.avatarLarge),
                   const SizedBox(width: CuraSpace.s3),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(
-                          contact.name,
-                          style: type.bodyStrong.copyWith(color: colors.text1),
+                        Wrap(
+                          spacing: CuraSpace.s2,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: <Widget>[
+                            Text(
+                              contact.name,
+                              style: t.bodyStrong.copyWith(color: c.text1),
+                            ),
+                            Text(
+                              contact.role,
+                              style: t.secondary.copyWith(color: c.text2),
+                            ),
+                          ],
                         ),
                         Text(
                           contact.lastMessage(vorname),
-                          style: type.secondary.copyWith(color: colors.text2),
+                          style: t.secondary.copyWith(color: c.text2),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: CuraSpace.s2),
-                  Text(
-                    contact.dayShort(),
-                    style: type.caption.copyWith(color: colors.text2),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: <Widget>[
+                      Text(
+                        contact.dayShort(),
+                        style: t.meta.copyWith(color: c.text2),
+                      ),
+                      if (unread > 0) ...<Widget>[
+                        const SizedBox(height: CuraSpace.s1),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: CuraDim.unreadBadge,
+                            minHeight: CuraDim.unreadBadge,
+                          ),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: c.error,
+                              borderRadius: BorderRadius.circular(
+                                CuraRadius.tile,
+                              ),
+                            ),
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: CuraSpace.s1,
+                                ),
+                                child: Text(
+                                  S.countLabel(unread),
+                                  style: t.meta.copyWith(
+                                    color: BottomNav.onError(c),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ],
               ),

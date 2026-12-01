@@ -11,22 +11,20 @@ import 'package:curaone/logic/injury_type.dart';
 import 'package:curaone/logic/manny_look.dart';
 import 'package:curaone/logic/migrations.dart' show encodeDocument;
 import 'package:curaone/state/app_controller.dart';
-import 'package:curaone/ui/components/choice_card.dart';
+import 'package:curaone/ui/components/cura_buttons.dart';
+import 'package:curaone/ui/components/cura_choice_card.dart';
+import 'package:curaone/ui/components/cura_pressable.dart';
 import 'package:curaone/ui/components/cura_snackbar.dart';
-import 'package:curaone/ui/components/date_card.dart';
+import 'package:curaone/ui/components/input_field.dart';
 import 'package:curaone/ui/components/manny.dart';
 import 'package:curaone/ui/components/manny_bubble.dart';
 import 'package:curaone/ui/components/manny_chat_button.dart';
-import 'package:curaone/ui/components/manny_look_picker.dart';
-import 'package:curaone/ui/components/step_progress.dart';
-import 'package:curaone/ui/components/mic_button.dart';
-import 'package:curaone/ui/components/pill_button.dart';
+import 'package:curaone/ui/components/page_header.dart';
+import 'package:curaone/ui/components/segment_bar.dart';
 import 'package:curaone/ui/home/home_shell.dart';
 import 'package:curaone/ui/path/path_error_view.dart';
 import 'package:curaone/ui/onboarding/step4_date.dart';
 import 'package:curaone/ui/routes/app_routes.dart';
-import 'package:curaone/ui/components/header_card.dart';
-import 'package:curaone/ui/components/header_icon_button.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -45,17 +43,26 @@ Future<Harness> _boot({RawDocumentStore? raw, DateTime? now}) async {
   return h;
 }
 
-PillButton _primary(WidgetTester tester) => tester.widget<PillButton>(
+PrimaryButton _primary(WidgetTester tester) => tester.widget<PrimaryButton>(
   find.byWidgetPredicate(
     (Widget w) =>
-        w is PillButton && (w.label == S.next || w.label == S.consentAccept),
+        w is PrimaryButton && (w.label == S.next || w.label == S.consentAccept),
   ),
 );
 
-Finder _next() => find.widgetWithText(PillButton, S.next);
+Finder _next() => find.widgetWithText(PrimaryButton, S.next);
 
-/// „Zurück“ der Leiste (Glas-Pille).
-Finder _backButton() => find.widgetWithText(PillButton, S.back);
+/// „Zurück“ im Kopf (Pfeil, 48 dp; es gibt ihn ab Schritt 2).
+Finder _backButton() => find.byTooltip(S.back);
+
+/// Das Mikrofon der Karte „Noch etwas hinzufügen?“.
+Finder get _mic => find.byTooltip(S.micUnavailable);
+
+/// Titel der gewählten Look-Karte.
+String _selectedLook(WidgetTester tester) => tester
+    .widgetList<CuraChoiceCard>(find.byType(CuraChoiceCard))
+    .singleWhere((CuraChoiceCard c) => c.selected)
+    .title;
 
 Future<void> _enterName(WidgetTester tester, String name) async {
   await tester.enterText(find.byType(TextField), name);
@@ -63,7 +70,7 @@ Future<void> _enterName(WidgetTester tester, String name) async {
 }
 
 Future<void> _tapNext(WidgetTester tester, [String label = S.next]) async {
-  await tester.tap(find.widgetWithText(PillButton, label));
+  await tester.tap(find.widgetWithText(PrimaryButton, label));
   await tester.pumpAndSettle();
 }
 
@@ -182,7 +189,7 @@ void main() {
         await _pumpAtName(tester, h);
         await _advanceTo(tester, 1);
         expect(
-          find.widgetWithText(PillButton, S.consentAccept),
+          find.widgetWithText(PrimaryButton, S.consentAccept),
           findsOneWidget,
         );
         expect(h.state.consent, isNull, reason: 'erst mit „Verstanden“');
@@ -237,7 +244,7 @@ void main() {
         await _pumpAtName(tester, h);
         await _advanceTo(tester, 2);
 
-        expect(find.byType(ChoiceCard), findsNWidgets(4));
+        expect(find.byType(CuraChoiceCard), findsNWidgets(4));
         expect(_primary(tester).onPressed, isNull);
         await tester.tap(find.text(S.injuryAnkle));
         await tester.pump();
@@ -245,10 +252,10 @@ void main() {
         await tester.tap(find.text(S.injuryMuscle));
         await tester.pump();
         expect(h.state.onboarding.injuryType, InjuryType.muscle);
-        final Iterable<ChoiceCard> selected = tester
-            .widgetList<ChoiceCard>(find.byType(ChoiceCard))
-            .where((ChoiceCard c) => c.selected);
-        expect(selected.map((ChoiceCard c) => c.title), <String>[
+        final Iterable<CuraChoiceCard> selected = tester
+            .widgetList<CuraChoiceCard>(find.byType(CuraChoiceCard))
+            .where((CuraChoiceCard c) => c.selected);
+        expect(selected.map((CuraChoiceCard c) => c.title), <String>[
           S.injuryMuscle,
         ]);
         expect(find.byType(TextField), findsNothing);
@@ -276,7 +283,7 @@ void main() {
       await _advanceTo(tester, 3);
       expect(_primary(tester).onPressed, isNull);
       expect(find.textContaining('Phase'), findsNothing);
-      await tester.tap(find.byType(DateCard));
+      await tester.tap(find.byType(DateField));
       await tester.pumpAndSettle();
       // Abbrechen lässt es leer.
       await tester.tap(find.text('Abbrechen'));
@@ -408,8 +415,8 @@ void main() {
       expect(find.text(S.onboardingStep3('Jakob')), findsOneWidget);
       expect(
         tester
-            .widgetList<ChoiceCard>(find.byType(ChoiceCard))
-            .where((ChoiceCard c) => c.selected)
+            .widgetList<CuraChoiceCard>(find.byType(CuraChoiceCard))
+            .where((CuraChoiceCard c) => c.selected)
             .single
             .title,
         S.injuryOther,
@@ -460,21 +467,30 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('Zurück-Schaltfläche: auf jedem Schritt, geht einen Schritt', (
-      WidgetTester tester,
-    ) async {
-      final Harness h = await _boot();
-      await pumpCura(tester, h.controller);
-      expect(_backButton(), findsOneWidget, reason: 'auch auf Schritt 1');
-      await _tapNext(tester);
-      await _advanceTo(tester, 1);
-      expect(find.text('Schritt 3 von 5'), findsOneWidget);
-      await tester.tap(_backButton());
-      await tester.pumpAndSettle();
-      expect(find.text('Schritt 2 von 5'), findsOneWidget);
-      expect(h.state.onboarding.step, 1);
-      await disposeApp(tester);
-    });
+    testWidgets(
+      'Zurück-Pfeil im Kopf: ab Schritt 2, 48 dp, geht einen Schritt',
+      (WidgetTester tester) async {
+        final Harness h = await _boot();
+        await pumpCura(tester, h.controller);
+        expect(_backButton(), findsNothing, reason: 'Schritt 1: nichts davor');
+        await _tapNext(tester);
+        expect(_backButton(), findsOneWidget);
+        final Size size = tester.getSize(
+          find
+              .ancestor(of: _backButton(), matching: find.byType(CuraPressable))
+              .first,
+        );
+        expect(size.width, greaterThanOrEqualTo(48));
+        expect(size.height, greaterThanOrEqualTo(48));
+        await _advanceTo(tester, 1);
+        expect(find.text('Schritt 3 von 5'), findsOneWidget);
+        await tester.tap(_backButton());
+        await tester.pumpAndSettle();
+        expect(find.text('Schritt 2 von 5'), findsOneWidget);
+        expect(h.state.onboarding.step, 1);
+        await disposeApp(tester);
+      },
+    );
 
     testWidgets('Escape schließt die Blase, die Zurück-Taste nicht', (
       WidgetTester tester,
@@ -524,8 +540,8 @@ void main() {
             await _tapNext(tester);
           }
         }
-        expect(find.byType(MicButton), findsOneWidget, reason: 'Schritt $step');
-        await tester.tap(find.byType(MicButton));
+        expect(_mic, findsOneWidget, reason: 'Schritt $step');
+        await tester.tap(_mic);
         await tester.pumpAndSettle();
         expect(find.text(S.micHint), findsOneWidget, reason: 'Schritt $step');
         expect(tester.takeException(), isNull);
@@ -540,7 +556,7 @@ void main() {
         await _pumpAtName(tester, h);
         await tester.tap(find.byTooltip(S.bubbleClose));
         await tester.pumpAndSettle();
-        await tester.tap(find.byType(MicButton));
+        await tester.tap(_mic);
         await tester.pumpAndSettle();
         expect(find.text(S.micHint), findsOneWidget);
         await _enterName(tester, 'Jakob');
@@ -594,7 +610,7 @@ void main() {
       await _advanceTo(tester, 1);
       final double settled2 = await bubbleX(tester, S.onboardingStep2('Jakob'));
 
-      await tester.tap(find.widgetWithText(PillButton, S.consentAccept));
+      await tester.tap(find.widgetWithText(PrimaryButton, S.consentAccept));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       final double mid = await bubbleX(tester, S.onboardingStep3('Jakob'));
@@ -661,7 +677,8 @@ void main() {
         expect(find.text(S.dataDeleted), findsOneWidget);
         // Der Look ist auf die Vorbelegung zurückgesetzt (Ergänzung 1, 6b).
         expect(h.state.mannyLook, MannyLook.brille);
-        expect(find.byType(MannyLookPicker), findsOneWidget);
+        expect(find.byType(CuraChoiceCard), findsNWidgets(2));
+        expect(_selectedLook(tester), S.mannyLookWith);
         // Vertrag: Schreibsperre ist nach dem Neuaufbau aufgehoben; ohne Eingabe
         // bleibt der Speicher leer (UI-51).
         expect(h.controller.isDeleting, isFalse);
@@ -821,11 +838,8 @@ void main() {
       expect(field.bottom, lessThan(button.top));
       expect(field.top, greaterThan(0));
       // Mikrofon bleibt erreichbar.
-      expect(find.byType(MicButton), findsOneWidget);
-      expect(
-        tester.getRect(find.byType(MicButton)).bottom,
-        lessThanOrEqualTo(keyboardTop),
-      );
+      expect(_mic, findsOneWidget);
+      expect(tester.getRect(_mic).bottom, lessThanOrEqualTo(keyboardTop));
       expect(tester.takeException(), isNull);
       await disposeApp(tester);
     });
@@ -918,7 +932,7 @@ void main() {
     void expectWholeWords(WidgetTester tester, String label) {
       final RenderParagraph p = tester.renderObject<RenderParagraph>(
         find.descendant(
-          of: find.byType(PillButton),
+          of: find.byType(PrimaryButton),
           matching: find.text(label),
         ),
       );
@@ -958,7 +972,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(SingleChildScrollView),
-          matching: find.byType(MicButton),
+          matching: _mic,
           skipOffstage: false,
         ),
         findsOneWidget,
@@ -968,8 +982,9 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('320 × 568, 200 %: „Weiter“ in der Leiste, „Zurück“ am Ende '
-        'des Inhalts, beide erreichbar', (WidgetTester tester) async {
+    testWidgets('320 × 568, 200 %: „Weiter“ fest in der Leiste, der '
+        'Zurück-Pfeil läuft mit dem Kopf in der Scrollfläche, beide '
+        'erreichbar', (WidgetTester tester) async {
       final Harness h = await _boot();
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -992,55 +1007,45 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('390 × 844, 100 %: „Zurück“ links (mindestens 112 dp), 12 dp '
-        'Abstand zu „Weiter“', (WidgetTester tester) async {
+    testWidgets('390 × 844, 100 %: „Weiter“ fest unten, mindestens 56 dp hoch, '
+        'volle Breite', (WidgetTester tester) async {
       final Harness h = await _boot();
       await pumpCura(tester, h.controller);
       final Rect next = tester.getRect(_next());
-      final Rect back = tester.getRect(_backButton());
-      expect(back.width, greaterThanOrEqualTo(112));
-      expect(back.right, lessThan(next.left));
-      expect(next.left - back.right, closeTo(12, 0.5));
       expect(next.height, greaterThanOrEqualTo(56));
+      expect(next.width, closeTo(390 - 32, 0.5));
+      expect(next.bottom, lessThanOrEqualTo(844));
       await disposeApp(tester);
     });
   });
 
-  group('Kopf-Karte (Brief v2, V2-5)', () {
-    testWidgets('Fortschritt und Titel stehen auf der Kopf-Karte; die '
-        'Datenschutzseite hat Zurück-Pfeil und Titel auf der Kopf-Karte', (
+  group('Kopf (Brief v3 7.1)', () {
+    testWidgets('Fortschritt als SegmentBar mit Text „Schritt N von 5“, Titel '
+        'als Überschrift; die Datenschutzseite hat Zurück-Pfeil und Titel', (
       WidgetTester tester,
     ) async {
       final Harness h = await _boot();
       await _pumpAtName(tester, h);
       expect(
         find.descendant(
-          of: find.byType(HeaderCard),
+          of: find.byType(PageHeader),
           matching: find.text(S.onboardingTitleName),
         ),
         findsOneWidget,
       );
-      expect(
-        find.descendant(
-          of: find.byType(HeaderCard),
-          matching: find.byType(StepProgress),
-        ),
-        findsOneWidget,
-      );
+      final SegmentBar bar = tester.widget(find.byType(SegmentBar));
+      expect(bar.count, 5);
+      expect(bar.filled, 1);
+      expect(bar.todayIndex, 1);
+      expect(find.text('Schritt 2 von 5'), findsOneWidget);
       await _advanceTo(tester, 1);
       await tester.tap(find.text(S.privacyLink));
       await tester.pumpAndSettle();
-      // Wie alle Seiten: Zurück-Pfeil und Titel auf der Kopf-Karte.
+      // Wie alle Seiten: Zurück-Pfeil über dem Titel.
+      expect(_backButton(), findsOneWidget);
       expect(
         find.descendant(
-          of: find.byType(HeaderCard),
-          matching: find.byType(HeaderIconButton),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: find.byType(HeaderCard),
+          of: find.byType(PageHeader),
           matching: find.text(S.privacyTitle),
         ),
         findsOneWidget,
@@ -1066,15 +1071,15 @@ void main() {
       expect(find.text(S.mannyLookHint), findsOneWidget);
       expect(h.state.mannyLook, MannyLook.brille);
       expect(_next(), findsOneWidget);
-      expect(tester.widget<PillButton>(_next()).onPressed, isNotNull);
+      expect(tester.widget<PrimaryButton>(_next()).onPressed, isNotNull);
       expect(find.byType(MannyBubble), findsNothing);
-      expect(find.byType(MicButton), findsNothing);
+      expect(_mic, findsNothing);
       expect(
-        find.bySemanticsLabel('Manny mit Brille, ausgewählt, 1 von 2'),
+        find.bySemanticsLabel('Mit Brille, ausgewählt, 1 von 2'),
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel('Manny ohne Brille, nicht ausgewählt, 2 von 2'),
+        find.bySemanticsLabel('Ohne Brille, nicht ausgewählt, 2 von 2'),
         findsOneWidget,
       );
       sem.dispose();
@@ -1111,18 +1116,12 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Schritt 1 von 5'), findsOneWidget);
-      expect(
-        tester.widget<MannyLookPicker>(find.byType(MannyLookPicker)).value,
-        MannyLook.ohne,
-      );
+      expect(_selectedLook(tester), S.mannyLookWithout);
       await disposeApp(tester);
 
       final Harness again = await _boot(raw: h.raw);
       await pumpCura(tester, again.controller);
-      expect(
-        tester.widget<MannyLookPicker>(find.byType(MannyLookPicker)).value,
-        MannyLook.ohne,
-      );
+      expect(_selectedLook(tester), S.mannyLookWithout);
       await disposeApp(tester);
     });
 
@@ -1140,9 +1139,6 @@ void main() {
         // Bei Breite < 360 dp stehen die Karten immer untereinander.
         expect(b.top, greaterThan(a.bottom));
         expect(_next().hitTestable(), findsOneWidget);
-        await tester.ensureVisible(_backButton());
-        await tester.pumpAndSettle();
-        expect(_backButton().hitTestable(), findsOneWidget);
         await tester.ensureVisible(find.text(S.mannyLookHint));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);

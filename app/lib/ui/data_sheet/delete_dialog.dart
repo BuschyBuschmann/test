@@ -1,8 +1,10 @@
-// `DeleteDialog` „Alles löschen?“ (Ergänzung 1, 3.2, Plan 6.3, UI-49 bis 52).
+// `DeleteDialog` „Alles löschen?“ (Design-Brief v3 7.12; Ergänzung 1, 3.2, Plan
+// 6.3, UI-49 bis 52).
 //
-// - Aufbau: Icon `delete_outline_rounded`, Titel, Text; „Abbrechen“ (Neutral
-//   hell, Anfangsfokus) oben, „Ja, alles löschen“ (Umriss, Icon) darunter.
-//   Opak, kein Blur; im Normalfall weder `accent` noch `status-error`.
+// - Aufbau: Titel, Text; neutral (Brief 7.12): „Ja, alles löschen“ als
+//   Primärknopf (`ink`), „Abbrechen“ (Anfangsfokus) als `CuraTextButton`.
+//   Opak (`card`), kein Blur; weder Kupfer noch `lead`, `error` nur im
+//   Fehlerhinweis.
 // - Abbrechen, Zurück, Escape und Scrim brechen ab; es wird nichts gelöscht.
 // - Ablauf: `await controller.deleteAll()`; bei Erfolg ersetzt
 //   `AppRoutes.restartOnboarding` den gesamten Navigationsstapel (der
@@ -11,9 +13,9 @@
 //   einen laufenden Vorgang ohnehin weiter).
 // - Laden: Solange der Vorgang läuft, sind Zurück, Escape, Scrim und „Abbrechen“
 //   wirkungslos (`PopScope`, Barriere ignoriert) und „Ja, alles löschen“ ist
-//   gesperrt. Erst nach mehr als 300 ms zeigt der Button den Fortschrittskreis
-//   samt Statusansage „Wird gelöscht“ (`PillButton(busy)`, Erratum E-3).
-// - Fehler: `DeleteErrorNotice` über den Buttons, der Button heißt „Nochmal
+//   gesperrt. Erst nach mehr als 300 ms zeigt der Knopf den Fortschrittskreis
+//   samt Statusansage „Wird gelöscht“ (`PrimaryButton(busy)`, Erratum E-3).
+// - Fehler: `DeleteErrorNotice` über den Knöpfen, der Knopf heißt „Nochmal
 //   versuchen“; der Zustand im Speicher blieb unverändert (Controller).
 import 'dart:async';
 
@@ -24,7 +26,7 @@ import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
 import '../../theme/cura_motion.dart';
 import '../components/cura_dialog.dart';
-import '../components/pill_button.dart';
+import '../components/cura_buttons.dart';
 import '../routes/app_routes.dart';
 import '../routes/cura_dialog_route.dart';
 import 'delete_error_notice.dart';
@@ -106,27 +108,23 @@ class _DeleteDialogState extends State<DeleteDialog> {
     return PopScope(
       canPop: !_pending,
       child: CuraDialog(
-        icon: Icons.delete_outline_rounded,
         title: S.deleteTitle,
         message: S.deleteText,
         extra: _failed ? const DeleteErrorNotice() : null,
         actions: <Widget>[
-          PillButton(
+          PrimaryButton(
+            label: _everFailed ? S.retry : S.deleteConfirm,
+            busy: _busyVisible,
+            busyStatus: S.busyStatusDeleting,
+            onPressed: _delete,
+          ),
+          CuraTextButton(
             label: S.cancel,
-            variant: PillButtonVariant.neutral,
             autofocus: true,
             // Vor dem sichtbaren Fortschrittskreis bleibt die Fläche unverändert
             // (kein Flackern); die Handler ignorieren den Tipp während des
             // Vorgangs.
             onPressed: _busyVisible ? null : _cancel,
-          ),
-          PillButton(
-            label: _everFailed ? S.retry : S.deleteConfirm,
-            variant: PillButtonVariant.outline,
-            icon: Icons.delete_outline_rounded,
-            busy: _busyVisible,
-            busyStatus: S.busyStatusDeleting,
-            onPressed: _delete,
           ),
         ],
       ),

@@ -1,11 +1,13 @@
-// Manny mit Sprechblase im Onboarding (Brief 6.1, 5.6): immer linksbündig zur
-// Inhaltsspalte (auch auf breiten Displays, A-U3 B5); Manny links, die Blase
+// Manny mit Sprechblase im Onboarding (Design-Brief v3 6, 7.1): Manny `normal`
+// 112 dp breit über der Karte, immer linksbündig zur Inhaltsspalte; die Blase
 // rechts daneben mit Pfeil nach links; bleiben rechts weniger als 140 dp, steht
-// die Blase oberhalb (Pfeil nach unten). Manny ist hier nicht antippbar
-// (Ergänzung 2: kein Chat-Einstieg im Onboarding). Manny zeigt die gewählte
-// Variante (Ergänzung 1).
-import 'package:flutter/material.dart';
+// die Blase oberhalb (Pfeil nach unten). Manny ist hier nicht antippbar (kein
+// Chat-Einstieg im Onboarding), ohne Halo und ohne Scheibe. Manny zeigt die
+// gewählte Variante.
+import 'package:flutter/widgets.dart';
 
+import '../../theme/cura_component_metrics.dart';
+import '../../theme/cura_metrics.dart';
 import '../../theme/cura_roles.dart';
 import '../components/manny.dart';
 import '../components/manny_bubble.dart';
@@ -13,18 +15,20 @@ import '../components/manny_bubble.dart';
 class OnboardingManny extends StatelessWidget {
   const OnboardingManny({
     super.key,
-    required this.height,
     required this.text,
     required this.bubbleVisible,
     required this.onCloseBubble,
     this.pose = MannyPose.neutral,
   });
 
-  /// Name-Schritt: Begrüßen (Pose `freudig`), sonst Standard (Ergänzung 1, 6a).
-  final MannyPose pose;
+  /// Höhe der 112 dp breiten Figur (Verhältnis der Leinwand 158 : 193).
+  static const double height =
+      CuraDim.mannyOnboardingWidth *
+      CuraSize.mannyBodyHeight /
+      CuraSize.mannyBodyWidth;
 
-  /// Höhe von Manny (Schritt 1: 120 dp, sonst 64 dp).
-  final double height;
+  /// Name-Schritt: Begrüßen, sonst Standard.
+  final MannyPose pose;
   final String text;
   final bool bubbleVisible;
   final VoidCallback onCloseBubble;

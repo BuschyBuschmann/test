@@ -1,10 +1,10 @@
-// `DataSheet` „Deine Daten“ (Ergänzung 1, 3.2, Plan 4.4, 6.3; UI-46 bis 58):
-// Profil ändern (Name, Verletzung, Datum) und alle Daten löschen. Ein Sheet
-// (`CuraSheetRoute`, E2) mit festem Kopf, scrollendem Mittelteil und fester
-// Fußleiste („Speichern“).
+// `DataSheet` „Deine Daten“ (Design-Brief v3 7.12; Plan 4.4, 6.3; UI-46 bis
+// 58): Profil ändern (Name, Verletzung, Datum) und alle Daten löschen. Ein
+// Sheet (`CuraSheetRoute`) mit festem Kopf, scrollendem Mittelteil und fester
+// Fußleiste („Speichern“, `PrimaryButton`). Opak (`card`), kein Blur.
 //
-// - Dieselben Bausteine wie im Onboarding (UI-53, Code-Regel 6): `CuraTextField`,
-//   `ChoiceCard`, `DateCard`; kein Manny, keine Mikrofon-Zeile.
+// - Dieselben Bausteine wie im Onboarding (UI-53, Code-Regel 6): `InputField`,
+//   `CuraChoiceCard`, `DateField`; kein Manny, keine Mikrofon-Zeile.
 // - „Speichern“ ist aktiv, wenn der Entwurf vom gespeicherten Stand abweicht, der
 //   Name nach dem Trimmen nicht leer ist, ein Typ und ein Datum (nicht in der
 //   Zukunft) gesetzt sind (`ProfileDraft.canSave`, UI-54).
@@ -34,20 +34,18 @@ import '../../logic/profile.dart';
 import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
 import '../../theme/cura_colors.dart';
+import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
-import '../components/choice_card.dart';
-import '../components/cura_label.dart';
-import '../components/cura_text_field.dart';
-import '../components/date_card.dart';
-import '../components/info_note.dart';
-import '../components/pill_button.dart';
+import '../components/cura_buttons.dart';
+import '../components/cura_choice_card.dart';
+import '../components/input_field.dart';
+import '../components/notice_card.dart';
 import '../components/probe_keys.dart';
 import '../components/sheet_title_bar.dart';
 import '../onboarding/step4_date.dart' show DatePickerRange;
 import '../routes/app_routes.dart';
 import '../routes/cura_sheet_route.dart';
-import '../components/cura_pressable.dart';
 import '../routes/cura_date_picker.dart';
 import '../routes/route_focus.dart';
 import 'delete_dialog.dart';
@@ -166,15 +164,34 @@ class _DataSheetState extends State<DataSheet> {
     );
   }
 
-  Widget _injuryCard(InjuryType type, String title, {IconData? icon}) {
+  static const List<(InjuryType, String)> _types = <(InjuryType, String)>[
+    (InjuryType.acl, S.injuryAcl),
+    (InjuryType.ankle, S.injuryAnkle),
+    (InjuryType.muscle, S.injuryMuscle),
+    (InjuryType.other, S.injuryOther),
+  ];
+
+  Widget _injuryCard(int i) {
+    final (InjuryType type, String title) = _types[i];
     return Padding(
       padding: const EdgeInsets.only(bottom: CuraSpace.s3),
-      child: ChoiceCard(
+      child: CuraChoiceCard(
         title: title,
         selected: _draft.injuryType == type,
-        leadingIcon: icon,
-        onPressed: () => _update(_draft.copyWith(injuryType: type)),
+        index: i + 1,
+        total: _types.length,
+        onSelected: () => _update(_draft.copyWith(injuryType: type)),
       ),
+    );
+  }
+
+  /// Abschnittsüberschrift (`body`, `text2`), Überschrift für den Screenreader.
+  Widget _section(String title) {
+    final CuraColors c = CuraColors.of(context);
+    final CuraTypography t = CuraTypography.of(context);
+    return Semantics(
+      header: true,
+      child: Text(title, style: t.body.copyWith(color: c.text2)),
     );
   }
 
@@ -228,9 +245,9 @@ class _DataSheetState extends State<DataSheet> {
                   // Wechsel zwischen normal und kompakt).
                   if (compact) subtitle else const SizedBox.shrink(),
                   SizedBox(height: compact ? CuraSpace.s4 : CuraSpace.s2),
-                  const CuraLabel(S.dataProfileLabel),
+                  _section(S.dataProfileLabel),
                   const SizedBox(height: CuraSpace.s2),
-                  CuraTextField(
+                  InputField(
                     label: S.nameLabel,
                     controller: _name,
                     textCapitalization: TextCapitalization.words,
@@ -239,18 +256,21 @@ class _DataSheetState extends State<DataSheet> {
                     onChanged: (String v) => _update(_draft.copyWith(name: v)),
                   ),
                   const SizedBox(height: CuraSpace.s6),
-                  const CuraLabel(S.dataInjuryLabel),
+                  _section(S.dataInjuryLabel),
                   const SizedBox(height: CuraSpace.s2),
-                  _injuryCard(InjuryType.acl, S.injuryAcl),
-                  _injuryCard(InjuryType.ankle, S.injuryAnkle),
-                  _injuryCard(InjuryType.muscle, S.injuryMuscle),
-                  _injuryCard(
-                    InjuryType.other,
-                    S.injuryOther,
-                    icon: Icons.edit_rounded,
+                  Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    label: S.dataInjuryLabel,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        for (int i = 0; i < _types.length; i++) _injuryCard(i),
+                      ],
+                    ),
                   ),
                   if (_draft.injuryType == InjuryType.other)
-                    CuraTextField(
+                    InputField(
                       label: S.injuryOtherLabel,
                       controller: _other,
                       textInputAction: TextInputAction.done,
@@ -260,19 +280,25 @@ class _DataSheetState extends State<DataSheet> {
                   if (_draft.injuryType != null &&
                       _draft.injuryType != InjuryType.acl) ...<Widget>[
                     const SizedBox(height: CuraSpace.s2),
-                    InfoNote(
-                      text: S.injuryNoOwnPath,
-                      // Nur ansagen, wenn der Typ im Entwurf gerade geändert
-                      // wurde, nicht beim Öffnen mit gespeichertem Typ.
-                      announce:
+                    // Nur ansagen, wenn der Typ im Entwurf gerade geändert
+                    // wurde, nicht beim Öffnen mit gespeichertem Typ.
+                    Semantics(
+                      container: true,
+                      label: S.injuryNoOwnPath,
+                      excludeSemantics: true,
+                      liveRegion:
                           _draft.injuryType !=
                           _controller.state.onboarding.injuryType,
+                      child: const NoticeCard(
+                        kind: NoticeKind.info,
+                        message: S.injuryNoOwnPath,
+                      ),
                     ),
                   ],
                   const SizedBox(height: CuraSpace.s6),
-                  const CuraLabel(S.dataDateLabel),
+                  _section(S.dataDateLabel),
                   const SizedBox(height: CuraSpace.s2),
-                  DateCard(
+                  DateField(
                     valueText: date == null ? null : formatDateFull(date),
                     focusNode: _dateFocus,
                     onPressed: _pickDate,
@@ -284,11 +310,7 @@ class _DataSheetState extends State<DataSheet> {
                       children: <Widget>[
                         Padding(
                           padding: const EdgeInsets.only(top: CuraSpace.s1),
-                          child: Icon(
-                            Icons.info_outline_rounded,
-                            size: CuraSize.hintIcon,
-                            color: colors.text2,
-                          ),
+                          child: CuraIcon(CuraIcons.info, color: colors.text2),
                         ),
                         const SizedBox(width: CuraSpace.s2),
                         Expanded(
@@ -310,23 +332,21 @@ class _DataSheetState extends State<DataSheet> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         const SizedBox(height: CuraSpace.s6),
-                        Divider(
+                        SizedBox(
                           height: CuraSize.hairline,
-                          thickness: CuraSize.hairline,
-                          color: colors.borderHair,
+                          child: ColoredBox(color: colors.hair),
                         ),
                         const SizedBox(height: CuraSpace.s6),
-                        const CuraLabel(S.dataDeleteLabel),
+                        _section(S.dataDeleteLabel),
                         const SizedBox(height: CuraSpace.s2),
                         Text(
                           S.dataDeleteText,
                           style: type.body.copyWith(color: colors.text2),
                         ),
                         const SizedBox(height: CuraSpace.s3),
-                        PillButton(
+                        SecondaryButton(
                           label: S.dataDeleteButton,
-                          variant: PillButtonVariant.outline,
-                          icon: Icons.delete_outline_rounded,
+                          icon: CuraIcons.trash,
                           focusNode: _deleteFocus,
                           onPressed: _openDelete,
                         ),
@@ -335,39 +355,17 @@ class _DataSheetState extends State<DataSheet> {
                   ),
                   const SizedBox(height: CuraSpace.s4),
                   Align(
-                    alignment: Alignment.centerLeft,
-                    child: CuraPressable(
-                      onPressed: _openPrivacy,
-                      semanticLabel: S.dataPrivacyEntry,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: CuraTextButton(
+                      label: S.dataPrivacyEntry,
                       focusNode: _privacyFocus,
-                      ringRadius: CuraRadius.chipInner,
-                      builder: (BuildContext context, bool pressed) {
-                        final Color color = pressed
-                            ? colors.text1
-                            : colors.accentText;
-                        return ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minHeight: CuraSize.touchTarget,
-                          ),
-                          child: Center(
-                            widthFactor: 1,
-                            child: Text(
-                              S.dataPrivacyEntry,
-                              style: type.bodyStrong.copyWith(
-                                color: color,
-                                decoration: TextDecoration.underline,
-                                decorationColor: color,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                      onPressed: _openPrivacy,
                     ),
                   ),
                 ],
               ),
             ),
-            footer: PillButton(
+            footer: PrimaryButton(
               key: ProbeKeys.primary,
               label: S.dataSave,
               onPressed: canSave ? _save : null,
