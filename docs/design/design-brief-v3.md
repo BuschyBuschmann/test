@@ -949,3 +949,12 @@ Konvention 2 ist bereits ersetzt durch „Kein `BackdropFilter` (kein Blur)“ u
 - neue Manny-Posen oder -Grafiken
 - die Generierung des Eisberg-Bildes (organisiert der Orchestrator) und das Einmessen der Route auf dem Bild (eigenes Paket nach Lieferung)
 - Texte über die Liste in Abschnitt 12 hinaus
+
+---
+
+**Erratum E-V3-5 (2026-12-01): Spielplan-Geometrie** (Nutzerentscheidung nach V3-5)
+- Die Brief-Werte 48 dp (Säulen und Zeilen), 72 dp (aktuelle Woche), 44 dp (gesperrt) und „Spalten 36 dp bei 320“ in 3.3, 7.5 und 9 widersprechen UI-V3-66 (Trefferfläche ≥ 48 dp, Abstand ≥ 8 dp). UI-V3-66 hat Vorrang.
+- Säule und Zeile sind je 56 dp (48 dp Trefferfläche plus 8 dp Abstand). Die Trefferfläche der `MilestoneRow` ist 48 dp mit je 4 dp Rand.
+- Die aktuelle Woche ist zweizeilig: in Zeile 1 Label, Zusatz und Manny, in Zeile 2 die Kästchen.
+- Ab einer Tabellenbreite unter 328 dp (Bildschirm unter 360 dp) oder ab 150 % Schrift sind alle Wochenzeilen zweizeilig.
+- Spaltenköpfe wachsen nur bis 130 % Schrift mit.
