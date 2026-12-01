@@ -172,7 +172,7 @@ class ExerciseCard extends StatelessWidget {
             Positioned(
               left: 0,
               bottom: 0,
-              right: mannyW + CuraSpace.s2,
+              right: mannyW + CuraSpace.s4 + CuraSpace.s2,
               child: button,
             ),
             Positioned(

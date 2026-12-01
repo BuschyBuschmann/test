@@ -74,6 +74,9 @@ ExerciseDef _lastBase() => kBaseExercises[kDefaultTimeChoice]!.last.base;
 String _rowLabel(ExerciseDef e) =>
     S.exerciseRowLabel(S.exerciseLabel(e.name, e.reps, e.minutes));
 
+/// Screenreader-Label des Startknopfs mit Meta (Standard: 4 Übungen).
+final String _startLabel = S.labelWithValue(S.trainingLog, S.openExercises(4));
+
 /// Seed auf dem Ziel Heute (wie die echte App).
 AppSeed _seed(
   AppState state, {
@@ -180,7 +183,7 @@ AppSeed _todaySnackbarRemoved(ScenarioEnv env) => _seed(
 /// „Eingetragen“ mit „Rückgängig“ (echter Weg: Sheet, „Training eintragen“).
 AppSeed _todaySnackbarLogged(ScenarioEnv env) => _seed(
   _todayState(env),
-  taps: const <String>[S.trainingLog, S.trainingSheetConfirm],
+  taps: <String>[_startLabel, S.trainingSheetConfirm],
 );
 
 /// Snackbar über der Leiste bei bis ans Ende gescrollter Liste.
@@ -193,7 +196,7 @@ AppSeed _todaySnackbarCluster(ScenarioEnv env) => _seed(
   ],
 );
 AppSeed _todayModeSheet(ScenarioEnv env) =>
-    _seed(_todayState(env), taps: const <String>[S.trainingLog]);
+    _seed(_todayState(env), taps: <String>[_startLabel]);
 AppSeed _todayCustomDialog(ScenarioEnv env) =>
     _seed(_todayState(env), taps: const <String>[S.customAddLabel]);
 AppSeed _todayCustomDialogKeyboard(ScenarioEnv env) => _seed(
@@ -211,6 +214,7 @@ AppSeed _todayDetail(ScenarioEnv env) =>
 /// Tag, neues Programm“.
 AppSeed _todayNewDaySnackbar(ScenarioEnv env) => _seed(
   _todayState(env, removed: <String>[_allBaseIds().first]),
+  taps: const <String>[S.navToday],
   daysAfterTaps: 1,
 );
 

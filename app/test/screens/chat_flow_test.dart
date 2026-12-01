@@ -166,8 +166,8 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('Manny-Knopf bis V3-7 nur noch in der Reihe von Heute, nicht '
-        'auf Pfad, Chats und Profil', (WidgetTester tester) async {
+    testWidgets('Manny-Knopf gibt es auf keinem Ziel mehr, auch nicht auf '
+        'Heute (UI-V3-13, V3-7)', (WidgetTester tester) async {
       await _home(tester);
       expect(find.byType(MannyButton), findsNothing);
       await _openChats(tester);
@@ -176,34 +176,31 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(MannyButton), findsNothing);
       await _openToday(tester);
-      expect(find.byType(MannyButton), findsOneWidget);
+      expect(find.byType(MannyButton), findsNothing);
+      expect(find.byTooltip(S.mannyChatOpen), findsNothing);
       await disposeApp(tester);
     });
 
-    testWidgets('Enter und Leertaste lösen den Manny-Zugang auf Heute aus '
-        '(Tastaturfokus)', (WidgetTester tester) async {
+    testWidgets('Tipp auf Manny auf Heute öffnet den Manny-Chat; Zurück '
+        'führt nach Heute', (WidgetTester tester) async {
       await _home(tester);
       await _openToday(tester);
-      _shell(tester).chatButtonFocus.requestFocus();
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.tap(find.byKey(const ValueKey<String>('today-manny')));
       await tester.pumpAndSettle();
       expect(find.byType(MannyChatScreen), findsOneWidget);
+      expect(_shell(tester).activeTab, HomeTab.today);
       await _back(tester);
-      _shell(tester).chatButtonFocus.requestFocus();
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.space);
-      await tester.pumpAndSettle();
-      expect(find.byType(MannyChatScreen), findsOneWidget);
+      expect(find.byType(MannyChatScreen), findsNothing);
+      expect(_shell(tester).activeTab, HomeTab.today);
       await disposeApp(tester);
     });
 
-    testWidgets('unter einem Sheet: weder Semantik noch Fokus noch Tipp '
-        '(UI-70, V2-19)', (WidgetTester tester) async {
+    testWidgets('unter einem Sheet: Manny auf Heute weder in der Semantik '
+        'noch tippbar (UI-70, V2-19)', (WidgetTester tester) async {
       final SemanticsHandle h = tester.ensureSemantics();
       await _home(tester);
       await _openToday(tester);
-      expect(find.bySemanticsLabel(S.mannyChatOpen), findsOneWidget);
+      expect(find.bySemanticsLabel(S.mannyOpensChat), findsOneWidget);
 
       final BuildContext context = tester.element(find.byType(HomeShell));
       Navigator.of(context).push<void>(
@@ -217,20 +214,17 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // Der Knopf und die Leiste bleiben sichtbar (unter dem Scrim), sind aber
-      // nicht bedienbar.
-      expect(find.byType(MannyButton), findsOneWidget);
-      expect(_semanticLabels(tester), isNot(contains(S.mannyChatOpen)));
+      expect(_semanticLabels(tester), isNot(contains(S.mannyOpensChat)));
       expect(_semanticLabels(tester), isNot(contains(S.navToday)));
-      // Tastatur: Tab bleibt im Sheet.
       for (int i = 0; i < 4; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
-        expect(_focusInside(find.byType(MannyButton)), isFalse);
         expect(_focusInside(find.byType(BottomNav)), isFalse);
       }
-      // Tipp auf die Stelle des Knopfes trifft den Scrim, nicht den Knopf.
-      await tester.tapAt(tester.getCenter(find.byType(MannyButton)));
+      // Tipp auf die Stelle Mannys trifft den Scrim, nicht Manny.
+      await tester.tapAt(
+        tester.getCenter(find.byKey(const ValueKey<String>('today-manny'))),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(MannyChatScreen), findsNothing);
       h.dispose();

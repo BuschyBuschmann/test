@@ -91,6 +91,8 @@ class _CuraTextFieldState extends State<CuraTextField> {
   /// Innenabstand = größere Randbreite (gewählt 3 dp), damit die Höhe 56 dp
   /// bleibt.
   static const double _borderPad = CuraSize.selectedBorder;
+  static const double _innerMinHeight =
+      CuraSize.textFieldHeight - _borderPad - _borderPad;
 
   @override
   Widget build(BuildContext context) {
@@ -122,9 +124,7 @@ class _CuraTextFieldState extends State<CuraTextField> {
               ? CuraSize.selectedBorder
               : CuraSize.controlBorder,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: CuraSize.textFieldHeight - 2 * _borderPad,
-            ),
+            constraints: const BoxConstraints(minHeight: _innerMinHeight),
             child: Semantics(
               label: widget.label,
               textField: true,
@@ -139,7 +139,7 @@ class _CuraTextFieldState extends State<CuraTextField> {
                 keyboardType: widget.keyboardType,
                 textCapitalization: widget.textCapitalization,
                 autofillHints: widget.autofillHints,
-                style: type.body.copyWith(color: colors.text1),
+                style: type.bodyStrong.copyWith(color: colors.text1),
                 cursorColor: colors.accentText,
                 decoration: InputDecoration(
                   hintText: widget.hintText,
@@ -150,7 +150,7 @@ class _CuraTextFieldState extends State<CuraTextField> {
                   disabledBorder: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: CuraSize.cardPadding,
-                    vertical: CuraSpace.s4,
+                    vertical: CuraSpace.s3,
                   ),
                 ),
               ),

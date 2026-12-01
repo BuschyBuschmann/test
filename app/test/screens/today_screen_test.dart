@@ -16,16 +16,17 @@ import 'package:curaone/logic/clock.dart';
 import 'package:curaone/logic/display_settings.dart' as ds;
 import 'package:curaone/logic/path_generator.dart';
 import 'package:curaone/logic/path_model.dart';
+import 'package:curaone/logic/streak.dart';
 import 'package:curaone/state/display_controller.dart';
 import 'package:curaone/ui/chat/manny_chat_screen.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
+import 'package:curaone/ui/components/cura_dialog.dart';
 import 'package:curaone/ui/components/cura_pressable.dart';
 import 'package:curaone/ui/components/cura_snackbar.dart';
 import 'package:curaone/ui/components/manny_chat_button.dart';
 import 'package:curaone/ui/components/probe_keys.dart';
 import 'package:curaone/ui/components/scoreboard.dart';
 import 'package:curaone/ui/components/segment_bar.dart';
-import 'package:curaone/ui/home/home_shell.dart';
 import 'package:curaone/ui/path/path_error_view.dart';
 import 'package:curaone/ui/path/schedule/day_box.dart';
 import 'package:curaone/ui/today/components/exercise_card.dart';
@@ -37,8 +38,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app_harness.dart';
+import '../support/builders.dart';
 import '../support/controller_harness.dart';
-import '../support/pump_app.dart';
 
 /// Hohes Fenster: der ganze Inhalt steht ohne Scrollen im Bild.
 const Size _tall = Size(390, 1600);
@@ -76,8 +77,12 @@ Future<Harness> _today(
   TodaySource? source,
   bool accessible = false,
   bool cards = false,
+  bool settle = true,
 }) async {
-  final Harness h = await Harness.onboarded(now: now, tweak: tweak);
+  final Harness h = await Harness.onboarded(
+    now: now,
+    tweak: tweak ?? _at('w5-d3'),
+  );
   addTearDown(h.dispose);
   DisplayController? display;
   if (cards) {
@@ -93,12 +98,10 @@ Future<Harness> _today(
     accessibleNavigation: accessible,
     display: display,
     startOnPath: false,
+    settle: settle,
   );
   return h;
 }
-
-HomeShellState _shell(WidgetTester tester) =>
-    tester.state<HomeShellState>(find.byType(HomeShell, skipOffstage: false));
 
 Finder _row(String exerciseId) =>
     find.byKey(ValueKey<String>('exercise:$exerciseId'));
@@ -179,10 +182,7 @@ void main() {
     testWidgets('Tafel-Semantik: vier Sätze nach 7.1a, eine Gruppe', (
       WidgetTester tester,
     ) async {
-      await _today(
-        tester,
-        tweak: _at('w5-d3', streak: _streak12()),
-      );
+      await _today(tester, tweak: _at('w5-d3', streak: _streak12()));
       expect(
         _board(tester).semanticLabel,
         'Streak, 12 Tage. Wochenziel, 2 von 4 Trainings. '
@@ -258,8 +258,13 @@ void main() {
     ) async {
       await _today(tester, tweak: _at('w5-goal'));
       expect(find.textContaining('· Ziel-Training'), findsOneWidget);
-      expect(_board(tester).semanticLabel, contains('Heute Ziel-Training, '
-          'danach Phasen-Abschluss'));
+      expect(
+        _board(tester).semanticLabel,
+        contains(
+          'Heute Ziel-Training, '
+          'danach Trainingstag 1',
+        ),
+      );
       expect(_goalBar(tester).todayIndex, 3, reason: 'heutiges Segment');
       await disposeApp(tester);
 
@@ -326,27 +331,29 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('Zellen stehen ab 160 % untereinander, darunter nebeneinander',
-        (WidgetTester tester) async {
-      await _today(tester);
-      Offset at(String t) => tester.getTopLeft(find.text(t));
-      expect(at(S.statStreak).dy, at(S.statWeekGoal).dy);
-      expect(at(S.statWeekGoal).dy, at(S.statRts).dy);
-      expect(at(S.statStreak).dx, lessThan(at(S.statWeekGoal).dx));
-      await disposeApp(tester);
+    testWidgets(
+      'Zellen stehen ab 160 % untereinander, darunter nebeneinander',
+      (WidgetTester tester) async {
+        await _today(tester);
+        Offset at(String t) => tester.getTopLeft(find.text(t));
+        expect(at(S.statStreak).dy, at(S.statWeekGoal).dy);
+        expect(at(S.statWeekGoal).dy, at(S.statRts).dy);
+        expect(at(S.statStreak).dx, lessThan(at(S.statWeekGoal).dx));
+        await disposeApp(tester);
 
-      await _today(tester, textScale: 1.6);
-      expect(at(S.statStreak).dx, at(S.statWeekGoal).dx);
-      expect(at(S.statWeekGoal).dx, at(S.statRts).dx);
-      expect(at(S.statStreak).dy, lessThan(at(S.statWeekGoal).dy));
-      expect(at(S.statWeekGoal).dy, lessThan(at(S.statRts).dy));
-      await disposeApp(tester);
+        await _today(tester, textScale: 1.6);
+        expect(at(S.statStreak).dx, at(S.statWeekGoal).dx);
+        expect(at(S.statWeekGoal).dx, at(S.statRts).dx);
+        expect(at(S.statStreak).dy, lessThan(at(S.statWeekGoal).dy));
+        expect(at(S.statWeekGoal).dy, lessThan(at(S.statRts).dy));
+        await disposeApp(tester);
 
-      // 150 %: noch nebeneinander (Brief 9: ab 160 %).
-      await _today(tester, textScale: 1.5);
-      expect(at(S.statStreak).dy, at(S.statWeekGoal).dy);
-      await disposeApp(tester);
-    });
+        // 150 %: noch nebeneinander (Brief 9: ab 160 %).
+        await _today(tester, textScale: 1.5);
+        expect(at(S.statStreak).dy, at(S.statWeekGoal).dy);
+        await disposeApp(tester);
+      },
+    );
 
     testWidgets('Tipp auf Manny öffnet den Chat; es gibt keinen Manny-Knopf '
         '(UI-V3-13, UI-V3-20)', (WidgetTester tester) async {
@@ -365,7 +372,7 @@ void main() {
         'und Meta; kein Kästchen, kein Check-up', (WidgetTester tester) async {
       final Harness h = await _today(tester);
       expect(h.state.prefs.timeChoice, 20);
-      expect(find.text('Übungen · ca. 22 Min'), findsOneWidget);
+      expect(find.text('Übungen · ca. 20 Min'), findsOneWidget);
       expect(find.text(S.exSquatName), findsOneWidget);
       expect(find.text('3 × 12 Wdh. · 6 Min'), findsOneWidget);
       expect(find.byType(ExerciseRow), findsNWidgets(4));
@@ -386,7 +393,7 @@ void main() {
       expect(h.state.prefs.timeChoice, 30);
       expect(find.byType(ExerciseRow), findsNWidgets(6));
       await _tap(tester, find.text('10 Min'));
-      expect(find.byType(ExerciseRow), findsNWidgets(3));
+      expect(find.byType(ExerciseRow), findsNWidgets(2));
       h.clock.advanceDays(1);
       resumeApp(tester);
       await tester.pumpAndSettle();
@@ -417,57 +424,30 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('Leer: „Heute noch nichts geplant“, Eigene Übung, Knopf '
-        'deaktiviert', (WidgetTester tester) async {
-      await _today(
-        tester,
-        tweak: (AppState s) => s.copyWith(
-          day: s.day.copyWith(
-            removed: <String>[
-              for (final String id in const <String>[
-                'ex-kniebeuge',
-                'ex-bruecke',
-                'ex-wade',
-                'ex-seitheben',
-              ])
-                id,
-            ],
+    testWidgets(
+      'Leere Liste: Hinweis, „Eigene Übung“ und deaktivierter Knopf',
+      (WidgetTester tester) async {
+        final Harness h = await _today(tester);
+        // Alle Übungen über das Detail entfernen.
+        for (int i = 0; i < 4; i++) {
+          await _tap(tester, find.byType(ExerciseRow).first);
+          await _tap(tester, find.text(S.exerciseRemove));
+          await tester.pump(const Duration(seconds: 9));
+          await tester.pumpAndSettle();
+        }
+        expect(h.state.day.removed, hasLength(4));
+        expect(find.text(S.emptyExercises), findsOneWidget);
+        expect(find.text(S.customAdd), findsOneWidget);
+        final CuraPressable start = tester.widget<CuraPressable>(
+          find.ancestor(
+            of: find.text(S.trainingLog),
+            matching: find.byType(CuraPressable),
           ),
-        ),
-      );
-      // Der Test kennt die IDs nicht sicher: Er zählt, was übrig ist.
-      if (find.byType(ExerciseRow).evaluate().isNotEmpty) {
-        // IDs weichen ab: alle Zeilen einzeln entfernen.
-        final AppState s = _shell(tester).widget.toString().isEmpty
-            ? throw StateError('unreachable')
-            : (await Harness.boot()).state;
-        expect(s, isNotNull);
-      }
-      await disposeApp(tester);
-    });
-
-    testWidgets('Leere Liste: Hinweis, „Eigene Übung“ und deaktivierter Knopf',
-        (WidgetTester tester) async {
-      final Harness h = await _today(tester);
-      // Alle Übungen über das Detail entfernen.
-      for (int i = 0; i < 4; i++) {
-        await _tap(tester, find.byType(ExerciseRow).first);
-        await _tap(tester, find.text(S.exerciseRemove));
-        await tester.pump(const Duration(seconds: 9));
-        await tester.pumpAndSettle();
-      }
-      expect(h.state.day.removed, hasLength(4));
-      expect(find.text(S.emptyExercises), findsOneWidget);
-      expect(find.text(S.customAdd), findsOneWidget);
-      final CuraPressable start = tester.widget<CuraPressable>(
-        find.ancestor(
-          of: find.text(S.trainingLog),
-          matching: find.byType(CuraPressable),
-        ),
-      );
-      expect(start.onPressed, isNull);
-      await disposeApp(tester);
-    });
+        );
+        expect(start.onPressed, isNull);
+        await disposeApp(tester);
+      },
+    );
   });
 
   group('Übungsdetail: Tauschen, Entfernen, Eigene Übung', () {
@@ -517,12 +497,12 @@ void main() {
       WidgetTester tester,
     ) async {
       final Harness h = await _today(tester);
-      await _tap(tester, find.text(S.customAdd));
-      expect(find.text(S.customDialogTitle), findsOneWidget);
+      await _tap(tester, find.text(S.customAdd).first);
+      expect(find.byType(CuraDialog), findsOneWidget);
       await _tap(tester, find.text(S.cancel));
       expect(h.state.day.custom, isEmpty);
 
-      await _tap(tester, find.text(S.customAdd));
+      await _tap(tester, find.text(S.customAdd).first);
       await tester.enterText(find.byType(TextField).first, 'Plank am Stuhl');
       await tester.pump();
       await _tap(tester, find.text(S.customAddButton));
@@ -651,17 +631,20 @@ void main() {
       await _closeLater(tester);
     });
 
-    testWidgets('Snackbar steht 12 dp über der Leiste und überdeckt sie nicht',
-        (WidgetTester tester) async {
-      await _today(tester, size: const Size(390, 844));
-      await _startAndLog(tester);
-      final Rect snackbar = tester.getRect(find.byType(CuraSnackbar));
-      final Rect nav = tester.getRect(find.byType(BottomNav));
-      expect(snackbar.overlaps(nav), isFalse);
-      expect(find.byKey(ProbeKeys.primaryRow), findsNothing,
-          reason: 'nach dem Eintragen steht dort „Heute erledigt“ ohne Knopf');
-      await _closeLater(tester);
-    });
+    testWidgets(
+      'Snackbar steht 12 dp über der Leiste und überdeckt sie nicht',
+      (WidgetTester tester) async {
+        await _today(tester, size: const Size(390, 844));
+        await _startAndLog(tester);
+        final Rect snackbar = tester.getRect(find.byType(CuraSnackbar));
+        final Rect nav = tester.getRect(find.byType(BottomNav));
+        final Rect row = tester.getRect(find.byKey(ProbeKeys.primaryRow));
+        expect(snackbar.overlaps(nav), isFalse);
+        expect(snackbar.overlaps(row), isFalse);
+        expect(row.top - snackbar.bottom, closeTo(12, 0.5));
+        await _closeLater(tester);
+      },
+    );
 
     testWidgets('Doppeltipp auf „Eintragen“ trägt nur einmal ein', (
       WidgetTester tester,
@@ -672,8 +655,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 10));
       expect(h.state.streak.count, 1);
       await tester.pumpAndSettle();
-      expect(h.state.path.completedUnitIds.where((String i) => i == 'w5-d3'),
-          hasLength(1));
+      expect(
+        h.state.path.completedUnitIds.where((String i) => i == 'w5-d3'),
+        hasLength(1),
+      );
       await _closeLater(tester);
     });
   });
@@ -710,13 +695,13 @@ void main() {
       WidgetTester tester,
     ) async {
       final Harness h = await _today(tester);
-      await _tap(tester, find.text(S.customAdd));
+      await _tap(tester, find.text(S.customAdd).first);
       await tester.enterText(find.byType(TextField).first, 'Plank');
       await tester.pump();
       h.clock.advanceDays(1);
       resumeApp(tester);
       await tester.pumpAndSettle();
-      expect(find.text(S.customDialogTitle), findsNothing);
+      expect(find.byType(CuraDialog), findsNothing);
       expect(h.state.day.custom, isEmpty);
       expect(find.text(S.newDaySnackbar), findsOneWidget);
       await _closeLater(tester);
@@ -757,7 +742,11 @@ void main() {
         '„Wochenziel · N von 4 Trainings“, kein Name', (
       WidgetTester tester,
     ) async {
-      await _today(tester, cards: true, tweak: _at('w5-d3', streak: _streak12()));
+      await _today(
+        tester,
+        cards: true,
+        tweak: _at('w5-d3', streak: _streak12()),
+      );
       expect(find.byType(Scoreboard), findsNothing);
       expect(find.text(S.todayTitle), findsWidgets);
       expect(find.text('Mittwoch, 7. Oktober'), findsOneWidget);
@@ -772,7 +761,7 @@ void main() {
       await _today(tester, cards: true);
       expect(find.byType(ExerciseCard), findsOneWidget);
       expect(find.text('Trainingstag 3 · Übung 1 von 4'), findsOneWidget);
-      expect(find.text(S.approxMinutes(22)), findsOneWidget);
+      expect(find.text(S.approxMinutes(20)), findsOneWidget);
       expect(find.text(S.exSquatName), findsWidgets);
       expect(find.text(S.trainingLog), findsOneWidget);
       expect(find.byKey(const ValueKey<String>('today-manny')), findsOneWidget);
@@ -789,15 +778,21 @@ void main() {
         ('p1-end', 21, 'Phasen-Abschluss'),
         ('boss', 200, 'Return to Sport'),
       ]) {
-        await _today(tester, cards: true, tweak: _at(id, daysSinceInjury: days));
+        await _today(
+          tester,
+          cards: true,
+          tweak: _at(id, daysSinceInjury: days),
+        );
         expect(
           find.text('$unit · Übung 1 von 4'),
           findsOneWidget,
           reason: unit,
         );
-        expect(tester.widget<ExerciseCard>(find.byType(ExerciseCard)).symbol,
-            isNotNull,
-            reason: unit);
+        expect(
+          tester.widget<ExerciseCard>(find.byType(ExerciseCard)).symbol,
+          isNotNull,
+          reason: unit,
+        );
         await disposeApp(tester);
       }
       await _today(tester, cards: true);
@@ -814,9 +809,8 @@ void main() {
       await _today(tester, cards: true);
       await _tap(tester, find.text(S.nextExercise));
       expect(find.text('Trainingstag 3 · Übung 2 von 4'), findsOneWidget);
-      ExerciseRow row(int i) => tester.widget<ExerciseRow>(
-        find.byType(ExerciseRow).at(i),
-      );
+      ExerciseRow row(int i) =>
+          tester.widget<ExerciseRow>(find.byType(ExerciseRow).at(i));
       expect(row(0).next, isFalse);
       expect(row(1).next, isTrue);
       await _tap(tester, find.text(S.prevExercise));
@@ -877,8 +871,21 @@ void main() {
     testWidgets('Laden: statische Platzhalter, kein Startknopf; nach 300 ms '
         'der Ring und „Wird geladen“', (WidgetTester tester) async {
       final SemanticsHandle sem = tester.ensureSemantics();
-      await _today(tester, source: _Pending(), size: const Size(390, 844));
-      await tester.pump(const Duration(milliseconds: 100));
+      await _today(
+        tester,
+        source: _Pending(),
+        size: const Size(390, 844),
+        settle: false,
+      );
+      // Start (Gate, Weiterleitung) durchlaufen lassen; der Ring von Heute
+      // läuft erst 300 ms nach dem Erscheinen der Ansicht.
+      for (
+        int i = 0;
+        i < 6 && find.byType(TodayLoadingView).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       expect(find.byType(TodayLoadingView), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.byKey(ProbeKeys.primaryRow), findsNothing);

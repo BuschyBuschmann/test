@@ -4,7 +4,7 @@
 import 'package:curaone/dev/preview_app.dart';
 import 'package:curaone/dev/text_probe.dart';
 import 'package:curaone/l10n/strings_de.dart';
-import 'package:curaone/ui/components/header_card.dart';
+import 'package:curaone/ui/components/scoreboard.dart';
 import 'package:curaone/ui/components/world_label_chip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -18,30 +18,20 @@ Future<void> _open(WidgetTester tester, String id) async {
 }
 
 void main() {
-  testWidgets('Heute: Kopf-Karte mit Titel, Datum, Streak; Abschnitte als '
-      'Label-Chips', (WidgetTester tester) async {
+  testWidgets('V3-7: Heute mit Tafel, Datum und Abschnitten; kein Text direkt '
+      'auf einer Welt', (WidgetTester tester) async {
     await _open(tester, 'today-standard');
+    expect(find.byType(Scoreboard), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byType(HeaderCard),
+        of: find.byType(Scoreboard),
         matching: find.text(S.todayTitle),
       ),
       findsOneWidget,
     );
-    expect(
-      find.descendant(
-        of: find.byType(HeaderCard),
-        matching: find.text('Mittwoch, 7. Oktober'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.byType(WorldLabelChip),
-        matching: find.text(S.appointmentsHeading),
-      ),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Mittwoch, 7. Oktober'), findsOneWidget);
+    expect(find.text(S.appointmentsHeading), findsOneWidget);
+    expect(find.byType(WorldLabelChip), findsNothing);
     await disposeApp(tester);
   });
 

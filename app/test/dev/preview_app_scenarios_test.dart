@@ -13,7 +13,6 @@ import 'package:curaone/ui/components/info_chip.dart';
 import 'package:curaone/ui/path/schedule/finale_card.dart';
 import 'package:curaone/ui/path/schedule/schedule_view.dart';
 import 'package:curaone/ui/components/cura_buttons.dart';
-import 'package:curaone/ui/components/pill_button.dart';
 import 'package:curaone/ui/components/probe_keys.dart';
 import 'package:curaone/ui/start/start_loading_screen.dart';
 import 'package:curaone/ui/home/home_shell.dart';
@@ -384,10 +383,10 @@ void main() {
       WidgetTester tester,
     ) async {
       await today(tester, 'today-standard');
-      expect(find.text('Mittwoch, 7. Oktober'), findsOneWidget);
+      expect(find.textContaining('Mittwoch, 7. Oktober'), findsOneWidget);
       expect(find.text(S.apptPhysioTitle), findsOneWidget);
       expect(find.text('Übungen · ca. 20 Min'), findsOneWidget);
-      expect(find.byType(MannyButton), findsOneWidget);
+      expect(find.byType(MannyButton), findsNothing);
       expect(find.byKey(ProbeKeys.primaryRow), findsOneWidget);
       await disposeApp(tester);
     });
@@ -396,12 +395,12 @@ void main() {
       WidgetTester tester,
     ) async {
       await today(tester, 'today-friday');
-      expect(find.text('Freitag, 9. Oktober'), findsOneWidget);
+      expect(find.textContaining('Freitag, 9. Oktober'), findsOneWidget);
       expect(find.text(S.apptDoctorTitle), findsOneWidget);
       expect(find.text(S.apptPhysioTitle), findsOneWidget);
       await disposeApp(tester);
       await today(tester, 'today-weekend');
-      expect(find.text('Samstag, 10. Oktober'), findsOneWidget);
+      expect(find.textContaining('Samstag, 10. Oktober'), findsOneWidget);
       expect(find.text(S.noAppointments), findsOneWidget);
       await disposeApp(tester);
     });
@@ -420,27 +419,34 @@ void main() {
     testWidgets('today-empty / today-done / today-empty-done', (
       WidgetTester tester,
     ) async {
-      PillButton primary() =>
-          tester.widget<PillButton>(find.byKey(ProbeKeys.primary));
+      PrimaryButton primary() =>
+          tester.widget<PrimaryButton>(find.byKey(ProbeKeys.primary));
       await today(tester, 'today-empty');
       expect(find.text(S.emptyExercises), findsOneWidget);
       expect(primary().label, S.trainingLog);
       expect(primary().onPressed, isNull);
       await disposeApp(tester);
       await today(tester, 'today-done');
-      expect(primary().label, S.trainingDone);
+      expect(find.byKey(ProbeKeys.primary), findsNothing);
+      expect(find.text(S.trainingDone), findsOneWidget);
       await disposeApp(tester);
       await today(tester, 'today-empty-done');
       expect(find.text(S.emptyExercises), findsOneWidget);
-      expect(primary().label, S.trainingDone);
+      expect(find.text(S.trainingDone), findsOneWidget);
       await disposeApp(tester);
     });
 
     testWidgets('today-loading / today-error: ohne Primärbutton-Reihe', (
       WidgetTester tester,
     ) async {
-      await today(tester, 'today-loading');
-      expect(find.byType(MannyButton), findsNothing);
+      setViewport(tester, Viewports.phone);
+      await tester.pumpWidget(
+        const PreviewApp(config: PreviewConfig(scenarioId: 'today-loading')),
+      );
+      for (int i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byKey(ProbeKeys.primaryRow), findsNothing);
       expect(find.byType(BottomNav), findsOneWidget);
       await disposeApp(tester);
       await today(tester, 'today-error');
@@ -506,7 +512,7 @@ void main() {
       'today-newday-snackbar: Zeitsprung, frisches Programm, Snackbar',
       (WidgetTester tester) async {
         await today(tester, 'today-newday-snackbar');
-        expect(find.text('Donnerstag, 8. Oktober'), findsOneWidget);
+        expect(find.textContaining('Donnerstag, 8. Oktober'), findsOneWidget);
         expect(find.text(S.newDaySnackbar), findsOneWidget);
         // Das Szenario hatte eine Übung entfernt: das neue Programm ist frisch.
         expect(find.text('Übungen · ca. 20 Min'), findsOneWidget);

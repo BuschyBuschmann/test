@@ -103,15 +103,15 @@ class TodayBoard extends StatelessWidget {
             compact: compact,
             content: Padding(
               padding: const EdgeInsets.only(top: CuraSpace.s1),
-              child: Row(
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: CuraSpace.s2,
+                runSpacing: CuraSpace.s1,
                 children: <Widget>[
                   const RewardStarField(),
-                  const SizedBox(width: CuraSpace.s2),
-                  Flexible(
-                    child: Text(
-                      S.goalReachedWord,
-                      style: t.title.copyWith(color: c.boardNum),
-                    ),
+                  Text(
+                    S.goalReachedWord,
+                    style: t.bodyStrong.copyWith(color: c.boardNum),
                   ),
                 ],
               ),

@@ -46,75 +46,91 @@ class ExerciseRow extends StatelessWidget {
   final Widget? trailing;
   final FocusNode? focusNode;
 
+  static const double _gap = CuraSpace.s1;
+
   @override
   Widget build(BuildContext context) {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     final String shownMeta = done ? S.labelWithMeta(meta, S.statusDone) : meta;
-    return CuraPressable(
-      onPressed: onPressed,
-      focusNode: focusNode,
-      ringRadius: CuraRadius.tile,
-      semanticLabel: S.exerciseRowLabel(semanticLabel, done: done, next: next),
-      builder: (BuildContext context, bool pressed) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: CuraSize.exerciseRow),
-        child: Stack(
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: CuraSpace.s4,
-                vertical: CuraSpace.s2,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: _gap),
+      child: CuraPressable(
+        onPressed: onPressed,
+        focusNode: focusNode,
+        ringRadius: CuraRadius.tile,
+        semanticLabel: S.exerciseRowLabel(
+          semanticLabel,
+          done: done,
+          next: next,
+        ),
+        builder: (BuildContext context, bool pressed) => ConstrainedBox(
+          // 64 dp Zeile, die Trefferfläche 56 dp: zwischen zwei Zeilen bleiben
+          // 8 dp Abstand der Bedienziele (Brief 3.3).
+          constraints: const BoxConstraints(
+            minHeight: CuraSize.exerciseRow - _gap - _gap,
+          ),
+          child: Stack(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: CuraSpace.s4,
+                  vertical: CuraSpace.s2,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    SizedBox(
+                      width: CuraTodayDim.rowNumberWidth,
+                      child: Text(
+                        S.countLabel(number),
+                        style: t.rowNumber.copyWith(
+                          color: done ? c.text2 : c.text1,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: CuraSpace.s3),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            name,
+                            style: t.bodyStrong.copyWith(
+                              color: done ? c.text2 : c.text1,
+                            ),
+                          ),
+                          Text(
+                            shownMeta,
+                            style: t.secondary.copyWith(color: c.text2),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: CuraSpace.s2),
+                    trailing ??
+                        CuraIcon(CuraIcons.chevronRight, color: c.text2),
+                  ],
+                ),
               ),
-              child: Row(
-                children: <Widget>[
-                  SizedBox(
-                    width: CuraTodayDim.rowNumberWidth,
-                    child: Text(
-                      '$number',
-                      style: t.rowNumber.copyWith(
-                        color: done ? c.text2 : c.text1,
+              if (next)
+                Positioned(
+                  left: 0,
+                  top: CuraSpace.s2,
+                  bottom: CuraSpace.s2,
+                  width: CuraTodayDim.nextBar,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: c.leadText,
+                      borderRadius: const BorderRadius.horizontal(
+                        right: Radius.circular(
+                          CuraTodayDim.nextBar * CuraDim.half,
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: CuraSpace.s3),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          name,
-                          style: t.bodyStrong.copyWith(
-                            color: done ? c.text2 : c.text1,
-                          ),
-                        ),
-                        Text(
-                          shownMeta,
-                          style: t.secondary.copyWith(color: c.text2),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: CuraSpace.s2),
-                  trailing ?? CuraIcon(CuraIcons.chevronRight, color: c.text2),
-                ],
-              ),
-            ),
-            if (next)
-              Positioned(
-                left: 0,
-                top: CuraSpace.s2,
-                bottom: CuraSpace.s2,
-                width: CuraTodayDim.nextBar,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: c.leadText,
-                    borderRadius: const BorderRadius.horizontal(
-                      right: Radius.circular(CuraTodayDim.nextBar / 2),
-                    ),
-                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
