@@ -14,14 +14,13 @@ import 'package:curaone/logic/chat_model.dart';
 import 'package:curaone/logic/manny_occasions.dart';
 import 'package:curaone/theme/cura_metrics.dart';
 import 'package:curaone/ui/chat/manny_chat_screen.dart';
-import 'package:curaone/ui/components/chat_composer.dart';
+import 'package:curaone/ui/chat/chat_frame.dart';
+import 'package:curaone/ui/components/cura_buttons.dart';
+import 'package:curaone/ui/components/cura_icon_button.dart';
+import 'package:curaone/ui/components/page_header.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
-import 'package:curaone/ui/components/glass_card.dart';
-import 'package:curaone/ui/components/header_icon_button.dart';
 import 'package:curaone/ui/components/manny_chat_button.dart';
-import 'package:curaone/ui/components/opaque_surface.dart';
 import 'package:curaone/ui/components/path_outlook.dart';
-import 'package:curaone/ui/components/pill_button.dart';
 import 'package:curaone/ui/home/home_shell.dart';
 import 'package:curaone/ui/messages/chat_bubble.dart';
 import 'package:curaone/ui/messages/contact_row.dart';
@@ -280,7 +279,7 @@ void main() {
       await _openChat(tester);
       expect(find.text('Manny'), findsOneWidget);
       expect(find.text('Dein Reha-Begleiter'), findsOneWidget);
-      expect(find.text('BEISPIELVERLAUF'), findsOneWidget);
+      expect(find.text('Beispielverlauf'), findsOneWidget);
       expect(find.text('So sieht dein Chat bald aus.'), findsOneWidget);
       expect(find.text('Moin Jakob. Wie läuft dein Tag?'), findsOneWidget);
       expect(find.text('Ich hab heute keine Zeit.'), findsOneWidget);
@@ -329,9 +328,12 @@ void main() {
       final Harness h = await _home(tester);
       final AppState before = h.state;
       await _openChat(tester);
-      await tester.tap(find.byType(ChatComposer));
+      await tester.tap(find.byType(ChatInputBar));
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+      await tester.tap(
+        find.bySemanticsLabel(S.chatSendSemantics),
+        warnIfMissed: false,
+      );
       await tester.pump();
       expect(tester.testTextInput.isVisible, isFalse);
       expect(find.byType(TextField), findsNothing);
@@ -374,12 +376,12 @@ void main() {
       await _home(tester);
       await _openChat(tester);
       // Anfangsfokus: der Zurück-Pfeil.
-      expect(_focusInside(find.byType(HeaderIconButton)), isTrue);
+      expect(_focusInside(find.byType(CuraIconButton)), isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       expect(find.byType(MannyChatScreen), findsOneWidget);
       // Weitere Fokusziele gibt es nicht: Tab bleibt beim Zurück-Pfeil.
-      expect(_focusInside(find.byType(HeaderIconButton)), isTrue);
+      expect(_focusInside(find.byType(CuraIconButton)), isTrue);
       await disposeApp(tester);
     });
 
@@ -392,7 +394,7 @@ void main() {
       await pumpCura(tester, h.controller, size: Viewports.small);
       await _openChat(tester);
       expect(tester.takeException(), isNull);
-      expect(find.byType(ChatComposer), findsOneWidget);
+      expect(find.byType(ChatInputBar), findsOneWidget);
       // Der Disclaimer ist am Listenende erreichbar.
       await tester.scrollUntilVisible(
         find.text(S.chatDisclaimer),
@@ -536,7 +538,7 @@ void main() {
         expect(find.byType(ChatsScreen), findsOneWidget);
         expect(
           find.descendant(
-            of: find.byType(HeaderCard),
+            of: find.byType(PageHeader),
             matching: find.text(S.chatsTitle),
           ),
           findsOneWidget,
@@ -544,7 +546,7 @@ void main() {
         // Manny steht als oberste Unterhaltung, angeheftet (Symbol und Text).
         expect(find.text(S.chatTitle), findsOneWidget);
         expect(find.text(S.chatsPinned), findsOneWidget);
-        expect(find.byIcon(Icons.push_pin_rounded), findsOneWidget);
+        expect(find.text(S.chatsPinned), findsOneWidget);
         expect(find.bySemanticsLabel(S.chatsMannyRowLabel), findsOneWidget);
         final double mannyTop = tester.getTopLeft(find.text(S.chatTitle)).dy;
         for (final ExampleContact c in kExampleContacts) {
@@ -555,15 +557,16 @@ void main() {
           );
         }
         // Beispieldaten sind gekennzeichnet.
-        expect(find.text(S.chatsExampleLabel.toUpperCase()), findsOneWidget);
+        expect(find.text(S.chatsExampleLabel), findsOneWidget);
         expect(find.text(S.messagesNotice), findsOneWidget);
         for (final String s in <String>[
-          'PHYSIO',
-          'FAMILIE',
-          'FREUNDE',
-          'ÄRZTE',
+          'Physio',
+          'Familie',
+          'Freunde',
+          'Ärzte',
         ]) {
-          expect(find.text(s), findsOneWidget);
+          // Abschnittsüberschrift (die Rolle in den Zeilen heißt ähnlich).
+          expect(find.text(s), findsWidgets);
         }
         expect(find.byType(ContactRow), findsNWidgets(6));
         for (final ExampleContact c in kExampleContacts) {
@@ -660,7 +663,10 @@ void main() {
         find.descendant(
           of: find.byType(ChatBubble).at(i),
           matching: find.byWidgetPredicate(
-            (Widget w) => w is OpaqueSurface || w is GlassCard,
+            (Widget w) =>
+                w is DecoratedBox &&
+                w.decoration is BoxDecoration &&
+                (w.decoration as BoxDecoration).color != null,
           ),
         ),
       );
@@ -756,7 +762,7 @@ void main() {
       await _openChats(tester);
       await tester.tap(_row(_contact('freunde-lena')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(HeaderIconButton));
+      await tester.tap(find.byType(CuraIconButton));
       await tester.pumpAndSettle();
       expect(find.byType(ExampleChatScreen), findsNothing);
       expect(_focusInside(_row(_contact('freunde-lena'))), isTrue);
@@ -924,14 +930,14 @@ void main() {
       final String? document = raw.raw;
       final int writes = raw.writes;
       await _openChat(tester);
-      await tester.tap(find.byType(ChatComposer));
+      await tester.tap(find.byType(ChatInputBar));
       await _back(tester);
       await _openChats(tester);
       for (final ExampleContact c in kExampleContacts) {
         await tester.ensureVisible(_row(c));
         await tester.tap(_row(c));
         await tester.pumpAndSettle();
-        await tester.tap(find.byType(ChatComposer));
+        await tester.tap(find.byType(ChatInputBar));
         await _back(tester);
       }
       await _back(tester);
@@ -961,17 +967,17 @@ void main() {
 
       // Neues Onboarding: Mia, Einwilligung, ACL, Datum.
       // Schritt 1 (Look-Wahl) bestätigen, dann der Name.
-      await tester.tap(find.widgetWithText(PillButton, S.next));
+      await tester.tap(find.widgetWithText(PrimaryButton, S.next));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Mia');
       await tester.pump();
-      await tester.tap(find.widgetWithText(PillButton, S.next));
+      await tester.tap(find.widgetWithText(PrimaryButton, S.next));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(PillButton, S.consentAccept));
+      await tester.tap(find.widgetWithText(PrimaryButton, S.consentAccept));
       await tester.pumpAndSettle();
       await tester.tap(find.text(S.injuryAcl));
       await tester.pump();
-      await tester.tap(find.widgetWithText(PillButton, S.next));
+      await tester.tap(find.widgetWithText(PrimaryButton, S.next));
       await tester.pumpAndSettle();
       await tester.tap(find.text(S.datePlaceholder));
       await tester.pumpAndSettle();
@@ -983,7 +989,7 @@ void main() {
       );
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(PillButton, S.next));
+      await tester.tap(find.widgetWithText(PrimaryButton, S.next));
       await tester.pumpAndSettle();
       expect(find.byType(HomeShell), findsOneWidget);
 

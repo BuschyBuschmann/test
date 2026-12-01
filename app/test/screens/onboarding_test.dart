@@ -247,10 +247,10 @@ void main() {
         expect(find.byType(CuraChoiceCard), findsNWidgets(4));
         expect(_primary(tester).onPressed, isNull);
         await tester.tap(find.text(S.injuryAnkle));
-        await tester.pump();
+        await tester.pumpAndSettle();
         expect(h.state.onboarding.injuryType, InjuryType.ankle);
         await tester.tap(find.text(S.injuryMuscle));
-        await tester.pump();
+        await tester.pumpAndSettle();
         expect(h.state.onboarding.injuryType, InjuryType.muscle);
         final Iterable<CuraChoiceCard> selected = tester
             .widgetList<CuraChoiceCard>(find.byType(CuraChoiceCard))
@@ -369,7 +369,7 @@ void main() {
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         final Harness h = await _boot();
-        await _pumpAtName(tester, h);
+        await _pumpAtName(tester, h, size: Viewports.small);
         await _advanceTo(tester, 2);
         await tester.ensureVisible(find.text(S.injuryMuscle));
         await tester.pumpAndSettle();
@@ -1067,7 +1067,9 @@ void main() {
       expect(find.text(S.onboardingTitleLook), findsOneWidget);
       expect(find.text(S.mannyLookWith), findsOneWidget);
       expect(find.text(S.mannyLookWithout), findsOneWidget);
-      expect(find.text(S.mannyLookSelected), findsOneWidget);
+      // Die Zeile „Ausgewählt“ hält auf beiden Karten den Platz (unsichtbar).
+      expect(find.text(S.mannyLookSelected), findsNWidgets(2));
+      expect(_selectedLook(tester), S.mannyLookWith);
       expect(find.text(S.mannyLookHint), findsOneWidget);
       expect(h.state.mannyLook, MannyLook.brille);
       expect(_next(), findsOneWidget);

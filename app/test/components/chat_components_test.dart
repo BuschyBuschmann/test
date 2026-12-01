@@ -26,6 +26,7 @@ import 'package:curaone/ui/messages/chat_bubble.dart';
 import 'package:curaone/ui/messages/contact_row.dart';
 import 'package:curaone/ui/messages/example_contacts.dart';
 import 'package:curaone/ui/routes/cura_fullscreen_route.dart';
+import 'package:curaone/ui/components/avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart';
@@ -952,8 +953,10 @@ void main() {
   });
 
   group('ChatBubble Mensch (UI-80)', () {
-    testWidgets('eigene rechts auf surface-opaque, Gegenüber links auf Glas '
-        'ohne Blur; Ecke zur Absenderseite 6 dp', (WidgetTester tester) async {
+    testWidgets('v3: eigene rechts in lead, Gegenüber links in raised, Radius '
+        '12 mit 4 dp Ecke zur Absenderseite, höchstens 80 %', (
+      WidgetTester tester,
+    ) async {
       await pumpApp(
         tester,
         const Padding(
@@ -975,26 +978,53 @@ void main() {
           ),
         ),
       );
-      final Rect mine = tester.getRect(
-        find.ancestor(
-          of: find.text('Eigene Nachricht'),
-          matching: find.byType(OpaqueSurface),
-        ),
+      final CuraColors c = colorsAt(tester, find.byType(ChatBubble).first);
+      BoxDecoration deco(String text) =>
+          tester
+                  .widget<DecoratedBox>(
+                    find
+                        .ancestor(
+                          of: find.text(text),
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration;
+      final BoxDecoration mine = deco('Eigene Nachricht');
+      final BoxDecoration theirs = deco('Antwort');
+      expect(mine.color, c.lead);
+      expect(theirs.color, c.raised);
+      expect(
+        tester.widget<Text>(find.text('Eigene Nachricht')).style!.color,
+        c.onLead,
       );
-      final Finder other = find.ancestor(
-        of: find.text('Antwort'),
-        matching: find.byType(GlassCard),
+      final BorderRadius mr = mine.borderRadius! as BorderRadius;
+      final BorderRadius tr = theirs.borderRadius! as BorderRadius;
+      expect(mr.bottomRight.x, 4);
+      expect(mr.bottomLeft.x, 12);
+      expect(tr.bottomLeft.x, 4);
+      expect(tr.bottomRight.x, 12);
+      final Rect mineRect = tester.getRect(
+        find
+            .ancestor(
+              of: find.text('Eigene Nachricht'),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
       );
-      final Rect theirs = tester.getRect(other);
-      expect(mine.right, 390 - 16);
-      expect(theirs.left, 16);
+      final Rect theirsRect = tester.getRect(
+        find
+            .ancestor(
+              of: find.text('Antwort'),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      expect(mineRect.right, 390 - 16);
+      expect(theirsRect.left, 16);
+      expect(theirsRect.width, lessThanOrEqualTo(358 * 0.8 + 0.01));
       expect(backdropCount(tester), 0);
-      final BorderRadius theirsRadius = tester
-          .widget<GlassCard>(other)
-          .borderRadius!;
-      expect(theirsRadius.bottomLeft.x, 6, reason: 'Gegenüber links');
-      expect(theirsRadius.bottomRight.x, 20);
-      expect(theirs.width, lessThanOrEqualTo(358 * 0.8 + 0.01));
     });
 
     testWidgets('Semantik-Präfix', (WidgetTester tester) async {
@@ -1054,30 +1084,44 @@ void main() {
       expect(tester.widget<Text>(find.text('Mo')).style!.color, c.text2);
     });
 
-    testWidgets('Ring: Physio cat-physio, Ärzte cat-arzt, sonst Weiß 30 %; '
-        'Hoher Kontrast border-control-hc', (WidgetTester tester) async {
-      Future<Color> ring(String id, {bool hc = false}) async {
-        await pumpApp(
-          tester,
-          ContactRow(contact: contact(id), vorname: 'Jakob', onPressed: () {}),
-          highContrast: hc,
-        );
-        await tester.pumpAndSettle();
-        final Finder avatar = find.byType(ChatAvatar);
-        final BoxDecoration d = decorationsUnder(tester, avatar).first;
-        expect(d.color, colorsAt(tester, avatar).surfaceOpaque);
-        expect((d.border! as Border).top.width, 2);
-        return (d.border! as Border).top.color;
-      }
-
-      final CuraColors n = CuraColors.light;
-      expect(await ring('physio-mueller'), n.catPhysio);
-      expect(await ring('aerzte-weber'), n.catArzt);
-      expect(await ring('familie-mama'), n.avatarRingNeutral);
-      expect(await ring('freunde-lena'), n.avatarRingNeutral);
-      final CuraColors hc = CuraColors.lightHighContrast;
-      expect(await ring('physio-mueller', hc: true), hc.controlBorder);
-      expect(await ring('aerzte-weber', hc: true), hc.controlBorder);
+    testWidgets('v3: Initialen-Avatar (raised), Rolle als Wort, Ungelesen-Zahl '
+        'im Feld error mit „N ungelesen“ im Label', (
+      WidgetTester tester,
+    ) async {
+      final SemanticsHandle h = tester.ensureSemantics();
+      await pumpApp(
+        tester,
+        ContactRow(
+          contact: contact('aerzte-weber'),
+          vorname: 'Jakob',
+          unread: 3,
+          onPressed: () {},
+        ),
+      );
+      expect(find.text(contact('aerzte-weber').role), findsOneWidget);
+      expect(find.byType(Avatar), findsOneWidget);
+      final CuraColors c = colorsAt(tester, find.byType(ContactRow));
+      expect(find.text('3'), findsOneWidget);
+      final BoxDecoration badge =
+          tester
+                  .widget<DecoratedBox>(
+                    find
+                        .ancestor(
+                          of: find.text('3'),
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration;
+      expect(badge.color, c.error);
+      expect(
+        find.bySemanticsLabel(
+          RegExp(r'Beispielkontakt .*, 3 ungelesen\. Letzte Nachricht'),
+        ),
+        findsOneWidget,
+      );
+      h.dispose();
     });
 
     testWidgets('Semantik: Beispielkontakt …, Öffnet Beispiel-Chat', (

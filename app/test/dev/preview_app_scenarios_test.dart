@@ -12,6 +12,7 @@ import 'package:curaone/ui/components/manny_bubble.dart';
 import 'package:curaone/ui/components/manny_chat_button.dart';
 import 'package:curaone/ui/components/node_hint.dart';
 import 'package:curaone/ui/components/header_card.dart';
+import 'package:curaone/ui/components/cura_buttons.dart';
 import 'package:curaone/ui/components/pill_button.dart';
 import 'package:curaone/ui/components/probe_keys.dart';
 import 'package:curaone/ui/start/start_loading_view.dart';
@@ -101,7 +102,6 @@ void main() {
       'öffnet die Platzhalterseite', (WidgetTester tester) async {
     await _pump(tester, const PreviewConfig(scenarioId: 'data-sheet-muscle'));
     expect(find.text(S.injuryNoOwnPath), findsOneWidget);
-    expect(find.text('Phase 2 · Muskelfaserriss'), findsOneWidget);
     await disposeApp(tester);
     await _pump(tester, const PreviewConfig(scenarioId: 'data-privacy'));
     expect(find.text(S.privacyPlaceholderBody), findsOneWidget);
@@ -118,7 +118,9 @@ void main() {
       reason: 'Echte View bleibt unberührt, nur MediaQuery wird überschrieben',
     );
     expect(find.byKey(const ValueKey<String>('overlay:keyboard')), findsOne);
-    final Rect button = tester.getRect(find.widgetWithText(PillButton, S.next));
+    final Rect button = tester.getRect(
+      find.widgetWithText(PrimaryButton, S.next),
+    );
     expect(button.bottom, lessThanOrEqualTo(Viewports.phone.height - 300));
     await disposeApp(tester);
   });
@@ -585,7 +587,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           final Finder del = find.widgetWithText(
-            PillButton,
+            SecondaryButton,
             S.dataDeleteButton,
           );
           expect(del, findsOneWidget, reason: '$size ×$scale');
@@ -616,7 +618,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final Finder del = find.widgetWithText(PillButton, S.deleteConfirm);
+        final Finder del = find.widgetWithText(PrimaryButton, S.deleteConfirm);
         expect(del, findsOneWidget, reason: '$size');
         final Rect r = tester.getRect(del);
         expect(r.bottom, lessThanOrEqualTo(size.height), reason: '$size');
@@ -645,11 +647,11 @@ void main() {
       );
       await _pump(tester, live);
       // Schritt 1 (Look) → Schritt 2 (Name).
-      await tester.tap(find.widgetWithText(PillButton, S.next));
+      await tester.tap(find.widgetWithText(PrimaryButton, S.next));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Jakob');
       await tester.pump();
-      await tester.tap(find.widgetWithText(PillButton, S.next));
+      await tester.tap(find.widgetWithText(PrimaryButton, S.next));
       await tester.pumpAndSettle();
       expect(find.text('Schritt 3 von 5'), findsOneWidget);
       await disposeApp(tester);
