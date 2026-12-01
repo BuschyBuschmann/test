@@ -15,6 +15,11 @@ analyzer:
     - android/**
     - ios/**
     - web/**
+  errors:
+    # Befristete Ausnahme (KONVENTIONEN.md Nr. 5, freigegeben 2026-11-30):
+    # Flutter 3.50.1 markiert package:flutter/material.dart zugunsten von
+    # material_ui als veraltet. Gilt nur bis zum Migrationspaket material_ui.
+    deprecated_member_use: ignore
 
 linter:
   # The lint rules applied to this project can be customized in the
