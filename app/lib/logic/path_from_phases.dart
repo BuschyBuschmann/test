@@ -87,9 +87,11 @@ class PhasePath {
 ///    `boss` (n zählt je Phase).
 /// 3. Erledigt ausschließlich über [completedUnitIds].
 /// 4. Aktuell = erste nicht erledigte Unit der aktuellen Phase.
-/// 5. Ist die aktuelle Phase vollständig erledigt: keine aktuelle Unit.
+/// 5. Ist die aktuelle Phase vollständig erledigt: keine aktuelle Unit, außer
+///    sie ist die letzte Phase: dann wird der Boss aktuell (V3-L0).
 /// 6. Frühere Phasen: nicht erledigte Units sind „ausgelassen“.
-/// 7./8. Spätere Phasen und der Boss sind gesperrt.
+/// 7./8. Spätere Phasen sind gesperrt, der Boss bis zur Erledigung der letzten
+///    Phase ebenfalls.
 PhasePath buildPathFromPhases({
   required List<Phase> phases,
   required String? currentPhaseId,
@@ -118,7 +120,14 @@ PhasePath buildPathFromPhases({
     if (done) {
       status = PhaseUnitStatus.done;
     } else if (phaseId == null) {
-      status = PhaseUnitStatus.locked; // Boss: immer gesperrt (Regel 8)
+      // Boss (Return to Sport, V3-L0): aktuell erst, wenn die letzte Phase die
+      // aktuelle und vollständig erledigt ist (Regel 8), sonst gesperrt.
+      if (currentIndex == null && currentPos == sorted.length - 1) {
+        currentIndex = units.length;
+        status = PhaseUnitStatus.current;
+      } else {
+        status = PhaseUnitStatus.locked;
+      }
     } else if (phasePos < currentPos) {
       status = PhaseUnitStatus.skipped;
     } else if (phasePos == currentPos) {

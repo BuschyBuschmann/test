@@ -946,11 +946,15 @@ AppSeed _profileDisplay(ScenarioEnv env) => AppSeed(
 DateTime _at(ScenarioEnv env, int hour) =>
     DateTime(env.now.year, env.now.month, env.now.day, hour);
 
-/// Alle Unit-IDs der Woche 12 samt Phasen-Abschluss 3 (Endfall: nur der Boss
-/// ist offen).
-List<String> _endCompleted() => <String>[
+/// Alle Unit-IDs bis vor den Boss (Return to Sport ist aktuell, V3-L0).
+List<String> _beforeBossCompleted() => <String>[
   for (final PathUnit u in kSamplePath)
-    if (u.week == kPathWeeks && u.kind != UnitKind.boss) u.id,
+    if (u.kind != UnitKind.boss) u.id,
+];
+
+/// Alle Unit-IDs samt Boss (Endfall: keine aktuelle Unit).
+List<String> _endCompleted() => <String>[
+  for (final PathUnit u in kSamplePath) u.id,
 ];
 
 AppState _pathState(
@@ -1128,6 +1132,16 @@ AppSeed _pathStatHintStreak(ScenarioEnv env) => AppSeed(
 
 AppSeed _pathWeek1(ScenarioEnv env) =>
     AppSeed(state: _pathState(env, daysSinceInjury: 0));
+
+/// Return to Sport ist aktuell (alles davor erledigt).
+AppSeed _rtsCurrent(ScenarioEnv env) => AppSeed(
+  state: _pathState(
+    env,
+    daysSinceInjury: 200,
+    streak: _streakActive(env),
+    completed: _beforeBossCompleted(),
+  ),
+);
 
 AppSeed _pathEnd(ScenarioEnv env) => AppSeed(
   state: _pathState(
@@ -1634,6 +1648,7 @@ final List<Scenario> kScenarios = <Scenario>[
   _pathScenario('path-hint-done', _pathHintDone),
   _pathScenario('path-week1', _pathWeek1),
   _pathScenario('path-end', _pathEnd),
+  _pathScenario('rts-current', _rtsCurrent),
   _pathScenario('path-stat-hint-freeze', _pathStatHintFreeze),
   _pathScenario('path-stat-hint-streak', _pathStatHintStreak),
   _pathScenario('path-muscle', _pathMuscle),

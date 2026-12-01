@@ -184,19 +184,56 @@ void main() {
       },
     );
 
-    test('Regel 8: Boss ist nie aktuell, auch wenn alles erledigt ist', () {
-      final List<String> all = <String>[
-        for (final Phase ph in three) ...<String>[
-          '${ph.id}-w1-d1',
-          '${ph.id}-w1-d2',
-          '${ph.id}-w1-d3',
-          '${ph.id}-w1-goal',
-          '${ph.id}-end',
-        ],
-      ];
+    List<String> doneOf(Iterable<Phase> phs) => <String>[
+      for (final Phase ph in phs) ...<String>[
+        '${ph.id}-w1-d1',
+        '${ph.id}-w1-d2',
+        '${ph.id}-w1-d3',
+        '${ph.id}-w1-goal',
+        '${ph.id}-end',
+      ],
+    ];
+
+    test('Regel 8: Boss wird aktuell, wenn die letzte Phase aktuell und '
+        'vollständig erledigt ist (V3-L0)', () {
+      final PhasePath p = build(three, current: 'c', done: doneOf(three));
+      expect(p.current!.id, 'boss');
+      expect(p.currentIndex, p.units.length - 1);
+      expect(p.statuses.last, PhaseUnitStatus.current);
+      expect(p.unitToComplete, 'boss');
+      expect(p.mannyIndex, p.units.length - 1);
+    });
+
+    test('Regel 8: Boss bleibt gesperrt, solange in der letzten Phase etwas '
+        'offen ist', () {
+      final List<String> all = doneOf(three)..remove('c-end');
       final PhasePath p = build(three, current: 'c', done: all);
+      expect(p.current!.id, 'c-end');
+      expect(p.statuses.last, PhaseUnitStatus.locked);
+    });
+
+    test('Regel 8: Boss bleibt gesperrt bei früherer aktueller Phase, auch '
+        'wenn diese vollständig erledigt ist (A2)', () {
+      final PhasePath p = build(
+        three,
+        current: 'b',
+        done: doneOf(three.take(2)),
+      );
       expect(p.currentIndex, isNull);
       expect(p.statuses.last, PhaseUnitStatus.locked);
+      final PhasePath q = build(three, current: 'a', done: doneOf(three));
+      expect(q.statuses.last, PhaseUnitStatus.locked);
+      expect(q.currentIndex, isNull);
+    });
+
+    test('Regel 8: erledigter Boss: Endfall ohne aktuelle Unit', () {
+      final PhasePath p = build(
+        three,
+        current: 'c',
+        done: <String>[...doneOf(three), 'boss'],
+      );
+      expect(p.currentIndex, isNull);
+      expect(p.statuses.last, PhaseUnitStatus.done);
     });
 
     test(

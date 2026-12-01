@@ -134,7 +134,24 @@ void main() {
       expect(p.statuses.last, UnitStatus.done); // Boss nur, weil in completed
     });
 
-    test('Boss ist nie aktuell und bleibt gesperrt', () {
+    test('Boss bleibt gesperrt, solange davor etwas offen ist (V3-L0)', () {
+      for (int w = 1; w <= 12; w++) {
+        final PathProgress q = progress((w - 1) * 7);
+        expect(q.current?.kind, isNot(UnitKind.boss));
+        expect(q.statuses.last, UnitStatus.locked);
+      }
+      final PathProgress p = progress(
+        200,
+        completed: <String>[
+          for (final PathUnit u in kSamplePath)
+            if (u.kind != UnitKind.boss && u.id != 'p3-end') u.id,
+        ],
+      );
+      expect(p.current!.id, 'p3-end');
+      expect(p.statuses.last, UnitStatus.locked);
+    });
+
+    test('Boss wird aktuell, sobald alles davor erledigt ist (V3-L0)', () {
       final PathProgress p = progress(
         200,
         completed: <String>[
@@ -142,13 +159,10 @@ void main() {
             if (u.kind != UnitKind.boss) u.id,
         ],
       );
-      expect(p.currentIndex, isNull);
-      expect(p.statuses.last, UnitStatus.locked);
-      expect(p.units[p.mannyIndex].id, 'p3-end');
-      for (int w = 1; w <= 12; w++) {
-        final PathProgress q = progress((w - 1) * 7);
-        expect(q.current?.kind, isNot(UnitKind.boss));
-      }
+      expect(p.current?.id, 'boss');
+      expect(p.currentIndex, kSamplePath.length - 1);
+      expect(p.statuses.last, UnitStatus.current);
+      expect(p.mannyIndex, kSamplePath.length - 1);
     });
 
     test('Woche 12 ohne Fortschritt: aktuelle Unit w12-d1', () {
@@ -260,9 +274,15 @@ void main() {
           expect(p.statuses, hasLength(52));
           expect(p.units, hasLength(52));
           expect(p.mannyIndex, inInclusiveRange(0, 51));
-          expect(p.units[p.mannyIndex].kind, isNot(UnitKind.boss));
-          expect(p.current?.kind, isNot(UnitKind.boss));
-          expect(p.statuses.last, UnitStatus.locked);
+          final bool allBeforeBoss = done.isNotEmpty;
+          if (allBeforeBoss) {
+            expect(p.current?.kind, UnitKind.boss);
+            expect(p.statuses.last, UnitStatus.current);
+          } else {
+            expect(p.units[p.mannyIndex].kind, isNot(UnitKind.boss));
+            expect(p.current?.kind, isNot(UnitKind.boss));
+            expect(p.statuses.last, UnitStatus.locked);
+          }
         }
       }
     });

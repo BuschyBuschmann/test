@@ -132,7 +132,8 @@ void main() {
       expect(p.current!.id, 'w5-d2');
     });
 
-    test('Endfall ohne offene Unit: zählt nur für den Streak (A-11)', () {
+    test('Boss (Return to Sport) wird eingetragen, wenn er aktuell ist; '
+        'danach Endfall (V3-L0, A1)', () {
       final AppState s = onboardedState(injuryDate: kToday.addDays(-200))
           .copyWith(
             path: PathState(
@@ -140,6 +141,31 @@ void main() {
                 for (final u in kSamplePath)
                   if (u.id != 'boss') u.id,
               ],
+            ),
+          );
+      final TrainingApplied a = applyTraining(s, kToday);
+      expect(a.countedForStreak, isTrue);
+      expect(a.state.streak.count, 1);
+      expect(a.state.path.completedUnitIds, <String>[
+        ...s.path.completedUnitIds,
+        'boss',
+      ]);
+      expect(a.state.path.pulsePending, 'boss');
+      expect(a.state.celebration!.unitId, 'boss');
+      final PathProgress after = computePathProgress(
+        injuryDate: a.state.onboarding.injuryDate,
+        today: kToday,
+        completedUnitIds: a.state.path.completedUnitIds,
+      );
+      expect(after.current, isNull);
+      expect(after.isDone('boss'), isTrue);
+    });
+
+    test('Endfall ohne offene Unit: zählt nur für den Streak (A-11)', () {
+      final AppState s = onboardedState(injuryDate: kToday.addDays(-200))
+          .copyWith(
+            path: PathState(
+              completedUnitIds: <String>[for (final u in kSamplePath) u.id],
             ),
           );
       final TrainingApplied a = applyTraining(s, kToday);

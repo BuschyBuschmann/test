@@ -123,8 +123,9 @@ class PathProgress {
 
 /// Status je Unit:
 /// - erledigt ⇔ `unit.week < W` oder ID in `completedUnitIds`;
-/// - aktuell = erste nicht erledigte Unit in Pfadreihenfolge, **außer Boss**;
-/// - sonst gesperrt (der Boss bleibt immer gesperrt, wenn nicht erledigt).
+/// - aktuell = erste nicht erledigte Unit in Pfadreihenfolge; der Boss (Return
+///   to Sport) wird aktuell, sobald alles davor erledigt ist (V3-L0);
+/// - sonst gesperrt.
 PathProgress computePathProgress({
   required LocalDay? injuryDate,
   required LocalDay today,
@@ -146,7 +147,7 @@ PathProgress computePathProgress({
     if (done) {
       statuses[i] = UnitStatus.done;
       if (u.kind != UnitKind.boss) lastDone = i;
-    } else if (current == null && u.kind != UnitKind.boss) {
+    } else if (current == null) {
       current = i;
       statuses[i] = UnitStatus.current;
     }
