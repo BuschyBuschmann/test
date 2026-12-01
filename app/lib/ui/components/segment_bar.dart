@@ -75,7 +75,9 @@ class SegmentBar extends StatelessWidget {
                     height: height,
                     decoration: BoxDecoration(
                       color: i < filled ? fill : open,
-                      borderRadius: BorderRadius.circular(height * CuraDim.half),
+                      borderRadius: BorderRadius.circular(
+                        height * CuraDim.half,
+                      ),
                       border: i == todayIndex && i >= filled
                           ? Border.all(
                               color: frame,

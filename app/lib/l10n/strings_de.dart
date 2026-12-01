@@ -794,7 +794,7 @@ abstract final class S {
   /// „Kategorie · Beispiel“, Termin und Zähler.
   static String labelWithValue(String title, String value) => '$title, $value';
   static String labelWithMeta(String title, String meta) => '$title · $meta';
-  static String appointmentLabel(String kind, String title, String time) =>
+  static String appointmentRowLabel(String kind, String title, String time) =>
       '$kind, $title, $time';
   static String countLabel(int n) => '$n';
 

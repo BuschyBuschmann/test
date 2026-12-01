@@ -97,9 +97,7 @@ class _Cell<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final CuraColors c = colors;
     final bool dark = c.isDark;
-    final Color fill = selected
-        ? (dark ? c.ink : c.card)
-        : const Color(0x00000000);
+    final Color? fill = selected ? (dark ? c.ink : c.card) : null;
     final Color ink = selected ? (dark ? c.onInk : c.text1) : c.text2;
     return Semantics(
       container: true,

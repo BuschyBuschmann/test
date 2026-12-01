@@ -59,7 +59,7 @@ class AppointmentRow extends StatelessWidget {
         : S.labelWithMeta(kindLabel, exampleLabel!);
     return Semantics(
       container: true,
-      label: S.appointmentLabel(kindLabel, title, time),
+      label: S.appointmentRowLabel(kindLabel, title, time),
       excludeSemantics: true,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: CuraSize.settingsRow),

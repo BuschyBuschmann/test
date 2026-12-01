@@ -52,7 +52,9 @@ class PrimaryButton extends StatelessWidget {
     return CuraPressable(
       onPressed: onPressed,
       ringRadius: CuraRadius.control,
-      semanticLabel: semanticLabel ?? (meta == null ? label : S.labelWithValue(label, meta!)),
+      semanticLabel:
+          semanticLabel ??
+          (meta == null ? label : S.labelWithValue(label, meta!)),
       builder: (BuildContext context, bool pressed) => PressScale(
         pressed: pressed,
         child: ConstrainedBox(
@@ -101,6 +103,7 @@ class PrimaryButton extends StatelessWidget {
                     const SizedBox(width: CuraDim.buttonGap),
                   ],
                   Flexible(
+                    fit: start ? FlexFit.tight : FlexFit.loose,
                     child: Text(
                       label,
                       textAlign: start ? TextAlign.start : TextAlign.center,

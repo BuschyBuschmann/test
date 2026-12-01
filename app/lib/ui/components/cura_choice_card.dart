@@ -115,7 +115,7 @@ class CuraChoiceCard extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.all(CuraSpace.s3),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
                         if (preview != null) ...<Widget>[

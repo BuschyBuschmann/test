@@ -72,7 +72,9 @@ class SettingsRow extends StatelessWidget {
     if (onPressed == null) {
       return Semantics(
         container: true,
-        label: semanticLabel ?? (value == null ? title : S.labelWithValue(title, value!)),
+        label:
+            semanticLabel ??
+            (value == null ? title : S.labelWithValue(title, value!)),
         excludeSemantics: true,
         child: row,
       );
@@ -81,7 +83,8 @@ class SettingsRow extends StatelessWidget {
       onPressed: onPressed,
       ringRadius: CuraRadius.control,
       semanticLabel:
-          semanticLabel ?? (value == null ? title : S.labelWithValue(title, value!)),
+          semanticLabel ??
+          (value == null ? title : S.labelWithValue(title, value!)),
       builder: (BuildContext context, bool pressed) => DecoratedBox(
         decoration: BoxDecoration(
           color: pressed ? c.raised : null,
