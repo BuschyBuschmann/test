@@ -238,7 +238,6 @@ Scenario _pathScenario(
   id: id,
   app: seed,
   expectsNav: true,
-  expectsMannyButton: true,
   expectsHeader: true,
   tablet: tablet,
   fixedTextScale: fixedTextScale,

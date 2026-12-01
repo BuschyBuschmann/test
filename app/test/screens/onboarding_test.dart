@@ -27,7 +27,7 @@ import 'package:curaone/ui/onboarding/step4_date.dart';
 import 'package:curaone/ui/routes/app_routes.dart';
 import 'package:curaone/ui/components/header_card.dart';
 import 'package:curaone/ui/components/header_icon_button.dart';
-import 'package:curaone/ui/components/floating_nav.dart';
+import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
@@ -560,7 +560,7 @@ void main() {
         await _pumpAtName(tester, h);
         void expectNone() {
           expect(find.byType(MannyButton), findsNothing);
-          expect(find.byType(FloatingNav), findsNothing);
+          expect(find.byType(BottomNav), findsNothing);
         }
 
         expectNone();
@@ -734,7 +734,7 @@ void main() {
         expect(raw.deletes, 0, reason: 'bei Lesefehlern nichts löschen');
         // Keine Button-Gruppe beim StartGate-Fehler (A-43).
         expect(find.byType(MannyButton), findsNothing);
-        expect(find.byType(FloatingNav), findsNothing);
+        expect(find.byType(BottomNav), findsNothing);
 
         await tester.tap(find.text(S.retry));
         await tester.pumpAndSettle();

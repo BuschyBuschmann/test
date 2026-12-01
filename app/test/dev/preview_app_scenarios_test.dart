@@ -3,7 +3,7 @@
 // Reload-Prüfungen im Browser.
 import 'package:curaone/dev/preview_app.dart';
 import 'package:curaone/l10n/strings_de.dart';
-import 'package:curaone/ui/components/floating_nav.dart';
+import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/cura_dialog.dart';
 import 'package:curaone/ui/components/header_icon_button.dart';
 import 'package:curaone/theme/cura_metrics.dart';
@@ -16,6 +16,8 @@ import 'package:curaone/ui/components/pill_button.dart';
 import 'package:curaone/ui/components/probe_keys.dart';
 import 'package:curaone/ui/start/start_loading_view.dart';
 import 'package:curaone/ui/home/home_shell.dart';
+import 'package:curaone/ui/profile/display_sheet.dart';
+import 'package:curaone/ui/profile/sky_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 // Siehe test/data/stores_test.dart: In-Memory-Ersatz der Plattform.
@@ -121,6 +123,50 @@ void main() {
     await disposeApp(tester);
   });
 
+  // Shell- und Profil-Szenarien (V3-3, Brief v3 5.1, 5.2, 7.11).
+  group('Shell und Profil (V3-3)', () {
+    HomeShellState shell(WidgetTester tester) =>
+        tester.state<HomeShellState>(find.byType(HomeShell));
+
+    testWidgets('shell-tab-today: Start wie in der Produktion auf Heute, '
+        'Leiste ohne Manny-Knopf-Überlagerung', (WidgetTester tester) async {
+      await _pump(tester, const PreviewConfig(scenarioId: 'shell-tab-today'));
+      expect(shell(tester).activeTab, HomeTab.today);
+      expect(find.byType(BottomNav), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('shell-tab-path: das Skript tippt zuerst das Ziel Pfad', (
+      WidgetTester tester,
+    ) async {
+      await _pump(tester, const PreviewConfig(scenarioId: 'shell-tab-path'));
+      expect(shell(tester).activeTab, HomeTab.path);
+      expect(find.byType(MannyButton), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('profile-display-schedule: Spielplan gewählt, Zeile Himmel '
+        'entfällt', (WidgetTester tester) async {
+      await _pump(
+        tester,
+        const PreviewConfig(scenarioId: 'profile-display-schedule'),
+      );
+      expect(find.text(S.displaySkySection), findsNothing);
+      expect(find.text(S.displayWorldHint), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('profile-sky-sheet: Auswahl-Sheet Himmel über Darstellung', (
+      WidgetTester tester,
+    ) async {
+      await _pump(tester, const PreviewConfig(scenarioId: 'profile-sky-sheet'));
+      expect(find.text(S.worldNight), findsOneWidget);
+      expect(find.byType(SkySheet), findsOneWidget);
+      expect(find.byType(DisplaySheet), findsOneWidget);
+      await disposeApp(tester);
+    });
+  });
+
   // Pfad-Szenarien (U3a, Plan 12.4): jedes zeigt, was sein Name sagt, über den
   // echten Weg der App (StartGate, HomeShell, PathScreen).
   group('Pfad-Szenarien', () {
@@ -134,7 +180,10 @@ void main() {
 
     final Finder bubble = find.byType(MannyBubble);
     final Finder hint = find.byType(NodeHint);
+    // Kein schwebender Manny-Knopf mehr (Brief v3 5.1): Blase und Hinweis
+    // weichen nur noch der Leiste aus.
     final Finder cluster = find.byType(MannyButton);
+    final Finder nav = find.byType(BottomNav);
 
     ScrollableState pathScroll(WidgetTester tester) =>
         tester.state<ScrollableState>(
@@ -150,7 +199,7 @@ void main() {
       await path(tester, 'path-loading');
       expect(find.byType(StartLoadingView), findsOneWidget);
       expect(cluster, findsNothing);
-      expect(find.byType(FloatingNav), findsOneWidget);
+      expect(find.byType(BottomNav), findsOneWidget);
     });
 
     testWidgets('path-error: Fehlertext des Pfad-Tabs (E-4), „Nochmal '
@@ -170,7 +219,7 @@ void main() {
       expect(find.bySemanticsLabel('Streak: 12 Tage'), findsOneWidget);
       expect(find.bySemanticsLabel('Streak-Freezes: 2'), findsOneWidget);
       expect(bubble, findsNothing);
-      expect(cluster, findsOneWidget);
+      expect(cluster, findsNothing);
       h.dispose();
     });
 
@@ -322,14 +371,14 @@ void main() {
     });
 
     testWidgets('path-cluster-bubble: Pfad ganz unten, Blase vorhanden und '
-        'über dem Manny-Knopf', (WidgetTester tester) async {
+        'über der Leiste', (WidgetTester tester) async {
       await path(tester, 'path-cluster-bubble', size: Viewports.small);
       final ScrollableState st = pathScroll(tester);
       expect(st.position.pixels, closeTo(st.position.maxScrollExtent, 1));
       expect(bubble, findsOneWidget);
       expect(
         tester.getRect(bubble).bottom,
-        lessThanOrEqualTo(tester.getRect(cluster).top - 8 + 0.5),
+        lessThanOrEqualTo(tester.getRect(nav).top + 0.5),
       );
     });
 
@@ -344,11 +393,11 @@ void main() {
       expect(find.text(S.hintDone), findsOneWidget);
       expect(
         tester.getRect(hint).bottom,
-        lessThanOrEqualTo(tester.getRect(cluster).top - 8 + 0.5),
+        lessThanOrEqualTo(tester.getRect(nav).top + 0.5),
       );
     });
 
-    testWidgets('path-scrolled-bottom: unterste Unit über der Gruppe', (
+    testWidgets('path-scrolled-bottom: unterste Unit über der Leiste', (
       WidgetTester tester,
     ) async {
       await path(tester, 'path-scrolled-bottom', size: Viewports.small);
@@ -357,7 +406,7 @@ void main() {
       final Rect unit = tester.getRect(
         find.byKey(const ValueKey<String>('unit:w1-d1'), skipOffstage: false),
       );
-      expect(unit.bottom, lessThanOrEqualTo(tester.getRect(cluster).top));
+      expect(unit.bottom, lessThanOrEqualTo(tester.getRect(nav).top));
     });
   });
 
@@ -440,7 +489,7 @@ void main() {
     ) async {
       await today(tester, 'today-loading');
       expect(find.byType(MannyButton), findsNothing);
-      expect(find.byType(FloatingNav), findsOneWidget);
+      expect(find.byType(BottomNav), findsOneWidget);
       await disposeApp(tester);
       await today(tester, 'today-error');
       expect(find.text(S.todayLoadError), findsOneWidget);

@@ -4,6 +4,7 @@
 // liegen über dem Inhalt, innerhalb des Rahmens.
 import 'package:flutter/material.dart';
 
+import '../../theme/cura_colors.dart';
 import 'content_frame.dart';
 import 'world_background.dart';
 
@@ -19,6 +20,7 @@ class ScreenFrame extends StatelessWidget {
     required this.child,
     this.overlays = const <Widget>[],
     this.resizeToAvoidBottomInset = true,
+    this.world = true,
   });
 
   final Widget child;
@@ -27,6 +29,11 @@ class ScreenFrame extends StatelessWidget {
   /// Standard: der Inhalt weicht der Tastatur aus (fester Primärbutton über
   /// der Tastatur, Brief 7).
   final bool resizeToAvoidBottomInset;
+
+  /// Grund hinter dem Inhalt: `true` die Welt (v2, bis V3-8 für Screens, die
+  /// noch nicht umgebaut sind), `false` der einfarbige Grund `page` (Brief v3
+  /// 3.4; Profil, Chats, Heute in der Shell).
+  final bool world;
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +66,11 @@ class ScreenFrame extends StatelessWidget {
             style: realBody,
             child: Stack(
               children: <Widget>[
-                const Positioned.fill(child: WorldBackground()),
+                Positioned.fill(
+                  child: world
+                      ? const WorldBackground()
+                      : ColoredBox(color: CuraColors.of(context).page),
+                ),
                 Positioned.fill(
                   child: ContentFrame(
                     child: Stack(

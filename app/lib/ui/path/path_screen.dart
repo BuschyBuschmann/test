@@ -51,7 +51,7 @@ import '../../theme/cura_metrics.dart';
 import '../../theme/cura_roles.dart';
 import '../../theme/cura_typography.dart';
 import '../../theme/tokens.dart';
-import '../components/floating_nav.dart';
+import '../components/bottom_nav.dart';
 import '../components/header_card.dart';
 import '../components/header_icon_button.dart';
 import '../components/manny_chat_button.dart';
@@ -495,7 +495,7 @@ class _PathScreenState extends State<PathScreen> {
       allowScroll: allowScroll,
       topLimit: _overlayTop,
       scrollBottomLimit:
-          _viewport.height - FloatingNav.occupiedHeight(context) - CuraSpace.s2,
+          _viewport.height - BottomNav.occupiedHeight(context) - CuraSpace.s2,
     );
   }
 
@@ -776,7 +776,7 @@ class _PathScreenState extends State<PathScreen> {
         // über der Nav.
         bottomLimit: math.min(
           cluster == null ? bounds.height : cluster.top - CuraSpace.pageMargin,
-          bounds.height - FloatingNav.occupiedHeight(context),
+          bounds.height - BottomNav.occupiedHeight(context),
         ),
         measure: (double maxWidth) =>
             _hintBodySize(text, maxWidth, type, scaler),
@@ -826,7 +826,7 @@ class _PathScreenState extends State<PathScreen> {
     // Der unterste Teil des Pfads lässt sich über den Manny-Knopf scrollen:
     // Leiste, Abstand, Knopf, Seitenrand.
     final double reserve =
-        FloatingNav.occupiedHeight(context) +
+        BottomNav.occupiedHeight(context) +
         CuraSize.mannyButtonNavGap +
         CuraSize.mannyChatButton +
         CuraSpace.pageMargin;

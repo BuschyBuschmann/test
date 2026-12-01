@@ -123,8 +123,10 @@ AppSeed _obMicHint(ScenarioEnv env) => AppSeed(
   taps: const <String>[S.micUnavailable],
 );
 AppSeed _shellPath(ScenarioEnv env) => AppSeed(state: completedState(env));
+
+/// Start wie in der Produktion: Ziel Heute (Brief 5.1), ohne Tipp.
 AppSeed _shellToday(ScenarioEnv env) =>
-    AppSeed(state: completedState(env), taps: const <String>[S.navToday]);
+    AppSeed(state: completedState(env), realStart: true);
 
 // ---------------------------------------------------------------------------
 // App-Szenarien (U2c, F2-R3): Manny-Chat, Chats, Beispiel-Chats, Profil
@@ -218,8 +220,13 @@ AppSeed _dataDeleteError(ScenarioEnv env) => AppSeed(
 /// Tastatur im Sheet: das Namensfeld hat den Fokus.
 AppSeed _dataSheetKeyboard(ScenarioEnv env) =>
     AppSeed(state: completedState(env), taps: _openData, focusField: true);
-AppSeed _chatManny(ScenarioEnv env) =>
-    AppSeed(state: completedState(env), taps: const <String>[S.mannyChatOpen]);
+
+/// Manny-Chat über den angehefteten Eintrag in Chats (der schwebende Knopf ist
+/// entfallen, Brief v3 5.1).
+AppSeed _chatManny(ScenarioEnv env) => AppSeed(
+  state: completedState(env),
+  taps: const <String>[S.navChats, S.chatsMannyRowLabel],
+);
 AppSeed _chats(ScenarioEnv env) =>
     AppSeed(state: completedState(env), taps: const <String>[S.navChats]);
 AppSeed _exampleChat(ScenarioEnv env, String contactId) {
@@ -279,9 +286,32 @@ AppSeed _profileLook(ScenarioEnv env) => AppSeed(
 );
 
 /// Sheet „Darstellung“ über dem Profil.
-AppSeed _profileDisplay(ScenarioEnv env) => AppSeed(
+final List<String> _openDisplay = <String>[
+  S.navProfile,
+  S.profileRowLabel(S.profileRowDisplay, null),
+];
+AppSeed _profileDisplay(ScenarioEnv env) =>
+    AppSeed(state: _profileState(env), taps: _openDisplay);
+
+/// Darstellung ans Ende gescrollt: Ton und Vibration sichtbar.
+AppSeed _profileDisplayBottom(ScenarioEnv env) => AppSeed(
   state: _profileState(env),
-  taps: <String>[S.navProfile, S.profileRowLabel(S.profileRowDisplay, null)],
+  taps: <String>[..._openDisplay, kPreviewScrollSheetEnd],
+);
+
+/// Pfad-Ansicht Spielplan gewählt: die Zeile „Himmel“ entfällt.
+AppSeed _profileDisplaySchedule(ScenarioEnv env) => AppSeed(
+  state: _profileState(env),
+  taps: <String>[..._openDisplay, S.pathViewSchedule],
+);
+
+/// Auswahl-Sheet „Himmel“ über der Darstellung.
+AppSeed _profileSkySheet(ScenarioEnv env) => AppSeed(
+  state: _profileState(env),
+  taps: <String>[
+    ..._openDisplay,
+    S.profileRowLabel(S.displayWorldLabel, S.worldAutomatic),
+  ],
 );
 
 // ---------------------------------------------------------------------------
@@ -402,12 +432,7 @@ final List<Scenario> kOnboardingScenarios = <Scenario>[
   ),
   Scenario(id: 'ob2-privacy', app: _obPrivacy, expectsHeader: true),
   Scenario(id: 'start-error', app: _startError, expectsPrimary: true),
-  Scenario(
-    id: 'shell-tab-path',
-    app: _shellPath,
-    expectsNav: true,
-    expectsMannyButton: true,
-  ),
+  Scenario(id: 'shell-tab-path', app: _shellPath, expectsNav: true),
   Scenario(id: 'shell-tab-today', app: _shellToday, expectsNav: true),
 ];
 
@@ -492,6 +517,17 @@ final List<Scenario> kShellScenarios = <Scenario>[
     app: _profileDisplay,
     expectsPrimary: true,
   ),
+  Scenario(
+    id: 'profile-display-bottom',
+    app: _profileDisplayBottom,
+    expectsPrimary: true,
+  ),
+  Scenario(
+    id: 'profile-display-schedule',
+    app: _profileDisplaySchedule,
+    expectsPrimary: true,
+  ),
+  Scenario(id: 'profile-sky-sheet', app: _profileSkySheet),
   Scenario(
     id: 'example-chat-physio',
     app: _exampleChatPhysio,

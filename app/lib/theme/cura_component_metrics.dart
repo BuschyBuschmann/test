@@ -33,6 +33,9 @@ abstract final class CuraDim {
   // Avatar 40/48 dp, Initialen wachsen bis 130 %.
   static const double avatarSmall = 40;
   static const double avatarLarge = 48;
+
+  /// Profilkopf (Brief 7.11): Avatar 56 dp.
+  static const double profileAvatar = 56;
   static const double avatarMaxScale = 1.3;
 
   // Hinweiskarte: Symbolfeld 32 dp.
@@ -60,4 +63,18 @@ abstract final class CuraDim {
 
   // Zeilen: Zahl `rowLabel` 28, Bildkachel 48 (Brief 4).
   static const double imageTile = 48;
+
+  // Mini-Vorschauen der Ansichtswahl (Brief 5.2, `v4d-profil-darstellung`):
+  // 64 dp hoch; Tafel mit 40 dp Moosband, Spielplan mit drei Balken, Eisberg
+  // mit Wasserband 10 dp und Dreieck zwischen 20 und 80 % der Breite.
+  static const double previewHeight = 64;
+  static const double previewBoardBand = 40;
+  static const double previewBar = 8;
+  static const double previewBarGap = 6;
+  static const double previewSea = 10;
+  static const double previewPeakTop = 0.12;
+  static const double previewBaseLeft = 0.2;
+  static const double previewBaseRight = 0.8;
+  static const double previewStroke = 1;
+  static const List<double> previewBarWidths = <double>[0.8, 0.6, 0.65];
 }

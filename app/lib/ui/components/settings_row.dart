@@ -19,6 +19,7 @@ class SettingsRow extends StatelessWidget {
     this.icon,
     this.onPressed,
     this.semanticLabel,
+    this.focusNode,
   });
 
   final String title;
@@ -30,6 +31,9 @@ class SettingsRow extends StatelessWidget {
   /// `null` = reine Anzeige ohne Pfeil.
   final VoidCallback? onPressed;
   final String? semanticLabel;
+
+  /// Für die Fokusrückgabe nach einem Sheet (Brief 9).
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -81,6 +85,7 @@ class SettingsRow extends StatelessWidget {
     }
     return CuraPressable(
       onPressed: onPressed,
+      focusNode: focusNode,
       ringRadius: CuraRadius.control,
       semanticLabel:
           semanticLabel ??

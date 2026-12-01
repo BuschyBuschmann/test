@@ -32,6 +32,7 @@ class StatCell extends StatelessWidget {
     this.bar,
     this.semanticLabel,
     this.compact = false,
+    this.onCard = false,
   });
 
   /// „Streak“, „Wochenziel“, „Return to Sport“.
@@ -55,16 +56,22 @@ class StatCell extends StatelessWidget {
   /// Zahl 44 sp statt 56 sp (320 dp breite Geräte).
   final bool compact;
 
+  /// Zelle auf einer `card`-Fläche (Profil, Brief 7.11): Label und Einheit
+  /// `text2`, Zahl `leadText` statt der Tafelfarben.
+  final bool onCard;
+
   @override
   Widget build(BuildContext context) {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     final TextStyle number = compact ? t.boardNumberCompact : t.boardNumber;
+    final Color labelInk = onCard ? c.text2 : c.boardText2;
+    final Color numberInk = onCard ? c.leadText : c.boardNum;
     final Widget content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Text(label, style: t.meta.copyWith(color: c.boardText2)),
+        Text(label, style: t.meta.copyWith(color: labelInk)),
         Row(
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
@@ -76,21 +83,18 @@ class StatCell extends StatelessWidget {
                   MediaQuery.textScalerOf(context),
                 ),
               ),
-              child: Text(value, style: number.copyWith(color: c.boardNum)),
+              child: Text(value, style: number.copyWith(color: numberInk)),
             ),
             if (unit != null) ...<Widget>[
               const SizedBox(width: CuraSpace.s1),
               Flexible(
-                child: Text(
-                  unit!,
-                  style: t.statUnit.copyWith(color: c.boardText2),
-                ),
+                child: Text(unit!, style: t.statUnit.copyWith(color: labelInk)),
               ),
             ],
           ],
         ),
         if (caption != null)
-          Text(caption!, style: t.meta.copyWith(color: c.boardText2)),
+          Text(caption!, style: t.meta.copyWith(color: labelInk)),
         if (bar != null) ...<Widget>[
           const SizedBox(height: CuraSpace.s2),
           bar!,

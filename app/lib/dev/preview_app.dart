@@ -376,9 +376,9 @@ class _PreviewAppState extends State<PreviewApp> {
         todaySource: runtime.todaySource,
         previewWrapper: (BuildContext context, Widget child) {
           return PreviewScript(
-            taps: runtime.seed.taps,
+            taps: runtime.seed.scriptTaps,
             focusField: runtime.seed.focusField,
-            scrollPathToEnd: runtime.seed.scrollPathToEnd,
+            scrollPathToEnd: runtime.seed.scriptScrollPathToEnd,
             afterTaps: runtime.seed.daysAfterTaps == 0
                 ? null
                 : () => runtime.advanceDays(runtime.seed.daysAfterTaps),

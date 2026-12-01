@@ -1,48 +1,49 @@
-// `HomeShell` (Design-Brief v2, 5; Plan 3.3, 4.1, 4.3, 4.6): die Home-Route mit
-// den vier Zielen Pfad, Heute, Chats und Profil in einem `IndexedStack`
-// (Scroll-Position und Zustand bleiben je Ziel erhalten), der schwebenden
-// Leiste und dem Snackbar-Host. Jedes Ziel läuft in `TickerMode`: das inaktive
-// hält keine Animation (UI-8) und nimmt weder Fokus noch Semantik an.
+// `HomeShell` (Design-Brief v3 5.1; Plan 3.3, 4.1, 4.3, 4.6): die Home-Route
+// mit den vier Zielen Pfad, Heute, Chats und Profil in einem `IndexedStack`
+// (Scroll-Position und Zustand bleiben je Ziel erhalten), der opaken Leiste
+// (`BottomNav`) und dem Snackbar-Host. Jedes Ziel läuft in `TickerMode`: das
+// inaktive hält keine Animation (UI-8) und nimmt weder Fokus noch Semantik an.
 //
+// - Startziel ist **Heute** (Nutzerentscheidung 2026-11-30; bisher Pfad).
 // - Die Ziele sind eine Liste ([HomeDestination]): ein fünftes Ziel (Feed, ab
 //   Ausschnitt 4) kommt an Position 3 dazu, indem ein Eintrag in den Enum, in
 //   [HomeShellState._item] und in [HomeShellState._page] tritt; bis dahin gibt
 //   es kein Feed-Ziel und keinen Platzhalter (V2-15).
-// - Leiste (Brief 4.1): sichtbar nur auf der Home-Route. Session, Chat-
-//   Vollbilder, Onboarding, Sheets und Dialoge sind Routen **über** der Home-
-//   Route: sie decken die Leiste samt Manny-Knopf ab (Scrim, keine Semantik,
-//   kein Fokus; V2-19). Der Beginn eines Scrolls im Inhalt macht die Leiste
-//   aktiv ([NavActivity]).
-// - Zurück (Android-Taste, Browser-Zurück): auf Heute, Chats und Profil → Ziel
-//   Pfad; auf Pfad erst eine sichtbare Manny-Blase bzw. einen `NodeHint`
-//   schließen, sonst die App schließen (`SystemNavigator.pop`; auf iOS und im
-//   Web wirkungslos). Sheets und Dialoge schließt ihre eigene Route.
+// - Leiste (Brief 5.1): sichtbar nur auf der Home-Route, immer opak (kein
+//   Blur, keine Ruhe/Aktiv-Zustände). Session, Chat-Vollbilder, Onboarding,
+//   Sheets und Dialoge sind Routen **über** der Home-Route: sie decken die
+//   Leiste ab (Scrim, keine Semantik, kein Fokus; V2-19).
+// - Grund: `page` einfarbig; nur das Ziel Pfad zeigt bis V3-5/V3-6 noch die
+//   Welt der v2-Optik ([ScreenFrame.world]).
+// - Zurück (Android-Taste, Browser-Zurück; RF-N10): auf Heute verlässt es die
+//   App (`SystemNavigator.pop`; auf iOS und im Web wirkungslos); aus Pfad,
+//   Chats und Profil führt es zu Heute, auf dem Pfad erst eine sichtbare
+//   Manny-Blase bzw. einen `NodeHint` schließend. Sheets und Dialoge schließt
+//   ihre eigene Route.
 // - Tageswechsel (Ergänzung 1, 3.4; Plan 4.6): geprüft beim Fortsetzen der App
 //   (`AppLifecycleListener.onResume`) und bei jedem Zielwechsel. Reihenfolge:
 //   Zustand anwenden (Controller), alle Heute-Routen schließen und das Ende der
 //   Entfernung abwarten, dann prüfen, ob Heute aktiv **und** die Home-Route
-//   oberste Route ist; nur dann Snackbar „Neuer Tag, neues Programm.“ und Ansage.
+//   oberste Route ist; nur dann Snackbar „Neuer Tag, neues Programm“ und
+//   Ansage.
 // - Zielwechsel beendet das Rückgängig-Fenster, den `NodeHint` und die Snackbar;
 //   verlässt man den Pfad, schließt auch die Blase (zählt als gezeigt).
-// - Manny-Knopf (Brief 5): Kopf, 56 dp, rechts 18 dp, 16 dp über der Leiste,
-//   nur auf **Pfad** (hier) und **Heute** (in der Primärbutton-Reihe des
-//   Tabs). Die frühere Button-Gruppe mit Nachrichten-Knopf entfällt: Nachrichten
-//   sind das Ziel Chats, Manny zusätzlich dort angeheftet. Auf dem Pfad steht
-//   der Knopf nur, wenn der Pfad **bereit** ist (A-43: nicht in Laden und
-//   Fehler). Vollbild-Routen, Sheets und Dialoge liegen als Routen darüber.
+// - Manny-Zugang (Brief 5.1, 6): **kein schwebender Knopf mehr.** Tipp auf
+//   Manny (Pfad, Heute, Abschluss) und der angeheftete Eintrag in Chats öffnen
+//   den Manny-Chat ([openChat]). Bis V3-7 steht auf Heute noch der Knopf in der
+//   Primärbutton-Reihe des Tabs.
 // - Öffnen von Manny-Chat und Beispiel-Chats ([openFullscreen]): vorher das
 //   Rückgängig-Fenster beenden, `NodeHint` und Blase schließen (zählt als
 //   gezeigt) und die Snackbar schließen; nach dem Schließen der Route kehrt der
-//   Fokus an den auslösenden Knopf bzw. die Zeile zurück (A-38: auch bei
-//   Öffnen über Manny auf dem Pfad, der keine eigene Fokusstation hat).
+//   Fokus an den auslösenden Knopf bzw. die Zeile zurück (A-38).
 // - Pfad (U3a): `PathScreen`. Der Ladezustand kommt aus der `PathSource`;
 //   „Nochmal versuchen“ bereitet den Pfad erneut vor. Escape und Zurück
 //   schließen zuerst Blase und Hinweis ([dismissPathOverlays]).
 // - Deine Daten (U4): [openDataSheet] öffnet das Sheet über der Home-Route (die
 //   Leiste bleibt darunter, unter dem Scrim); der Fokus kehrt an das Symbol in
 //   der Kopf-Karte des Pfads ([dataButtonFocus]) bzw. die Profil-Zeile zurück.
-// - Heute (U3b): `TodayScreen` baut die Primärbutton-Reihe mit dem Manny-Knopf
-//   selbst (nur im Standard-Zustand, A-43) und meldet deren gemessene Höhe über
+// - Heute (U3b): `TodayScreen` baut die Primärbutton-Reihe selbst (nur im
+//   Standard-Zustand, A-43) und meldet deren gemessene Höhe über
 //   [todayGroupHeight]: die Snackbar auf Heute steht 12 dp über der Reihe.
 //   Laden und Fehler kommen wie beim Pfad aus einer Quelle (`TodaySource`). Der
 //   Tageswechsel schließt Snackbar, Rückgängig-Fenster und alle Heute-Routen,
@@ -54,14 +55,13 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n/strings_de.dart';
-import '../../logic/profile_summary.dart';
 import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
+import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/tokens.dart';
 import '../components/cura_snackbar.dart';
-import '../components/floating_nav.dart';
-import '../components/manny_chat_button.dart';
+import '../components/bottom_nav.dart';
 import '../components/probe_keys.dart';
 import '../components/screen_frame.dart';
 import '../data_sheet/data_sheet.dart';
@@ -128,15 +128,16 @@ class HomeShellState extends State<HomeShell> {
   final SnackbarController snackbar = SnackbarController();
   final TodayRouteRegistry todayRoutes = TodayRouteRegistry();
   late final AppLifecycleListener _lifecycle;
-  int _tab = HomeTab.path;
+  int _tab = HomeTab.today;
 
-  /// Rechteck des Manny-Knopfes auf dem Pfad für Blase und Hinweis (Plan 4.6).
+  /// Rest des Manny-Knopfes auf dem Pfad (entfallen, Brief 5.1): der Schlüssel
+  /// hängt an keinem Widget mehr, `MannyButton.rectOf` liefert `null` und der
+  /// Pfad plant Blase und Hinweis ohne Knopf. V3-5 und V3-6 entfernen ihn mit
+  /// dem Umbau des Pfads.
   final GlobalKey mannyButtonKey = GlobalKey();
 
-  /// Aktivität des Inhalts (Beginn eines Scrolls) für die Leiste (Brief 4.1).
-  final NavActivity navActivity = NavActivity();
-
-  /// Fokusrückgabe nach dem Manny-Chat (A-38).
+  /// Fokusrückgabe nach dem Manny-Chat (A-38); bis V3-7 der Manny-Knopf auf
+  /// Heute.
   final FocusNode chatButtonFocus = FocusNode(debugLabel: 'Manny-Button');
 
   /// Fokusrückgabe nach „Deine Daten“ (Icon in der Pfad-Kopfzeile).
@@ -248,7 +249,6 @@ class HomeShellState extends State<HomeShell> {
     snackbar.dispose();
     todayGroupHeight.dispose();
     snackbarHeight.dispose();
-    navActivity.dispose();
     chatButtonFocus.dispose();
     dataButtonFocus.dispose();
     _pageFocus.dispose();
@@ -400,12 +400,14 @@ class HomeShellState extends State<HomeShell> {
     );
   }
 
+  /// Zurück (RF-N10): Pfad: erst Blase, dann Hinweis; danach führt es aus
+  /// Pfad, Chats und Profil zu Heute, auf Heute verlässt es die App.
   void _onBack() {
-    if (_tab != HomeTab.path) {
-      selectTab(HomeTab.path);
+    if (_tab == HomeTab.path && dismissPathOverlayStep()) return;
+    if (_tab != HomeTab.today) {
+      selectTab(HomeTab.today);
       return;
     }
-    if (dismissPathOverlayStep()) return;
     SystemNavigator.pop();
   }
 
@@ -426,14 +428,14 @@ class HomeShellState extends State<HomeShell> {
   }
 
   /// Fokusreihenfolge innerhalb der Home-Route: Kopf (Kopf-Karte), Inhalt (Pfad:
-  /// Kugeln), Manny-Knopf, Leiste. Ohne explizite Reihenfolge stünden Kugeln,
-  /// die oberhalb des Sichtfensters liegen, vor dem Kopf (die Lesereihenfolge
-  /// folgt den Rechtecken).
+  /// Kugeln), Primärbutton-Reihe von Heute, Leiste. Ohne explizite Reihenfolge
+  /// stünden Kugeln, die oberhalb des Sichtfensters liegen, vor dem Kopf (die
+  /// Lesereihenfolge folgt den Rechtecken).
   static const double focusOrderHeader = 1;
   static const double _focusOrderContent = 2;
 
-  /// Pfad: Manny-Knopf nach dem Inhalt. Heute (Primärbutton-Reihe):
-  /// „Training eintragen“, dann der Manny-Knopf, dann die Leiste.
+  /// Heute (Primärbutton-Reihe): „Training eintragen“, dann der Manny-Knopf
+  /// (bis V3-7), dann die Leiste.
   static const double focusOrderManny = 3.2;
   static const double focusOrderStart = 3.1;
   static const double _focusOrderNav = 4;
@@ -464,6 +466,8 @@ class HomeShellState extends State<HomeShell> {
             child: FocusTraversalGroup(
               policy: OrderedTraversalPolicy(),
               child: ScreenFrame(
+                // Grund `page`; nur der Pfad zeigt bis V3-5/V3-6 die Welt.
+                world: _tab == HomeTab.path,
                 // Auf Home steht kein Eingabefeld; Dialoge über Heute stellen
                 // ihre Tastatur selbst frei. Die Nav bleibt unten stehen.
                 resizeToAvoidBottomInset: false,
@@ -484,33 +488,13 @@ class HomeShellState extends State<HomeShell> {
                           onHeightChanged: (double h) =>
                               snackbarHeight.value = h,
                           bottomOffset:
-                              FloatingNav.occupiedHeight(context) +
+                              BottomNav.occupiedHeight(context) +
                               above +
                               CuraSpace.snackbarGap,
                         );
                       },
                     ),
                   ),
-                  if (_tab == HomeTab.path && _pathLoad == PathLoadState.ready)
-                    Positioned(
-                      right: CuraSize.mannyButtonSideMargin,
-                      bottom:
-                          FloatingNav.occupiedHeight(context) +
-                          CuraSize.mannyButtonNavGap,
-                      child: FocusTraversalOrder(
-                        order: const NumericFocusOrder(focusOrderManny),
-                        child: KeyedSubtree(
-                          key: ProbeKeys.mannyButton,
-                          child: KeyedSubtree(
-                            key: mannyButtonKey,
-                            child: MannyButton(
-                              onPressed: openChat,
-                              focusNode: chatButtonFocus,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
                   Align(
                     alignment: Alignment.bottomCenter,
                     child: FocusTraversalOrder(
@@ -520,17 +504,13 @@ class HomeShellState extends State<HomeShell> {
                         child: ListenableBuilder(
                           listenable: _controller,
                           builder: (BuildContext context, Widget? _) {
-                            final String initial = nameInitial(
-                              _controller.state.onboarding.firstName,
-                            );
-                            return FloatingNav(
-                              currentIndex: _tab,
+                            return BottomNav(
+                              selectedIndex: _tab,
                               onSelected: selectTab,
-                              activity: navActivity,
-                              items: <NavItem>[
+                              items: <BottomNavItem>[
                                 for (final HomeDestination d
                                     in HomeDestination.values)
-                                  _item(d, initial),
+                                  _item(d),
                               ],
                             );
                           },
@@ -539,16 +519,13 @@ class HomeShellState extends State<HomeShell> {
                     ),
                   ),
                 ],
-                child: NavScrollListener(
-                  activity: navActivity,
-                  child: IndexedStack(
-                    index: _tab,
-                    sizing: StackFit.expand,
-                    children: <Widget>[
-                      for (final HomeDestination d in HomeDestination.values)
-                        _tabPage(d.index, _page(d)),
-                    ],
-                  ),
+                child: IndexedStack(
+                  index: _tab,
+                  sizing: StackFit.expand,
+                  children: <Widget>[
+                    for (final HomeDestination d in HomeDestination.values)
+                      _tabPage(d.index, _page(d)),
+                  ],
                 ),
               ),
             ),
@@ -566,27 +543,25 @@ class HomeShellState extends State<HomeShell> {
     HomeDestination.profile => const ProfileScreen(),
   };
 
-  /// Eintrag der Leiste für ein Ziel (Symbol und Label; Chats mit Zähler,
-  /// Profil mit der Initiale als Avatar).
-  NavItem _item(HomeDestination d, String initial) => switch (d) {
-    HomeDestination.path => const NavItem(
-      icon: Icons.route_rounded,
+  /// Eintrag der Leiste für ein Ziel (Symbol und Label). Der Zähler von Chats
+  /// erscheint, sobald es echte Chats mit ungelesenen Nachrichten gibt (V2-20);
+  /// die Beispieldaten haben keine.
+  BottomNavItem _item(HomeDestination d) => switch (d) {
+    HomeDestination.path => BottomNavItem(
+      icon: CuraIcons.route,
       label: S.navPath,
     ),
-    HomeDestination.today => const NavItem(
-      icon: Icons.event_available_rounded,
+    HomeDestination.today => BottomNavItem(
+      icon: CuraIcons.today,
       label: S.navToday,
     ),
-    // Der Zähler erscheint, sobald es echte Chats mit ungelesenen
-    // Nachrichten gibt (V2-20); die Beispieldaten haben keine.
-    HomeDestination.chats => const NavItem(
-      icon: Icons.chat_bubble_outline_rounded,
+    HomeDestination.chats => BottomNavItem(
+      icon: CuraIcons.chat,
       label: S.navChats,
     ),
-    HomeDestination.profile => NavItem(
-      icon: Icons.person_outline_rounded,
+    HomeDestination.profile => BottomNavItem(
+      icon: CuraIcons.user,
       label: S.navProfile,
-      avatarInitials: initial.isEmpty ? null : initial,
     ),
   };
 }

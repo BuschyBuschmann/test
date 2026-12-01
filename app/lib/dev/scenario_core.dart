@@ -3,6 +3,7 @@
 // der Prüfumgebung (`preview_app`, Matrix, Tests) bleiben unverändert.
 import 'package:flutter/material.dart';
 
+import '../l10n/strings_de.dart';
 import '../logic/app_state.dart';
 import '../theme/tokens.dart' show BlurTokens;
 import '../ui/components/probe_keys.dart';
@@ -73,7 +74,36 @@ class AppSeed {
     this.scrollPathToEnd = false,
     this.daysAfterTaps = 0,
     this.deleteMode = DeleteSeedMode.normal,
+    this.realStart = false,
   });
+
+  /// Die App startet wie in der Produktion auf dem Ziel **Heute** (V3-3,
+  /// Brief 5.1). Standard `false`: Das Skript tippt zuerst das Ziel Pfad (bis
+  /// V3-8, damit die Szenarien der noch nicht umgebauten Bereiche ihre
+  /// Ausgangslage behalten); Szenarien ohne Home (Onboarding, Start) sind
+  /// davon nicht berührt.
+  final bool realStart;
+
+  bool get _prependsPath {
+    final bool home =
+        state != null &&
+        state!.onboarding.completed &&
+        !deleteFirst &&
+        !unreadable &&
+        !loadError;
+    return home && !realStart;
+  }
+
+  /// Die Tipps, die das Skript tatsächlich ausführt: bei fertigem Onboarding
+  /// und ohne [realStart] zuerst das Ziel Pfad (Übergang bis V3-8); das
+  /// Scrollen ans Ende ([scrollPathToEnd]) folgt dann diesem Tipp.
+  List<String> get scriptTaps => _prependsPath
+      ? <String>[S.navPath, if (scrollPathToEnd) kPreviewScrollEnd, ...taps]
+      : taps;
+
+  /// Ob das Skript den Pfad vor allen Tipps ans Ende scrollt (sonst, bei
+  /// vorangestelltem Pfad-Tipp, steht das Scrollen in [scriptTaps]).
+  bool get scriptScrollPathToEnd => scrollPathToEnd && !_prependsPath;
 
   /// Verhalten des Löschens (Löschdialog-Szenarien).
   final DeleteSeedMode deleteMode;

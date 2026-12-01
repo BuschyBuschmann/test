@@ -24,7 +24,7 @@ import 'package:curaone/ui/components/cura_pressable.dart';
 import 'package:curaone/ui/components/cura_snackbar.dart';
 import 'package:curaone/ui/components/cura_text_field.dart';
 import 'package:curaone/ui/components/date_card.dart';
-import 'package:curaone/ui/components/floating_nav.dart';
+import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/header_icon_button.dart';
 import 'package:curaone/ui/components/manny.dart';
 import 'package:curaone/ui/components/manny_bubble.dart';
@@ -273,7 +273,7 @@ void main() {
       expect(find.bySemanticsLabel(S.dataSheetOpen), findsOneWidget);
       await tester.tap(
         find.descendant(
-          of: find.byType(FloatingNav),
+          of: find.byType(BottomNav),
           matching: find.text(S.navToday),
         ),
       );
@@ -386,18 +386,20 @@ void main() {
       );
       expect(
         backdropCount(tester),
-        3,
-        reason: 'Leiste, Kopf-Karte und Manny-Knopf; das Sheet ist opak',
+        1,
+        reason:
+            'nur die Kopf-Karte des Pfads (v2, bis V3-5); Leiste und Sheet '
+            'sind opak',
       );
       await _openDelete(tester);
-      expect(backdropCount(tester), 3, reason: 'Dialog ohne Blur');
+      expect(backdropCount(tester), 1, reason: 'Dialog ohne Blur');
       await tester.tap(_cancel);
       await _settle(tester);
       await _makeDirty(tester);
       await tester.tap(_closeX);
       await _settle(tester);
       expect(find.byType(DiscardDialog), findsOneWidget);
-      expect(backdropCount(tester), 3);
+      expect(backdropCount(tester), 1);
       await disposeApp(tester);
     });
 
@@ -1322,13 +1324,14 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  group('Manny-Knopf unter dem Scrim (UI-70)', () {
+  group('Leiste unter dem Scrim (UI-70, V2-19; kein Manny-Knopf mehr)', () {
     testWidgets('bei offenem Sheet und Dialog: weder Semantik-Knoten noch '
         'fokussierbar noch per Tipp erreichbar', (WidgetTester tester) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
       await _pumpPath(tester);
-      final Rect chat = tester.getRect(find.byType(MannyButton));
-      expect(find.bySemanticsLabel(S.mannyChatOpen), findsOneWidget);
+      final Rect chat = tester.getRect(find.byType(BottomNav));
+      expect(find.byType(MannyButton), findsNothing);
+      expect(find.bySemanticsLabel(S.navToday), findsOneWidget);
       await _openSheet(tester);
 
       bool hasLabel(String label) {
@@ -1355,7 +1358,7 @@ void main() {
 
       void expectBlocked() {
         expect(hasLabel(S.mannyChatOpen), isFalse);
-        expect(hasLabel(S.dataSheetOpen) && hasLabel(S.navToday), isFalse);
+        expect(hasLabel(S.navToday), isFalse);
       }
 
       expectBlocked();
@@ -1365,7 +1368,7 @@ void main() {
         await tester.pump();
         final BuildContext? ctx = FocusManager.instance.primaryFocus?.context;
         if (ctx == null) continue;
-        expect(ctx.findAncestorWidgetOfExactType<MannyButton>(), isNull);
+        expect(ctx.findAncestorWidgetOfExactType<BottomNav>(), isNull);
       }
       // Tipp auf die Stelle der Gruppe trifft den Scrim/das Sheet, kein Chat.
       for (final Rect r in <Rect>[chat]) {

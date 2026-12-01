@@ -17,7 +17,7 @@ import 'package:curaone/ui/components/cura_dialog.dart';
 import 'package:curaone/ui/components/cura_pressable.dart';
 import 'package:curaone/theme/cura_metrics.dart';
 import 'package:curaone/ui/components/cura_snackbar.dart';
-import 'package:curaone/ui/components/floating_nav.dart';
+import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/manny_chat_button.dart';
 import 'package:curaone/ui/components/pill_button.dart';
 import 'package:curaone/ui/components/probe_keys.dart';
@@ -66,7 +66,7 @@ HomeShellState _shell(WidgetTester tester) =>
     tester.state<HomeShellState>(find.byType(HomeShell, skipOffstage: false));
 
 Finder _navEntry(String label) =>
-    find.descendant(of: find.byType(FloatingNav), matching: find.text(label));
+    find.descendant(of: find.byType(BottomNav), matching: find.text(label));
 
 Finder _card(String exerciseId) =>
     find.byKey(ValueKey<String>('exercise:$exerciseId'));
@@ -456,7 +456,7 @@ void main() {
       expect(find.bySemanticsLabel(S.loading), findsOneWidget);
       expect(find.byType(MannyButton), findsNothing);
       expect(find.text(S.trainingLog), findsNothing);
-      expect(find.byType(FloatingNav), findsOneWidget);
+      expect(find.byType(BottomNav), findsOneWidget);
       handle.dispose();
       await disposeApp(tester);
     });
@@ -540,12 +540,12 @@ void main() {
         final Rect snackbar = tester.getRect(find.byType(CuraSnackbar));
         final Rect row = tester.getRect(find.byKey(ProbeKeys.primaryRow));
         expect(row.top - snackbar.bottom, closeTo(12, 0.5));
-        final Rect nav = tester.getRect(find.byType(FloatingNav));
+        final Rect nav = tester.getRect(find.byType(BottomNav));
         expect(snackbar.overlaps(nav), isFalse);
         expect(snackbar.overlaps(row), isFalse);
-        // Opak, ohne Blur: nur Kopf-Karte, Leiste und Manny-Knopf haben einen
-        // BackdropFilter (Blur-Budget 3).
-        expect(activeBackdrops(), findsNWidgets(3));
+        // Opak, ohne Blur: nur Kopf-Karte und Manny-Knopf (v2, bis V3-7)
+        // haben noch einen BackdropFilter; die Leiste ist opak.
+        expect(activeBackdrops(), findsNWidgets(2));
         expect(
           find.descendant(
             of: find.byType(CuraSnackbar),
@@ -839,10 +839,7 @@ void main() {
         // 16 dp über der Nav.
         expect(
           844 - manny.bottom,
-          closeTo(
-            CuraSize.navBarHeight + CuraSize.navBarBottomMargin + 16,
-            0.01,
-          ),
+          closeTo(CuraSize.bottomNavHeight + 16, 0.01),
         );
         await disposeApp(tester);
       },
@@ -919,7 +916,7 @@ void main() {
           await tester.pump();
           final Rect last = _rectOf(tester, find.text(S.customAdd));
           final Rect row = tester.getRect(find.byKey(ProbeKeys.primaryRow));
-          final Rect nav = tester.getRect(find.byType(FloatingNav));
+          final Rect nav = tester.getRect(find.byType(BottomNav));
           expect(
             last.bottom,
             lessThanOrEqualTo(row.top),

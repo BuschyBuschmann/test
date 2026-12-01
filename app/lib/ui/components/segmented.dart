@@ -106,38 +106,49 @@ class _Cell<T> extends StatelessWidget {
       label: S.choiceCardLabel(option.label, selected, index, total),
       onTap: onSelected,
       excludeSemantics: true,
-      child: CuraPressable(
-        onPressed: onSelected,
-        ringRadius: CuraRadius.segmentInner,
-        builder: (BuildContext context, bool pressed) => ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: CuraSize.touchTarget),
-          child: Padding(
-            padding: const EdgeInsets.all(CuraRadius.segmentPadding),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: fill,
-                borderRadius: BorderRadius.circular(CuraRadius.segmentInner),
-                border: selected && c.highContrast
-                    ? Border.all(color: c.text1, width: CuraSize.controlBorder)
-                    : null,
-                boxShadow: selected && !dark
-                    ? CuraShadow.floatingSmall(dark: false)
-                    : null,
+      // Die Trefferfläche endet an der sichtbaren Kante des Segments: zwischen
+      // zwei Segmenten bleiben 8 dp (Brief 3.3), am Rand des Rahmens 4 dp.
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: CuraRadius.segmentPadding,
+        ),
+        child: CuraPressable(
+          onPressed: onSelected,
+          ringRadius: CuraRadius.segmentInner,
+          builder: (BuildContext context, bool pressed) => ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: CuraSize.touchTarget),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: CuraRadius.segmentPadding,
               ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: CuraDim.segmentVisible,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: fill,
+                  borderRadius: BorderRadius.circular(CuraRadius.segmentInner),
+                  border: selected && c.highContrast
+                      ? Border.all(
+                          color: c.text1,
+                          width: CuraSize.controlBorder,
+                        )
+                      : null,
+                  boxShadow: selected && !dark && c.shadowsEnabled
+                      ? CuraShadow.floatingSmall(dark: false)
+                      : null,
                 ),
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: CuraSpace.s2,
-                    ),
-                    child: Text(
-                      option.label,
-                      textAlign: TextAlign.center,
-                      style: (selected ? type.bodyStrong : type.body).copyWith(
-                        color: ink,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: CuraDim.segmentVisible,
+                  ),
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: CuraSpace.s2,
+                      ),
+                      child: Text(
+                        option.label,
+                        textAlign: TextAlign.center,
+                        style: (selected ? type.bodyStrong : type.body)
+                            .copyWith(color: ink),
                       ),
                     ),
                   ),

@@ -1,12 +1,12 @@
-// `MannyLookSheet` (Design-Brief v2, Ergänzung 1, 6b): das Sheet der Profil-
-// Zeile „Manny-Look“. Opak (`card` 100 %, kein Blur), mit denselben zwei
-// Karten wie im Onboarding (`MannyLookPicker`), dem Hinweis „Gilt für die ganze
-// App.“ und dem Button „Fertig“.
+// `MannyLookSheet` (Design-Brief v3 4 und 7.11): das Sheet der Profil-Zeile
+// „Manny-Look“. Opak (`card`, kein Blur) mit zwei Wahlkarten (Mit Brille, Ohne
+// Brille; Manny als Vorschau), dem Hinweis „Gilt für die ganze App“ und dem
+// Button „Fertig“.
 //
 // **Wechsel ohne Neustart:** Ein Tipp auf eine Karte speichert die Wahl sofort
-// (`AppController.setMannyLook`); die Zeile im Hintergrund, Pfad, Heute, Chats,
-// Chat-Vollbild und Manny-Knopf lesen die Variante aus dem Zustand und zeigen
-// sie ohne weiteres Zutun. Der Screenreader hört „Manny-Look: Ohne Brille“.
+// (`AppController.setMannyLook`); die Zeile im Hintergrund, Pfad, Heute, Chats
+// und Chat-Vollbild lesen die Variante aus dem Zustand und zeigen sie ohne
+// weiteres Zutun. Der Screenreader hört „Manny-Look: Ohne Brille“.
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
@@ -17,11 +17,13 @@ import '../../state/app_scope.dart';
 import '../../theme/cura_colors.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
-import '../components/manny_look_picker.dart';
-import '../components/primary_pill.dart';
+import '../components/cura_buttons.dart';
+import '../components/cura_choice_card.dart';
+import '../components/manny.dart';
 import '../components/probe_keys.dart';
 import '../components/sheet_title_bar.dart';
 import '../routes/cura_sheet_route.dart';
+import 'choice_pair.dart';
 
 class MannyLookSheet extends StatelessWidget {
   const MannyLookSheet({super.key});
@@ -33,6 +35,11 @@ class MannyLookSheet extends StatelessWidget {
       builder: (BuildContext context) => const MannyLookSheet(),
     );
   }
+
+  static const List<MannyLook> _order = <MannyLook>[
+    MannyLook.brille,
+    MannyLook.ohne,
+  ];
 
   void _choose(BuildContext context, MannyLook look) {
     AppScope.of(context).setMannyLook(look);
@@ -57,9 +64,33 @@ class MannyLookSheet extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            MannyLookPicker(
-              value: controller.state.mannyLook,
-              onChanged: (MannyLook look) => _choose(context, look),
+            Semantics(
+              container: true,
+              explicitChildNodes: true,
+              label: S.mannyLookGroup,
+              child: ChoicePair(
+                cards: <Widget>[
+                  for (int i = 0; i < _order.length; i++)
+                    CuraChoiceCard(
+                      title: _order[i] == MannyLook.brille
+                          ? S.mannyLookWith
+                          : S.mannyLookWithout,
+                      preview: ExcludeSemantics(
+                        child: Center(
+                          child: MannyIllustration(
+                            height: CuraSize.mannyChoiceStackedImage,
+                            look: _order[i],
+                            excludeSemantics: true,
+                          ),
+                        ),
+                      ),
+                      selected: controller.state.mannyLook == _order[i],
+                      index: i + 1,
+                      total: _order.length,
+                      onSelected: () => _choose(context, _order[i]),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: CuraSpace.s4),
             Text(
@@ -69,7 +100,7 @@ class MannyLookSheet extends StatelessWidget {
           ],
         ),
       ),
-      footer: PrimaryPill(
+      footer: PrimaryButton(
         key: ProbeKeys.primary,
         label: S.done,
         onPressed: () => Navigator.of(context).maybePop(),

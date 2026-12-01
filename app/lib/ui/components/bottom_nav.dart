@@ -39,6 +39,15 @@ class BottomNav extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
+  /// Höhe der Leiste samt Safe Area unten: Grundlage der Scroll-Reserven der
+  /// Ziele (Brief 7: Leiste plus 16 dp).
+  static double occupiedHeight(BuildContext context) {
+    final double inset = MediaQuery.paddingOf(context).bottom;
+    return CuraSize.bottomNavHeight > CuraDim.navContentMin + inset
+        ? CuraSize.bottomNavHeight
+        : CuraDim.navContentMin + inset;
+  }
+
   /// Schrift auf dem Zähler: auf `error` lesbar (hell Weiß, dunkel `page`).
   static Color onError(CuraColors c) => c.isDark ? c.page : c.onLead;
 
@@ -47,10 +56,7 @@ class BottomNav extends StatelessWidget {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     final double inset = MediaQuery.paddingOf(context).bottom;
-    final double height =
-        CuraSize.bottomNavHeight > CuraDim.navContentMin + inset
-        ? CuraSize.bottomNavHeight
-        : CuraDim.navContentMin + inset;
+    final double height = occupiedHeight(context);
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -74,13 +80,19 @@ class BottomNav extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 for (int i = 0; i < items.length; i++)
+                  // 4 dp je Seite: zwischen zwei Zielen bleiben 8 dp (Brief 3.3).
                   Expanded(
-                    child: _NavCell(
-                      item: items[i],
-                      selected: i == selectedIndex,
-                      onPressed: () => onSelected(i),
-                      colors: c,
-                      type: t,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: CuraSpace.s1,
+                      ),
+                      child: _NavCell(
+                        item: items[i],
+                        selected: i == selectedIndex,
+                        onPressed: () => onSelected(i),
+                        colors: c,
+                        type: t,
+                      ),
                     ),
                   ),
               ],

@@ -1,10 +1,11 @@
-// `TabPage` (Design-Brief v2, 7 „Für alle Screens“): Gerüst eines Ziels der
-// Leiste (Chats, Profil): die Kopf-Karte oben, darunter der scrollende Inhalt.
-// Der Inhalt läuft unter der Leiste durch; das letzte Element ist über der
-// Leiste vollständig erreichbar (Reserve = Leiste + 16 dp).
+// `TabPage` (Design-Brief v3, 7 „Für alle Screens“): Gerüst eines Ziels der
+// Leiste (Chats, Profil): der Kopf oben (`PageHeader` oder die Kopf-Karte,
+// die V3-4 für Chats ablöst), darunter der scrollende Inhalt. Der Inhalt läuft
+// unter der opaken Leiste durch; das letzte Element ist über der Leiste
+// vollständig erreichbar (Reserve = Leiste + 16 dp, Regel 7).
 //
-// Ab Textskalierung 1,5 steht die Kopf-Karte nicht mehr fest (bei 200 % und
-// 320 × 568 dp bliebe sonst zu wenig Platz): sie läuft als erstes Element mit
+// Ab Textskalierung 1,5 steht der Kopf nicht mehr fest (bei 200 % und
+// 320 × 568 dp bliebe sonst zu wenig Platz): er läuft als erstes Element mit
 // dem Inhalt. Marker: `header` für die feste Kopf-Karte, `scroll-header` für
 // die mitlaufende, `scroll` für den Scrollbereich.
 //
@@ -14,7 +15,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/cura_metrics.dart';
-import 'floating_nav.dart';
+import 'bottom_nav.dart';
 import 'probe_keys.dart';
 
 class TabPage extends StatefulWidget {
@@ -26,7 +27,7 @@ class TabPage extends StatefulWidget {
     this.extraReserve = 0,
   });
 
-  /// Die Kopf-Karte (`HeaderCard`).
+  /// Der Kopf (`PageHeader`; Chats bis V3-4 noch `HeaderCard`).
   final Widget header;
 
   /// Inhalt unter der Kopf-Karte (Karten, Listen), gestapelt mit 12 dp Abstand.
@@ -61,14 +62,14 @@ class _TabPageState extends State<TabPage> {
         MediaQuery.textScalerOf(context).scale(CuraSize.textScaleUnit) >=
         CuraSize.textScaleScrollAlong;
     final double reserve =
-        FloatingNav.occupiedHeight(context) +
+        BottomNav.occupiedHeight(context) +
         CuraSpace.pageMargin +
         widget.extraReserve;
     final Widget header = Padding(
       padding: const EdgeInsets.fromLTRB(
-        CuraSize.cardMargin,
-        CuraSpace.s2,
-        CuraSize.cardMargin,
+        CuraSpace.pageMargin,
+        CuraSpace.s4,
+        CuraSpace.pageMargin,
         CuraSpace.s2,
       ),
       child: widget.header,
@@ -79,9 +80,9 @@ class _TabPageState extends State<TabPage> {
         if (along) KeyedSubtree(key: ProbeKeys.scrollHeader, child: header),
         Padding(
           padding: EdgeInsets.fromLTRB(
-            CuraSize.cardMargin,
+            CuraSpace.pageMargin,
             CuraSpace.s2,
-            CuraSize.cardMargin,
+            CuraSpace.pageMargin,
             reserve,
           ),
           child: Column(

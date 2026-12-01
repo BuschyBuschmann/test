@@ -474,6 +474,102 @@ void main() {
     });
   });
 
+  group('Messeigenheit dünner Schrift auf deckender Fläche (V3-3)', () {
+    const Size v = Size(390, 844);
+    // Meldung wie sie `textContrastGuideline` liefert: Hauptfarbe Weiß, die
+    // zweithäufigste Farbe eine helle Kantenstufe der Schrift.
+    const String block =
+        'SemanticsNode#1(label: "Deine Daten"):\n'
+        'Expected contrast ratio of at least 4.5 but found 1.44 for a font size '
+        'of 16.0.\nThe computed colors was:\n'
+        'light - Color(alpha: 1.0000, red: 1.0000, green: 1.0000, blue: 1.0000, '
+        'colorSpace: ColorSpace.sRGB), dark - Color(alpha: 1.0000, red: 0.8431, '
+        'green: 0.8431, blue: 0.8392, colorSpace: ColorSpace.sRGB)';
+    const List<Rect> node = <Rect>[Rect.fromLTWH(0, 0, 200, 56)];
+
+    TextProbe p(List<ProbedText> t) =>
+        TextProbe(texts: t, hasWorld: false, worldDecor: false, view: v);
+
+    test('dunkle Schrift mit echtem Kontrast ≥ 4,5 auf Weiß: bekannt', () {
+      expect(
+        isKnownThinTextArtifact(
+          block: block,
+          nodeRects: node,
+          probe: p(<ProbedText>[
+            _text(
+              'Deine Daten',
+              ground: TextGround.opaque,
+              color: CuraColors.light.text1,
+            ),
+          ]),
+        ),
+        isTrue,
+      );
+    });
+
+    test('wirklich zu schwacher Kontrast bleibt ein Befund', () {
+      expect(
+        isKnownThinTextArtifact(
+          block: block,
+          nodeRects: node,
+          probe: p(<ProbedText>[
+            _text(
+              'Deine Daten',
+              ground: TextGround.opaque,
+              color: const Color(0xFF9A9A9A), // 2,7:1 auf Weiß
+            ),
+          ]),
+        ),
+        isFalse,
+      );
+    });
+
+    test('Glas, Welt, halbtransparente Schrift und fehlende Sonde bleiben '
+        'Befunde', () {
+      for (final ProbedText t in <ProbedText>[
+        _text('a', ground: TextGround.glass, color: CuraColors.light.text1),
+        _text('a', ground: TextGround.bg, color: CuraColors.light.text1),
+        _text(
+          'a',
+          ground: TextGround.opaque,
+          color: CuraColors.light.text1.withValues(alpha: 0.5),
+        ),
+      ]) {
+        expect(
+          isKnownThinTextArtifact(
+            block: block,
+            nodeRects: node,
+            probe: p(<ProbedText>[t]),
+          ),
+          isFalse,
+          reason: '${t.ground} ${t.color}',
+        );
+      }
+      expect(
+        isKnownThinTextArtifact(
+          block: block,
+          nodeRects: node,
+          probe: p(const <ProbedText>[]),
+        ),
+        isFalse,
+      );
+      expect(
+        isKnownThinTextArtifact(
+          block: block,
+          nodeRects: const <Rect>[],
+          probe: p(<ProbedText>[
+            _text(
+              'a',
+              ground: TextGround.opaque,
+              color: CuraColors.light.text1,
+            ),
+          ]),
+        ),
+        isFalse,
+      );
+    });
+  });
+
   group('Textkontrast auf Karte und Welt (V2-5)', () {
     final CuraColors c = CuraColors.light;
     const Size v = Size(390, 844);
@@ -852,14 +948,17 @@ void main() {
           padding: const EdgeInsets.all(8),
           child: Text(
             t,
-            style: const TextStyle(color: Color(0xFF8A8A8A), fontSize: 16),
+            // Echter Verstoß (2,3:1 auf #222222): Seit V3-3 gilt ein Befund der
+            // Leitlinie bei deckender Fläche nur als Messeigenheit, wenn der
+            // exakte Kontrast der Sonde die Schwelle erreicht.
+            style: const TextStyle(color: Color(0xFF5A5A5A), fontSize: 16),
           ),
         ),
       ),
     );
 
     testWidgets(
-      'E3/MAJOR-2: gleichnamiger Inhaltstext mit 2,6:1 bleibt ein Befund',
+      'E3/MAJOR-2: gleichnamiger Inhaltstext mit 2,3:1 bleibt ein Befund',
       (WidgetTester tester) async {
         await pump(
           tester,

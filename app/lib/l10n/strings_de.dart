@@ -613,6 +613,10 @@ abstract final class S {
   static const String profileTileDays = 'Trainingstage';
   static const String profileTileFreezes = 'Freezes';
 
+  /// Screenreader der Streak-Zelle: „Streak, 12 Tage“ (Brief 4).
+  static String profileStreakLabel(int n) =>
+      n == 1 ? 'Streak, 1 Tag' : 'Streak, $n Tage';
+
   /// Screenreader-Label einer Kachel: „Streak: 12“.
   static String profileTileLabel(String title, int value) => '$title: $value';
   static const String profileListLabel = 'Einstellungen';
@@ -676,6 +680,13 @@ abstract final class S {
   static const String displaySkySection = 'Himmel im Eisberg';
   static const String displaySoundVibration = 'Ton und Vibration';
   static const String selected = 'Ausgewählt';
+
+  /// Beispielzahl in der Mini-Vorschau der Anzeigetafel (Dekoration, vom
+  /// Screenreader ausgeblendet).
+  static const String displayPreviewBoard = '12 · 2';
+
+  /// Auswahl-Sheet „Himmel“: Gruppenlabel für den Screenreader.
+  static const String skySheetGroup = 'Himmel im Eisberg';
 
   // Anzeigetafel (7.2, E-V3-2)
   static const String statStreak = 'Streak';

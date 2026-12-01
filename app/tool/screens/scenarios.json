@@ -109,6 +109,9 @@
     "profile",
     "profile-look-sheet",
     "profile-display-sheet",
+    "profile-display-bottom",
+    "profile-display-schedule",
+    "profile-sky-sheet",
     "example-chat-physio",
     "example-chat-family",
     "example-chat-doctor"

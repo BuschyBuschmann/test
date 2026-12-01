@@ -1,7 +1,8 @@
 // Manny-Chat, Nachrichten und Beispiel-Chats im Ablauf der echten App (U2c,
 // Ergänzung 2, UI-70 bis UI-72, UI-76 bis UI-82, UI-86, UI-89, A-38, A-39):
-// Manny-Knopf auf dem Pfad, Öffnen, Zurück, Escape, Fokusrückgabe, Tageswechsel
+// Manny-Zugang ohne schwebenden Knopf, Öffnen, Zurück, Escape, Fokusrückgabe, Tageswechsel
 // bei offenem Chat, Rückgängig-Fenster, Speicherfreiheit, Tab-Reihenfolge.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:curaone/data/manny_chat_source.dart';
@@ -14,7 +15,7 @@ import 'package:curaone/logic/manny_occasions.dart';
 import 'package:curaone/theme/cura_metrics.dart';
 import 'package:curaone/ui/chat/manny_chat_screen.dart';
 import 'package:curaone/ui/components/chat_composer.dart';
-import 'package:curaone/ui/components/floating_nav.dart';
+import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/glass_card.dart';
 import 'package:curaone/ui/components/header_icon_button.dart';
 import 'package:curaone/ui/components/manny_chat_button.dart';
@@ -86,10 +87,25 @@ Set<String> _semanticLabels(WidgetTester tester) {
 }
 
 Finder _navEntry(String label) =>
-    find.descendant(of: find.byType(FloatingNav), matching: find.text(label));
+    find.descendant(of: find.byType(BottomNav), matching: find.text(label));
 
+/// Öffnet den Manny-Chat über die Shell (der Weg, den Manny auf dem Pfad, der
+/// Eintrag in Chats und die Reihe von Heute nehmen). Den Tipp auf Manny prüft
+/// die Gruppe „Manny-Zugang ohne schwebenden Knopf“. Brief v3 5.1.
 Future<void> _openChat(WidgetTester tester) async {
-  await tester.tap(find.byType(MannyButton));
+  unawaited(_shell(tester).openChat());
+  await tester.pumpAndSettle();
+}
+
+/// Tipp auf Manny im Pfad (der Nutzerweg; es gibt keinen Knopf mehr).
+Future<void> _tapPathManny(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey<String>('path-manny')));
+  await tester.pumpAndSettle();
+}
+
+/// Wechselt auf das Ziel Heute (Leiste).
+Future<void> _openToday(WidgetTester tester) async {
+  await tester.tap(_navEntry(S.navToday));
   await tester.pumpAndSettle();
 }
 
@@ -128,35 +144,20 @@ Finder _row(ExampleContact c) => find.byWidgetPredicate(
 );
 
 void main() {
-  group('Manny-Knopf auf dem Pfad (UI-70 bis UI-72, Brief 5)', () {
-    testWidgets('Manny-Knopf 56 dp, rechts 18 dp, 16 dp über der Leiste; sein '
-        'Rechteck steht für Blase und Hinweis bereit', (
-      WidgetTester tester,
-    ) async {
+  group('Manny-Zugang ohne schwebenden Knopf (UI-V3-13, Brief v3 5.1)', () {
+    testWidgets('auf dem Pfad steht kein Manny-Knopf; sein Schlüssel hängt an '
+        'keinem Widget', (WidgetTester tester) async {
       await _home(tester);
-      final BuildContext context = tester.element(find.byType(HomeShell));
-      final double navTop =
-          tester.view.physicalSize.height - FloatingNav.occupiedHeight(context);
-      final Rect manny = tester.getRect(find.byType(MannyButton));
-      expect(manny.size, const Size(56, 56));
-      expect(manny.right, 390 - 18);
-      expect(manny.bottom, navTop - 16);
-      expect(
-        manny.bottom,
-        lessThanOrEqualTo(tester.getRect(find.byType(FloatingNav)).top),
-      );
-      expect(find.byTooltip(S.mannyChatOpen), findsOneWidget);
-      expect(find.byTooltip(S.messagesButton), findsNothing);
-      final Rect? rect = MannyButton.rectOf(_shell(tester).mannyButtonKey);
-      expect(rect, manny);
+      expect(find.byType(MannyButton), findsNothing);
+      expect(find.byTooltip(S.mannyChatOpen), findsNothing);
+      expect(MannyButton.rectOf(_shell(tester).mannyButtonKey), isNull);
       await disposeApp(tester);
     });
 
-    testWidgets('Manny-Knopf öffnet den Manny-Chat; das Ziel bleibt Pfad', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('Tipp auf Manny im Pfad öffnet den Manny-Chat; das Ziel bleibt '
+        'Pfad', (WidgetTester tester) async {
       await _home(tester);
-      await _openChat(tester);
+      await _tapPathManny(tester);
       expect(find.byType(MannyChatScreen), findsOneWidget);
       expect(_shell(tester).activeTab, HomeTab.path);
       await _back(tester);
@@ -165,25 +166,24 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('Manny-Knopf nur auf Pfad und Heute (V2-21): nicht auf Chats '
-        'und Profil', (WidgetTester tester) async {
+    testWidgets('Manny-Knopf bis V3-7 nur noch in der Reihe von Heute, nicht '
+        'auf Pfad, Chats und Profil', (WidgetTester tester) async {
       await _home(tester);
-      expect(find.byType(MannyButton), findsOneWidget);
+      expect(find.byType(MannyButton), findsNothing);
       await _openChats(tester);
       expect(find.byType(MannyButton), findsNothing);
       await tester.tap(_navEntry(S.navProfile));
       await tester.pumpAndSettle();
       expect(find.byType(MannyButton), findsNothing);
-      await tester.tap(_navEntry(S.navToday));
-      await tester.pumpAndSettle();
+      await _openToday(tester);
       expect(find.byType(MannyButton), findsOneWidget);
       await disposeApp(tester);
     });
 
-    testWidgets('Enter und Leertaste lösen aus (Tastaturfokus)', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('Enter und Leertaste lösen den Manny-Zugang auf Heute aus '
+        '(Tastaturfokus)', (WidgetTester tester) async {
       await _home(tester);
+      await _openToday(tester);
       _shell(tester).chatButtonFocus.requestFocus();
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -202,6 +202,7 @@ void main() {
         '(UI-70, V2-19)', (WidgetTester tester) async {
       final SemanticsHandle h = tester.ensureSemantics();
       await _home(tester);
+      await _openToday(tester);
       expect(find.bySemanticsLabel(S.mannyChatOpen), findsOneWidget);
 
       final BuildContext context = tester.element(find.byType(HomeShell));
@@ -226,7 +227,7 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
         expect(_focusInside(find.byType(MannyButton)), isFalse);
-        expect(_focusInside(find.byType(FloatingNav)), isFalse);
+        expect(_focusInside(find.byType(BottomNav)), isFalse);
       }
       // Tipp auf die Stelle des Knopfes trifft den Scrim, nicht den Knopf.
       await tester.tapAt(tester.getCenter(find.byType(MannyButton)));
@@ -237,8 +238,7 @@ void main() {
     });
 
     testWidgets(
-      'Tab-Reihenfolge Pfad: Kopf-Karte, Ausblick, Kugeln, Manny-Knopf, '
-      'Leiste (UI-89)',
+      'Tab-Reihenfolge Pfad: Kopf-Karte, Ausblick, Kugeln, Leiste (UI-89)',
       (WidgetTester tester) async {
         await _home(tester);
         final List<String> seen = <String>[];
@@ -252,9 +252,7 @@ void main() {
             kind = 'outlook';
           } else if (_focusInside(find.byType(OrbNode))) {
             kind = 'unit';
-          } else if (_focusInside(find.byType(MannyButton))) {
-            kind = 'chat';
-          } else if (_focusInside(find.byType(FloatingNav))) {
+          } else if (_focusInside(find.byType(BottomNav))) {
             kind = 'nav';
           } else {
             kind = '?';
@@ -266,7 +264,6 @@ void main() {
           'header',
           'outlook',
           'unit',
-          'chat',
           'nav',
         ], reason: '$seen');
         await disposeApp(tester);
@@ -309,7 +306,7 @@ void main() {
       expect(find.byIcon(Icons.more_vert_rounded), findsNothing);
       expect(find.byType(ActionChip), findsNothing);
       // Keine Nav, keine Button-Gruppe, kein Blur (UI-85).
-      expect(find.byType(FloatingNav), findsNothing);
+      expect(find.byType(BottomNav), findsNothing);
       expect(find.byType(MannyButton), findsNothing);
       expect(activeBackdrops(), findsNothing);
       await disposeApp(tester);
@@ -586,7 +583,7 @@ void main() {
         expect(find.bySemanticsLabel(RegExp(r'ungelesen')), findsNothing);
         // Kopf-Karte und Leiste sind die Blur-Flächen (höchstens 3).
         expect(activeBackdrops().evaluate().length, lessThanOrEqualTo(3));
-        expect(find.byType(FloatingNav), findsOneWidget);
+        expect(find.byType(BottomNav), findsOneWidget);
         h.dispose();
         await disposeApp(tester);
       },
@@ -599,7 +596,7 @@ void main() {
       await tester.tap(find.text(S.chatTitle));
       await tester.pumpAndSettle();
       expect(find.byType(MannyChatScreen), findsOneWidget);
-      expect(find.byType(FloatingNav), findsNothing);
+      expect(find.byType(BottomNav), findsNothing);
       await _back(tester);
       expect(find.byType(MannyChatScreen), findsNothing);
       expect(_shell(tester).activeTab, HomeTab.chats);
@@ -633,7 +630,7 @@ void main() {
           expect(find.text(l.text), findsOneWidget);
         }
         expect(activeBackdrops(), findsNothing);
-        expect(find.byType(FloatingNav), findsNothing, reason: 'V2-19');
+        expect(find.byType(BottomNav), findsNothing, reason: 'V2-19');
         // Zurück: Chats, Fokus auf der Zeile.
         await _back(tester);
         expect(find.byType(ExampleChatScreen), findsNothing);
@@ -642,7 +639,7 @@ void main() {
       }
       expect(_shell(tester).activeTab, HomeTab.chats);
       await _back(tester);
-      expect(_shell(tester).activeTab, HomeTab.path);
+      expect(_shell(tester).activeTab, HomeTab.today);
       await disposeApp(tester);
     });
 
@@ -693,13 +690,13 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('Zurück (Android) auf Chats führt zum Pfad (V2-15, Plan 3.3)', (
+    testWidgets('Zurück (Android) auf Chats führt zu Heute (RF-N10)', (
       WidgetTester tester,
     ) async {
       await _home(tester);
       await _openChats(tester);
       await _back(tester);
-      expect(_shell(tester).activeTab, HomeTab.path);
+      expect(_shell(tester).activeTab, HomeTab.today);
       await disposeApp(tester);
     });
 
@@ -748,19 +745,13 @@ void main() {
       await _openChat(tester);
       await _back(tester);
       expect(find.byType(MannyChatScreen), findsNothing);
-      expect(
-        FocusManager.instance.primaryFocus,
-        _shell(tester).chatButtonFocus,
-      );
+      // Manny auf dem Pfad hat keine eigene Fokusstation (A-38, Brief v3 5.1).
       // Escape.
       await _openChat(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(MannyChatScreen), findsNothing);
-      expect(
-        FocusManager.instance.primaryFocus,
-        _shell(tester).chatButtonFocus,
-      );
+      expect(find.byType(HomeShell), findsOneWidget);
       // Zurück-Pfeil im Beispiel-Chat: Fokus zurück auf die Zeile in Chats.
       await _openChats(tester);
       await tester.tap(_row(_contact('freunde-lena')));
@@ -848,7 +839,7 @@ void main() {
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
       await _home(tester);
-      await tester.tap(find.byType(MannyButton));
+      await tester.tap(find.byKey(const ValueKey<String>('path-manny')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 1));
       final double start = tester.getTopLeft(find.text('Manny')).dx;
@@ -860,7 +851,7 @@ void main() {
     });
 
     testWidgets('Browser-Zurück entspricht Android-Zurück: Beispiel-Chat → '
-        'Chats → Pfad, die App schließt nicht', (WidgetTester tester) async {
+        'Chats → Heute, die App schließt nicht', (WidgetTester tester) async {
       final SystemPopRecorder pop = SystemPopRecorder(tester);
       await _home(tester);
       await _openChats(tester);
@@ -872,7 +863,7 @@ void main() {
       expect(find.byType(ChatsScreen), findsOneWidget);
       await _back(tester);
       expect(find.byType(HomeShell), findsOneWidget);
-      expect(_shell(tester).activeTab, HomeTab.path);
+      expect(_shell(tester).activeTab, HomeTab.today);
       expect(pop.count, 0);
       await disposeApp(tester);
     });

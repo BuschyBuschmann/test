@@ -5,6 +5,7 @@
 // der echten App, in den Blick gescrollt). Nur Prüfumgebung.
 import 'package:flutter/material.dart';
 
+import '../ui/components/cura_choice_card.dart';
 import '../ui/components/cura_pressable.dart';
 import '../ui/components/pill_button.dart';
 import '../ui/components/probe_keys.dart';
@@ -174,6 +175,11 @@ class _PreviewScriptState extends State<PreviewScript> {
       // Primärbuttons tragen ihr Label als Text („Training eintragen“).
       if (w is PillButton && w.label == label && w.onPressed != null) {
         found = w.onPressed;
+        return;
+      }
+      // Wahlkarten (Darstellung, Manny-Look) tragen ihren Titel.
+      if (w is CuraChoiceCard && w.title == label) {
+        found = w.onSelected;
         return;
       }
       // Nur sichtbare Teilbäume: der inaktive Tab im `IndexedStack` zählt nicht.

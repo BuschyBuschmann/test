@@ -1,4 +1,6 @@
 import 'package:curaone/app.dart';
+import 'package:curaone/l10n/strings_de.dart';
+import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/data/manny_chat_source.dart';
 import 'package:curaone/state/app_controller.dart';
 import 'package:curaone/state/display_controller.dart';
@@ -12,6 +14,11 @@ import 'pump_app.dart';
 
 /// Baut die echte [CuraApp] (StartGate, Routen, Theme) mit [controller].
 /// Mit [settle] läuft der Start durch (Laden, Weiterleitung, Einblenden).
+///
+/// Die App startet auf **Heute** (V3-3, Brief 5.1). Mit [startOnPath] (Standard
+/// bis V3-8: die Tests von Pfad, Chats und Sheets setzen die frühere
+/// Ausgangslage voraus) tippt der Helfer danach das Ziel Pfad; `false` lässt
+/// die App auf Heute stehen (Tests des Startziels).
 Future<void> pumpCura(
   WidgetTester tester,
   AppController controller, {
@@ -28,6 +35,7 @@ Future<void> pumpCura(
   bool accessibleNavigation = false,
   bool highContrast = false,
   DisplayController? display,
+  bool startOnPath = true,
 }) async {
   setViewport(tester, size);
   if (keyboard > 0) {
@@ -63,6 +71,15 @@ Future<void> pumpCura(
     ),
   );
   if (settle) await tester.pumpAndSettle();
+  if (settle && startOnPath) {
+    final Finder nav = find.byType(BottomNav);
+    if (nav.evaluate().isNotEmpty) {
+      await tester.tap(
+        find.descendant(of: nav, matching: find.text(S.navPath)),
+      );
+      await tester.pumpAndSettle();
+    }
+  }
 }
 
 /// Baut die Wurzel ab (beendet Timer der Snackbar), damit der Test sauber endet.

@@ -56,7 +56,7 @@ import '../components/category_card.dart';
 import '../components/cura_chip.dart';
 import '../components/cura_snackbar.dart';
 import '../components/dashed_action.dart';
-import '../components/floating_nav.dart';
+import '../components/bottom_nav.dart';
 import '../components/glass_card.dart';
 import '../components/header_card.dart';
 import '../components/probe_keys.dart';
@@ -446,7 +446,7 @@ class _TodayScreenState extends State<TodayScreen> {
           Positioned(
             left: CuraSpace.pageMargin,
             right: CuraSpace.pageMargin,
-            bottom: FloatingNav.occupiedHeight(context) + CuraSpace.pageMargin,
+            bottom: BottomNav.occupiedHeight(context) + CuraSpace.pageMargin,
             child: SizeReporter(
               onSize: (Size size) {
                 shell.todayGroupHeight.value = size.height;
@@ -479,7 +479,7 @@ class _TodayScreenState extends State<TodayScreen> {
     return Positioned(
       left: 0,
       right: 0,
-      bottom: FloatingNav.occupiedHeight(context) + CuraSpace.pageMargin,
+      bottom: BottomNav.occupiedHeight(context) + CuraSpace.pageMargin,
       height: CuraSize.todayVeilFade + math.max(_groupHeight, _groupMinHeight),
       child: ExcludeSemantics(
         child: IgnorePointer(

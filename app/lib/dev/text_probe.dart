@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../theme/world_painter.dart';
+import '../ui/components/bottom_nav.dart';
 import '../ui/components/floating_nav.dart';
 import '../ui/components/glass_card.dart';
 import '../ui/components/header_card.dart';
@@ -166,6 +167,8 @@ TextProbe probeTexts({Element? root, required Size view}) {
       g = TextGround.glass;
     } else if (w is HeaderCard ||
         w is FloatingNav ||
+        // v3: opake Leiste (`card`), Paar `text`/`card` aus den Token-Tests.
+        w is BottomNav ||
         w is WorldLabelChip ||
         w is StatusChip ||
         w is OrbNode ||
@@ -223,7 +226,11 @@ TextProbe probeTexts({Element? root, required Size view}) {
     e.visitChildren((Element child) => walk(child, g, c, o));
   }
 
-  walk(start, TextGround.bg, false, false);
+  // Ohne Welt im Baum (v3: Grund `page`, Brief 3.4) steht Text auf einer
+  // deckenden Fläche; die Paare `text`/`page` und `text`/`card` sichern die
+  // Token-Tests (`test/theme/contrast_*`). Mit Welt (Pfad bis V3-6) bleibt der
+  // Grund `bg`.
+  walk(start, world == null ? TextGround.opaque : TextGround.bg, false, false);
   return TextProbe(
     texts: out,
     hasWorld: world != null,

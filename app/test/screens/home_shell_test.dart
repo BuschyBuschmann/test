@@ -7,7 +7,8 @@ import 'package:curaone/logic/clock.dart';
 import 'package:curaone/logic/manny_occasions.dart' show MannyPose;
 import 'package:curaone/state/app_controller.dart';
 import 'package:curaone/ui/components/cura_snackbar.dart';
-import 'package:curaone/ui/components/floating_nav.dart';
+import 'package:curaone/ui/components/bottom_nav.dart';
+import 'package:curaone/ui/components/manny_chat_button.dart';
 import 'package:curaone/ui/home/home_shell.dart';
 import 'package:curaone/ui/today/today_screen.dart';
 import 'package:curaone/ui/path/path_screen.dart';
@@ -20,10 +21,14 @@ import '../support/today_finders.dart';
 import '../support/app_harness.dart';
 import '../support/controller_harness.dart';
 
-Future<Harness> _home(WidgetTester tester, {DateTime? now}) async {
+Future<Harness> _home(
+  WidgetTester tester, {
+  DateTime? now,
+  bool startOnPath = true,
+}) async {
   final Harness h = await Harness.onboarded(now: now);
   addTearDown(h.dispose);
-  await pumpCura(tester, h.controller);
+  await pumpCura(tester, h.controller, startOnPath: startOnPath);
   return h;
 }
 
@@ -31,7 +36,7 @@ HomeShellState _shell(WidgetTester tester) =>
     tester.state<HomeShellState>(find.byType(HomeShell));
 
 Finder _navEntry(String label) =>
-    find.descendant(of: find.byType(FloatingNav), matching: find.text(label));
+    find.descendant(of: find.byType(BottomNav), matching: find.text(label));
 
 Future<void> _selectToday(WidgetTester tester) async {
   await tester.tap(_navEntry(S.navToday));
@@ -61,18 +66,51 @@ Route<void> _pushTodaySheet(WidgetTester tester, {bool register = true}) {
 
 void main() {
   group('Tabs', () {
-    testWidgets('öffnet auf Pfad (A-1); Nav mit Pfad und Heute', (
+    testWidgets('öffnet auf Heute (UI-V3-12); Leiste mit allen vier Zielen', (
+      WidgetTester tester,
+    ) async {
+      await _home(tester, startOnPath: false);
+      expect(_shell(tester).activeTab, HomeTab.today);
+      expect(findTodayTitle(), findsOneWidget);
+      for (final String label in <String>[
+        S.navPath,
+        S.navToday,
+        S.navChats,
+        S.navProfile,
+      ]) {
+        expect(_navEntry(label), findsOneWidget, reason: label);
+      }
+      expect(
+        tester.widget<BottomNav>(find.byType(BottomNav)).selectedIndex,
+        HomeTab.today,
+      );
+      await disposeApp(tester);
+    });
+
+    testWidgets('kein schwebender Manny-Knopf auf der Home-Route (UI-V3-13)', (
+      WidgetTester tester,
+    ) async {
+      await _home(tester, startOnPath: false);
+      for (final String label in <String>[
+        S.navPath,
+        S.navChats,
+        S.navProfile,
+      ]) {
+        await tester.tap(_navEntry(label));
+        await tester.pumpAndSettle();
+        expect(find.byType(MannyButton), findsNothing, reason: label);
+      }
+      await disposeApp(tester);
+    });
+
+    testWidgets('Tipp auf Manny im Pfad öffnet den Manny-Chat ohne Leiste', (
       WidgetTester tester,
     ) async {
       await _home(tester);
-      expect(_shell(tester).activeTab, HomeTab.path);
-      expect(find.text(S.weekTitle(5)), findsOneWidget);
-      expect(_navEntry(S.navPath), findsOneWidget);
-      expect(_navEntry(S.navToday), findsOneWidget);
-      expect(
-        tester.widget<FloatingNav>(find.byType(FloatingNav)).currentIndex,
-        HomeTab.path,
-      );
+      await tester.tap(find.byKey(const ValueKey<String>('path-manny')));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomNav), findsNothing);
+      expect(find.byType(MannyButton), findsNothing);
       await disposeApp(tester);
     });
 
@@ -155,21 +193,55 @@ void main() {
     });
   });
 
-  group('Zurück (Plan 4.3, N-6)', () {
-    testWidgets('Heute → Pfad, beendet das Rückgängig-Fenster', (
+  group('Zurück (Plan 4.3, RF-N10)', () {
+    testWidgets('Heute verlässt die App', (WidgetTester tester) async {
+      final SystemPopRecorder pop = SystemPopRecorder(tester);
+      await _home(tester, startOnPath: false);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(pop.count, 1);
+      expect(_shell(tester).activeTab, HomeTab.today);
+      await disposeApp(tester);
+    });
+
+    testWidgets('Pfad, Chats und Profil führen zu Heute, nicht aus der App', (
+      WidgetTester tester,
+    ) async {
+      final SystemPopRecorder pop = SystemPopRecorder(tester);
+      final Harness h = await _home(tester, startOnPath: false);
+      for (final String label in <String>[
+        S.navPath,
+        S.navChats,
+        S.navProfile,
+      ]) {
+        await tester.tap(_navEntry(label));
+        await tester.pumpAndSettle();
+        // Eine Begrüßungsblase auf dem Pfad schlösse Zurück zuerst.
+        h.controller.transient.dismissBubble();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(_shell(tester).activeTab, HomeTab.today, reason: label);
+        expect(pop.count, 0, reason: label);
+      }
+      await disposeApp(tester);
+    });
+
+    testWidgets('zu Heute beendet das Rückgängig-Fenster', (
       WidgetTester tester,
     ) async {
       final Harness h = await _home(tester);
       await _selectToday(tester);
       h.controller.logTraining(forDay: h.controller.today);
+      await tester.tap(_navEntry(S.navChats));
+      await tester.pumpAndSettle();
+      expect(h.controller.transient.undoWindowOpen, isFalse);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(_shell(tester).activeTab, HomeTab.path);
-      expect(h.controller.transient.undoWindowOpen, isFalse);
+      expect(_shell(tester).activeTab, HomeTab.today);
       await _closeLater(tester);
     });
 
-    testWidgets('Pfad: erst Blase, dann Hinweis, dann App schließen', (
+    testWidgets('Pfad: erst Blase, dann Hinweis, dann zu Heute', (
       WidgetTester tester,
     ) async {
       final SystemPopRecorder pop = SystemPopRecorder(tester);
@@ -187,6 +259,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.controller.transient.visibleBubble, isNull);
       expect(h.controller.transient.hintUnitId, 'w5-d3');
+      expect(_shell(tester).activeTab, HomeTab.path);
       // Weggetippt zählt als gezeigt.
       expect(
         h.state.manny.shownOn(MannyOccasion.greeting, h.controller.today),
@@ -197,25 +270,18 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(h.controller.transient.hintUnitId, isNull);
+      expect(_shell(tester).activeTab, HomeTab.path);
       expect(pop.count, 0);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(_shell(tester).activeTab, HomeTab.today);
+      expect(pop.count, 0);
+      expect(find.byType(HomeShell), findsOneWidget);
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(pop.count, 1);
-      expect(find.byType(HomeShell), findsOneWidget);
-      await disposeApp(tester);
-    });
-
-    testWidgets('Zurück auf Heute schließt nur zum Pfad, nicht die App', (
-      WidgetTester tester,
-    ) async {
-      final SystemPopRecorder pop = SystemPopRecorder(tester);
-      await _home(tester);
-      await _selectToday(tester);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(pop.count, 0);
-      expect(_shell(tester).activeTab, HomeTab.path);
       await disposeApp(tester);
     });
 

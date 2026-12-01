@@ -25,7 +25,8 @@ abstract final class AppRoutes {
     (BuildContext context) => OnboardingFlow(initialStep: step, notice: notice),
   );
 
-  /// Home mit den Zielen Pfad, Heute, Chats und Profil; öffnet auf Pfad (A-1).
+  /// Home mit den Zielen Pfad, Heute, Chats und Profil; öffnet auf Heute
+  /// (Brief v3 5.1).
   static Route<void> home(BuildContext context) =>
       curaPageRoute<void>(context, (BuildContext context) => const HomeShell());
 

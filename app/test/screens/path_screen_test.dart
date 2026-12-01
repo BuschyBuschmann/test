@@ -25,7 +25,7 @@ import 'package:curaone/theme/cura_metrics.dart';
 import 'package:curaone/theme/cura_roles.dart';
 import 'package:curaone/ui/chat/manny_chat_screen.dart';
 import 'package:curaone/ui/components/cura_snackbar.dart';
-import 'package:curaone/ui/components/floating_nav.dart';
+import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/manny.dart';
 import 'package:curaone/ui/components/manny_bubble.dart';
 import 'package:curaone/ui/components/manny_chat_button.dart';
@@ -105,13 +105,11 @@ Finder get _manny => find.byKey(const ValueKey<String>('path-manny'));
 Finder get _bubble => find.byType(MannyBubble);
 Finder get _hint => find.byType(NodeHint);
 Finder get _navEntryHeute => find.descendant(
-  of: find.byType(FloatingNav),
+  of: find.byType(BottomNav),
   matching: find.text(S.navToday),
 );
-Finder get _navEntryPfad => find.descendant(
-  of: find.byType(FloatingNav),
-  matching: find.text(S.navPath),
-);
+Finder get _navEntryPfad =>
+    find.descendant(of: find.byType(BottomNav), matching: find.text(S.navPath));
 
 /// Beschriftungen aller Semantik-Knoten in Lesereihenfolge.
 List<String> _semanticLabels(WidgetTester tester) {
@@ -853,7 +851,7 @@ void main() {
       await _tapUnit(tester, 'w5-d1');
       expect(_shell(tester).activeTab, HomeTab.today);
       expect(
-        tester.widget<FloatingNav>(find.byType(FloatingNav)).currentIndex,
+        tester.widget<BottomNav>(find.byType(BottomNav)).selectedIndex,
         HomeTab.today,
       );
       expect(h.controller.transient.visibleBubble, isNull);
@@ -933,8 +931,8 @@ void main() {
       expect(d.color, c.surfaceOpaque);
       expect(
         backdropCount(tester),
-        3,
-        reason: 'Leiste, Kopf-Karte und Manny-Knopf, sonst keiner',
+        1,
+        reason: 'nur die Kopf-Karte (v2, bis V3-5); Leiste opak, kein Knopf',
       );
       await _tapUnit(tester, 'w7-d1');
       expect(_hint, findsOneWidget);
@@ -1005,7 +1003,7 @@ void main() {
       expect(_hint, findsNothing, reason: 'Scrollen');
 
       await show();
-      await tester.tap(find.byType(MannyButton));
+      unawaited(_shell(tester).openChat());
       await tester.pumpAndSettle();
       expect(h.controller.transient.hintUnitId, isNull, reason: 'Chat öffnen');
       await _close(tester);
@@ -1041,11 +1039,11 @@ void main() {
           if (_hint.evaluate().isEmpty) return; // z. B. aktuelle Unit
           final Rect hint = tester.getRect(_hint);
           final Rect view = _viewport(tester);
-          final Rect cluster = tester.getRect(find.byType(MannyButton));
+          final Rect cluster = tester.getRect(find.byType(BottomNav));
           expect(hint.top, greaterThanOrEqualTo(view.top - 0.5));
           expect(hint.bottom, lessThanOrEqualTo(568 + 0.5));
           if (hint.right > cluster.left && hint.left < cluster.right) {
-            expect(hint.bottom, lessThanOrEqualTo(cluster.top - 8 + 0.5));
+            expect(hint.bottom, lessThanOrEqualTo(cluster.top + 0.5));
           }
           final NodeHint w = tester.widget<NodeHint>(_hint);
           final Finder inner = find.descendant(
@@ -1135,10 +1133,10 @@ void main() {
       await _pump(tester, size: Viewports.small, scale: 2);
       await _tapUnit(tester, 'w7-d1');
       final Rect hint = tester.getRect(_hint);
-      final Rect cluster = tester.getRect(find.byType(MannyButton));
+      final Rect cluster = tester.getRect(find.byType(BottomNav));
       expect(hint.left, greaterThanOrEqualTo(16));
       expect(hint.right, lessThanOrEqualTo(320 - 16));
-      expect(hint.bottom, lessThanOrEqualTo(cluster.top - 8 + 0.5));
+      expect(hint.bottom, lessThanOrEqualTo(cluster.top + 0.5));
       expect(hint.overlaps(cluster), isFalse);
       await _close(tester);
     });
@@ -1232,24 +1230,6 @@ void main() {
       await _close(tester);
     });
 
-    testWidgets('Fokus kehrt nach dem Chat an den Manny-Button zurück (A-38)', (
-      WidgetTester tester,
-    ) async {
-      await _pump(tester);
-      await tester.tapAt(_mannyDraw(tester).center);
-      await tester.pumpAndSettle();
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      final BuildContext? ctx = FocusManager.instance.primaryFocus?.context;
-      bool onButton = false;
-      ctx?.visitAncestorElements((Element e) {
-        if (e.widget is MannyButton) onButton = true;
-        return !onButton;
-      });
-      expect(onButton, isTrue);
-      await _close(tester);
-    });
-
     testWidgets(
       'Trefferfläche: Form und 8-dp-Rand ja, außerhalb nein; die Kugel daneben '
       'gilt als Kugel (UI-74)',
@@ -1318,18 +1298,6 @@ void main() {
       h.dispose();
       await _close(tester);
     });
-
-    testWidgets(
-      'nur auf dem Pfad tippbar: Manny im Button ist kein Chat-Einstieg '
-      'zusätzlich (ein Chat, nicht zwei)',
-      (WidgetTester tester) async {
-        await _pump(tester);
-        await tester.tap(find.byType(MannyButton));
-        await tester.pumpAndSettle();
-        expect(find.byType(MannyChatScreen), findsOneWidget);
-        await _close(tester);
-      },
-    );
   });
 
   // -------------------------------------------------------------------------
@@ -1404,28 +1372,13 @@ void main() {
             final Rect nav = Rect.fromLTWH(
               0,
               size.height -
-                  FloatingNav.occupiedHeight(
-                    tester.element(find.byType(FloatingNav)),
+                  BottomNav.occupiedHeight(
+                    tester.element(find.byType(BottomNav)),
                   ),
               size.width,
               CuraSize.navBarHeight,
             );
             expect(o.overlaps(nav), isFalse, reason: 'Marke $o unter Nav $nav');
-            final Rect cluster = MannyButton.rectOf(
-              _shell(tester).mannyButtonKey,
-            )!;
-            // Auf 320 dp Breite überspannt die Marke (288 dp) die Spalte der
-            // Button-Gruppe; ganz oben (55 %-Regel) liegt die Gruppe dort
-            // über ihr (Design-Abnahme F-11: bewusst). Frei scrollbar bleibt
-            // sie (Matrix: Erreichbarkeit). Ab 390 dp darf die Gruppe die
-            // Marke in keiner Schriftgröße berühren.
-            if (size.width >= 390) {
-              expect(
-                o.overlaps(cluster),
-                isFalse,
-                reason: 'Marke $o unter Gruppe $cluster',
-              );
-            }
             final Finder fixedHeader = find.byKey(ProbeKeys.header);
             if (fixedHeader.evaluate().isNotEmpty) {
               expect(
@@ -1502,8 +1455,8 @@ void main() {
         final CuraColors c = colorsAt(tester, _outlook);
         expect(
           backdropCount(tester),
-          3,
-          reason: 'Leiste, Kopf-Karte und Manny-Knopf, sonst keiner',
+          1,
+          reason: 'nur die Kopf-Karte (v2, bis V3-5); Leiste opak, kein Knopf',
         );
         final DashedRRectPainter dashed = tester
             .widgetList<CustomPaint>(
@@ -1806,7 +1759,7 @@ void main() {
         await _pump(tester, size: Viewports.small, scale: 2);
         await _tapOutlook(tester);
         final Rect hint = tester.getRect(_hint);
-        final Rect cluster = tester.getRect(find.byType(MannyButton));
+        final Rect cluster = tester.getRect(find.byType(BottomNav));
         expect(hint.left, greaterThanOrEqualTo(16));
         expect(hint.right, lessThanOrEqualTo(320 - 16));
         expect(hint.overlaps(cluster), isFalse);
@@ -1840,7 +1793,7 @@ void main() {
   );
 
   group('Zurück und Escape (Plan 4.3, N-6)', () {
-    testWidgets('Pfad: erst Blase, dann Hinweis, dann App schließen', (
+    testWidgets('Pfad: erst Blase, dann Hinweis, dann zu Heute (RF-N10)', (
       WidgetTester tester,
     ) async {
       final SystemPopRecorder pop = SystemPopRecorder(tester);
@@ -1858,7 +1811,8 @@ void main() {
       expect(pop.count, 0);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(pop.count, 1);
+      expect(_shell(tester).activeTab, HomeTab.today);
+      expect(pop.count, 0);
       expect(h.controller.transient.visibleBubble, isNull);
       await disposeApp(tester);
     });
@@ -2028,8 +1982,8 @@ void main() {
       expect(_hint, findsOneWidget);
       expect(
         backdropCount(tester),
-        3,
-        reason: 'Leiste, Kopf-Karte und Manny-Knopf, sonst keiner',
+        1,
+        reason: 'nur die Kopf-Karte (v2, bis V3-5); Leiste opak, kein Knopf',
       );
       await _close(tester);
     });
@@ -2050,7 +2004,7 @@ void main() {
             await tester.pumpAndSettle();
             expect(_hint, findsOneWidget);
             final Rect hint = tester.getRect(_hint);
-            final Rect cluster = tester.getRect(find.byType(MannyButton));
+            final Rect cluster = tester.getRect(find.byType(BottomNav));
             expect(hint.left, greaterThanOrEqualTo(16 - 0.5));
             expect(hint.right, lessThanOrEqualTo(size.width - 16 + 0.5));
             expect(hint.top, greaterThanOrEqualTo(0));
@@ -2080,23 +2034,6 @@ void main() {
 
   // -------------------------------------------------------------------------
   group('Manny-Knopf, Kollisionen und Rückfälle (UI-24, UI-75)', () {
-    testWidgets('Manny-Knopf: rechts 18 dp, 16 dp über der Leiste; unten links '
-        'nichts', (WidgetTester tester) async {
-      await _pump(tester);
-      final Rect cluster = tester.getRect(find.byType(MannyButton));
-      final Rect nav = tester.getRect(find.byType(FloatingNav));
-      expect(cluster.right, 390 - 18);
-      expect(cluster.bottom, lessThanOrEqualTo(nav.top - 16 + 0.5 + 24));
-      expect(
-        cluster.bottom,
-        closeTo(
-          844 - (CuraSize.navBarHeight + CuraSize.navBarBottomMargin) - 16,
-          0.5,
-        ),
-      );
-      await _close(tester);
-    });
-
     for (final (Size, double) c in <(Size, double)>[
       (Viewports.small, 1),
       (Viewports.small, 2),
@@ -2126,7 +2063,7 @@ void main() {
         );
         expect(_bubble, findsOneWidget);
         final Rect b = tester.getRect(_bubble);
-        final Rect g = tester.getRect(find.byType(MannyButton));
+        final Rect g = tester.getRect(find.byType(BottomNav));
         expect(b.overlaps(g), isFalse);
         expect(b.bottom, lessThanOrEqualTo(g.top - 8 + 0.5));
         expect(b.left, greaterThanOrEqualTo(16 - 0.5));
@@ -2160,7 +2097,7 @@ void main() {
           ),
         );
         final Rect b = tester.getRect(_bubble);
-        final Rect g = tester.getRect(find.byType(MannyButton));
+        final Rect g = tester.getRect(find.byType(BottomNav));
         expect(b.bottom, lessThanOrEqualTo(g.top - 8 + 0.5));
         expect(tester.widget<MannyBubble>(_bubble).arrow, BubbleArrow.down);
         await _close(tester);
@@ -2185,7 +2122,7 @@ void main() {
       );
       final MannyBubble w = tester.widget<MannyBubble>(_bubble);
       final Rect b = tester.getRect(_bubble);
-      final Rect g = tester.getRect(find.byType(MannyButton));
+      final Rect g = tester.getRect(find.byType(BottomNav));
       expect(w.maxBodyHeight, isNull, reason: 'nicht begrenzt');
       expect(
         find.descendant(
@@ -2264,7 +2201,7 @@ void main() {
         reason: 'nicht begrenzt: das Scrollen genügt',
       );
       final Rect b = tester.getRect(_bubble);
-      final Rect g = tester.getRect(find.byType(MannyButton));
+      final Rect g = tester.getRect(find.byType(BottomNav));
       expect(b.top, greaterThanOrEqualTo(kOverlayTopLimit - 0.5));
       expect(b.overlaps(_mannyDraw(tester).deflate(2)), isFalse);
       expect(g.top, greaterThan(_mannyDraw(tester).bottom));
@@ -2293,8 +2230,8 @@ void main() {
         st.position.jumpTo(st.position.maxScrollExtent);
         await tester.pump();
         final Rect unit = tester.getRect(_unit('w1-d1'));
-        final Rect g = tester.getRect(find.byType(MannyButton));
-        final Rect nav = tester.getRect(find.byType(FloatingNav));
+        final Rect g = tester.getRect(find.byType(BottomNav));
+        final Rect nav = tester.getRect(find.byType(BottomNav));
         expect(unit.bottom, lessThanOrEqualTo(g.top + 0.5), reason: '$size');
         expect(unit.bottom, lessThanOrEqualTo(nav.top + 0.5));
         await _close(tester);
@@ -2314,35 +2251,6 @@ void main() {
       expect(find.byType(CuraSnackbar), findsNothing);
       await _close(tester);
     });
-
-    testWidgets('Zone unten links frei, unten rechts nur die Gruppe (UI-24)', (
-      WidgetTester tester,
-    ) async {
-      await _pump(tester, bubble: true);
-      final Rect g = tester.getRect(find.byType(MannyButton));
-      final Rect nav = tester.getRect(find.byType(FloatingNav));
-      final Rect left = Rect.fromLTRB(
-        0,
-        nav.top - (g.height + 16),
-        195,
-        nav.top,
-      );
-      final Rect right = Rect.fromLTRB(
-        195,
-        nav.top - (g.height + 16),
-        390,
-        nav.top,
-      );
-      for (final Finder f in <Finder>[_bubble]) {
-        for (final Element e in f.evaluate()) {
-          final RenderBox rb = e.renderObject! as RenderBox;
-          final Rect r = rb.localToGlobal(Offset.zero) & rb.size;
-          expect(r.overlaps(left), isFalse);
-          expect(r.overlaps(right), isFalse);
-        }
-      }
-      await _close(tester);
-    });
   });
 
   // -------------------------------------------------------------------------
@@ -2356,7 +2264,7 @@ void main() {
         expect(find.bySemanticsLabel(S.loading), findsOneWidget);
         expect(find.byType(MannyButton), findsNothing);
         expect(find.byType(MannyButton), findsNothing);
-        expect(find.byType(FloatingNav), findsOneWidget);
+        expect(find.byType(BottomNav), findsOneWidget);
         expect(find.byType(HeaderCard), findsNothing);
         expect(
           tester.binding.transientCallbackCount,
@@ -2381,8 +2289,8 @@ void main() {
       expect(find.text(S.retry), findsOneWidget);
       expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
       expect(find.byType(MannyButton), findsNothing);
-      expect(find.byType(FloatingNav), findsOneWidget);
-      final CuraColors c = colorsAt(tester, find.byType(FloatingNav));
+      expect(find.byType(BottomNav), findsOneWidget);
+      final CuraColors c = colorsAt(tester, find.byType(BottomNav));
       expect(
         tester.widget<Icon>(find.byIcon(Icons.error_outline_rounded)).color,
         c.statusError,
@@ -2401,7 +2309,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(source.calls, 2);
         expect(find.byType(HeaderCard), findsOneWidget);
-        expect(find.byType(MannyButton), findsOneWidget);
+        expect(find.byType(MannyButton), findsNothing);
         expect(h.controller.transient.visibleBubble, isNotNull);
         await _close(tester);
       },
@@ -2416,7 +2324,7 @@ void main() {
       done.complete();
       await tester.pumpAndSettle();
       expect(find.byType(HeaderCard), findsOneWidget);
-      expect(find.byType(MannyButton), findsOneWidget);
+      expect(find.byType(MannyButton), findsNothing);
       await _close(tester);
     });
 

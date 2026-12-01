@@ -13,6 +13,7 @@ import 'package:curaone/theme/cura_colors.dart';
 import 'package:curaone/theme/cura_metrics.dart';
 import 'package:curaone/theme/cura_motion.dart';
 import 'package:curaone/theme/world_painter.dart';
+import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/cura_snackbar.dart';
 import 'package:curaone/ui/components/cura_text_field.dart';
 import 'package:curaone/ui/components/floating_nav.dart';
@@ -1519,6 +1520,68 @@ bool _onlyInCuraTextField(WidgetTester tester, String label) {
   );
 }
 
+/// Messeigenheit der Leitlinie bei **dünner Schrift auf deckender Fläche**
+/// (V3-3). `textContrastGuideline` nimmt die zwei häufigsten Farben im
+/// Rechteck des Knotens. Bei Barlow 400 in 14 bis 16 sp bei Pixelverhältnis 1
+/// sind die Pixel mit voller Deckung selten: die zweithäufigste Farbe ist dann
+/// eine helle Kantenstufe der Schrift (oder die Haarlinie einer Karte), die
+/// Leitlinie meldet 1,3 bis 1,5:1 für Text, dessen echtes Paar deutlich über
+/// 4,5:1 liegt. Bekannt ist ein Befund nur, wenn alle drei Bedingungen gelten:
+/// 1. im Rechteck des Knotens stehen Texte, die die Sonde ([probeTexts]) auf
+///    deckender Fläche (`TextGround.opaque`, Paar aus Tokens) mit voller
+///    Textfarbe findet, und kein anderer;
+/// 2. der Untergrund ist die gemessene Hauptfarbe (von den zwei Farben der
+///    Meldung die, die der echten Textfarbe luminanzfern ist);
+/// 3. der **exakte** Kontrast aus Textfarbe der Sonde und diesem Untergrund
+///    erreicht die von der Leitlinie verlangte Schwelle (4,5 bzw. 3).
+/// Ein Text mit wirklich zu geringem Kontrast bleibt damit ein Befund.
+bool isKnownThinTextArtifact({
+  required String block,
+  required List<Rect> nodeRects,
+  required TextProbe probe,
+}) {
+  Color? parse(String name) {
+    final RegExpMatch? m = RegExp(
+      '$name - Color\\(alpha: ([0-9.]+), red: ([0-9.]+), green: ([0-9.]+), '
+      'blue: ([0-9.]+)',
+    ).firstMatch(block);
+    if (m == null) return null;
+    return Color.from(
+      alpha: double.parse(m.group(1)!),
+      red: double.parse(m.group(2)!),
+      green: double.parse(m.group(3)!),
+      blue: double.parse(m.group(4)!),
+    );
+  }
+
+  final Color? light = parse('light');
+  final Color? dark = parse('dark');
+  final double? need = double.tryParse(
+    RegExp(r'at least (\d+(?:\.\d+)?)').firstMatch(block)?.group(1) ?? '',
+  );
+  if (light == null || dark == null || need == null || nodeRects.isEmpty) {
+    return false;
+  }
+  final List<ProbedText> inside = <ProbedText>[
+    for (final ProbedText t in probe.texts)
+      if (t.onScreen &&
+          !t.isIcon &&
+          nodeRects.any((Rect r) => r.inflate(1).contains(t.rect.center)))
+        t,
+  ];
+  if (inside.isEmpty) return false;
+  for (final ProbedText t in inside) {
+    if (t.ground != TextGround.opaque || t.color.a < 0.999) return false;
+    final double dl = (relativeLuminance(light) - relativeLuminance(t.color))
+        .abs();
+    final double dd = (relativeLuminance(dark) - relativeLuminance(t.color))
+        .abs();
+    final Color ground = dl >= dd ? light : dark;
+    if (contrastRatio(t.color, ground) < need) return false;
+  }
+  return true;
+}
+
 /// Bekannte Eigenheit von `textContrastGuideline` (U2a): Im **aktiven**
 /// Nav-Eintrag wertet sie die Icon-Pixel als Text und meldet fälschlich ca.
 /// 2,27:1. Die Nav-Paare stehen aus Tokens in `test/theme/contrast_world_test.dart`.
@@ -1535,6 +1598,11 @@ Future<List<Finding>> checkTextContrast(WidgetTester tester) async {
     for (final Element el in find.byType(FloatingNav).evaluate())
       (el.widget as FloatingNav)
           .items[(el.widget as FloatingNav).currentIndex]
+          .label,
+    // Ab V3-3 die opake Leiste (gleiche Messeigenheit beim aktiven Symbol).
+    for (final Element el in find.byType(BottomNav).evaluate())
+      (el.widget as BottomNav)
+          .items[(el.widget as BottomNav).selectedIndex]
           .label,
   };
   final List<(String, Rect)> nodes = labeledNodes(tester);
@@ -1582,6 +1650,19 @@ Future<List<Finding>> checkTextContrast(WidgetTester tester) async {
           value: shown,
         )) {
       continue;
+    }
+    if (!known &&
+        isKnownThinTextArtifact(
+          block: b,
+          nodeRects: <Rect>[
+            for (final (String, Rect) n in nodes)
+              if (n.$1 == shown) n.$2,
+          ],
+          probe: probeTexts(
+            view: tester.view.physicalSize / tester.view.devicePixelRatio,
+          ),
+        )) {
+      known = true;
     }
     if (known) continue;
     out.add(
