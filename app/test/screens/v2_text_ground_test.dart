@@ -45,31 +45,18 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('V2-34: Pfad mit sichtbaren Label-Chips an den Kugeln '
-      '(Wochenziel, Phasen-Abschluss)', (WidgetTester tester) async {
+  testWidgets('V3-5: Pfad (Spielplan) ohne Welt: kein Text direkt auf `bg`, '
+      'Phasen-Abschluss und „Ziel heute“ sichtbar', (
+    WidgetTester tester,
+  ) async {
     await _open(tester, 'path-labels');
     final TextProbe p = probeTexts(view: Viewports.phone);
     final List<String> visible = <String>[
       for (final ProbedText t in p.texts)
         if (t.onScreen && !t.isIcon) t.text,
     ];
-    expect(visible, contains(S.unitWeekGoal), reason: '$visible');
+    expect(visible, contains(S.goalToday), reason: '$visible');
     expect(visible, contains(S.unitPhaseEnd), reason: '$visible');
-    // Je ein Chip liegt im freien Bereich zwischen Kopf-Karte und Leiste,
-    // nicht darunter oder dahinter.
-    for (final String label in <String>[S.unitWeekGoal, S.unitPhaseEnd]) {
-      expect(
-        p.texts.any(
-          (ProbedText t) =>
-              t.text == label &&
-              t.onScreen &&
-              t.rect.top > 220 &&
-              t.rect.bottom < 740,
-        ),
-        isTrue,
-        reason: label,
-      );
-    }
     final List<ProbedText> onWorld = <ProbedText>[
       for (final ProbedText t in p.texts)
         if (t.onScreen && !t.isIcon && t.ground == TextGround.bg) t,

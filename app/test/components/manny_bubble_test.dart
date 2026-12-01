@@ -34,13 +34,13 @@ Finder _body() => find
             w is DecoratedBox &&
             w.decoration is BoxDecoration &&
             (w.decoration as BoxDecoration).borderRadius ==
-                BorderRadius.circular(20),
+                BorderRadius.circular(CuraRadius.card),
       ),
     )
     .first;
 
 void main() {
-  testWidgets('Aufbau: Karte E1 (card 92 %, Radius 20, Rand hair), Text '
+  testWidgets('Aufbau: Karte E1 (card 92 %, Radius 12, Rand hair), Text '
       'bubble 14,5 sp, kein Blur (V2-11), kein Schatten', (
     WidgetTester tester,
   ) async {
@@ -53,7 +53,7 @@ void main() {
       find.byType(MannyBubble),
     ).firstWhere((BoxDecoration x) => x.color == c.cardFillTop);
     expect(c.cardFillTop, c.card);
-    expect(d.borderRadius, BorderRadius.circular(CuraRadius.bubble));
+    expect(d.borderRadius, BorderRadius.circular(CuraRadius.card));
     expect(d.border, Border.all(color: c.borderHair, width: 1));
     expect(d.boxShadow, isNull);
     final TextStyle s = tester.widget<Text>(find.text(_text)).style!;

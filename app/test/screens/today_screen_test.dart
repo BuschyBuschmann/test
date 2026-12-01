@@ -20,6 +20,7 @@ import 'package:curaone/ui/components/cura_snackbar.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/manny_chat_button.dart';
 import 'package:curaone/ui/components/pill_button.dart';
+import 'package:curaone/ui/components/notice_card.dart';
 import 'package:curaone/ui/components/probe_keys.dart';
 import 'package:curaone/ui/home/home_shell.dart';
 import 'package:curaone/ui/today/today_source.dart';
@@ -467,7 +468,7 @@ void main() {
         final _FailsOnce source = _FailsOnce();
         await _today(tester, source: source);
         expect(find.text(S.todayLoadError), findsOneWidget);
-        expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+        expect(find.byType(NoticeCard), findsOneWidget);
         expect(find.byType(MannyButton), findsNothing);
         await _tap(tester, find.text(S.retry));
         expect(source.calls, 2);

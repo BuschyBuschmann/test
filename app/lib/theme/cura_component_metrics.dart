@@ -90,4 +90,49 @@ abstract final class CuraDim {
   static const double previewBaseRight = 0.8;
   static const double previewStroke = 1;
   static const List<double> previewBarWidths = <double>[0.8, 0.6, 0.65];
+
+  // Spielplan (Brief 4, 7.5, 9; V3-5). Kästchen 32 dp sichtbar (Hit 48), Ring
+  // der heutigen Einheit 2 dp mit 2 dp Abstand, Säulen 48 dp (unter
+  // [scheduleCompactBelowWidth] 36 dp, Brief 9), Manny 52 dp breit.
+  static const double scheduleStroke = 2;
+  static const double scheduleRingGap = 2;
+  static const double scheduleBoxToday = 40;
+  static const double scheduleLabelWidth = 80;
+
+  /// Säule: Hit-Area 48 dp plus 8 dp Abstand (UI-V3-66; der Brief nennt 48 dp
+  /// und für 320 dp 36 dp, das ließe die Ziele aneinanderstoßen).
+  static const double scheduleColumn = 56;
+
+  /// Breite der Tabelle (Bildschirm minus 2 x 16 dp), unter der die Zeilen
+  /// zweizeilig sind: Wochenlabel über den Kästchen (Bildschirm unter 360 dp).
+  static const double scheduleCompactBelowWidth = 328;
+  static const double scheduleInset = 8;
+
+  /// Zeilenhöhe der Tabelle: Hit-Area 48 dp plus 4 dp Rand oben und unten, so
+  /// bleiben 8 dp zwischen den Zeilen.
+  static const double scheduleRowHeight = 56;
+  static const double scheduleBar = 4;
+  static const double scheduleMannyWidth = 52;
+
+  /// Ab dieser Textskalierung steht der Status unter dem Wochenlabel und die
+  /// Tafel läuft mit der Liste (Brief 9).
+  static const double scheduleStackFromScale = 1.5;
+
+  /// Die Spaltenköpfe wachsen höchstens bis 130 %: Ausrichtung über den
+  /// Säulen (Brief 3.2, UI-V3-34).
+  static const double columnHeadMaxScale = 1.3;
+
+  /// Die aktuelle Woche steht beim Öffnen im oberen Drittel der Liste.
+  static const double listAnchor = 1 / 3;
+  static const double goalStarSmall = 10;
+  static const double seasonField = 32;
+  static const double seasonFieldRadius = 4;
+  static const double seasonPhaseGap = 12;
+  static const double finaleSymbol = 40;
+  static const double lockIcon = 16;
+
+  /// Zusätzlicher Platz unter der Liste, solange ein Hinweis steht: der Inhalt
+  /// lässt sich dann unter dem Hinweis wegscrollen (kein Inhalt dauerhaft
+  /// verdeckt).
+  static const double hintReserve = 144;
 }

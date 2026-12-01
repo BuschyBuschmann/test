@@ -5,17 +5,17 @@ import 'package:curaone/dev/preview_app.dart';
 import 'package:curaone/l10n/strings_de.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/cura_dialog.dart';
-import 'package:curaone/ui/components/header_icon_button.dart';
 import 'package:curaone/theme/cura_metrics.dart';
 import 'package:curaone/ui/components/manny.dart';
 import 'package:curaone/ui/components/manny_bubble.dart';
 import 'package:curaone/ui/components/manny_chat_button.dart';
-import 'package:curaone/ui/components/node_hint.dart';
-import 'package:curaone/ui/components/header_card.dart';
+import 'package:curaone/ui/components/info_chip.dart';
+import 'package:curaone/ui/path/schedule/finale_card.dart';
+import 'package:curaone/ui/path/schedule/schedule_view.dart';
 import 'package:curaone/ui/components/cura_buttons.dart';
 import 'package:curaone/ui/components/pill_button.dart';
 import 'package:curaone/ui/components/probe_keys.dart';
-import 'package:curaone/ui/start/start_loading_view.dart';
+import 'package:curaone/ui/start/start_loading_screen.dart';
 import 'package:curaone/ui/home/home_shell.dart';
 import 'package:curaone/ui/profile/display_sheet.dart';
 import 'package:curaone/ui/profile/sky_sheet.dart';
@@ -169,8 +169,10 @@ void main() {
     });
   });
 
-  // Pfad-Szenarien (U3a, Plan 12.4): jedes zeigt, was sein Name sagt, über den
-  // echten Weg der App (StartGate, HomeShell, PathScreen).
+  // Pfad-Szenarien (V3-5, Plan 12.4): jedes zeigt, was sein Name sagt, über den
+  // echten Weg der App (StartGate, HomeShell, PathScreen) im Spielplan. Entfallen
+  // sind `path-stat-hint-*` (Chips erklären sich nicht mehr, Brief 7.4) und
+  // `path-cluster-*`, `path-scrolled-bottom` (kein Manny-Knopf, Brief 5.1).
   group('Pfad-Szenarien', () {
     Future<void> path(WidgetTester tester, String id, {Size? size}) async {
       setViewport(tester, size ?? Viewports.phone);
@@ -181,47 +183,39 @@ void main() {
     }
 
     final Finder bubble = find.byType(MannyBubble);
-    final Finder hint = find.byType(NodeHint);
-    // Kein schwebender Manny-Knopf mehr (Brief v3 5.1): Blase und Hinweis
-    // weichen nur noch der Leiste aus.
-    final Finder cluster = find.byType(MannyButton);
-    final Finder nav = find.byType(BottomNav);
+    final Finder hint = find.byKey(ProbeKeys.hint);
 
-    ScrollableState pathScroll(WidgetTester tester) =>
-        tester.state<ScrollableState>(
-          find.descendant(
-            of: find.byKey(ProbeKeys.scroll),
-            matching: find.byType(Scrollable),
-          ),
-        );
-
-    testWidgets('path-loading: Ladeansicht ohne Manny-Knopf', (
+    testWidgets('path-loading: Ladeansicht, Leiste bleibt', (
       WidgetTester tester,
     ) async {
-      await path(tester, 'path-loading');
-      expect(find.byType(StartLoadingView), findsOneWidget);
-      expect(cluster, findsNothing);
+      setViewport(tester, Viewports.phone);
+      await tester.pumpWidget(
+        const PreviewApp(config: PreviewConfig(scenarioId: 'path-loading')),
+      );
+      for (int i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(StartLoadingScreen), findsOneWidget);
       expect(find.byType(BottomNav), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
     });
 
     testWidgets('path-error: Fehlertext des Pfad-Tabs (E-4), „Nochmal '
-        'versuchen“, ohne Manny-Knopf', (WidgetTester tester) async {
+        'versuchen“', (WidgetTester tester) async {
       await path(tester, 'path-error');
       expect(find.text(S.pathLoadError), findsOneWidget);
       expect(find.text(S.retry), findsOneWidget);
-      expect(cluster, findsNothing);
     });
 
-    testWidgets('path-active: Woche 5, Streak 12, Freezes 2, keine Blase', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('path-active: Woche 5, Streak 12, Freezes 2, keine Blase, '
+        'Spielplan', (WidgetTester tester) async {
       final SemanticsHandle h = tester.ensureSemantics();
       await path(tester, 'path-active');
-      expect(find.text('Woche 5'), findsOneWidget);
+      expect(find.text('Woche 5'), findsNWidgets(2));
       expect(find.bySemanticsLabel('Streak: 12 Tage'), findsOneWidget);
       expect(find.bySemanticsLabel('Streak-Freezes: 2'), findsOneWidget);
       expect(bubble, findsNothing);
-      expect(cluster, findsNothing);
+      expect(find.byType(ScheduleView), findsOneWidget);
       h.dispose();
     });
 
@@ -284,28 +278,25 @@ void main() {
       );
     });
 
-    testWidgets('path-hint-locked / path-hint-done: der Hinweis steht', (
-      WidgetTester tester,
-    ) async {
-      await path(tester, 'path-hint-locked');
-      expect(hint, findsOneWidget);
-      expect(find.text(S.hintThisWeek), findsOneWidget);
-      await disposeApp(tester);
-      await path(tester, 'path-hint-done');
-      expect(hint, findsOneWidget);
-      expect(find.text(S.hintDone), findsOneWidget);
+    testWidgets('path-hint-locked / path-hint-done / path-goal-hint: der '
+        'Hinweis steht', (WidgetTester tester) async {
+      for (final (String, String) c in <(String, String)>[
+        ('path-hint-locked', S.hintThisWeek),
+        ('path-hint-done', S.hintDone),
+        ('path-goal-hint', S.goalTrainingHint),
+      ]) {
+        await path(tester, c.$1);
+        expect(hint, findsOneWidget, reason: c.$1);
+        expect(find.text(c.$2), findsOneWidget, reason: c.$1);
+        await disposeApp(tester);
+      }
     });
 
-    testWidgets('path-stat-hint-freeze / -streak: die Erklärung steht', (
+    testWidgets('path-outlook-hint: Hinweis zum Ausblick', (
       WidgetTester tester,
     ) async {
-      await path(tester, 'path-stat-hint-freeze');
-      expect(hint, findsOneWidget);
-      expect(find.text(S.hintFreeze), findsOneWidget);
-      await disposeApp(tester);
-      await path(tester, 'path-stat-hint-streak');
-      expect(hint, findsOneWidget);
-      expect(find.text(S.hintStreak), findsOneWidget);
+      await path(tester, 'path-outlook-hint');
+      expect(find.text(S.outlookHint), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -317,98 +308,57 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('path-week1 und path-end: Woche 1, Endfall mit Manny auf dem '
-        'letzten Phasen-Abschluss', (WidgetTester tester) async {
+    testWidgets('path-week1, path-week12, path-end: Wochen und Endfall mit '
+        'Manny auf Return to Sport', (WidgetTester tester) async {
       await path(tester, 'path-week1');
-      expect(find.text('Woche 1'), findsOneWidget);
+      expect(find.text('Woche 1'), findsNWidgets(2));
+      await disposeApp(tester);
+      await path(tester, 'path-week12');
+      expect(find.text('Woche 12'), findsNWidgets(2));
       await disposeApp(tester);
       await path(tester, 'path-end');
-      expect(find.text('Woche 12'), findsOneWidget);
+      expect(find.text('Woche 12'), findsWidgets);
+      expect(find.text(S.bossDone), findsWidgets);
       final Rect manny = tester.getRect(
         find.byKey(const ValueKey<String>('path-manny')),
       );
-      final Rect unit = tester.getRect(
-        find.byKey(const ValueKey<String>('unit:p3-end'), skipOffstage: false),
-      );
-      // Manny steht neben der Kugel (rechts, bei Platzmangel links), die Füße
-      // auf ihrer Unterkante; unter der Fußlinie bleibt der Rand der Leinwand
-      // (8 dp bei 193 dp Höhe).
-      final double belowFeet =
-          CuraSize.mannyPathHeight -
-          MannyIllustration.feetFromTop(CuraSize.mannyPathHeight);
-      expect(manny.bottom - belowFeet, closeTo(unit.bottom, 1));
-      final bool right = manny.left >= unit.right;
-      expect(
-        right ? manny.left - unit.right : unit.left - manny.right,
-        // Das Rechteck von `path-manny` enthält den 8-dp-Trefferrand.
-        closeTo(CuraSize.mannyBesideGap - CuraSize.mannyHitMargin, 1),
-      );
-    });
-
-    testWidgets('path-header-wrap: feste Skalierung 1,2, Kopf-Karte bei '
-        '320 dp: Chips umbrechen, nichts ragt heraus', (
-      WidgetTester tester,
-    ) async {
-      await path(tester, 'path-header-wrap', size: Viewports.small);
-      final MediaQueryData mq = MediaQuery.of(
-        tester.element(find.byType(HeaderCard)),
-      );
-      expect(mq.textScaler.scale(10), closeTo(12, 1e-9));
-      final Rect card = tester.getRect(find.byType(HeaderCard));
-      expect(card.left, CuraSize.cardMargin);
-      expect(card.right, Viewports.small.width - CuraSize.cardMargin);
-      final List<Rect> chips = <Rect>[
-        for (final Element e in find.byType(HeaderChip).evaluate())
-          tester.getRect(find.byWidget(e.widget)),
-      ];
-      expect(chips, hasLength(3));
-      for (final Rect c in chips) {
-        expect(c.left, greaterThanOrEqualTo(card.left));
-        expect(c.right, lessThanOrEqualTo(card.right));
-      }
-      final Rect icon = tester.getRect(find.byType(HeaderIconButton));
-      expect(icon.right, lessThanOrEqualTo(card.right));
-      expect(icon.top, greaterThanOrEqualTo(card.top));
+      final Rect card = tester.getRect(find.byType(FinaleCard));
+      expect(manny.bottom, lessThan(card.top + CuraSpace.s4));
       await disposeApp(tester);
     });
 
-    testWidgets('path-cluster-bubble: Pfad ganz unten, Blase vorhanden und '
-        'über der Leiste', (WidgetTester tester) async {
-      await path(tester, 'path-cluster-bubble', size: Viewports.small);
-      final ScrollableState st = pathScroll(tester);
-      expect(st.position.pixels, closeTo(st.position.maxScrollExtent, 1));
-      expect(bubble, findsOneWidget);
-      expect(
-        tester.getRect(bubble).bottom,
-        lessThanOrEqualTo(tester.getRect(nav).top + 0.5),
-      );
+    testWidgets('path-goal-today, path-phase-end-today, rts-current: die '
+        'Einheit ist heute dran', (WidgetTester tester) async {
+      await path(tester, 'path-goal-today');
+      expect(find.text(S.goalToday), findsOneWidget);
+      await disposeApp(tester);
+      await path(tester, 'path-phase-end-today');
+      expect(find.text(S.todayWord), findsWidgets);
+      await disposeApp(tester);
+      await path(tester, 'rts-current');
+      expect(find.text(S.todayWord), findsOneWidget);
+      await disposeApp(tester);
     });
 
-    testWidgets('path-cluster-hint: Pfad ganz unten, Hinweis an einer Unit '
-        'nahe der Gruppe', (WidgetTester tester) async {
-      await path(tester, 'path-cluster-hint', size: Viewports.small);
-      final ScrollableState st = pathScroll(tester);
-      // Der Hinweis darf den Pfad beim Platzieren ein Stück nach oben schieben
-      // (mit den größeren Kugeln der aktuellen Unit bis etwa 200 dp).
-      expect(st.position.pixels, closeTo(st.position.maxScrollExtent, 220));
-      expect(hint, findsOneWidget);
-      expect(find.text(S.hintDone), findsOneWidget);
-      expect(
-        tester.getRect(hint).bottom,
-        lessThanOrEqualTo(tester.getRect(nav).top + 0.5),
+    testWidgets('path-header-wrap: feste Skalierung 1,2 bei 320 dp: nichts '
+        'ragt heraus', (WidgetTester tester) async {
+      await path(tester, 'path-header-wrap', size: Viewports.small);
+      final MediaQueryData mq = MediaQuery.of(
+        tester.element(find.byType(ScheduleView)),
       );
-    });
-
-    testWidgets('path-scrolled-bottom: unterste Unit über der Leiste', (
-      WidgetTester tester,
-    ) async {
-      await path(tester, 'path-scrolled-bottom', size: Viewports.small);
-      final ScrollableState st = pathScroll(tester);
-      expect(st.position.pixels, closeTo(st.position.maxScrollExtent, 1));
-      final Rect unit = tester.getRect(
-        find.byKey(const ValueKey<String>('unit:w1-d1'), skipOffstage: false),
-      );
-      expect(unit.bottom, lessThanOrEqualTo(tester.getRect(nav).top));
+      expect(mq.textScaler.scale(10), closeTo(12, 1e-9));
+      for (final Finder f in <Finder>[
+        find.byType(InfoChip),
+        find.text(S.samplePathLabel),
+      ]) {
+        for (final Element e in f.evaluate()) {
+          final Rect r = tester.getRect(find.byWidget(e.widget));
+          expect(r.left, greaterThanOrEqualTo(0));
+          expect(r.right, lessThanOrEqualTo(Viewports.small.width));
+        }
+      }
+      expect(tester.takeException(), isNull);
+      await disposeApp(tester);
     });
   });
 

@@ -777,6 +777,14 @@ abstract final class S {
   static String dayToday(int n) => 'Tag $n heute';
   static String phaseDone(int n) => 'Phase $n geschafft';
 
+  /// Wort „heute“ am Start-Dreieck (Phasen-Abschluss, Return to Sport) und
+  /// Kennzeichnung des heutigen Ziel-Trainings (7.1a, V3-5).
+  static const String todayWord = 'heute';
+  static const String goalToday = 'Ziel heute';
+
+  /// Status einer ausgelassenen Einheit (Phasenpfad, Brief 4 `DayBox`).
+  static const String statusSkipped = 'ausgelassen';
+
   /// „Woche 5, erledigt“; [status] kommt aus `statusDone` und Verwandten.
   static String nodeLabel(int week, String status) => 'Woche $week, $status';
 

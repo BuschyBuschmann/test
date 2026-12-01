@@ -466,8 +466,8 @@ class HomeShellState extends State<HomeShell> {
             child: FocusTraversalGroup(
               policy: OrderedTraversalPolicy(),
               child: ScreenFrame(
-                // Grund `page`; nur der Pfad zeigt bis V3-5/V3-6 die Welt.
-                world: _tab == HomeTab.path,
+                // Grund `page` in allen Zielen (V3-5: auch der Pfad).
+                world: false,
                 // Auf Home steht kein Eingabefeld; Dialoge über Heute stellen
                 // ihre Tastatur selbst frei. Die Nav bleibt unten stehen.
                 resizeToAvoidBottomInset: false,

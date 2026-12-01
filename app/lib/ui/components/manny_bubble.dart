@@ -22,7 +22,10 @@ import '../../theme/cura_typography.dart';
 import '../../theme/tokens.dart';
 import 'cura_pressable.dart';
 
-enum BubbleArrow { left, down }
+/// Pfeil an der linken Kante (Blase rechts von Manny), an der Unterkante (Blase
+/// über dem Ziel) oder an der Oberkante (`up`: Blase unter dem Ziel, wo oben
+/// kein Platz ist; V3-5).
+enum BubbleArrow { left, down, up }
 
 class MannyBubble extends StatelessWidget {
   const MannyBubble({
@@ -59,7 +62,7 @@ class MannyBubble extends StatelessWidget {
     final CuraColors colors = CuraColors.of(context);
     final CuraTypography type = CuraTypography.of(context);
     final CuraMotion motion = CuraMotion.of(context);
-    final BorderRadius shape = BorderRadius.circular(CuraRadius.bubble);
+    final BorderRadius shape = BorderRadius.circular(CuraRadius.card);
 
     final Widget body = ConstrainedBox(
       constraints: BoxConstraints(
@@ -176,6 +179,17 @@ class MannyBubble extends StatelessWidget {
           ),
         ],
       ),
+      BubbleArrow.up => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Padding(
+            padding: EdgeInsets.only(left: arrowOffset),
+            child: arrowShape,
+          ),
+          Flexible(child: body),
+        ],
+      ),
     };
 
     return TweenAnimationBuilder<double>(
@@ -214,6 +228,11 @@ class _ArrowPainter extends CustomPainter {
       p
         ..moveTo(size.width, 0)
         ..lineTo(0, size.height / 2)
+        ..lineTo(size.width, size.height);
+    } else if (direction == BubbleArrow.up) {
+      p
+        ..moveTo(0, size.height)
+        ..lineTo(size.width / 2, 0)
         ..lineTo(size.width, size.height);
     } else {
       p

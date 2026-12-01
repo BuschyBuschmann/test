@@ -5,7 +5,6 @@ import 'package:curaone/state/app_scope.dart';
 import 'package:curaone/state/display_controller.dart';
 import 'package:curaone/theme/cura_colors.dart';
 import 'package:curaone/theme/cura_motion.dart';
-import 'package:curaone/theme/world_painter.dart';
 import 'package:curaone/ui/components/world_background.dart';
 import 'package:curaone/ui/home/home_shell.dart';
 import 'package:flutter/material.dart';
@@ -19,20 +18,22 @@ CuraColors _colors(WidgetTester tester) =>
     CuraColors.of(tester.element(find.byType(HomeShell)));
 
 void main() {
-  testWidgets('Normal: heller Token-Satz mit Welt, deutsche Locale', (
-    WidgetTester tester,
-  ) async {
-    final Harness h = await Harness.onboarded();
-    addTearDown(h.dispose);
-    await pumpCura(tester, h.controller);
-    expect(_colors(tester).highContrast, isFalse);
-    expect(_colors(tester).isDark, isFalse, reason: 'System = Hell im Test');
-    expect(find.byType(WorldBackground), findsOneWidget);
-    final BuildContext context = tester.element(find.byType(HomeShell));
-    expect(Localizations.localeOf(context).languageCode, 'de');
-    expect(AppScope.of(context), same(h.controller));
-    await disposeApp(tester);
-  });
+  testWidgets(
+    'Normal: heller Token-Satz, keine Welt auf dem Pfad (V3-5), deutsche Locale',
+    (WidgetTester tester) async {
+      final Harness h = await Harness.onboarded();
+      addTearDown(h.dispose);
+      await pumpCura(tester, h.controller);
+      expect(_colors(tester).highContrast, isFalse);
+      expect(_colors(tester).isDark, isFalse, reason: 'System = Hell im Test');
+      // Seit V3-5 steht auch der Pfad auf dem Grund `page` (keine Welt).
+      expect(find.byType(WorldBackground), findsNothing);
+      final BuildContext context = tester.element(find.byType(HomeShell));
+      expect(Localizations.localeOf(context).languageCode, 'de');
+      expect(AppScope.of(context), same(h.controller));
+      await disposeApp(tester);
+    },
+  );
 
   testWidgets('Systemsignal Hoher Kontrast wählt den HC-Satz (ohne Override)', (
     WidgetTester tester,
@@ -44,14 +45,9 @@ void main() {
     addTearDown(h.dispose);
     await pumpCura(tester, h.controller);
     expect(_colors(tester).highContrast, isTrue);
-    // HC: kein Blur, Welt ohne Körnung, Dunst, Sterne und Sonne/Mond.
+    // HC: kein Blur; eine Welt gibt es auf dem Pfad seit V3-5 nicht mehr.
     expect(activeBackdrops(), findsNothing);
-    final Iterable<WorldPainter> worlds = tester
-        .widgetList<CustomPaint>(find.byType(CustomPaint))
-        .map((CustomPaint p) => p.painter)
-        .whereType<WorldPainter>();
-    expect(worlds, isNotEmpty);
-    expect(worlds.every((WorldPainter p) => !p.decor), isTrue);
+    expect(find.byType(WorldBackground), findsNothing);
     await disposeApp(tester);
   });
 

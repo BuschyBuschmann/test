@@ -415,20 +415,18 @@ void main() {
       );
       expect(
         backdropCount(tester),
-        1,
-        reason:
-            'nur die Kopf-Karte des Pfads (v2, bis V3-5); Leiste und Sheet '
-            'sind opak',
+        0,
+        reason: 'Pfad, Leiste und Sheet sind opak (V3-5)',
       );
       await _openDelete(tester);
-      expect(backdropCount(tester), 1, reason: 'Dialog ohne Blur');
+      expect(backdropCount(tester), 0, reason: 'Dialog ohne Blur');
       await tester.tap(_cancel);
       await _settle(tester);
       await _makeDirty(tester);
       await tester.tap(_closeX);
       await _settle(tester);
       expect(find.byType(DiscardDialog), findsOneWidget);
-      expect(backdropCount(tester), 1);
+      expect(backdropCount(tester), 0, reason: 'V3-5: Pfad und Dialog opak');
       await disposeApp(tester);
     });
 
@@ -684,20 +682,17 @@ void main() {
         today: kToday,
         completedUnitIds: const <String>[],
       );
+      // Die Zeile der heutigen Einheit steht im oberen Drittel der Liste
+      // (Spielplan, V3-5).
       final Rect view = tester.getRect(find.byKey(ProbeKeys.scroll));
-      final double f =
-          (tester
-                  .getRect(
-                    find.byKey(
-                      ValueKey<String>('unit:${p.units[p.mannyIndex].id}'),
-                    ),
-                  )
-                  .center
-                  .dy -
-              view.top) /
-          view.height;
-      expect(f, closeTo(0.55, 0.01));
-      expect(find.text('Woche ${p.week}'), findsOneWidget);
+      final cur = p.units[p.mannyIndex];
+      final Finder sub = find.text(S.dayToday(cur.dayNumber));
+      expect(sub, findsOneWidget);
+      expect(
+        tester.getTopLeft(sub).dy - view.top,
+        lessThanOrEqualTo(view.height / 3 + 24),
+      );
+      expect(find.text('Woche ${p.week}'), findsNWidgets(2));
       expect(tester.binding.transientCallbackCount, 0);
       await disposeApp(tester);
     });

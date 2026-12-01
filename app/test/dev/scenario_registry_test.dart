@@ -19,7 +19,15 @@ import 'package:curaone/dev/scenarios_today.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Kennungen des Standes vor V3-2, die ein späteres Paket bewusst entfernt hat.
-const Set<String> kRemovedScenarioIds = <String>{};
+const Set<String> kRemovedScenarioIds = <String>{
+  // V3-5: Chips Freeze und Streak erklären sich nicht mehr (Brief 7.4), und
+  // die Manny-Knopf-Gruppe entfällt (Brief 5.1): Szenarien dazu sinnlos.
+  'path-stat-hint-freeze',
+  'path-stat-hint-streak',
+  'path-cluster-bubble',
+  'path-cluster-hint',
+  'path-scrolled-bottom',
+};
 
 List<String> _ids(List<Scenario> list) =>
     list.map((Scenario s) => s.id).toList();

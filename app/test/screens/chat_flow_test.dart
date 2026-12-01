@@ -20,15 +20,16 @@ import 'package:curaone/ui/components/cura_icon_button.dart';
 import 'package:curaone/ui/components/page_header.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/manny_chat_button.dart';
-import 'package:curaone/ui/components/path_outlook.dart';
 import 'package:curaone/ui/home/home_shell.dart';
 import 'package:curaone/ui/messages/chat_bubble.dart';
 import 'package:curaone/ui/messages/contact_row.dart';
 import 'package:curaone/ui/messages/example_chat_screen.dart';
 import 'package:curaone/ui/messages/example_contacts.dart';
 import 'package:curaone/ui/messages/chats_screen.dart';
-import 'package:curaone/ui/components/header_card.dart';
-import 'package:curaone/ui/components/orb_node.dart';
+import 'package:curaone/ui/path/schedule/day_box.dart';
+import 'package:curaone/ui/path/schedule/finale_card.dart';
+import 'package:curaone/ui/path/schedule/milestone_row.dart';
+import 'package:curaone/ui/path/schedule/outlook_row.dart';
 import 'package:curaone/ui/routes/app_routes.dart';
 import 'package:curaone/ui/routes/cura_sheet_route.dart';
 import 'package:flutter/material.dart';
@@ -237,7 +238,7 @@ void main() {
     });
 
     testWidgets(
-      'Tab-Reihenfolge Pfad: Kopf-Karte, Ausblick, Kugeln, Leiste (UI-89)',
+      'Tab-Reihenfolge Pfad: Kästchen und Karten, Ausblick, Leiste (UI-89, V3-5)',
       (WidgetTester tester) async {
         await _home(tester);
         final List<String> seen = <String>[];
@@ -245,11 +246,11 @@ void main() {
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
           await tester.pump();
           final String kind;
-          if (_focusInside(find.byType(HeaderCard))) {
-            kind = 'header';
-          } else if (_focusInside(find.byType(PathOutlook))) {
+          if (_focusInside(find.byType(OutlookRow))) {
             kind = 'outlook';
-          } else if (_focusInside(find.byType(OrbNode))) {
+          } else if (_focusInside(find.byType(DayBox)) ||
+              _focusInside(find.byType(MilestoneRow)) ||
+              _focusInside(find.byType(FinaleCard))) {
             kind = 'unit';
           } else if (_focusInside(find.byType(BottomNav))) {
             kind = 'nav';
@@ -259,12 +260,9 @@ void main() {
           if (seen.isEmpty || seen.last != kind) seen.add(kind);
           if (kind == 'nav') break;
         }
-        expect(seen, <String>[
-          'header',
-          'outlook',
-          'unit',
-          'nav',
-        ], reason: '$seen');
+        // Spielplan: Die Tafel ist reine Anzeige; es folgen die Kästchen, die
+        // Phasen-Abschlüsse und die Finale-Karte, dann der Ausblick, die Leiste.
+        expect(seen, <String>['unit', 'outlook', 'nav'], reason: '$seen');
         await disposeApp(tester);
       },
     );
