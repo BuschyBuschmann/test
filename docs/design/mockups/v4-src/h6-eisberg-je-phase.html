@@ -1,0 +1,70 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="d4.css">
+<style>
+html,body{width:820px;height:844px;background:#E9E9E6}
+.wrap{display:flex;gap:40px}
+.ph{width:390px;height:844px;position:relative;overflow:hidden;background:#EEF5FA}
+.sky{position:absolute;inset:0 0 auto 0;height:560px;background:linear-gradient(#EEF5FA,#D3E5F0)}
+.sea{position:absolute;left:0;right:0;top:546px;bottom:0;background:linear-gradient(#0B4F8A,#062C52)}
+.art{position:absolute;left:-144.9px;top:26px;width:634.9px;height:952.3px;transform:scaleX(-1)}
+.status{color:#161614}
+.hd{position:relative;z-index:3;display:flex;justify-content:space-between;padding:4px 16px 0}
+.hd h1{font-family:"Barlow Condensed";font-weight:600;font-size:36px;line-height:40px;color:#161614}
+.hd .s{font-size:14px;line-height:20px;color:#4B4A45}
+.chips{display:flex;gap:8px}.chip{height:40px;padding:0 12px;border-radius:8px;background:#fff;color:#161614;display:flex;align-items:center;gap:6px;font-family:"Barlow Condensed";font-weight:600;font-size:20px}
+.chip .i{width:16px;height:16px;color:#4B5A1C}
+.tabs{position:relative;z-index:3;margin:12px 16px 0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:rgba(255,255,255,.9);border-radius:10px;padding:4px;border:1px solid rgba(22,22,20,.10)}
+.tabs div{height:40px;border-radius:7px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:15px;color:#4B4A45}
+.tabs .on{background:#161614;color:#fff;font-weight:600}
+.tabs .i{width:14px;height:14px}
+svg.r{position:absolute;left:0;top:0;z-index:2}
+svg.r text{font-family:Barlow;font-weight:600;font-size:13px;text-anchor:middle}
+.lab{position:absolute;z-index:4;background:#fff;border-radius:10px;padding:6px 10px;font-size:13px;line-height:16px;color:#4B4A45;box-shadow:0 1px 2px rgba(22,22,20,.16);white-space:nowrap}
+.lab b{display:block;font-weight:600;font-size:15px;line-height:20px;color:#161614}
+.card2{position:absolute;left:16px;right:16px;bottom:92px;z-index:5;background:#fff;border-radius:12px;padding:12px 12px 12px 16px;display:flex;align-items:center;gap:12px;border:1px solid rgba(22,22,20,.1);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.card2 b{display:block;font-family:"Barlow Condensed";font-weight:600;font-size:24px;line-height:28px}.card2 span{font-size:14px;color:#4B4A45}
+.go{margin-left:auto;height:48px;padding:0 18px;border-radius:10px;background:#4B5A1C;color:#fff;display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px}
+.finale{position:absolute;left:16px;right:16px;top:300px;z-index:5;background:#4B5A1C;color:#fff;border-radius:12px;padding:16px;display:flex;gap:12px;align-items:center}
+.finale .ic{width:48px;height:48px;border-radius:8px;background:#161614;display:flex;align-items:center;justify-content:center}.finale .ic .i{width:26px;height:26px;color:#E8955A}
+.finale b{display:block;font-family:"Barlow Condensed";font-weight:600;font-size:28px;line-height:32px}.finale span{font-size:14px;color:#E4EBC9}
+.out{position:absolute;left:16px;right:16px;top:404px;z-index:5;height:48px;border-radius:12px;border:1.5px dashed #8A877F;background:rgba(255,255,255,.85);display:flex;align-items:center;gap:8px;padding:0 16px;font-size:14px;color:#4B4A45}
+.out .i{width:16px;height:16px}
+.cap{font-family:"Barlow";font-size:14px;color:#4B4A45;margin-top:6px}
+</style></head><body><div class="wrap">
+<!-- Zustand 1: Phase 2 aktuell, Bild gespiegelt -->
+<div class="ph">
+ <div class="sky"></div><div class="sea"></div>
+ <img class="art" src="../../../../app/assets/eisberg/eisberg_szene.webp" alt="">
+ <svg class="r" width="390" height="844">
+  <polyline points="322.6,531.3 291.6,467.4 180,405.4 198.6,289.5 180,244.9" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="6" stroke-linejoin="round"/>
+  <polyline points="322.6,531.3 291.6,467.4 180,405.4 198.6,289.5 180,244.9" fill="none" stroke="#40566A" stroke-width="2.5" stroke-dasharray="2 7" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M180 246V212" stroke="#40566A" stroke-width="2" stroke-linecap="round"/><path d="M180 212h22l-5 7 5 7h-22Z" fill="#fff" stroke="#40566A" stroke-width="1.5"/>
+  <circle cx="322.6" cy="531.3" r="14" fill="#4B5A1C" stroke="#161614" stroke-width="2"/><circle cx="322.6" cy="531.3" r="16" fill="none" stroke="#fff" stroke-width="2"/><text x="322.6" y="535.8" fill="#fff">5</text>
+  <circle cx="291.6" cy="467.4" r="12" fill="#fff" stroke="#40566A" stroke-width="2"/><text x="291.6" y="471.9" fill="#40566A">6</text>
+  <circle cx="180" cy="405.4" r="12" fill="#fff" stroke="#40566A" stroke-width="2"/><text x="180" y="409.9" fill="#40566A">7</text>
+  <circle cx="198.6" cy="289.5" r="12" fill="#fff" stroke="#40566A" stroke-width="2"/><text x="198.6" y="294" fill="#40566A">8</text>
+  <path d="M150 219H174" stroke="#4B4A45" stroke-width="1"/>
+ </svg>
+ <div class="status"><span>9:41</span><span>100 %</span></div>
+ <div class="hd"><div><h1>Woche 5</h1><div class="s">Phase 2 · Kreuzband · Beispielpfad</div></div>
+  <div class="chips"><div class="chip"><i data-i="flame"></i>12</div><div class="chip"><i data-i="cube"></i>2</div></div></div>
+ <div class="tabs"><div><i data-i="check"></i>Phase 1</div><div class="on">Phase 2</div><div><i data-i="lock"></i>Phase 3</div><div><i data-i="lock"></i>Ziel</div></div>
+ <div class="lab" style="left:20px;top:198px"><b>Phasen-Abschluss</b>nach Woche 8</div>
+ <img class="manny" src="../../../../app/assets/manny/brille/3.0x/normal.png" style="position:absolute;z-index:3;left:340px;top:470px;width:44px">
+ <div class="card2"><div><b>Trainingstag 3</b><span>Woche 5 · Wochenziel 2 von 4</span></div><div class="go"><i data-i="play"></i>Starten</div></div>
+ <nav class="nav"><a class="on"><i data-i="path"></i>Pfad</a><a><i data-i="today"></i>Heute</a><a><i data-i="chat"></i>Chats</a><a><i data-i="user"></i>Profil</a></nav>
+</div>
+<!-- Zustand 2: Ziel-Tab, Return to Sport heute -->
+<div class="ph">
+ <div class="sky" style="height:844px"></div><div class="sea" style="top:620px"></div>
+ <svg class="r" width="390" height="844"><path d="M120 628 L170 606 L250 604 L290 626 L250 640 L150 642Z" fill="#fff" stroke="#6E9CBF" stroke-width="1.25"/><path d="M150 642 L250 640 L246 652 L156 654Z" fill="#BFDDF0"/></svg>
+ <div class="status"><span>9:41</span><span>100 %</span></div>
+ <div class="hd"><div><h1>Woche 12</h1><div class="s">Return to Sport · Kreuzband</div></div>
+  <div class="chips"><div class="chip"><i data-i="flame"></i>58</div><div class="chip"><i data-i="cube"></i>2</div></div></div>
+ <div class="tabs"><div><i data-i="check"></i>Phase 1</div><div><i data-i="check"></i>Phase 2</div><div><i data-i="check"></i>Phase 3</div><div class="on">Ziel</div></div>
+ <div class="finale"><div class="ic"><i data-i="trophy"></i></div><div><b>Return to Sport</b><span>Heute · dein letztes Training im Plan</span></div></div>
+ <div class="out"><i data-i="lock"></i>Prävention & Gesundheitssport · danach</div>
+ <img class="manny" src="../../../../app/assets/manny/brille/3.0x/freudig.png" style="position:absolute;z-index:3;left:168px;top:520px;width:76px">
+ <div class="card2"><div><b>Return to Sport</b><span>Alle 3 Phasen geschafft</span></div><div class="go"><i data-i="play"></i>Starten</div></div>
+ <nav class="nav"><a class="on"><i data-i="path"></i>Pfad</a><a><i data-i="today"></i>Heute</a><a><i data-i="chat"></i>Chats</a><a><i data-i="user"></i>Profil</a></nav>
+</div>
+</div><script src="icons.js"></script></body></html>

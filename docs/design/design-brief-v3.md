@@ -305,7 +305,7 @@ Abläufe, Schritte und Texte wie v2-E1 (Look-Wahl) und v2-E2 (Code-Start, Einwil
 | Heute A, Zelle Wochenziel | Label „Wochenziel“, Zahl 2, Einheit „von 4“. `SegmentBar` mit **4 Segmenten**; das vierte trägt darunter einen Stern 12 dp (`boardText2`) als Zeichen fürs Ziel-Training, das heutige ist ein Rahmen. Nach 4 von 4 steht dort „geschafft“ mit Kupferstern auf einem `ink`-Feld (hell) bzw. `raised` (dunkel). In Wochen mit Phasen-Abschluss bleibt die Zelle bei 4 Segmenten; der Phasen-Abschluss steht im Untertitel, sobald er dran ist. |
 | Heute D, Wochenziel-Zeile | „Wochenziel · 2 von 4 Trainings“ mit 4 Segmenten (viertes mit Stern). Der Übungskarte steht die Einheit als Zeile voran: „Trainingstag 3 · Übung 2 von 3“ bzw. „Ziel-Training · Übung 1 von 3“; bei Ziel-Training, Phasen-Abschluss und Return to Sport steht links davon das Symbol (Stern, Pokal, Fahne) in `onLead`. |
 | Pfad A, Spielplan | Spalte „Ziel“ ist das Ziel-Training, ein normales Kästchen mit allen Zuständen: offen (Stern-Symbol, Rand `control`), heute (`lead` mit Start-Dreieck und kleinem Stern), erledigt (`ink`- bzw. `raised`-Feld mit Kupferstern). Phasen-Abschluss-Zeilen und die Karte Return to Sport haben dieselben drei Zustände (Pokal bzw. Fahne), bei „heute“ mit Start-Dreieck und dem Wort „heute“. Hinweistext beim Tipp auf „Ziel“: „Das Ziel-Training ist das vierte Training der Woche. Danach ist das Wochenziel geschafft.“ |
-| Eisberg | Ein Knoten = eine Woche. Der Knoten wird „erledigt“, wenn das Ziel-Training der Woche erledigt ist. **Lager = Phasen-Abschluss-Training**, **Gipfel = Return-to-Sport-Training**; Fahnen haben die Zustände offen (weiß), heute (`#4B5A1C` mit 2 dp `#161614` und weißem Außenrand, Label mit Zusatz „heute“) und erledigt (`#4B5A1C`). Die Karte unten nennt die Einheit („Trainingstag 3 · Woche 5“, „Ziel-Training · Woche 5“, „Phasen-Abschluss · Woche 8“, „Return to Sport“) und darunter „Wochenziel · 2 von 4 Trainings“. Beim Phasen-Abschluss und bei Return to Sport entfällt die zweite Zeile. |
+| Eisberg | Ein Knoten = eine Woche, erledigt nach dem Ziel-Training der Woche. **Ersetzt durch E-V3-4:** Gipfel jedes Eisbergs = Phasen-Abschluss-Training dieser Phase; Return to Sport hat einen eigenen Reiter „Ziel“. Zustände der Gipfelfahne: offen (weiß), heute (`#4B5A1C` mit 2 dp `#161614` und weißem Außenrand, Label mit „heute“), erledigt (`#4B5A1C`). Karte unten siehe E-V3-4. |
 | Abschluss (7.8) | nach Trainingstag 1 bis 3: Karte „Wochenziel · 3 von 4 Trainings“, Zeile „Als Nächstes: Ziel-Training“ (bzw. „Trainingstag N“), **ohne Stern** · nach dem Ziel-Training: „Wochenziel geschafft“ mit Kupferstern, `SegmentBar` 4/4; folgt in dieser Woche ein Phasen-Abschluss, steht darunter „Als Nächstes: Phasen-Abschluss“ · nach dem Phasen-Abschluss: „Phase N geschafft“ mit Kupferpokal · nach Return to Sport: „Return to Sport geschafft“ mit Kupferpokal und Manny `freudig`. Untertitel jeweils mit dem Namen der Einheit („Ziel-Training · Woche 5“). |
 | Screenreader | Tafel: „Wochenziel, 2 von 4 Trainings. Heute Trainingstag 3, danach das Ziel-Training.“ Knoten: „Woche 5, aktuell, 2 von 4 Trainings“. Lager: „Phasen-Abschluss, Training, kommt in Woche 8“ bzw. „heute“ bzw. „geschafft“. |
 
@@ -478,9 +478,41 @@ Die Verteilung nach Bogenlänge ist verworfen: Die Route faltet sich auf den Sim
 | 12 | 1–12 | 33,0 dp (Station 10 zu 11) |
 
   Alle Werte von 2 bis 12 Wochen liegen bei ≥ 33,0 dp.
-- **Mehr als 12 Wochen** sind im Eisberg auf dem Handy nicht gut darstellbar. Mit 16 gleich verteilten Knoten fielen die Abstände auf etwa 17 dp; ausreichend Abstand bräuchte eine fast doppelt so große Szene mit seitlichem Scrollen, und das ist ausgeschlossen. **Grenze: Der Eisberg zeigt Pläne mit höchstens 12 Wochen.** Hat ein Plan 13 oder mehr Wochen, zeigt der Pfad automatisch den **Spielplan** (Pfad A); auch eine gespeicherte Wahl „Eisberg“ wird dann übergangen. In Profil → Darstellung ist die Karte „Eisberg“ dann deaktiviert, mit dem Text „Der Eisberg zeigt bis zu 12 Wochen. Dein Plan hat N Wochen, deshalb siehst du den Spielplan.“ Ein Eisberg je Phase wäre eine spätere Option und ist nicht Teil dieses Briefs.
-- **Anker der Lager (Phasen-Abschluss):** Das Lager einer Phase hängt am Knoten der **letzten Woche dieser Phase**, bei beliebiger Phasenlänge. Die Fahne steht rechts vom Knoten (Mast bei x + 14 dp, Höhe 34 dp, Tuch 20 × 12 dp). Hält das Rechteck aus Mast und Tuch weniger als 4 dp Abstand zu einem anderen Knoten oder Label, steht die Fahne gespiegelt links (x − 14 dp). Gelingt beides nicht, steht sie über dem Knoten (Mast nach oben, Tuch rechts). Endet die letzte Phase mit der letzten Woche, stehen Lager und Gipfel getrennt: das Lager am Knoten der letzten Woche, der Gipfel an seinem festen Punkt.
-- **Gipfel (Return to Sport):** immer am festen Punkt „Gipfel“ der Tabelle (x 48,8 %, y 23,0 %), unabhängig von der Wochenzahl. Er ist eine eigene Einheit mit den Zuständen offen, heute und erledigt (7.1a); nach dem letzten Phasen-Abschluss ist er die heutige Einheit und startbar.
+- ~~Mehr als 12 Wochen → Spielplan~~ **ersetzt durch E-V3-4:** Die Stationsregel gilt **je Phase** (1 bis 12 Wochen je Eisberg). Damit sind auch Pläne mit mehr als 12 Wochen darstellbar.
+- ~~Anker der Lager~~ **ersetzt durch E-V3-4:** Es gibt keine Lager mehr; der Phasen-Abschluss steht als Fahne auf dem Gipfel des Eisbergs seiner Phase.
+- ~~Gipfel = Return to Sport~~ **ersetzt durch E-V3-4:** Return to Sport steht im eigenen Reiter „Ziel“.
+
+**Erratum E-V3-4 (2026-12-01): ein Eisberg je Phase** (Nutzerentscheidung; `mockups/v4h-eisberg-je-phase.png`, links Phase 2 aktuell, rechts Reiter „Ziel“ mit Return to Sport heute; Quelle `mockups/v4-src/h6-eisberg-je-phase.html`)
+
+- **Anordnung: Reiter je Phase plus Wischen.** Unter dem Kopf steht eine Reiterreihe „Phase 1 · Phase 2 · … · Ziel“ (`Segmented`-Optik, 48 dp, Fläche `card` 90 % mit Haarlinie über dem Himmel; aktiv `ink`/`onInk`). Erledigte Phasen tragen ✓, kommende ein Schloss, beide mit Wort für den Screenreader. Darunter liegt **ein Eisberg je Reiter**; zwischen den Eisbergen kann zusätzlich gewischt werden (`PageView`, synchron mit den Reitern).
+  - **Begründung:** Am Handy ist immer genau ein Eisberg in voller Größe lesbar. Untereinander gestapelte Eisberge wären mehrere Bildschirmhöhen lang, die Szene je Phase wäre nicht mehr als Ganzes sichtbar, und das große Bild würde mehrfach gerendert.
+  - **Barrierefreiheit:** Reiter sind eindeutige Fokusziele (Tab-Rolle, „Phase 2, aktuell, Reiter 2 von 4“). Pfeiltasten wechseln die Reiter. Wischen ist nie der einzige Weg. Bei „Bewegung reduzieren“ gibt es statt Schieben eine Überblendung ≤ 120 ms.
+  - **Umsetzbarkeit:** `TabBar`-ähnliche Reihe plus `PageView`; jede Seite ist dieselbe `IcebergScene` mit Phasendaten; das Bild wird einmal dekodiert und für alle Seiten geteilt.
+  - Bei mehr als 4 Phasen scrollt die Reiterreihe horizontal; die Seite selbst scrollt nie seitlich.
+- **Bild:** Es gibt nur **ein Asset** (`eisberg_szene.webp`, E-V3-1). Phasen mit ungerader Nummer zeigen es wie geliefert, Phasen mit gerader Nummer **horizontal gespiegelt** (`Transform.flip`). Die Lichtseite liegt dann rechts, Stationen und Labels werden mit gespiegelt (x → B − x). Weitere Varianz entsteht durch den Himmel der Tageszeit; neue Bilder sind nicht nötig.
+- **Wochen je Eisberg:** Die Stationsregel aus E-V3-3 gilt **je Phase** mit N = Wochen der Phase (1 bis 12). Die Knoten tragen die absolute Wochennummer, in Phase 2 also 5 bis 8.
+  - Nachgerechnet, kleinster direkter Abstand inklusive Gipfel: 2 bis 4 Wochen 48,3 dp, 5 Wochen 42,2 dp, 6 Wochen 48,3 dp, 8 Wochen 42,2 dp, 12 Wochen 33,0 dp.
+  - **Phase mit mehr als 12 Wochen:** Nur ihr Reiter zeigt statt des Eisbergs die Spielplan-Tabelle dieser Phase (7.5, ohne Tafel) mit dem Hinweis „Diese Phase hat W Wochen. Du siehst sie als Spielplan.“ Alle anderen Phasen bleiben Eisberge.
+  - Der Vorschlag „ab 13 Wochen nur Spielplan“ aus E-V3-3 und der String `icebergWeeksLimit` entfallen.
+- **Gipfel = Phasen-Abschluss:** Die Fahne auf dem Gipfel ist das Phasen-Abschluss-Training **dieser** Phase (Zustände offen, heute, erledigt nach E-V3-2). Das Label heißt „Phasen-Abschluss · nach Woche N“, nach Erledigung „Phase N geschafft“. **Lager auf dem Weg entfallen.**
+- **Return to Sport: eigener Reiter „Ziel“.** Er zeigt:
+  - Himmel und Meer
+  - eine kleine Scholle (Code-Polygon wie der Code-Rückfall) mit Manny: `freudig`, wenn Return to Sport heute dran oder erledigt ist, sonst `normal`
+  - die `FinaleCard` mit Kupferpokal („Return to Sport“, Untertitel „Heute · dein letztes Training im Plan“ bzw. „Nach Phase N“ bzw. „Geschafft“)
+  - darunter die `OutlookRow` „Prävention & Gesundheitssport“
+  - unten die Karte mit „Starten“, sobald Return to Sport die heutige Einheit ist (startbar, eigener Pokal im Abschluss nach 7.1a)
+
+  Der Reiter „Ziel“ trägt ein Schloss, bis die letzte Phase geschafft ist; ansehen kann man ihn immer.
+- **Manny und Öffnen:**
+  - Beim Öffnen zeigt der Pfad den Reiter der aktuellen Phase, ist Return to Sport dran, den Reiter „Ziel“.
+  - Manny steht nur im aktuellen Reiter, neben dem aktuellen Knoten auf der Lichtseite; ist dort kein Platz, auf der anderen Seite.
+  - Vergangene Phasen zeigen alle Knoten erledigt und die Gipfelfahne erledigt; kommende zeigen alle Knoten offen.
+- **Kopf und Karte unten:**
+  - **Kopf:** Titel „Woche N“, Untertitel „Phase M · Verletzung“ (im Reiter „Ziel“: „Return to Sport · Verletzung“), Chips Streak und Freeze. Darunter die Reiter. Die Szene beginnt unter den Reitern und rückt dafür 30 dp tiefer als in E-V3-1 (Wasserlinie bei 546 dp bei 390 × 844).
+  - **Karte unten im aktuellen Reiter:** Titel = Einheit („Trainingstag 3“), Zeile „Woche 5 · Wochenziel 2 von 4“, „Starten“.
+  - **In vergangenen Reitern:** „Phase 1 geschafft · 4 Wochen“.
+  - **In kommenden Reitern:** „Phase 3 · kommt in Woche 9“. Beide ohne Startknopf, dafür mit `TextButton` „Zur aktuellen Phase“.
+- **Unverändert:** Abstandsregel und Tipp-Zuordnung (E-V3-3), Routen-Stil und Tönung (E-V3-1), Code-Rückfall (dann je Phase dieselbe Code-Form, gespiegelt bei geraden Phasen).
 
 ### 7.7 Session (Vollbild, ohne Leiste)
 Abläufe wie v2 7.3 (Packliste, Übungsbildschirm, Satz/Pause, Schmerz melden, Beenden, Hintergrund und offline).
@@ -689,7 +721,15 @@ Konvention 2 ist bereits ersetzt durch „Kein `BackdropFilter` (kein Blur)“ u
 | `nextUnit(unit)` | „Als Nächstes: $unit“ (E-V3-2) |
 | `goalTrainingHint` | „Das Ziel-Training ist das vierte Training der Woche. Danach ist das Wochenziel geschafft.“ (E-V3-2) |
 | `bossDone` | „Return to Sport geschafft“ (E-V3-2) |
-| `icebergWeeksLimit(n)` | „Der Eisberg zeigt bis zu 12 Wochen. Dein Plan hat $n Wochen, deshalb siehst du den Spielplan.“ (E-V3-3) |
+| `icebergPhaseTab(n)` / `icebergGoalTab` | „Phase $n“ / „Ziel“ (E-V3-4) |
+| `phaseTabLabel(n, status, i, total)` | „Phase $n, $status, Reiter $i von $total“; Status: „geschafft“, „aktuell“, „gesperrt“ (E-V3-4) |
+| `phaseEndAfterWeek(n)` | „nach Woche $n“ (E-V3-4) |
+| `toCurrentPhase` | „Zur aktuellen Phase“ (E-V3-4) |
+| `phaseDoneWeeks(n, w)` | „Phase $n geschafft · $w Wochen“ (E-V3-4) |
+| `phaseComesInWeek(n, w)` | „Phase $n · kommt in Woche $w“ (E-V3-4) |
+| `rtsLastTraining` | „Heute · dein letztes Training im Plan“ (E-V3-4) |
+| `allPhasesDone(n)` | „Alle $n Phasen geschafft“ (E-V3-4) |
+| `phaseTooLongHint(w)` | „Diese Phase hat $w Wochen. Du siehst sie als Spielplan.“ (E-V3-4) |
 | `nodeWeekProgress(week, done, total)` | „Woche $week, aktuell, $done von $total Trainings“ (E-V3-2) |
 | `checkupCount` | „6 kurze Fragen“ |
 | `checkupSkip` / `checkupGo` / `checkupDone` | „Heute nicht“ / „Los“ / „Check-up erledigt“ |
@@ -827,11 +867,13 @@ Konvention 2 ist bereits ersetzt durch „Kein `BackdropFilter` (kein Blur)“ u
 - UI-V3-40: Die Einstellung Himmel (Automatisch, Morgen, Mittag, Abend, Nacht) wirkt sofort; ein fester Himmel bleibt nach Neustart.
 - UI-V3-41: Titel und Untertitel über dem Himmel erreichen in jeder Phase ≥ 4,5:1 (Test mit den Werten aus 3.7).
 - UI-V3-42: Liegt `eisberg_szene.webp` vor, zeigt die Szene das Bild mit der Tönung der Phase (Nacht: Abdunkeln um 28 %), platziert nach E-V3-1 (Bildbreite 1,628 × Szenenbreite, links −0,256 × Szenenbreite, Wasserlinie bei 516 dp × B/390), mit dem Meer im Code ab der Wasserlinie; fehlt es oder schlägt das Laden fehl, zeigt sie den Code-Eisberg ohne Fehlermeldung. *(E-V3-1)*
-- UI-V3-43: Die Knoten liegen nach E-V3-3: bei 12 Wochen auf den Tabellenpunkten aus E-V3-1 (Abweichung ≤ 4 dp bei 390 dp), bei N = 1…11 Wochen auf den Stationen nach der Formel aus E-V3-3, beim Code-Rückfall auf `routeCode`; über dem Bild nur auf der Lichtseite. Ein Test berechnet für N = 1…12 alle Mittelpunkte und prüft, dass jeder direkte Abstand zweier Knoten (inklusive Gipfel) ≥ 32 dp × B/390 ist; ein Tipp wird dem nächstgelegenen Mittelpunkt zugeordnet (Widget-Test auf den Mittelpunkt zwischen zwei Knoten). Bei N ≥ 13 zeigt der Pfad den Spielplan, und die Wahl „Eisberg“ ist in der Darstellung deaktiviert mit Begründungstext (E-V3-3).
+- UI-V3-43: Je Phase ein Eisberg (E-V3-4). Die Knoten einer Phase mit N Wochen (1 ≤ N ≤ 12) liegen auf den Stationen nach E-V3-3, bei N = 12 auf den Tabellenpunkten aus E-V3-1 (≤ 4 dp Abweichung bei 390 dp); bei gespiegelten Phasen (gerade Nummer) ist x = Szenenbreite − x. Ein Test rechnet für N = 1…12, gespiegelt und ungespiegelt, alle Mittelpunkte inklusive Gipfel und prüft jeden direkten Abstand ≥ 32 dp × B/390; ein Tipp gilt dem nächstgelegenen Mittelpunkt (Widget-Test). Eine Phase mit mehr als 12 Wochen erscheint in ihrem Reiter als Spielplan-Tabelle mit dem Hinweis `phaseTooLongHint`; über dem Bild liegen Knoten nur auf der Lichtseite.
 - UI-V3-44: Erledigte Wochen sind gefüllte Knoten mit weißer Zahl auf durchgezogener Route, die aktuelle Woche ein größerer Moos-Knoten mit Rand, kommende Wochen weiße Knoten mit Rand ≥ 3:1 und Zahl ≥ 4,5:1 auf gestrichelter Route; über dem Bild haben Route und Knoten die weiße Unterlage bzw. den weißen Rand aus E-V3-1, unabhängig vom Thema. *(E-V3-1)*
-- UI-V3-45: Jedes Lager und der Gipfel haben eine Fahne mit den Zuständen offen, heute und erledigt (E-V3-2) und ein Label auf weißer Plakette mit Leitlinie ≤ 24 dp; kein Label überdeckt einen Knoten oder Manny (Golden in allen Phasen, hell und dunkel). Das Rechteck aus Mast und Tuch jeder Fahne hält ≥ 4 dp Abstand zu jedem anderen Knoten (Test über N = 1…12 mit Phasenlängen 3/3/3/3, 4/4/4, 2/3/3, 4/4/4/4 bis 12 Wochen; Lager an der letzten Woche der Phase, Gipfel am festen Punkt; E-V3-3).
-- UI-V3-46: Manny steht neben dem aktuellen Knoten; beim Öffnen liegt dieser Knoten zwischen 40 und 60 % der Szenenhöhe.
-- UI-V3-47: Die Karte unten zeigt den Namen der Einheit mit Woche („Trainingstag 3 · Woche 5“, „Ziel-Training · Woche 5“, „Phasen-Abschluss · Woche 8“, „Return to Sport“), bei Trainingstagen und Ziel-Training „Wochenziel · N von 4 Trainings“ (E-V3-2) und „Starten“, liegt über dem Unterwasserteil (E-V3-1) und verdeckt keinen Knoten.
+- UI-V3-45: Der Gipfel jedes Eisbergs trägt die Fahne des Phasen-Abschlusses dieser Phase mit den Zuständen offen, heute und erledigt und ein Label („Phasen-Abschluss · nach Woche N“, „Phase N geschafft“) auf weißer Plakette mit Leitlinie ≤ 24 dp; es gibt keine Lager auf dem Weg; kein Label überdeckt einen Knoten, Manny oder die Reiter (Golden je Phase, hell und dunkel; E-V3-4).
+- UI-V3-46: Beim Öffnen zeigt der Pfad den Reiter der aktuellen Phase (bzw. „Ziel“, wenn Return to Sport die heutige Einheit ist); Manny steht nur dort neben dem aktuellen Knoten, auf der Lichtseite; der aktuelle Knoten liegt zwischen 40 und 60 % der Szenenhöhe, soweit das Bild es zulässt (E-V3-4).
+- UI-V3-47: Die Karte unten zeigt im Reiter der aktuellen Phase die Einheit als Titel („Trainingstag 3“, „Ziel-Training“, „Phasen-Abschluss“) und darunter „Woche N · Wochenziel n von 4“ mit „Starten“; in vergangenen Reitern „Phase N geschafft · W Wochen“, in kommenden „Phase N · kommt in Woche W“, beide ohne Startknopf und mit „Zur aktuellen Phase“; im Reiter „Ziel“ „Return to Sport“ mit „Alle N Phasen geschafft“ und „Starten“, sobald Return to Sport die heutige Einheit ist. Die Karte liegt über dem Unterwasserteil und verdeckt keinen Knoten (E-V3-1, E-V3-2, E-V3-4).
+- UI-V3-47a: Die Reiter „Phase 1 … Phase N, Ziel“ stehen unter dem Kopf als Radio- bzw. Tab-Gruppe mit Symbol und Wort (✓ geschafft, Schloss gesperrt, aktuell ausgewählt); bei mehr als 4 Phasen ist die Reihe horizontal scrollbar, ohne dass die Seite seitlich scrollt. Jeder Reiter ist per Tastatur, Screenreader („Phase 2, aktuell, Reiter 2 von 4“) und Tipp erreichbar; Wischen zwischen den Eisbergen ist zusätzlich möglich, nie der einzige Weg. Bei „Bewegung reduzieren“ wechseln die Eisberge ohne Schiebeanimation (Überblendung ≤ 120 ms; E-V3-4).
+- UI-V3-47b: Phasen mit ungerader Nummer zeigen das Bild ungespiegelt, gerade Nummern gespiegelt (horizontal); es gibt nur ein Bild-Asset (E-V3-4).
 - UI-V3-48: Der Ausblick „Prävention & Gesundheitssport“ steht mit Schloss als gedämpfte Plakette oben im Himmel und öffnet den Ausblick-Hinweis.
 - UI-V3-49: Bei Schrift > 130 % ersetzt eine Liste der Meilensteine unter der Szene die Labels; nichts wird abgeschnitten.
 - UI-V3-50: Bei Hoher Kontrast zeigt die Szene immer den Code-Eisberg (auch wenn das Bild vorliegt), Labels und Knoten haben einen Rand 2 dp `#161614`, der Himmel ist einfarbig.
