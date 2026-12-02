@@ -43,19 +43,25 @@ async function open() {
   await placeholder.dispatchEvent('click');
 }
 const seen = async (text, timeout = 15000) =>
-  page.getByText(text, { exact: false }).first().waitFor({ state: 'attached', timeout }).then(() => true, () => false);
+  // Text im DOM oder als Semantik-Label (Flutter Web legt Beschriftungen als
+  // aria-label ab, ein Sammelknoten trägt mehrere Zeilen).
+  page
+    .locator(`[aria-label*="${text}"], :text("${text}")`)
+    .first()
+    .waitFor({ state: 'attached', timeout })
+    .then(() => true, () => false);
 
 await open();
 check('main.dart startet: Onboarding Schritt 1 von 5 (Look-Wahl)', (await seen('Schritt 1 von 5')) && (await seen('Wie soll Manny aussehen?')));
 await waitForImages(page);
 await page.screenshot({ path: path.join(outDir, 'main-schritt1.png') });
-await page.locator('flt-semantics[role="button"]', { hasText: 'Weiter' }).first().click({ force: true });
+await page.locator('flt-semantics[role="button"]:has-text("Weiter"), flt-semantics[role="button"][aria-label*="Weiter"]').first().click({ force: true });
 check('Weiter → Schritt 2 von 5 (Name)', await seen('Schritt 2 von 5'));
 const field = page.locator('input[data-semantics-role="text-field"]:not([disabled])').first();
 await field.click({ force: true });
 await page.keyboard.type('Jakob');
 await page.waitForTimeout(300);
-await page.locator('flt-semantics[role="button"]', { hasText: 'Weiter' }).first().click({ force: true });
+await page.locator('flt-semantics[role="button"]:has-text("Weiter"), flt-semantics[role="button"][aria-label*="Weiter"]').first().click({ force: true });
 check('Weiter → Schritt 3 von 5', await seen('Schritt 3 von 5'));
 await page.reload();
 await open();
