@@ -138,6 +138,10 @@
     "iceberg-goal-done",
     "iceberg-node-hint",
     "iceberg-weeks-1",
+    "iceberg-weeks-5",
+    "iceberg-weeks-8",
+    "iceberg-weeks-12",
+    "iceberg-phases-6",
     "iceberg-too-long"
   ],
   "fixedScale": ["chat-manny-scale15", "chats-scale15", "path-header-wrap", "today-wrap"],

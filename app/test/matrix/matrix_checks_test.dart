@@ -1159,6 +1159,20 @@ void main() {
       },
     );
 
+    testWidgets('E-V3-4: angeschnittene Reiter der scrollenden Reiterreihe sind erreichbar, '
+        'sonst gilt die Größenregel weiter', (WidgetTester tester) async {
+      await pumpScenario(
+        tester,
+        scenarioById('iceberg-phases-6')!,
+        size: Viewports.small,
+      );
+      expect(await checkTapTargetSize(tester), isEmpty);
+      expect(await checkReachability(tester), isEmpty);
+      // Gegenprobe: Ohne scrollende Reiterreihe gilt die Größenregel weiter.
+      await pump(tester, Center(child: _tap(30, 30)));
+      expect(await checkTapTargetSize(tester), isNotEmpty);
+    });
+
     testWidgets('Snackbar-Leiste zählt als Overlay, nicht der Vollbild-Host', (
       WidgetTester tester,
     ) async {

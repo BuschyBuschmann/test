@@ -31,7 +31,8 @@ export function chromeExecutable() {
   const base = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
   const dir = fs.readdirSync(base).filter((d) => /^chromium-\d+$/.test(d)).sort().pop();
   if (!dir) throw new Error(`kein chromium-* unter ${base}`);
-  return path.join(base, dir, 'chrome-linux', 'chrome');
+  const sub = ['chrome-linux64', 'chrome-linux'].find((d) => fs.existsSync(path.join(base, dir, d, 'chrome')));
+  return path.join(base, dir, sub ?? 'chrome-linux', 'chrome');
 }
 
 export async function launch() {

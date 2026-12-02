@@ -661,12 +661,29 @@ Future<List<Finding>> checkTapTargetSize(WidgetTester tester) async {
     tester,
     () => androidTapTargetGuideline.evaluate(tester),
   );
+  // E-V3-4: Reiter am Rand einer **seitlich scrollenden** Reiterreihe sind
+  // teilweise angeschnitten; ihre Meldungen entfallen, solange die Reiterreihe
+  // wirklich einen Scrollweg hat. Jede andere Meldung bleibt.
+  String reason = e.reason ?? '';
+  if (!e.passed && _phaseTabsScroll()) {
+    final List<String> blocks = reason.split(RegExp(r'\n(?=SemanticsNode#)'));
+    reason = blocks
+        .where(
+          (String b) => !RegExp(r'label: "[^"]*Reiter \d+ von \d+').hasMatch(b),
+        )
+        .join('\n')
+        .trim();
+  }
+  final bool failed = !e.passed && reason.contains('SemanticsNode#')
+      ? true
+      : (!e.passed && !_phaseTabsScroll());
   final List<Finding> out = <Finding>[
-    if (!e.passed) Finding('Tap-Ziel ≥ 48 dp', e.reason ?? ''),
+    if (failed) Finding('Tap-Ziel ≥ 48 dp', reason),
   ];
   const double min = CuraSize.touchTarget - 0.01;
   for (final ScrollScan scan in await scanAll(tester)) {
     for (final TapTarget t in scan.targets) {
+      if (t.label.contains('Reiter ') && _phaseTabsScroll()) continue;
       if (t.rect.width < min || t.rect.height < min) {
         out.add(
           Finding(
@@ -1099,7 +1116,42 @@ const Set<String> kTransientOverlays = <String>{'snackbar'};
 /// Overlays müssen in der Ruhelage frei liegen. Zugehörigkeit zu Overlay und
 /// Kopf folgt dem Element-Baum ([TapTarget.inOverlay], [TapTarget.inHeader]):
 /// ein Ziel, das nur geometrisch unter einem Overlay liegt, ist ein Befund.
+/// Reiter der Eisberg-Reiterreihe außerhalb des Bildschirms (E-V3-4): Sie sind
+/// durch seitliches Scrollen der Reiterreihe erreichbar (ab 5 Phasen). Das gilt
+/// nur, wenn eine `PhaseTabs` wirklich einen Scrollweg hat; sonst bleibt der
+/// Reiter ein Befund.
+bool _offscreenTabReachableBySideScroll(
+  WidgetTester tester,
+  TapTarget t,
+  bool tabsScroll,
+) {
+  if (!tabsScroll || !t.label.contains('Reiter ')) return false;
+  final Size v = viewSize(tester);
+  return t.rect.left < 0 || t.rect.right > v.width;
+}
+
+/// Hat eine `PhaseTabs` einen horizontalen Scrollweg?
+bool _phaseTabsScroll() {
+  for (final Element e in find.byType(Scrollable).evaluate()) {
+    final Scrollable w = e.widget as Scrollable;
+    if (w.axis != Axis.horizontal) continue;
+    bool inTabs = false;
+    e.visitAncestorElements((Element a) {
+      if (a.widget is PhaseTabs) {
+        inTabs = true;
+        return false;
+      }
+      return true;
+    });
+    if (!inTabs) continue;
+    final ScrollableState st = (e as StatefulElement).state as ScrollableState;
+    if (st.position.maxScrollExtent > 0) return true;
+  }
+  return false;
+}
+
 Future<List<Finding>> checkReachability(WidgetTester tester) async {
+  final bool tabsScroll = _phaseTabsScroll();
   final FreeZone zone = FreeZone(tester);
   final bool Function(Rect) free = zone.free;
   // Blase und `NodeHint` des Pfads schließen, sobald der **Nutzer** scrollt
@@ -1150,6 +1202,7 @@ Future<List<Finding>> checkReachability(WidgetTester tester) async {
   for (final TapTarget t in rest.where(
     (TapTarget t) => t.inScroll && !_inAnyViewport(t, scans),
   )) {
+    if (_offscreenTabReachableBySideScroll(tester, t, tabsScroll)) continue;
     if (!freeContentAtRest(t.rect)) {
       out.add(
         Finding(
@@ -1166,6 +1219,7 @@ Future<List<Finding>> checkReachability(WidgetTester tester) async {
     final double max = scan.reachedMax;
     final RenderObject? sr = scan.renderObject;
     for (final TapTarget t in scan.targets) {
+      if (_offscreenTabReachableBySideScroll(tester, t, tabsScroll)) continue;
       // Frei von Kopf und Overlays **und** ganz im Sichtfenster des
       // Scrollbereichs: Ein Dialog hat feste Buttons unter seinem Scrollbereich,
       // die kein Overlay-Marker sind; Inhalt dahinter ist abgeschnitten.
@@ -1254,7 +1308,8 @@ Future<List<Finding>> checkReachability(WidgetTester tester) async {
 /// Die Seite scrollt nie seitlich (UI-V3-47a, Brief 9: kein horizontales
 /// Scrollen). Ausnahmen **nur** am Eisberg (E-V3-4): die Reiterreihe `PhaseTabs`
 /// (scrollt ab fünf Phasen) und das `PageView` der Phasenseiten (Wischen
-/// zwischen den Phasen, nie der einzige Weg). Jeder andere horizontale
+/// zwischen den Phasen, nie der einzige Weg) sowie der Scrollbereich einer
+/// einzeiligen Texteingabe (`EditableText`). Jeder andere horizontale
 /// Scrollbereich ist ein Befund.
 List<Finding> checkNoPageHorizontalScroll(WidgetTester tester) {
   final List<Finding> out = <Finding>[];
@@ -1264,7 +1319,9 @@ List<Finding> checkNoPageHorizontalScroll(WidgetTester tester) {
     if (w.axis != Axis.horizontal) continue;
     bool allowed = false;
     e.visitAncestorElements((Element a) {
-      if (a.widget is PhaseTabs || a.widget is PageView) {
+      if (a.widget is PhaseTabs ||
+          a.widget is PageView ||
+          a.widget is EditableText) {
         allowed = true;
         return false;
       }

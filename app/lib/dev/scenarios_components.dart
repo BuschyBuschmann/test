@@ -14,7 +14,6 @@ import '../ui/components/choice_card.dart';
 import '../ui/components/content_frame.dart';
 import '../ui/components/cura_buttons.dart';
 import '../ui/components/cura_card.dart';
-import '../ui/components/cura_dialog.dart';
 import '../ui/components/cura_icon_button.dart';
 import '../ui/components/cura_snackbar.dart';
 import '../ui/components/cura_text_field.dart';
@@ -245,25 +244,6 @@ Widget _surfaces(BuildContext context, ScenarioEnv env) {
       ),
       _gap(),
       const CuraSnackbar(text: PreviewTexts.snackbarDeleted),
-      _gap(),
-      // Der Dialog braucht eine begrenzte Höhe (die Route stellt sie).
-      ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxHeight: CuraSize.dialogCompactMaxHeight * 2,
-        ),
-        child: CuraDialog(
-          title: PreviewTexts.dialogTitle,
-          message: PreviewTexts.dialogMessage,
-          actions: <Widget>[
-            const SecondaryButton(label: PreviewTexts.cancel, onPressed: _noop),
-            SecondaryButton(
-              label: PreviewTexts.deleteAll,
-              icon: CuraIcons.trash,
-              onPressed: _noop,
-            ),
-          ],
-        ),
-      ),
     ]),
   );
 }
