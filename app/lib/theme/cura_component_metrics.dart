@@ -145,7 +145,7 @@ abstract final class CuraDim {
   /// (Treffer 48 dp über den Rahmen-Innenabstand), 8 dp zwischen den Treffern.
   static const double tabFrameAlpha = 0.9;
   static const double tabGap = 8;
-  static const double tabIcon = 16;
+  static const double tabIcon = 14;
   static const double tabPaddingH = 4;
 
   /// Abstände im Kopf über dem Himmel.
@@ -168,6 +168,10 @@ abstract final class CuraDim {
   /// Ab dieser Textskalierung ersetzt die Liste der Meilensteine die Labels
   /// (Brief 9: Labels wachsen bis 130 %).
   static const double mapLabelMaxScale = 1.3;
+
+  /// Bleibt zwischen festem Kopf und fester Karte weniger Szene sichtbar
+  /// (320 × 568), scrollen Kopf, Szene und Karte gemeinsam (Brief 9).
+  static const double icebergMinVisibleScene = 240;
 
   /// Karte unten: Knopf „Starten“ 48 dp hoch.
   static const double icebergStartHeight = 48;

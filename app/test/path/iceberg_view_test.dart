@@ -19,6 +19,7 @@ import 'package:curaone/theme/cura_theme.dart';
 import 'package:curaone/theme/iceberg_route.dart';
 import 'package:curaone/ui/components/probe_keys.dart';
 import 'package:curaone/ui/path/iceberg/goal_tab.dart';
+import 'package:curaone/ui/path/iceberg/iceberg_card.dart';
 import 'package:curaone/ui/path/iceberg/iceberg_path_view.dart';
 import 'package:curaone/ui/path/iceberg/iceberg_scene.dart';
 import 'package:curaone/ui/path/iceberg/phase_tabs.dart';
@@ -314,7 +315,7 @@ void main() {
         // Kein Element des Kopfs oder der Karte ragt seitlich hinaus.
         for (final Finder f in <Finder>[
           find.byType(PhaseTabs),
-          find.byKey(kIcebergCardKey),
+          find.byType(IcebergCard),
         ]) {
           final Rect r = tester.getRect(f);
           expect(r.left, greaterThanOrEqualTo(0));
@@ -355,7 +356,7 @@ void main() {
       final SemanticsHandle sem = tester.ensureSemantics();
       final PathViewModel m = _sample();
       final _Calls calls = await _pump(tester, m);
-      final Finder card = find.byKey(kIcebergCardKey);
+      final Finder card = find.byType(IcebergCard);
       Finder inCard(String t) =>
           find.descendant(of: card, matching: find.text(t));
       expect(inCard(S.unitTrainingDay(1)), findsOneWidget);
@@ -411,7 +412,7 @@ void main() {
       expect(find.text(S.allPhasesDone(3)), findsOneWidget);
       await tester.tap(
         find.descendant(
-          of: find.byKey(kIcebergCardKey),
+          of: find.byType(IcebergCard),
           matching: find.text(S.start),
         ),
       );
@@ -561,7 +562,7 @@ void main() {
               .first,
         );
         final Rect l = tester.getRect(list);
-        final Rect c = tester.getRect(find.byKey(kIcebergCardKey));
+        final Rect c = tester.getRect(find.byType(IcebergCard));
         expect(l.bottom, lessThanOrEqualTo(c.top + 0.5), reason: '$scale');
       }
     });
@@ -661,7 +662,7 @@ void main() {
       final Rect node = tester.getRect(
         find.bySemanticsLabel(S.nodeWeekProgress(5, 0, 4)),
       );
-      final Rect card = tester.getRect(find.byKey(kIcebergCardKey));
+      final Rect card = tester.getRect(find.byType(IcebergCard));
       final Rect tabs = tester.getRect(find.byType(PhaseTabs));
       expect(node.top, greaterThanOrEqualTo(tabs.bottom));
       expect(node.bottom, lessThanOrEqualTo(card.top));

@@ -86,6 +86,7 @@ class _IcebergPathViewState extends State<IcebergPathView>
   bool _programmatic = false;
   double _headerHeight = 0;
   int? _alongAnchor;
+  final ScrollController _alongScroll = ScrollController();
   double _cardHeight = 0;
   IcebergImageSource? _image;
   int _cacheWidth = 0;
@@ -121,6 +122,7 @@ class _IcebergPathViewState extends State<IcebergPathView>
   @override
   void dispose() {
     _page.dispose();
+    _alongScroll.dispose();
     _fade.dispose();
     _image?.dispose();
     super.dispose();
@@ -339,17 +341,30 @@ class _IcebergPathViewState extends State<IcebergPathView>
   /// wechseln weiter per Tipp und Tastatur (Wischen ist nur ein Zusatz).
   Widget _along(BuildContext context, WorldPhase sky, double nav) {
     final PathViewModel m = widget.model;
-    // Beim Öffnen steht Manny (heutige Einheit) in der Mitte des Fensters.
+    // Beim Öffnen: Kopf oben; nur wenn Manny (heutige Einheit) unter der
+    // Leiste läge, so weit scrollen, dass er darüber ganz zu sehen ist.
     if (_alongAnchor != _selected) {
       _alongAnchor = _selected;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        final BuildContext? ctx = widget.host.mannyKey.currentContext;
-        if (!mounted || ctx == null) return;
-        Scrollable.ensureVisible(
-          ctx,
-          alignment: IcebergMetrics.scrollAnchor,
-          duration: Duration.zero,
-        );
+        final RenderObject? ro = widget.host.mannyKey.currentContext
+            ?.findRenderObject();
+        final ScrollPosition? pos = _alongScroll.hasClients
+            ? _alongScroll.position
+            : null;
+        if (!mounted || ro is! RenderBox || !ro.attached || pos == null) {
+          return;
+        }
+        final double bottom = ro.localToGlobal(Offset(0, ro.size.height)).dy;
+        final double limit =
+            MediaQuery.sizeOf(context).height - nav - CuraSpace.s2;
+        if (bottom > limit) {
+          pos.jumpTo(
+            (pos.pixels + bottom - limit).clamp(
+              pos.minScrollExtent,
+              pos.maxScrollExtent,
+            ),
+          );
+        }
       });
     }
     final int count = m.tabs.length;
@@ -366,6 +381,7 @@ class _IcebergPathViewState extends State<IcebergPathView>
       child: KeyedSubtree(
         key: ProbeKeys.scroll,
         child: SingleChildScrollView(
+          controller: _alongScroll,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -440,8 +456,19 @@ class _IcebergPathViewState extends State<IcebergPathView>
         ),
       ),
     );
+    // Große Schrift (ab 150 %) oder zu wenig sichtbare Szene zwischen festem
+    // Kopf und fester Karte (320 × 568): alles in einem Scrollbereich.
+    final double visibleScene =
+        MediaQuery.sizeOf(context).height -
+        _headerHeight -
+        nav -
+        CuraSpace.s3 -
+        _cardHeight;
     if (MediaQuery.textScalerOf(context).scale(CuraSize.textScaleUnit) >=
-        CuraDim.scheduleStackFromScale) {
+            CuraDim.scheduleStackFromScale ||
+        (_headerHeight > 0 &&
+            _cardHeight > 0 &&
+            visibleScene < CuraDim.icebergMinVisibleScene)) {
       return Stack(
         fit: StackFit.expand,
         children: <Widget>[skyLayer, _along(context, sky, nav)],

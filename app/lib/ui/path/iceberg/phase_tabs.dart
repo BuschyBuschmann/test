@@ -31,8 +31,14 @@ import '../../components/cura_pressable.dart';
 
 /// Schrift der Reiter: `secondary` (14/20), gewählt 600 (Mockup h6: 15 px;
 /// so passen vier Reiter mit 8 dp Abstand in 390 dp).
-TextStyle tabTextStyle(CuraTypography t, bool selected) =>
-    selected ? t.secondary.copyWith(fontWeight: FontWeight.w600) : t.secondary;
+TextStyle tabTextStyle(
+  CuraTypography t,
+  bool selected, {
+  bool compact = false,
+}) {
+  final TextStyle base = compact ? t.meta : t.secondary;
+  return selected ? base.copyWith(fontWeight: FontWeight.w600) : base;
+}
 
 /// Bis zu so vielen Reitern (4 Phasen plus „Ziel“) bricht die Reihe um,
 /// statt zu scrollen (E-V3-4: Scrollen erst bei mehr als 4 Phasen).
@@ -152,7 +158,7 @@ class _PhaseTabsState extends State<PhaseTabs> {
       text: TextSpan(
         text: phaseTabTitle(tab),
         style: DefaultTextStyle.of(context).style
-            .merge(tabTextStyle(t, i == widget.selected)),
+            .merge(tabTextStyle(t, i == widget.selected, compact: compact)),
       ),
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),
@@ -160,10 +166,13 @@ class _PhaseTabsState extends State<PhaseTabs> {
     final double w = tp.width;
     tp.dispose();
     final bool icon = tab.state != PathTabState.current;
-    return w +
-        2 * CuraDim.tabPaddingH +
-        (icon ? CuraDim.tabIcon + CuraSpace.s1 : 0) +
-        CuraSize.measureSlack;
+    return math.max(
+      CuraSize.touchTarget,
+      w +
+          2 * CuraDim.tabPaddingH +
+          (icon ? CuraDim.tabIcon + CuraSpace.s1 : 0) +
+          CuraSize.measureSlack,
+    );
   }
 
   @override

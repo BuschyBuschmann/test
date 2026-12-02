@@ -539,15 +539,19 @@ class _IcebergSceneState extends State<IcebergScene> {
           widget.topInset,
           current,
           flag,
+          sceneExtra(context, host) > 0,
         );
         if (anchor != _anchor) {
           _anchor = anchor;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted || !_scroll.hasClients) return;
             final ScrollPosition pos = _scroll.position;
-            pos.jumpTo(
-              l.scrollOffset.clamp(pos.minScrollExtent, pos.maxScrollExtent),
-            );
+            // Steht beim Öffnen eine Manny-Blase, bleibt die Szene oben: Die
+            // Blase steht über Manny und soll die Reiter nicht verdecken.
+            final double target = sceneExtra(context, host) > 0
+                ? 0
+                : l.scrollOffset;
+            pos.jumpTo(target.clamp(pos.minScrollExtent, pos.maxScrollExtent));
           });
         }
 
