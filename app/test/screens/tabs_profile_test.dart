@@ -181,7 +181,10 @@ void main() {
       // Pfad: Position merken.
       await _goto(tester, S.navPath);
       final double pathOffset = _scrollOf(tester).position.pixels;
-      _scrollOf(tester).position.jumpTo(pathOffset - 60);
+      // 60 dp verschieben, im gültigen Bereich (seit V3-6 kann der Pfad bei
+      // 320 dp nahe am Anfang stehen).
+      _scrollOf(tester).position
+          .jumpTo(pathOffset >= 60 ? pathOffset - 60 : pathOffset + 60);
       await tester.pump();
       final double pathMoved = _scrollOf(tester).position.pixels;
       // Profil und Heute besuchen, zurück: alles steht wie verlassen.

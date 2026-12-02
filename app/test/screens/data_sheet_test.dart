@@ -44,6 +44,8 @@ import 'package:curaone/ui/routes/cura_sheet_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:curaone/logic/display_settings.dart';
+import 'package:curaone/state/display_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/today_finders.dart';
@@ -122,6 +124,14 @@ Future<_Rig> _rig({
 }
 
 /// Startet die App und öffnet „Deine Daten“.
+DisplayController _scheduleDisplay() {
+  final DisplayController d = DisplayController(
+    initial: const DisplaySettings(pathView: PathView.schedule),
+  );
+  addTearDown(d.dispose);
+  return d;
+}
+
 Future<Harness> _pumpPath(
   WidgetTester tester, {
   AppState Function(AppState)? tweak,
@@ -147,6 +157,9 @@ Future<Harness> _pumpPath(
     keyboard: keyboard,
     navigatorKey: navigatorKey,
     startOnPath: startOnPath,
+    // Die Pfad-Prüfungen dieser Datei messen am Spielplan (V3-5); seit V3-6
+    // ist der Eisberg Standard und wird hier ausdrücklich abgewählt.
+    display: _scheduleDisplay(),
   );
   return h;
 }

@@ -59,6 +59,15 @@ import '../support/pump_app.dart';
 // Helfer
 // ---------------------------------------------------------------------------
 
+/// Darstellung mit Pfad-Ansicht Spielplan (V3-6: der Eisberg ist Standard).
+DisplayController _schedule() {
+  final DisplayController d = DisplayController(
+    initial: const ds.DisplaySettings(pathView: ds.PathView.schedule),
+  );
+  addTearDown(d.dispose);
+  return d;
+}
+
 /// Beispielfakt des Tages als gezeigt: kein Anlass, Ruhelage ohne Blase.
 AppState _noBubble(AppState s) => s.copyWith(
   manny: MannyState(
@@ -98,6 +107,10 @@ Future<Harness> _pump(
     tweak: tweak ?? (bubble ? null : _noBubble),
   );
   addTearDown(h.dispose);
+  // Diese Datei prüft Pfad A (Spielplan). Bis V3-6 zeigte auch der Eisberg
+  // (Standard) den Spielplan; seit V3-6 wählen die Tests ihn ausdrücklich.
+  // Den Eisberg prüft `test/path/iceberg_*_test.dart`.
+  display ??= _schedule();
   await pumpCura(
     tester,
     h.controller,
@@ -117,7 +130,13 @@ Future<Harness> _pump(
 Future<void> _pumpLoading(WidgetTester tester, PathSource source) async {
   final Harness h = await Harness.onboarded(tweak: _noBubble);
   addTearDown(h.dispose);
-  await pumpCura(tester, h.controller, pathSource: source, startOnPath: false);
+  await pumpCura(
+    tester,
+    h.controller,
+    pathSource: source,
+    startOnPath: false,
+    display: _schedule(),
+  );
   await tester.tap(find.text(S.navPath));
   await tester.pump(const Duration(milliseconds: 100));
 }
@@ -627,7 +646,7 @@ void main() {
       addTearDown(d.dispose);
       await _pump(tester, display: d);
       expect(find.byType(IcebergPathView), findsOneWidget);
-      expect(find.byType(ScheduleView), findsOneWidget);
+      expect(find.byType(ScheduleView), findsNothing);
       d.setPathView(ds.PathView.schedule);
       await tester.pump();
       expect(find.byType(IcebergPathView), findsNothing);

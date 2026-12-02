@@ -35,6 +35,8 @@ import 'package:curaone/ui/routes/cura_sheet_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:curaone/logic/display_settings.dart';
+import 'package:curaone/state/display_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app_harness.dart';
@@ -48,6 +50,7 @@ Future<Harness> _home(
   WidgetTester tester, {
   MannyChatSource? source,
   Size size = Viewports.phone,
+  DisplayController? display,
 }) async {
   // Ohne Manny-Blase auf dem Pfad: Öffnen und Schließen des Chats ändern
   // sonst den Zustand (die Blase zählt als gezeigt, U3a); das prüfen die
@@ -60,7 +63,13 @@ Future<Harness> _home(
     ),
   );
   addTearDown(h.dispose);
-  await pumpCura(tester, h.controller, chatSource: source, size: size);
+  await pumpCura(
+    tester,
+    h.controller,
+    chatSource: source,
+    size: size,
+    display: display,
+  );
   return h;
 }
 
@@ -234,7 +243,13 @@ void main() {
     testWidgets(
       'Tab-Reihenfolge Pfad: Kästchen und Karten, Ausblick, Leiste (UI-89, V3-5)',
       (WidgetTester tester) async {
-        await _home(tester);
+        // Spielplan ausdrücklich (seit V3-6 ist der Eisberg Standard; dessen
+        // Reihenfolge prüft `test/path/iceberg_view_test.dart`).
+        final DisplayController d = DisplayController(
+          initial: const DisplaySettings(pathView: PathView.schedule),
+        );
+        addTearDown(d.dispose);
+        await _home(tester, display: d);
         final List<String> seen = <String>[];
         for (int i = 0; i < 80; i++) {
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);

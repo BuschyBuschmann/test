@@ -23,9 +23,21 @@ class FinaleCard extends StatelessWidget {
     required this.state,
     required this.week,
     required this.onPressed,
+    this.subtitle,
+    this.trophy = false,
   });
 
   final UnitState state;
+
+  /// Abweichender Untertitel (Reiter „Ziel“ im Eisberg, E-V3-4: „Heute · dein
+  /// letztes Training im Plan“, „Nach Phase N“, „Geschafft“). Ohne Angabe
+  /// wie im Spielplan.
+  final String? subtitle;
+
+  /// Reiter „Ziel“ (V3-6, E-V3-4): Symbolfeld immer mit Kupferpokal auf dem
+  /// Belohnungsfeld, ohne Wochenzahl rechts und ohne Wort „heute“ (das steht im
+  /// Untertitel).
+  final bool trophy;
 
   /// Woche, in der Return to Sport kommt (Zahl rechts).
   final int week;
@@ -54,11 +66,11 @@ class FinaleCard extends StatelessWidget {
       dimension: CuraDim.finaleSymbol,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: done ? rewardFieldOf(c) : c.onLead,
+          color: done || trophy ? rewardFieldOf(c) : c.onLead,
           borderRadius: BorderRadius.circular(CuraRadius.control),
         ),
         child: Center(
-          child: done
+          child: done || trophy
               ? CuraIcon(CuraIcons.trophy, color: c.reward, filled: true)
               : CuraIcon(
                   today ? CuraIcons.play : CuraIcons.flag,
@@ -68,11 +80,13 @@ class FinaleCard extends StatelessWidget {
         ),
       ),
     );
-    final String subtitle = done
-        ? S.bossDone
-        : today
-        ? S.rtsLastTraining
-        : S.hintBossGoal;
+    final String subtitle =
+        this.subtitle ??
+        (done
+            ? S.bossDone
+            : today
+            ? S.rtsLastTraining
+            : S.hintBossGoal);
     return CuraPressable(
       onPressed: onPressed,
       semanticLabel: labelFor(state, week),
@@ -110,7 +124,7 @@ class FinaleCard extends StatelessWidget {
                               S.unitBoss,
                               style: t.title.copyWith(color: c.onLead),
                             ),
-                            if (today)
+                            if (today && !trophy)
                               DecoratedBox(
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(
@@ -142,21 +156,23 @@ class FinaleCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: CuraSpace.s3),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: <Widget>[
-                      Text(
-                        S.countLabel(week),
-                        style: t.finaleNumber.copyWith(color: c.onLead),
-                      ),
-                      Text(
-                        S.tableWeek,
-                        style: t.meta.copyWith(color: c.onLead2),
-                      ),
-                    ],
-                  ),
+                  if (!trophy) ...<Widget>[
+                    const SizedBox(width: CuraSpace.s3),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: <Widget>[
+                        Text(
+                          S.countLabel(week),
+                          style: t.finaleNumber.copyWith(color: c.onLead),
+                        ),
+                        Text(
+                          S.tableWeek,
+                          style: t.meta.copyWith(color: c.onLead2),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
