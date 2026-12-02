@@ -113,14 +113,25 @@
     "profile-sky-sheet",
     "example-chat-physio",
     "example-chat-family",
-    "example-chat-doctor"
+    "example-chat-doctor",
+    "iceberg-current",
+    "iceberg-week1",
+    "iceberg-phase-end-today",
+    "iceberg-phase1",
+    "iceberg-phase3",
+    "iceberg-goal-locked",
+    "iceberg-goal-today",
+    "iceberg-goal-done",
+    "iceberg-node-hint",
+    "iceberg-weeks-1",
+    "iceberg-too-long"
   ],
   "fixedScale": ["chat-manny-scale15", "chats-scale15", "path-header-wrap", "today-wrap"],
   "worlds": {
     "viewport": "390x844",
     "worlds": ["morning", "midday", "evening", "night"],
     "themes": ["light", "dark"],
-    "scenarios": ["path-active", "today-standard", "ob0-look", "ob1-name", "profile"]
+    "scenarios": ["path-active", "today-standard", "ob0-look", "ob1-name", "profile", "iceberg-current"]
   },
   "tablet": {
     "viewport": { "name": "768x1024", "w": 768, "h": 1024 },
@@ -135,7 +146,8 @@
       "chat-manny",
       "chats",
       "profile",
-      "data-sheet"
+      "data-sheet",
+      "iceberg-current"
     ]
   },
   "landscape": {

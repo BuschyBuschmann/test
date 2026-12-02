@@ -831,4 +831,22 @@ abstract final class S {
 
   /// Angeheftet (Chats); vorhanden unter `chatsPinned`.
   static const String pinned = chatsPinned;
+
+  // -------------------------------------------------------------------------
+  // V3-6 Eisberg je Phase (Brief 7.6, E-V3-4): Zusammensetzungen, die die
+  // Texte aus 12.3 nicht abdecken.
+  // -------------------------------------------------------------------------
+
+  /// Reiter „Ziel“ für den Screenreader: „Ziel, gesperrt, Reiter 4 von 4“
+  /// (Gegenstück zu `phaseTabLabel`).
+  static String goalTabLabel(String status, int i, int total) =>
+      '$icebergGoalTab, $status, Reiter $i von $total';
+
+  /// Karte unten im aktuellen Reiter: „Woche 5 · Wochenziel 2 von 4“.
+  static String icebergWeekLine(int week, int done, int total) =>
+      'Woche $week · Wochenziel $done von $total';
+
+  /// Untertitel der Karte Return to Sport im Reiter „Ziel“, solange gesperrt:
+  /// „Nach Phase 3“ (E-V3-4).
+  static String rtsAfterPhase(int n) => 'Nach Phase $n';
 }

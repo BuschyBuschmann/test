@@ -135,4 +135,43 @@ abstract final class CuraDim {
   /// lässt sich dann unter dem Hinweis wegscrollen (kein Inhalt dauerhaft
   /// verdeckt).
   static const double hintReserve = 144;
+
+  // -------------------------------------------------------------------------
+  // Eisberg je Phase (Brief 7.6, E-V3-1, E-V3-4; V3-6). Geometrie der Szene in
+  // `iceberg_route.dart`.
+  // -------------------------------------------------------------------------
+
+  /// Reiterreihe: Fläche `card` 90 % über dem Himmel, Reiter 40 dp sichtbar
+  /// (Treffer 48 dp über den Rahmen-Innenabstand), 8 dp zwischen den Treffern.
+  static const double tabFrameAlpha = 0.9;
+  static const double tabGap = 8;
+  static const double tabIcon = 16;
+  static const double tabPaddingH = 4;
+
+  /// Abstände im Kopf über dem Himmel.
+  static const double icebergHeaderTop = 8;
+
+  /// Manny im Eisberg 54 dp breit (Brief 6), auf der Scholle 76 dp (h6).
+  static const double icebergMannyWidth = 54;
+  static const double floeMannyWidth = 76;
+
+  /// Scholle: Meereslinie 56 dp über der Karte unten (h6), Platz der Scholle
+  /// unter der Meereslinie.
+  static const double floeSeaAboveCard = 56;
+  static const double floeBelowSea = 36;
+
+  /// Label (Plakette): Innenabstand 6/10, Rand im Hohen Kontrast 2 dp.
+  static const double mapLabelPadV = 6;
+  static const double mapLabelPadH = 10;
+  static const double hcEdge = 2;
+
+  /// Ab dieser Textskalierung ersetzt die Liste der Meilensteine die Labels
+  /// (Brief 9: Labels wachsen bis 130 %).
+  static const double mapLabelMaxScale = 1.3;
+
+  /// Karte unten: Knopf „Starten“ 48 dp hoch.
+  static const double icebergStartHeight = 48;
+
+  /// Überblendung beim Reiterwechsel mit „Bewegung reduzieren“ (≤ 120 ms).
+  static const double fadeFrom = 0;
 }
