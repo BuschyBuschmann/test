@@ -157,7 +157,7 @@ class CuraSnackbar extends StatelessWidget {
                   heightFactor: 1,
                   child: Text(
                     action,
-                    style: type.bodyStrong.copyWith(color: colors.accentText),
+                    style: type.bodyStrong.copyWith(color: colors.leadText),
                   ),
                 ),
               ),
@@ -173,7 +173,7 @@ class CuraSnackbar extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surfaceOpaque,
+        color: colors.card,
         borderRadius: BorderRadius.circular(CuraRadius.snackbar),
         border: Border.all(color: colors.cardBorder, width: CuraSize.hairline),
       ),

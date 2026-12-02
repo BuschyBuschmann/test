@@ -1,12 +1,8 @@
 // Textstile als `ThemeExtension` (Design-Brief v3 3.2): Barlow und Barlow
 // Condensed als statische TTF, Gewichte 400 bis 600, Ziffern tabellarisch.
 // Jeder Stil setzt `fontFamily`, `fontSize`, `height`, `fontWeight` und
-// `FontFeature.tabularFigures`. Stile tragen keine Farbe, außer `segment` und
-// `segmentSelected` (Übergang); die Farbe setzt die Komponente aus
-// `CuraColors`.
-//
-// Die Stile der v2-Komponenten (`display`, `titleHeader`, `numeral` …) bleiben
-// als Übergangs-Aliase mit v3-Schrift bis V3-8 bestehen.
+// `FontFeature.tabularFigures`. Stile tragen keine Farbe; die Farbe setzt die
+// Komponente aus `CuraColors`.
 import 'package:flutter/material.dart';
 
 import 'cura_colors.dart';
@@ -65,18 +61,8 @@ class CuraTypography extends ThemeExtension<CuraTypography> {
     required this.sessionTotal,
     required this.codeField,
     required this.physioValue,
-    required this.display,
-    required this.titleHeader,
-    required this.counterUnit,
-    required this.numeral,
-    required this.numeralSmall,
-    required this.numeralLarge,
-    required this.label,
-    required this.caption,
-    required this.chip,
     required this.bubble,
-    required this.segment,
-    required this.segmentSelected,
+    required this.stateLabel,
   });
 
   factory CuraTypography.from(CuraColors colors) {
@@ -103,21 +89,8 @@ class CuraTypography extends ThemeExtension<CuraTypography> {
       sessionTotal: textStyleFromSpec(TypeScale.sessionTotal),
       codeField: textStyleFromSpec(TypeScale.codeField),
       physioValue: textStyleFromSpec(TypeScale.physioValue),
-      display: textStyleFromSpec(TypeScale.display),
-      titleHeader: textStyleFromSpec(TypeScale.titleHeader),
-      counterUnit: textStyleFromSpec(TypeScale.counterUnit),
-      numeral: textStyleFromSpec(TypeScale.numeral),
-      numeralSmall: textStyleFromSpec(TypeScale.numeralSmall),
-      numeralLarge: textStyleFromSpec(TypeScale.numeralLarge),
-      label: textStyleFromSpec(TypeScale.label),
-      caption: textStyleFromSpec(TypeScale.caption),
-      chip: textStyleFromSpec(TypeScale.chip),
       bubble: textStyleFromSpec(TypeScale.bubble),
-      segment: textStyleFromSpec(TypeScale.segment, color: colors.text2),
-      segmentSelected: textStyleFromSpec(
-        TypeScale.segmentSelected,
-        color: colors.text1,
-      ),
+      stateLabel: textStyleFromSpec(TypeScale.stateLabel),
     );
   }
 
@@ -187,41 +160,11 @@ class CuraTypography extends ThemeExtension<CuraTypography> {
   /// Condensed 26: Physio-Kernwert.
   final TextStyle physioValue;
 
-  /// Übergang (v2): Condensed 36/38.
-  final TextStyle display;
-
-  /// Übergang (v2): Condensed 30/32.
-  final TextStyle titleHeader;
-
-  /// Übergang (v2): Condensed 30/30.
-  final TextStyle counterUnit;
-
-  /// Übergang (v2): Condensed 28/30.
-  final TextStyle numeral;
-
-  /// Übergang (v2): Condensed 18/24.
-  final TextStyle numeralSmall;
-
-  /// Übergang (v2): Condensed 24/28.
-  final TextStyle numeralLarge;
-
-  /// Übergang (v2): Barlow 13/16, ohne Sperrung.
-  final TextStyle label;
-
-  /// Übergang (v2): Barlow 13/16.
-  final TextStyle caption;
-
-  /// Übergang (v2): Barlow 13/16.
-  final TextStyle chip;
-
-  /// Übergang (v2): Barlow 14,5/20.
+  /// Barlow 14,5/20: Sprechblase von Manny.
   final TextStyle bubble;
 
-  /// Übergang (v2): Barlow 16/22, 400.
-  final TextStyle segment;
-
-  /// Übergang (v2): Barlow 16/22, 600.
-  final TextStyle segmentSelected;
+  /// Barlow 16/22, 600: Zustandswort neben einem Schalter.
+  final TextStyle stateLabel;
 
   /// Alle Stile mit Namen (für Typo-Tafel und Tests).
   Map<String, TextStyle> get all => <String, TextStyle>{
@@ -247,18 +190,8 @@ class CuraTypography extends ThemeExtension<CuraTypography> {
     'sessionTotal': sessionTotal,
     'codeField': codeField,
     'physioValue': physioValue,
-    'display': display,
-    'titleHeader': titleHeader,
-    'counterUnit': counterUnit,
-    'numeral': numeral,
-    'numeralSmall': numeralSmall,
-    'numeralLarge': numeralLarge,
-    'label': label,
-    'caption': caption,
-    'chip': chip,
     'bubble': bubble,
-    'segment': segment,
-    'segmentSelected': segmentSelected,
+    'stateLabel': stateLabel,
   };
 
   static final CuraTypography light = CuraTypography.from(CuraColors.light);
@@ -303,18 +236,8 @@ class CuraTypography extends ThemeExtension<CuraTypography> {
     TextStyle? sessionTotal,
     TextStyle? codeField,
     TextStyle? physioValue,
-    TextStyle? display,
-    TextStyle? titleHeader,
-    TextStyle? counterUnit,
-    TextStyle? numeral,
-    TextStyle? numeralSmall,
-    TextStyle? numeralLarge,
-    TextStyle? label,
-    TextStyle? caption,
-    TextStyle? chip,
     TextStyle? bubble,
-    TextStyle? segment,
-    TextStyle? segmentSelected,
+    TextStyle? stateLabel,
   }) {
     return CuraTypography(
       boardNumber: boardNumber ?? this.boardNumber,
@@ -339,18 +262,8 @@ class CuraTypography extends ThemeExtension<CuraTypography> {
       sessionTotal: sessionTotal ?? this.sessionTotal,
       codeField: codeField ?? this.codeField,
       physioValue: physioValue ?? this.physioValue,
-      display: display ?? this.display,
-      titleHeader: titleHeader ?? this.titleHeader,
-      counterUnit: counterUnit ?? this.counterUnit,
-      numeral: numeral ?? this.numeral,
-      numeralSmall: numeralSmall ?? this.numeralSmall,
-      numeralLarge: numeralLarge ?? this.numeralLarge,
-      label: label ?? this.label,
-      caption: caption ?? this.caption,
-      chip: chip ?? this.chip,
       bubble: bubble ?? this.bubble,
-      segment: segment ?? this.segment,
-      segmentSelected: segmentSelected ?? this.segmentSelected,
+      stateLabel: stateLabel ?? this.stateLabel,
     );
   }
 
@@ -384,22 +297,8 @@ class CuraTypography extends ThemeExtension<CuraTypography> {
       sessionTotal: TextStyle.lerp(sessionTotal, other.sessionTotal, t)!,
       codeField: TextStyle.lerp(codeField, other.codeField, t)!,
       physioValue: TextStyle.lerp(physioValue, other.physioValue, t)!,
-      display: TextStyle.lerp(display, other.display, t)!,
-      titleHeader: TextStyle.lerp(titleHeader, other.titleHeader, t)!,
-      counterUnit: TextStyle.lerp(counterUnit, other.counterUnit, t)!,
-      numeral: TextStyle.lerp(numeral, other.numeral, t)!,
-      numeralSmall: TextStyle.lerp(numeralSmall, other.numeralSmall, t)!,
-      numeralLarge: TextStyle.lerp(numeralLarge, other.numeralLarge, t)!,
-      label: TextStyle.lerp(label, other.label, t)!,
-      caption: TextStyle.lerp(caption, other.caption, t)!,
-      chip: TextStyle.lerp(chip, other.chip, t)!,
       bubble: TextStyle.lerp(bubble, other.bubble, t)!,
-      segment: TextStyle.lerp(segment, other.segment, t)!,
-      segmentSelected: TextStyle.lerp(
-        segmentSelected,
-        other.segmentSelected,
-        t,
-      )!,
+      stateLabel: TextStyle.lerp(stateLabel, other.stateLabel, t)!,
     );
   }
 }

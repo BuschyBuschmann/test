@@ -4,28 +4,20 @@
 // (V2-73), Halo in Nacht und Kontur gegen den Untergrund (V2-69), statisch bei
 // „Bewegung reduzieren“ und Look-Wechsel ohne Überblendung (V2-74), Hit-Fläche.
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:curaone/l10n/strings_de.dart';
 import 'package:curaone/logic/manny_look.dart';
 import 'package:curaone/logic/manny_occasions.dart';
-import 'package:curaone/logic/world_time.dart';
-import 'package:curaone/theme/cura_colors.dart';
 import 'package:curaone/theme/cura_metrics.dart';
-import 'package:curaone/theme/contrast.dart' show contrastRatio;
-import 'package:curaone/theme/cura_roles.dart';
+import 'package:curaone/ui/components/avatar.dart';
 import 'package:curaone/ui/components/manny.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/controller_harness.dart';
-import '../support/world_app.dart';
-
-/// Kontur der Figur (Ergänzung 1, 6.1: gleichmäßig fast schwarz `#040F17`).
-const Color _outline = Color(0xFF040F17);
+import '../support/themed_app.dart';
 
 Finder _images() => find.byType(Image);
 
@@ -123,13 +115,12 @@ void main() {
       WidgetTester tester,
     ) async {
       for (final (String dir, int factor) in densities) {
-        await pumpWorld(
+        await pumpThemed(
           tester,
           const Center(
             child: MannyIllustration(height: 88, look: MannyLook.brille),
           ),
           dpr: factor.toDouble(),
-          background: false,
         );
         expect(
           await _assetName(tester),
@@ -159,12 +150,11 @@ void main() {
       };
       for (final MannyLook look in MannyLook.values) {
         for (final MapEntry<MannyPose, String> e in expected.entries) {
-          await pumpWorld(
+          await pumpThemed(
             tester,
             Center(
               child: MannyIllustration(height: 88, pose: e.key, look: look),
             ),
-            background: false,
           );
           expect(
             await _assetName(tester),
@@ -179,7 +169,7 @@ void main() {
       WidgetTester tester,
     ) async {
       for (final MannyLook look in MannyLook.values) {
-        await pumpWorld(
+        await pumpThemed(
           tester,
           Center(
             child: MannyIllustration(
@@ -189,7 +179,6 @@ void main() {
               look: look,
             ),
           ),
-          background: false,
         );
         expect(await _assetName(tester), 'assets/manny/${look.name}/kopf.png');
       }
@@ -200,11 +189,10 @@ void main() {
     ) async {
       final Harness h = await Harness.onboarded();
       addTearDown(h.dispose);
-      await pumpWorld(
+      await pumpThemed(
         tester,
         const Center(child: MannyIllustration(height: 88)),
         controller: h.controller,
-        background: false,
       );
       expect(await _assetName(tester), 'assets/manny/brille/normal.png');
       h.controller.setMannyLook(MannyLook.ohne);
@@ -215,10 +203,9 @@ void main() {
     testWidgets('ohne Zustand gilt die Vorbelegung „Mit Brille“', (
       WidgetTester tester,
     ) async {
-      await pumpWorld(
+      await pumpThemed(
         tester,
         const Center(child: MannyIllustration(height: 88)),
-        background: false,
       );
       expect(await _assetName(tester), 'assets/manny/brille/normal.png');
     });
@@ -230,15 +217,11 @@ void main() {
     ) async {
       for (final double h in <double>[
         CuraSize.mannyPathHeight,
-        CuraSize.mannyOnboardingStep1Height,
-        CuraSize.mannyChoiceMaxHeight,
+        120,
+        190,
         CuraSize.mannyBodyHeight,
       ]) {
-        await pumpWorld(
-          tester,
-          Center(child: MannyIllustration(height: h)),
-          background: false,
-        );
+        await pumpThemed(tester, Center(child: MannyIllustration(height: h)));
         final Size s = tester.getSize(_images().first);
         expect(s.height, h);
         expect(s.width, closeTo(h * 158 / 193, 0.001));
@@ -250,7 +233,7 @@ void main() {
     testWidgets('Kopf quadratisch, höchstens 110 dp', (
       WidgetTester tester,
     ) async {
-      await pumpWorld(
+      await pumpThemed(
         tester,
         const Center(
           child: MannyIllustration(
@@ -258,73 +241,20 @@ void main() {
             crop: MannyCrop.head,
           ),
         ),
-        background: false,
       );
       expect(tester.getSize(_images().first), const Size(110, 110));
     });
 
     test('Darstellungsgrößen aus 6.2', () {
       expect(CuraSize.mannyPathHeight, 88);
-      expect(CuraSize.mannyOnboardingStep1Height, 120);
-      expect(CuraSize.mannyChoiceMaxHeight, 190);
-      expect(CuraSize.emblemHeader, 56);
-      expect(CuraSize.mannyChatButton, 56);
     });
 
-    test('kein Manny-Kopf unter 40 dp: alle Scheiben tragen ≥ 40 dp Kopf', () {
+    test('kein Manny-Kopf unter 40 dp', () {
       expect(CuraSize.mannyHeadMin, 40);
-      for (final double disc in <double>[
-        CuraSize.emblemMessage,
-        CuraSize.emblemHeader,
-        CuraSize.mannyChatButton,
-        CuraSize.avatar,
-      ]) {
-        expect(
-          MannyAvatar.headFor(disc),
-          greaterThanOrEqualTo(CuraSize.mannyHeadMin),
-          reason: 'Scheibe $disc dp',
-        );
-      }
-      // Eine Scheibe von 40 dp (Kopf 34 dp) ist ausgeschlossen.
-      expect(
-        () => MannyAvatar(size: 40),
-        throwsA(isA<AssertionError>()),
-        reason: 'Mindestgröße Kopf 40 dp',
-      );
       expect(
         () => MannyIllustration(height: 32, crop: MannyCrop.head),
         throwsA(isA<AssertionError>()),
       );
-    });
-
-    testWidgets('Avatar: helle Scheibe in Hell und Dunkel gleich, Kopf 86 %', (
-      WidgetTester tester,
-    ) async {
-      final List<Color?> discs = <Color?>[];
-      for (final Brightness b in Brightness.values) {
-        await pumpWorld(
-          tester,
-          const Center(child: MannyAvatar(size: 56)),
-          brightness: b,
-          background: false,
-        );
-        final DecoratedBox disc = tester.widget<DecoratedBox>(
-          find
-              .descendant(
-                of: find.byType(MannyAvatar),
-                matching: find.byType(DecoratedBox),
-              )
-              .first,
-        );
-        discs.add((disc.decoration as BoxDecoration).color);
-        expect(
-          tester.getSize(_images().first).width,
-          closeTo(56 * CuraSize.mannyDiscHeadFactor, 0.001),
-        );
-        expect(tester.getSize(find.byType(MannyAvatar)), const Size(56, 56));
-      }
-      expect(discs[0], const Color(0xFFFBF3E4));
-      expect(discs[1], discs[0]);
     });
   });
 
@@ -333,10 +263,9 @@ void main() {
       WidgetTester tester,
     ) async {
       final SemanticsHandle handle = tester.ensureSemantics();
-      await pumpWorld(
+      await pumpThemed(
         tester,
         const Center(child: MannyIllustration(height: 88)),
-        background: false,
       );
       expect(find.bySemanticsLabel(S.mannyImageLabel), findsOneWidget);
       handle.dispose();
@@ -346,12 +275,12 @@ void main() {
       'ausgeblendet neben Blase/Knopf/Zeile; Avatar trägt kein Label',
       (WidgetTester tester) async {
         final SemanticsHandle handle = tester.ensureSemantics();
-        await pumpWorld(
+        await pumpThemed(
           tester,
           const Column(
             children: <Widget>[
               MannyIllustration(height: 88, excludeSemantics: true),
-              MannyAvatar(size: 56),
+              Avatar.manny(),
               MannyIllustration(
                 height: 56,
                 crop: MannyCrop.head,
@@ -359,7 +288,6 @@ void main() {
               ),
             ],
           ),
-          background: false,
         );
         expect(find.bySemanticsLabel(S.mannyImageLabel), findsNothing);
         handle.dispose();
@@ -370,7 +298,7 @@ void main() {
       WidgetTester tester,
     ) async {
       final SemanticsHandle handle = tester.ensureSemantics();
-      await pumpWorld(
+      await pumpThemed(
         tester,
         const Row(
           children: <Widget>[
@@ -378,7 +306,6 @@ void main() {
             MannyIllustration(height: 88, pose: MannyPose.troestend),
           ],
         ),
-        background: false,
       );
       // Zwei Darstellungen, je genau ein Label, sonst kein Bild-Knoten.
       expect(find.bySemanticsLabel(S.mannyImageLabel), findsNWidgets(2));
@@ -390,149 +317,16 @@ void main() {
     });
   });
 
-  group('Halo (V2-69)', () {
-    Widget onWorld() => const Align(
-      alignment: Alignment(0, 0.6),
-      child: MannyIllustration(height: 88, onWorld: true),
-    );
-
-    testWidgets('nur in der Welt Nacht', (WidgetTester tester) async {
-      for (final WorldPhase p in kWorlds) {
-        await pumpWorld(tester, onWorld(), phase: p);
-        expect(
-          find.byKey(const ValueKey<String>('manny-halo')),
-          p == WorldPhase.night ? findsOneWidget : findsNothing,
-          reason: p.name,
-        );
-      }
-    });
-
-    testWidgets('ohne onWorld nie (Karte, Sheet)', (WidgetTester tester) async {
-      await pumpWorld(
-        tester,
-        const Center(child: MannyIllustration(height: 88)),
-        phase: WorldPhase.night,
-      );
-      expect(find.byKey(const ValueKey<String>('manny-halo')), findsNothing);
-    });
-
-    test(
-      'Durchmesser 1,15 × Leinwandbreite, Weiß 28 %, opak bei Hohem Kontrast',
-      () {
-        expect(CuraSize.mannyHaloScale, 1.15);
-        expect(
-          CuraColors.light.mannyHalo,
-          const Color(0xFFFFFFFF).withValues(alpha: 0.28),
-        );
-        expect(CuraColors.dark.mannyHalo.a, closeTo(0.28, 0.001));
-        expect(CuraColors.lightHighContrast.mannyHalo.a, 1);
-        expect(CuraColors.darkHighContrast.mannyHalo.a, 1);
-      },
-    );
-
-    testWidgets('Halo-Fläche misst 1,15 × Leinwandbreite', (
-      WidgetTester tester,
-    ) async {
-      await pumpWorld(tester, onWorld(), phase: WorldPhase.night);
-      final Size canvas = tester.getSize(_images().first);
-      final Size halo = tester.getSize(
-        find.byKey(const ValueKey<String>('manny-halo')),
-      );
-      expect(halo.width, closeTo(canvas.width * 1.15, 0.01));
-    });
-
-    testWidgets(
-      'Kontur gegen den Untergrund hinter der Figur ≥ 3:1 (Renderprobe)',
-      (WidgetTester tester) async {
-        // Alpha des PNG (3x) bestimmt, wo hinter der Figur der Untergrund frei
-        // liegt: dort wird gemessen.
-        final ui.Image art = (await tester.runAsync(() async {
-          final ui.Codec codec = await ui.instantiateImageCodec(
-            File('assets/manny/brille/3.0x/normal.png').readAsBytesSync(),
-          );
-          return (await codec.getNextFrame()).image;
-        }))!;
-        final ByteData alpha = (await tester.runAsync<ByteData?>(
-          () => art.toByteData(),
-        ))!;
-        final GlobalKey key = GlobalKey();
-        for (final bool hc in <bool>[false, true]) {
-          await pumpWorld(
-            tester,
-            const Align(
-              alignment: Alignment(0, 0.6),
-              child: MannyIllustration(height: 88, onWorld: true),
-            ),
-            phase: WorldPhase.night,
-            highContrast: hc,
-            boundaryKey: key,
-          );
-          await tester.runAsync(() async {
-            for (final Element e in find.byType(Image).evaluate()) {
-              await precacheImage((e.widget as Image).image, e);
-            }
-          });
-          await tester.pumpAndSettle();
-          final ui.Image shot = (await tester.runAsync(
-            () => tester
-                .renderObject<RenderRepaintBoundary>(find.byKey(key))
-                .toImage(),
-          ))!;
-          final ByteData px = (await tester.runAsync<ByteData?>(
-            () => shot.toByteData(),
-          ))!;
-
-          // Ein Punkt der Leinwand, an dem das PNG durchsichtig ist, im voll
-          // gedeckten Kern des Halos (Radius < 0,72 × Halo-Radius).
-          final Rect canvas = tester.getRect(_images().first);
-          final double haloR = canvas.width * CuraSize.mannyHaloScale / 2;
-          Offset? pick;
-          for (double r = 0.65; r > 0.15 && pick == null; r -= 0.05) {
-            for (int deg = 0; deg < 360 && pick == null; deg += 10) {
-              final double rad = deg * math.pi / 180;
-              final Offset p =
-                  canvas.center +
-                  Offset(haloR * r * math.cos(rad), haloR * r * math.sin(rad));
-              if (!canvas.contains(p)) continue;
-              final int ax = ((p.dx - canvas.left) / canvas.width * art.width)
-                  .floor()
-                  .clamp(0, art.width - 1);
-              final int ay = ((p.dy - canvas.top) / canvas.height * art.height)
-                  .floor()
-                  .clamp(0, art.height - 1);
-              if (alpha.getUint8((ay * art.width + ax) * 4 + 3) == 0) pick = p;
-            }
-          }
-          expect(pick, isNotNull, reason: 'durchsichtiger Punkt im Halo');
-          final int i = (pick!.dy.floor() * shot.width + pick.dx.floor()) * 4;
-          final Color behind = Color.fromARGB(
-            255,
-            px.getUint8(i),
-            px.getUint8(i + 1),
-            px.getUint8(i + 2),
-          );
-          expect(
-            contrastRatio(_outline, behind),
-            greaterThanOrEqualTo(3.0),
-            reason:
-                'Kontur gegen ${behind.toARGB32().toRadixString(16)} (HC $hc)',
-          );
-        }
-      },
-    );
-  });
-
   group('Bewegung (V2-74)', () {
     testWidgets('statisch: kein Ticker, Look-Wechsel im selben Frame', (
       WidgetTester tester,
     ) async {
       final Harness h = await Harness.onboarded();
       addTearDown(h.dispose);
-      await pumpWorld(
+      await pumpThemed(
         tester,
         const Center(child: MannyIllustration(height: 88)),
         controller: h.controller,
-        background: false,
       );
       expect(tester.hasRunningAnimations, isFalse);
       expect(await _assetName(tester), 'assets/manny/brille/normal.png');
@@ -549,7 +343,7 @@ void main() {
       'Leinwand plus 8 dp Rand, mindestens 48 × 48 dp, Tipp ruft onTap',
       (WidgetTester tester) async {
         int taps = 0;
-        await pumpWorld(
+        await pumpThemed(
           tester,
           Align(
             alignment: Alignment.topLeft,
@@ -558,7 +352,6 @@ void main() {
               child: MannyIllustration(height: 88, onTap: () => taps++),
             ),
           ),
-          background: false,
         );
         final Rect art = tester.getRect(_images().first);
         final EdgeInsets ins = MannyIllustration.tapInsets(art.size);
@@ -579,10 +372,9 @@ void main() {
     );
 
     testWidgets('ohne onTap nicht antippbar', (WidgetTester tester) async {
-      await pumpWorld(
+      await pumpThemed(
         tester,
         const Center(child: MannyIllustration(height: 88)),
-        background: false,
       );
       expect(
         find.descendant(

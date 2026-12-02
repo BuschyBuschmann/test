@@ -115,7 +115,6 @@ abstract final class S {
   /// Ausblick hinter dem Boss (Ergänzung 3, Abschnitt 3). PLATZHALTER: die volle
   /// Phase folgt mit eigener Spec. Keine Zahl, Übung oder Zeitangabe.
   static const String outlookTitle = 'Prävention & Gesundheitssport';
-  static const String outlookSubtitle = 'Danach geht es weiter';
   static const String outlookHint =
       'Nach Return to Sport geht es hier weiter. Die Details folgen noch.';
   static const String outlookLabel =
@@ -146,12 +145,6 @@ abstract final class S {
 
   /// „Streak-Freezes: 2“
   static String freezesLabel(int n) => 'Streak-Freezes: $n';
-
-  /// Erklärungen zu den Chips der Kopfzeile (Tipp auf Freeze bzw. Streak).
-  static const String hintFreeze =
-      'Ein Freeze rettet deinen Streak an einem verpassten Tag.';
-  static const String hintStreak =
-      'Dein Streak zählt die Tage in Folge mit Training.';
 
   /// Einstieg ins Sheet „Deine Daten“ (Tooltip und Label des Icons).
   static const String dataSheetOpen = 'Deine Daten';
@@ -292,7 +285,6 @@ abstract final class S {
   // Nachrichten und Beispiel-Chats (Ergänzung 2, 3.3, 3.4; unverbindlicher
   // Platzhalter ohne Spec, K10)
   // -------------------------------------------------------------------------
-  static const String messagesTitle = 'Nachrichten';
   static const String messagesNotice = 'Beispiel-Ansicht. Echte Chats folgen.';
   static const String sectionPhysio = 'Physio';
   static const String sectionFamily = 'Familie';
@@ -374,29 +366,16 @@ abstract final class S {
   // Bausteine (U2a): feste Beschriftungen, Tooltips, Screenreader-Labels
   // -------------------------------------------------------------------------
   static const String mannyImageLabel = 'Manny, dein Begleiter';
-  static const String mannyChatOpen = 'Manny, Chat öffnen';
 
   // Manny-Look-Auswahl (Brief-Ergänzung 1, 6a/6b): Radio-Gruppe mit zwei Karten.
   static const String mannyLookGroup = 'Manny-Look';
   static const String mannyLookWith = 'Mit Brille';
   static const String mannyLookWithout = 'Ohne Brille';
-  static const String mannyLookWithLabel = 'Manny mit Brille';
-  static const String mannyLookWithoutLabel = 'Manny ohne Brille';
   static const String mannyLookSelected = 'Ausgewählt';
 
   /// Hinweiskarte unter den Karten im Onboarding-Schritt 1 (6a).
   static const String mannyLookHint =
       'Du kannst das jederzeit im Profil ändern.';
-
-  /// „Manny mit Brille, ausgewählt, 1 von 2“ (V2-66).
-  static String mannyLookChoiceLabel(
-    String label,
-    bool selected,
-    int index,
-    int total,
-  ) =>
-      '$label, ${selected ? 'ausgewählt' : 'nicht ausgewählt'}, '
-      '$index von $total';
 
   /// Echo für den Screenreader bei der Wahl: „Manny-Look: Ohne Brille“.
   static String mannyLookEcho(String name) => '$mannyLookGroup: $name';
@@ -404,7 +383,6 @@ abstract final class S {
   /// Leiste (Brief 4.1): Zähler im Badge, „Chats, 2 ungelesen“.
   static String navUnread(String label, int count) =>
       '$label, $count ungelesen';
-  static const String messagesButton = 'Nachrichten';
   static const String micUnavailable = 'Spracheingabe, noch nicht verfügbar';
   static const String bubbleClose = 'Nachricht schließen';
   static const String datePlaceholder = 'Datum wählen';
@@ -415,10 +393,6 @@ abstract final class S {
   /// „Kreuzbandriss (ACL), Auswahl, ausgewählt“ (Brief 8).
   static String choiceLabel(String title, bool selected) =>
       '$title, Auswahl, ${selected ? 'ausgewählt' : 'nicht ausgewählt'}';
-
-  /// Mit Untertitel: „Manuell, Ich trainiere selbst und trage es ein, Auswahl, ausgewählt“.
-  static String choiceLabelDetail(String title, String detail, bool selected) =>
-      choiceLabel('$title, $detail', selected);
 
   /// Snackbar mit Aktion: „Eingetragen. Rückgängig, Schaltfläche“
   /// (Ergänzung 1, 3.3).
@@ -485,7 +459,6 @@ abstract final class S {
   /// Zeitwahl (Spec 2): sichtbar „20 Min“, vorgelesen „20 Minuten“.
   static const String timeChoiceGroup = 'Trainingszeit';
   static String timeChoiceText(int minutes) => '$minutes Min';
-  static String timeChoiceLabel(int minutes) => '$minutes Minuten';
 
   static const String appointmentsHeading = 'Termine';
   static const String noAppointments = 'Heute keine Termine';
@@ -592,12 +565,6 @@ abstract final class S {
   static const String navChats = 'Chats';
   static const String navProfile = 'Profil';
 
-  /// Wochenbalken der Pfad-Kopf-Karte (Brief 7.1): „4 von 7 Tagen“.
-  static String weekProgress(int day) => '$day von 7 Tagen';
-
-  /// Chip in der Kopf-Karte des Pfads, solange der Pfad ein Beispiel ist.
-  static const String samplePathChip = samplePathLabel;
-
   // Chats (Brief 7.7). Alle weiteren Zeilen sind Beispieldaten.
   static const String chatsTitle = 'Chats';
   static const String chatsExampleLabel = 'Beispieldaten';
@@ -650,7 +617,6 @@ abstract final class S {
   static const String themeSystem = 'System';
   static const String themeLight = 'Hell';
   static const String themeDark = 'Dunkel';
-  static const String displayOptionsLabel = 'Weitere Einstellungen';
   static const String displaySound = 'Ton';
   static const String displaySoundHint = 'Wirkt, sobald es Töne gibt';
   static const String displayVibration = 'Vibration';
@@ -659,9 +625,6 @@ abstract final class S {
   static const String switchOn = 'An';
   static const String switchOff = 'Aus';
 
-  /// Gruppen- und Optionslabels für den Screenreader.
-  static String displayChoiceLabel(String title, bool selected) =>
-      '$title, ${selected ? 'ausgewählt' : 'nicht ausgewählt'}';
   static String displaySwitchLabel(String title, bool on) =>
       '$title, ${on ? switchOn : switchOff}';
 
@@ -843,9 +806,6 @@ abstract final class S {
 
   /// „2 von 3“ (Zähler über der Übungsliste).
   static String countOfTotal(int a, int b) => '$a von $b';
-
-  /// Return to Sport nach Woche 12: statt der Zelle „Woche 12 von 12“.
-  static String weekOfTwelve(int week) => 'Woche $week von 12';
 
   /// Teilsätze der Tafel für den Screenreader (Brief 9, E-V3-2).
   static String boardSentenceStreak(int n, bool frozen) =>

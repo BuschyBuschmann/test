@@ -18,7 +18,7 @@ import '../../theme/cura_colors.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
 import '../components/cura_buttons.dart';
-import '../components/cura_choice_card.dart';
+import '../components/choice_card.dart';
 import '../components/manny.dart';
 import '../components/probe_keys.dart';
 import '../components/sheet_title_bar.dart';
@@ -71,7 +71,7 @@ class MannyLookSheet extends StatelessWidget {
               child: ChoicePair(
                 cards: <Widget>[
                   for (int i = 0; i < _order.length; i++)
-                    CuraChoiceCard(
+                    ChoiceCard(
                       title: _order[i] == MannyLook.brille
                           ? S.mannyLookWith
                           : S.mannyLookWithout,

@@ -49,20 +49,6 @@ void main() {
     expect(notified, 6);
   });
 
-  test('worldNow: fester Look ohne Überblendung, Automatisch nach Uhr', () {
-    final FakeClock clock = FakeClock(DateTime(2026, 10, 14, 10, 0));
-    final DisplayController c = DisplayController(
-      worldClock: WorldClock(clock.call),
-    );
-    expect(c.worldNow().isPure, isFalse);
-    expect(c.worldNow().t, closeTo(0.5, 1e-12));
-    c.setWorld(WorldChoice.evening);
-    expect(c.worldNow(), const WorldMix.pure(WorldPhase.evening));
-    c.setWorld(WorldChoice.automatic);
-    clock.set(DateTime(2026, 10, 14, 13));
-    expect(c.worldNow(), const WorldMix.pure(WorldPhase.midday));
-  });
-
   test('skyNow: fester Himmel ohne Überblendung, Automatisch nach Uhr', () {
     final FakeClock clock = FakeClock(DateTime(2026, 10, 14, 10, 0));
     final DisplayController c = DisplayController(

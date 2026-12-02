@@ -480,7 +480,6 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           // Texte der ganzen Seite zu einem einzigen Knoten.
           includeSemantics: false,
           child: ScreenFrame(
-            world: false,
             overlays: <Widget>[
               Positioned.fill(
                 child: SnackbarHost(

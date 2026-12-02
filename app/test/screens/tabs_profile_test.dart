@@ -14,8 +14,10 @@ import 'package:curaone/theme/cura_icons.dart';
 import 'package:curaone/theme/cura_metrics.dart';
 import 'package:curaone/ui/components/avatar.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
-import 'package:curaone/ui/components/cura_choice_card.dart';
-import 'package:curaone/ui/components/manny_chat_button.dart';
+import 'package:curaone/ui/components/choice_card.dart';
+
+import '../support/removed_components.dart';
+
 import 'package:curaone/ui/components/page_header.dart';
 import 'package:curaone/ui/components/probe_keys.dart';
 import 'package:curaone/ui/components/scoreboard.dart';
@@ -52,6 +54,7 @@ Future<Harness> _home(
     textScale: textScale,
     highContrast: highContrast,
   );
+  await openPathTab(tester);
   return h;
 }
 
@@ -148,7 +151,7 @@ void main() {
         ),
         findsNothing,
       );
-      expect(find.byType(MannyButton), findsNothing);
+      expect(findMannyButton(), findsNothing);
       await disposeApp(tester);
     });
 
@@ -431,20 +434,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(MannyLookSheet), findsOneWidget);
       expect(find.text(S.lookSheetHint), findsOneWidget);
-      expect(find.byType(CuraChoiceCard), findsNWidgets(2));
+      expect(find.byType(ChoiceCard), findsNWidgets(2));
       expect(
-        tester
-            .widget<CuraChoiceCard>(find.byType(CuraChoiceCard).first)
-            .selected,
+        tester.widget<ChoiceCard>(find.byType(ChoiceCard).first).selected,
         isTrue,
       );
       // Manny als Vorschau je Variante.
       expect(
-        await _assetOf(tester, find.byType(CuraChoiceCard).first),
+        await _assetOf(tester, find.byType(ChoiceCard).first),
         'assets/manny/brille/normal.png',
       );
       expect(
-        await _assetOf(tester, find.byType(CuraChoiceCard).last),
+        await _assetOf(tester, find.byType(ChoiceCard).last),
         'assets/manny/ohne/normal.png',
       );
 
@@ -453,9 +454,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.state.mannyLook, MannyLook.ohne);
       expect(
-        tester
-            .widget<CuraChoiceCard>(find.byType(CuraChoiceCard).last)
-            .selected,
+        tester.widget<ChoiceCard>(find.byType(ChoiceCard).last).selected,
         isTrue,
       );
       expect(
@@ -513,7 +512,7 @@ void main() {
       await tester.pumpAndSettle();
       Rect name(String t) => tester.getRect(
         find
-            .descendant(of: find.byType(CuraChoiceCard), matching: find.text(t))
+            .descendant(of: find.byType(ChoiceCard), matching: find.text(t))
             .first,
       );
       final Rect a = name(S.mannyLookWith);
@@ -537,8 +536,8 @@ void main() {
       await _goto(tester, S.navProfile);
       await tester.tap(find.text(S.profileRowLook));
       await tester.pumpAndSettle();
-      final Rect c1 = tester.getRect(find.byType(CuraChoiceCard).first);
-      final Rect c2 = tester.getRect(find.byType(CuraChoiceCard).last);
+      final Rect c1 = tester.getRect(find.byType(ChoiceCard).first);
+      final Rect c2 = tester.getRect(find.byType(ChoiceCard).last);
       expect(c2.top, greaterThanOrEqualTo(c1.bottom));
       await disposeApp(tester);
     });
@@ -569,13 +568,11 @@ void main() {
       matching: find.byType(SettingsRow),
     );
 
-    Finder card(String title) => find.ancestor(
-      of: find.text(title),
-      matching: find.byType(CuraChoiceCard),
-    );
+    Finder card(String title) =>
+        find.ancestor(of: find.text(title), matching: find.byType(ChoiceCard));
 
     bool selected(WidgetTester tester, String title) =>
-        tester.widget<CuraChoiceCard>(card(title)).selected;
+        tester.widget<ChoiceCard>(card(title)).selected;
 
     testWidgets('Reihenfolge: Thema, Heute-Ansicht, Pfad-Ansicht, Himmel im '
         'Eisberg, Ton und Vibration', (WidgetTester tester) async {
@@ -594,7 +591,7 @@ void main() {
         expect(tops[i], greaterThan(tops[i - 1]), reason: '$i');
       }
       expect(find.byType(Segmented<ThemeChoice>), findsOneWidget);
-      expect(find.byType(CuraChoiceCard), findsNWidgets(4));
+      expect(find.byType(ChoiceCard), findsNWidgets(4));
       await disposeApp(tester);
     });
 

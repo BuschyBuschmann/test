@@ -22,8 +22,7 @@ abstract final class PreviewTexts {
   static const String yourData = 'Deine Daten';
   static const String injuryOtherValue = 'Schulter ausgekugelt';
 
-  static const String glassCardText =
-      'Glas-Karte: kein Blur, innere Lichtkante.';
+  static const String cardText = 'Karte: opake Fläche, Haarlinie, kein Blur.';
   static const String sampleName = 'Jakob';
   static const int sampleDay = 4;
   static const String snackbarAdded = 'Eingetragen.';

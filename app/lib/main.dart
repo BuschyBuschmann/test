@@ -40,7 +40,7 @@ AppController buildProductionController({
 }
 
 /// Die Darstellungs-Einstellungen des Produktionsstarts: Speicher in
-/// `shared_preferences`, Uhr der Welt ist die Systemuhr.
+/// `shared_preferences`, Uhr des Himmels ist die Systemuhr.
 DisplayController buildProductionDisplay({SharedPreferencesAsync? prefs}) {
   return DisplayController(store: PrefsDisplayStore(prefs: prefs));
 }
@@ -49,7 +49,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicenses();
   final DisplayController display = buildProductionDisplay();
-  // Einstellungen vor dem ersten Frame laden (Thema und Welt ohne Flackern).
+  // Einstellungen vor dem ersten Frame laden (Thema und Himmel ohne Flackern).
   await display.load();
   runApp(
     CuraApp(

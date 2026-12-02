@@ -1,22 +1,16 @@
-// Platzierung von Manny-Blase und `NodeHint` auf dem Pfad (Plan 4.6, UI-75):
+// Platzierung der Manny-Blase auf dem Pfad (Plan 4.6, UI-75; der v2-`NodeHint`
+// ist mit V3-8 entfallen):
 // reine Geometrie ohne Widgets, damit sie sich in Tests Stufe für Stufe
 // prüfen lässt. Alle Rechtecke liegen in den Koordinaten der Pfad-Sichtfläche
 // (Ursprung oben links unter der Kopfzeile).
 //
-// Beide Overlays überdecken die Button-Gruppe nie: ihre Unterkante liegt
-// mindestens 8 dp über der Oberkante der Gruppe (bzw. der Nachrichten-
-// Buttons), und das gilt über die ganze Breite (die Zone unten rechts und
-// unten links bleibt frei, UI-24).
+// Die Blase überdeckt die Leiste nie: ihre Unterkante liegt mindestens 8 dp
+// über dem unteren Limit.
 //
 // Rückfallkette der Blase (Plan 4.6, MINOR-5): rechts neben Manny (nicht ab
 // Textskalierung 1,5 und nicht bei weniger als 140 dp Platz) → über Manny →
 // Pfad scrollt nach unten, damit über Manny Platz ist → Blase wird auf die
 // freie Fläche begrenzt, der Text scrollt innen.
-//
-// Rückfallkette des Hinweises: über der Unit (wenn dort mindestens 64 dp frei
-// sind) → unter der Unit → seitlich der Unit → Pfad scrollt die Unit in die
-// obere Hälfte und setzt den Hinweis darunter → auf die freie Fläche begrenzt
-// mit innerem Scrollen.
 import 'dart:math' as math;
 
 import 'package:flutter/painting.dart';
@@ -24,7 +18,6 @@ import 'package:flutter/painting.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_roles.dart';
 import '../components/manny_bubble.dart' show BubbleArrow, MannyBubble;
-import '../components/node_hint.dart' show HintArrow;
 
 /// Obere Grenze der Overlays in der Sichtfläche (Standard). Läuft die
 /// Kopfzeile in der Scrollfläche mit, bleibt oben der Platz für ihr
@@ -203,244 +196,5 @@ BubblePlacement placeBubble({
     arrowOffset: arrowOffset,
     maxBodyHeight: height - CuraComponent.bubbleArrow,
     scrollOffsetDelta: -down,
-  );
-}
-
-// ---------------------------------------------------------------------------
-// NodeHint
-// ---------------------------------------------------------------------------
-
-/// Maße des Körpers (ohne Pfeil) bei einer Höchstbreite.
-typedef HintMeasure = Size Function(double maxWidth);
-
-class HintPlacement {
-  const HintPlacement({
-    required this.arrow,
-    required this.rect,
-    required this.arrowCenter,
-    this.maxBodyHeight,
-    this.scrollOffsetDelta = 0,
-  });
-
-  final HintArrow arrow;
-
-  /// Ganzer Hinweis samt Pfeil.
-  final Rect rect;
-
-  /// Mitte des Pfeils entlang seiner Kante (vom Anfang der Kante).
-  final double arrowCenter;
-  final double? maxBodyHeight;
-
-  /// Der Pfad soll vorher um so viel scrollen (positiv: Offset wächst).
-  final double scrollOffsetDelta;
-
-  bool get limited => maxBodyHeight != null;
-}
-
-HintPlacement _shifted(HintPlacement p, double scroll) => HintPlacement(
-  arrow: p.arrow,
-  rect: p.rect,
-  arrowCenter: p.arrowCenter,
-  maxBodyHeight: p.maxBodyHeight,
-  scrollOffsetDelta: scroll,
-);
-
-/// Wählt Lage und Pfeil des Hinweises an [unit] (Rechteck des Kreises).
-///
-/// [scrollOffset] und [maxScrollOffset] begrenzen das Scrollen der Stufe 4
-/// (nur mit [allowScroll], beim Erscheinen des Hinweises). [minBodyHeight] ist
-/// die Höhe, die der Körper in der letzten Stufe mindestens zeigen soll
-/// (F-5: drei Zeilen Text samt Innenabstand).
-HintPlacement placeHint({
-  required Rect unit,
-  required Size viewport,
-  required Rect? cluster,
-  required HintMeasure measure,
-  double scrollOffset = 0,
-  double maxScrollOffset = 0,
-  bool allowScroll = false,
-  double topLimit = kOverlayTopLimit,
-  double minBodyHeight = CuraSize.touchTarget,
-}) {
-  final double bottomLimit = bottomLimitFor(viewport, cluster);
-  const double margin = CuraSpace.pageMargin;
-  const double arrow = CuraSize.nodeHintArrow;
-  final double fullW = math.min(
-    CuraSize.nodeHintMaxWidth,
-    viewport.width - 2 * margin,
-  );
-
-  double clampLeft(double left, double width) =>
-      left.clamp(margin, math.max(margin, viewport.width - margin - width));
-
-  HintPlacement? stages(Rect u) {
-    // 1. Über der Unit, wenn dort mindestens 64 dp frei sind.
-    final Size b = measure(fullW);
-    final double w = b.width;
-    final double h = b.height + arrow;
-    final double left = clampLeft(u.center.dx - w / 2, w);
-    if (u.top >= CuraSize.hintMinSpaceAbove &&
-        u.top - h >= topLimit - 0.01 &&
-        u.top <= bottomLimit + 0.01) {
-      return HintPlacement(
-        arrow: HintArrow.down,
-        rect: Rect.fromLTWH(left, u.top - h, w, h),
-        arrowCenter: u.center.dx - left,
-      );
-    }
-    // 2. Unter der Unit.
-    if (u.bottom + h <= bottomLimit + 0.01 && u.bottom >= 0) {
-      return HintPlacement(
-        arrow: HintArrow.up,
-        rect: Rect.fromLTWH(left, u.bottom, w, h),
-        arrowCenter: u.center.dx - left,
-      );
-    }
-    // 3. Seitlich: links der Unit (Units der rechten Bahn), sonst rechts.
-    for (final bool leftSide in <bool>[true, false]) {
-      final double room = leftSide
-          ? u.left - margin - arrow
-          : viewport.width - margin - u.right - arrow;
-      if (room < CuraSize.hintMinSideWidth) continue;
-      final Size sb = measure(math.min(fullW, room));
-      final double sw = sb.width + arrow;
-      final double top = u.center.dy - sb.height / 2;
-      if (top < topLimit - 0.01 || top + sb.height > bottomLimit + 0.01) {
-        continue;
-      }
-      return HintPlacement(
-        arrow: leftSide ? HintArrow.right : HintArrow.left,
-        rect: Rect.fromLTWH(
-          leftSide ? u.left - sw : u.right,
-          top,
-          sw,
-          sb.height,
-        ),
-        arrowCenter: u.center.dy - top,
-      );
-    }
-    return null;
-  }
-
-  final HintPlacement? first = stages(unit);
-  if (first != null) return first;
-
-  // 4. Der Pfad scrollt die Unit in die obere Hälfte; der Hinweis steht
-  //    darunter.
-  Rect u = unit;
-  double scroll = 0;
-  final Size body = measure(fullW);
-  final double block = unit.height + arrow + body.height;
-  final double free = bottomLimit - topLimit;
-  if (allowScroll && block <= free) {
-    final double wantedTop = topLimit + (free - block) / 2;
-    final double want = unit.top - wantedTop;
-    final double next = (scrollOffset + want).clamp(0, maxScrollOffset);
-    scroll = next - scrollOffset;
-    u = unit.shift(Offset(0, -scroll));
-    final HintPlacement? second = stages(u);
-    if (second != null) return _shifted(second, scroll);
-  }
-
-  // 5. Auf die freie Fläche begrenzt, Text scrollt innen. Passen Unit und
-  //    Hinweis nicht zusammen in die freie Fläche (hohe Marke bei großer
-  //    Schrift), schiebt der Pfad die Unit so, dass der Hinweis darüber
-  //    mindestens drei Zeilen Text zeigt: ihre Unterkante an die Unterkante der
-  //    freien Fläche, ist sie dafür zu hoch, ihre Oberkante nach unten.
-  if (allowScroll && scroll == 0) {
-    final double minAbove = arrow + math.min(minBodyHeight, body.height);
-    final double wantedTop = unit.height + minAbove <= free
-        ? bottomLimit - unit.height
-        : topLimit + minAbove;
-    final double next = (scrollOffset + unit.top - wantedTop).clamp(
-      0,
-      maxScrollOffset,
-    );
-    scroll = next - scrollOffset;
-    u = unit.shift(Offset(0, -scroll));
-  }
-  final double roomBelow = bottomLimit - u.bottom - arrow;
-  final double roomAbove = u.top - topLimit - arrow;
-  final bool below = roomBelow >= roomAbove;
-  // Nie höher als die freie Fläche (R-AB-5): kein Überstehen über die Gruppe
-  // oder den oberen Rand.
-  final double bodyMax = math.max(0.0, below ? roomBelow : roomAbove);
-  final Size b = measure(fullW);
-  final double bodyH = math.min(b.height, bodyMax);
-  final double left = clampLeft(u.center.dx - b.width / 2, b.width);
-  final double h = bodyH + arrow;
-  return HintPlacement(
-    arrow: below ? HintArrow.up : HintArrow.down,
-    rect: below
-        ? Rect.fromLTWH(left, u.bottom, b.width, h)
-        : Rect.fromLTWH(left, u.top - h, b.width, h),
-    arrowCenter: u.center.dx - left,
-    maxBodyHeight: bodyH < b.height ? bodyH : null,
-    scrollOffsetDelta: scroll,
-  );
-}
-
-/// Lage des Hinweises an einem Chip der Kopfzeile (Freeze, Streak; SK-1).
-///
-/// [anchor] ist das Rechteck des Chips in den Koordinaten von [bounds] (der
-/// ganzen Pfad-Seite, nicht der Scrollfläche: der Chip steht oberhalb von ihr).
-/// Der Hinweis steht **unter** dem Chip (der Chip sitzt oben, darunter ist
-/// Platz), sonst darüber, sonst auf die freie Fläche begrenzt mit innerem
-/// Scrollen ([minBodyHeight]: so viel Text soll darunter mindestens zu sehen
-/// sein). [bottomLimit] ist die Unterkante, bis zu der er reichen darf
-/// (Oberkante der Button-Gruppe bzw. der Nav, abzüglich Abstand). Seitlich
-/// bleiben mindestens 16 dp Rand; der Pfeil bleibt am Chip.
-HintPlacement placeAnchoredHint({
-  required Rect anchor,
-  required Size bounds,
-  required double bottomLimit,
-  required HintMeasure measure,
-  double topLimit = 0,
-  double minBodyHeight = CuraSize.touchTarget,
-}) {
-  const double margin = CuraSpace.pageMargin;
-  const double arrow = CuraSize.nodeHintArrow;
-  final double fullW = math.min(
-    CuraSize.nodeHintMaxWidth,
-    bounds.width - 2 * margin,
-  );
-  final Size b = measure(fullW);
-  final double w = b.width;
-  final double left = (anchor.center.dx - w / 2).clamp(
-    margin,
-    math.max(margin, bounds.width - margin - w),
-  );
-  final double arrowCenter = anchor.center.dx - left;
-  final double h = b.height + arrow;
-  if (anchor.bottom + h <= bottomLimit + 0.01) {
-    return HintPlacement(
-      arrow: HintArrow.up,
-      rect: Rect.fromLTWH(left, anchor.bottom, w, h),
-      arrowCenter: arrowCenter,
-    );
-  }
-  if (anchor.top - h >= topLimit - 0.01) {
-    return HintPlacement(
-      arrow: HintArrow.down,
-      rect: Rect.fromLTWH(left, anchor.top - h, w, h),
-      arrowCenter: arrowCenter,
-    );
-  }
-  final double roomBelow = bottomLimit - anchor.bottom - arrow;
-  final double roomAbove = anchor.top - topLimit - arrow;
-  // Darunter, solange mindestens [minBodyHeight] (drei Zeilen) Platz ist: der
-  // Hinweis soll nicht Titel und Kopf überdecken, wenn er darunter lesbar bleibt.
-  final bool below =
-      roomBelow >= math.min(minBodyHeight, b.height) || roomBelow >= roomAbove;
-  final double bodyMax = math.max(0.0, below ? roomBelow : roomAbove);
-  final double bodyH = math.min(b.height, bodyMax);
-  final double limitedH = bodyH + arrow;
-  return HintPlacement(
-    arrow: below ? HintArrow.up : HintArrow.down,
-    rect: below
-        ? Rect.fromLTWH(left, anchor.bottom, w, limitedH)
-        : Rect.fromLTWH(left, anchor.top - limitedH, w, limitedH),
-    arrowCenter: arrowCenter,
-    maxBodyHeight: bodyH < b.height ? bodyH : null,
   );
 }

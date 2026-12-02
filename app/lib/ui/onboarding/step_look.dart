@@ -1,5 +1,5 @@
 // Schritt 1: „Wie soll Manny aussehen?“ (Design-Brief v3 7.1). Zwei
-// `CuraChoiceCard` nebeneinander (Mit Brille, Ohne Brille), Manny `normal`
+// `ChoiceCard` nebeneinander (Mit Brille, Ohne Brille), Manny `normal`
 // 120 dp je Karte; unter 360 dp Breite oder über 130 % Schrift untereinander.
 // „Mit Brille“ ist vorgewählt, „Weiter“ ist immer aktiv. Ein Tipp auf eine
 // Karte speichert die Wahl sofort (ein Neustart mitten im Onboarding behält
@@ -14,7 +14,7 @@ import '../../state/app_scope.dart';
 import '../../theme/cura_colors.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
-import '../components/cura_choice_card.dart';
+import '../components/choice_card.dart';
 import '../components/manny.dart';
 import '../profile/choice_pair.dart';
 
@@ -44,7 +44,7 @@ class StepLook extends StatelessWidget {
     final CuraTypography t = CuraTypography.of(context);
     final List<Widget> cards = <Widget>[
       for (int i = 0; i < _order.length; i++)
-        CuraChoiceCard(
+        ChoiceCard(
           title: _order[i] == MannyLook.brille
               ? S.mannyLookWith
               : S.mannyLookWithout,

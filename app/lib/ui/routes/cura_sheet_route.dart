@@ -289,13 +289,13 @@ class _CuraSheetFrameState extends State<CuraSheetFrame>
     final Widget surface = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: shape,
-        boxShadow: colors.shadowsEnabled ? CuraShadow.floating : null,
+        boxShadow: CuraShadow.floatingLarge(dark: colors.isDark),
       ),
       child: ClipRRect(
         borderRadius: shape,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: colors.surfaceOpaque,
+            color: colors.card,
             borderRadius: shape,
             border: Border.all(
               color: colors.cardBorder,

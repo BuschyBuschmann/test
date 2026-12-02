@@ -25,15 +25,15 @@ List<String> _endCompleted() => <String>[
   for (final PathUnit u in kSamplePath) u.id,
 ];
 AppSeed _pathLoading(ScenarioEnv env) =>
-    AppSeed(state: pathState(env), pathMode: PathSeedMode.loading);
+    AppSeed.viaPath(state: pathState(env), pathMode: PathSeedMode.loading);
 AppSeed _pathError(ScenarioEnv env) =>
-    AppSeed(state: pathState(env), pathMode: PathSeedMode.error);
+    AppSeed.viaPath(state: pathState(env), pathMode: PathSeedMode.error);
 AppSeed _pathActive(ScenarioEnv env) =>
-    AppSeed(state: pathState(env, streak: streakActive(env)));
+    AppSeed.viaPath(state: pathState(env, streak: streakActive(env)));
 
 /// Woche 4, Wochenziel ist die aktuelle Unit: der Label-Chip „Wochenziel“
 /// steht sichtbar an der Kugel, der Phasen-Abschluss darüber (V2-34).
-AppSeed _pathLabels(ScenarioEnv env) => AppSeed(
+AppSeed _pathLabels(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(
     env,
     daysSinceInjury: 24,
@@ -47,14 +47,14 @@ AppSeed _pathLabels(ScenarioEnv env) => AppSeed(
   ),
 );
 AppSeed _pathFrozen(ScenarioEnv env) =>
-    AppSeed(state: pathState(env, streak: streakFrozen(env)));
-AppSeed _pathReset(ScenarioEnv env) => AppSeed(
+    AppSeed.viaPath(state: pathState(env, streak: streakFrozen(env)));
+AppSeed _pathReset(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(
     env,
     streak: const StreakState(freezes: 0, uncoveredInGap: 2),
   ),
 );
-AppSeed _pathBubbleGreeting(ScenarioEnv env) => AppSeed(
+AppSeed _pathBubbleGreeting(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(
     env,
     daysSinceInjury: 0,
@@ -63,11 +63,11 @@ AppSeed _pathBubbleGreeting(ScenarioEnv env) => AppSeed(
 );
 
 /// Abends (19:00): Streak-Gefahr.
-AppSeed _pathBubbleDanger(ScenarioEnv env) => AppSeed(
+AppSeed _pathBubbleDanger(ScenarioEnv env) => AppSeed.viaPath(
   now: _at(env, 19),
   state: pathState(env, streak: streakActive(env), manny: const MannyState()),
 );
-AppSeed _pathBubbleRestart(ScenarioEnv env) => AppSeed(
+AppSeed _pathBubbleRestart(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(
     env,
     streak: const StreakState(
@@ -82,7 +82,7 @@ AppSeed _pathBubbleRestart(ScenarioEnv env) => AppSeed(
 /// Feier mit Ring-Puls: heute Unit `w5-d1` erledigt (Streak 13).
 AppSeed _pathCelebration(ScenarioEnv env) {
   final LocalDay today = scenarioToday(env);
-  return AppSeed(
+  return AppSeed.viaPath(
     state: pathState(
       env,
       streak: StreakState(
@@ -123,12 +123,13 @@ AppSeed _withSchedule(AppSeed seed) => AppSeed(
   state: seed.state,
   now: seed.now,
   pathMode: seed.pathMode,
-  taps: <String>[..._toSchedule, ...seed.taps],
+  // `seed.taps` beginnt mit dem Ziel Pfad (`AppSeed.viaPath`).
+  taps: <String>[S.navPath, ..._toSchedule, ...seed.taps.skip(1)],
 );
 
 AppSeed _pathMuscle(ScenarioEnv env) {
   final AppState base = pathState(env, streak: streakActive(env));
-  return AppSeed(
+  return AppSeed.viaPath(
     state: base.copyWith(
       onboarding: base.onboarding.copyWith(injuryType: InjuryType.muscle),
     ),
@@ -137,33 +138,33 @@ AppSeed _pathMuscle(ScenarioEnv env) {
 
 /// Tipp auf ein gesperrtes Kästchen der laufenden Woche: „Kommt noch diese
 /// Woche“.
-AppSeed _pathHintLocked(ScenarioEnv env) => AppSeed(
+AppSeed _pathHintLocked(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(env, streak: streakActive(env)),
   taps: <String>[_box(5, S.tableDay(2), S.statusLocked)],
 );
 
 /// Tipp auf ein erledigtes Kästchen: „Erledigt. Das hast du geschafft.“
-AppSeed _pathHintDone(ScenarioEnv env) => AppSeed(
+AppSeed _pathHintDone(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(env, streak: streakActive(env)),
   taps: <String>[_box(4, S.tableDay(3), S.statusDone)],
 );
 
 /// Tipp auf „Ziel“: „Das Ziel-Training ist das vierte Training der Woche.“
-AppSeed _pathGoalHint(ScenarioEnv env) => AppSeed(
+AppSeed _pathGoalHint(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(env, streak: streakActive(env)),
   taps: <String>[_box(5, S.unitGoalTraining, S.statusLocked)],
 );
 
 AppSeed _pathWeek1(ScenarioEnv env) =>
-    AppSeed(state: pathState(env, daysSinceInjury: 0));
+    AppSeed.viaPath(state: pathState(env, daysSinceInjury: 0));
 
 /// Woche 12: Ziel-Training, Phasen-Abschluss und Return to Sport folgen.
-AppSeed _pathWeek12(ScenarioEnv env) => AppSeed(
+AppSeed _pathWeek12(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(env, daysSinceInjury: 77, streak: streakActive(env)),
 );
 
 /// Heutige Einheit = Ziel-Training (Woche 5).
-AppSeed _pathGoalToday(ScenarioEnv env) => AppSeed(
+AppSeed _pathGoalToday(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(
     env,
     daysSinceInjury: 28,
@@ -178,7 +179,7 @@ AppSeed _pathGoalToday(ScenarioEnv env) => AppSeed(
 );
 
 /// Heutige Einheit = Phasen-Abschluss (nach Woche 4).
-AppSeed _pathPhaseEndToday(ScenarioEnv env) => AppSeed(
+AppSeed _pathPhaseEndToday(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(
     env,
     daysSinceInjury: 21,
@@ -193,7 +194,7 @@ AppSeed _pathPhaseEndToday(ScenarioEnv env) => AppSeed(
 );
 
 /// Return to Sport ist heute dran (alles davor erledigt).
-AppSeed _rtsCurrent(ScenarioEnv env) => AppSeed(
+AppSeed _rtsCurrent(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(
     env,
     daysSinceInjury: 200,
@@ -203,7 +204,7 @@ AppSeed _rtsCurrent(ScenarioEnv env) => AppSeed(
 );
 
 /// Endfall: alles erledigt, Return to Sport geschafft.
-AppSeed _pathEnd(ScenarioEnv env) => AppSeed(
+AppSeed _pathEnd(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(
     env,
     daysSinceInjury: 200,
@@ -213,7 +214,7 @@ AppSeed _pathEnd(ScenarioEnv env) => AppSeed(
 );
 
 /// Endfall, Tipp auf den Ausblick „Prävention & Gesundheitssport“.
-AppSeed _pathOutlookHint(ScenarioEnv env) => AppSeed(
+AppSeed _pathOutlookHint(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(
     env,
     daysSinceInjury: 200,

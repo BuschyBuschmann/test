@@ -7,13 +7,11 @@
 // aus der View neu erzeugt.
 //
 // Der `ContentFrame` (höchstens 560 dp) steckt in jedem Screen
-// (`ScreenFrame`), nicht im Builder: Hintergrund und Welt laufen so über die
-// volle Breite (Plan 4.5), Scrim und Dialoge ebenfalls.
+// (`ScreenFrame`), nicht im Builder: der Grund läuft so über die volle Breite
+// (Plan 4.5), Scrim und Dialoge ebenfalls.
 //
 // Darstellung (Brief v3 5.2): Thema (System/Hell/Dunkel), Ansichten und Himmel
-// kommen aus dem [DisplayController]. Übergang bis V3-8: Der [WorldHost] hält
-// noch die v2-Welt (Zeitregel, Minuten-Timer), das [BlurBudgetScope] begrenzt
-// die Blur-Flächen der v2-Komponenten auf 3.
+// kommen aus dem [DisplayController].
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -24,10 +22,8 @@ import 'state/app_scope.dart';
 import 'state/chat_source_scope.dart';
 import 'state/display_controller.dart';
 import 'state/display_scope.dart';
-import 'state/world_scope.dart';
 import 'theme/cura_theme.dart';
 import 'logic/display_settings.dart';
-import 'ui/components/cura_blur.dart';
 import 'ui/path/path_source.dart';
 import 'ui/today/today_source.dart';
 import 'ui/start/start_gate.dart';
@@ -129,9 +125,7 @@ class CuraApp extends StatelessWidget {
               supportedLocales: const <Locale>[Locale('de')],
               localizationsDelegates: GlobalMaterialLocalizations.delegates,
               builder: (BuildContext context, Widget? app) {
-                final Widget themed = WorldHost(
-                  child: BlurBudgetScope(child: CuraThemeSelector(child: app!)),
-                );
+                final Widget themed = CuraThemeSelector(child: app!);
                 final PreviewWrapper? wrap = previewWrapper;
                 return wrap == null ? themed : wrap(context, themed);
               },

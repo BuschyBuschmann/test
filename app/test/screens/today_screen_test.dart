@@ -23,7 +23,9 @@ import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/cura_dialog.dart';
 import 'package:curaone/ui/components/cura_pressable.dart';
 import 'package:curaone/ui/components/cura_snackbar.dart';
-import 'package:curaone/ui/components/manny_chat_button.dart';
+
+import '../support/removed_components.dart';
+
 import 'package:curaone/ui/components/probe_keys.dart';
 import 'package:curaone/ui/components/scoreboard.dart';
 import 'package:curaone/ui/components/segment_bar.dart';
@@ -97,7 +99,6 @@ Future<Harness> _today(
     todaySource: source,
     accessibleNavigation: accessible,
     display: display,
-    startOnPath: false,
     settle: settle,
   );
   return h;
@@ -358,8 +359,8 @@ void main() {
     testWidgets('Tipp auf Manny öffnet den Chat; es gibt keinen Manny-Knopf '
         '(UI-V3-13, UI-V3-20)', (WidgetTester tester) async {
       await _today(tester);
-      expect(find.byType(MannyButton), findsNothing);
-      expect(find.byTooltip(S.mannyChatOpen), findsNothing);
+      expect(findMannyButton(), findsNothing);
+      expect(find.byTooltip(kRemovedMannyChatOpen), findsNothing);
       await tester.tap(find.byKey(const ValueKey<String>('today-manny')));
       await tester.pumpAndSettle();
       expect(find.byType(MannyChatScreen), findsOneWidget);

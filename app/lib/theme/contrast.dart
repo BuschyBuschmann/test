@@ -1,9 +1,7 @@
-// WCAG-2.x-Kontrast (relative Luminanz, sRGB) für die Tests V2-3 (Welt) und
-// V2-4 (Inhaltsflächen) und die Matrix. Reiner Rechencode auf `Color`.
+// WCAG-2.x-Kontrast (relative Luminanz, sRGB) für die Token-Tests und die
+// Matrix. Reiner Rechencode auf `Color`.
 import 'dart:math' as math;
 import 'dart:ui' show Color;
-
-import 'world_tokens.dart';
 
 double _linear(double channel) {
   return channel <= 0.04045
@@ -60,41 +58,6 @@ double worstCaseContrast(
   double worst = double.infinity;
   for (final Color g in grounds) {
     final double r = contrastRatio(fg, compose(layer, g));
-    if (r < worst) worst = r;
-  }
-  return worst;
-}
-
-/// Kopf-Karte (Brief 3.1): weißer Text gegen `header-tint` über dem
-/// ungünstigsten Untergrund (oberste Himmelsfarbe oder reines Weiß).
-double worldHeaderContrast(WorldPalette p) {
-  const Color white = Color(0xFFFFFFFF);
-  return worstCaseContrast(
-    white,
-    p.headerTint,
-    grounds: <Color>[p.skyTop, white],
-  );
-}
-
-/// Label-Chip (Brief 3.1): `chip-world`-Text gegen die Chip-Fläche über
-/// Schwarz, Weiß und Mandarine.
-double worldChipContrast(WorldPalette p) => worstCaseContrast(
-  p.chipText,
-  p.chip,
-  grounds: kWorstCaseGrounds.take(3).toList(),
-);
-
-/// Leiste (Brief 3.1/4.1): `nav-ink` gegen die Leiste (Ruhe oder Aktiv) über
-/// dem Schleier (70 % `world-floor`) über Schwarz, Weiß und Mandarine.
-double worldNavContrast(WorldPalette p, {required bool active, Color? ink}) {
-  final Color glass = active ? p.navActive : p.navRest;
-  double worst = double.infinity;
-  for (final Color g in kWorstCaseGrounds.take(3)) {
-    final Color veil = compose(
-      p.floor.withValues(alpha: WorldGeometry.navVeilAlpha),
-      g,
-    );
-    final double r = contrastRatio(ink ?? p.navInk, compose(glass, veil));
     if (r < worst) worst = r;
   }
   return worst;

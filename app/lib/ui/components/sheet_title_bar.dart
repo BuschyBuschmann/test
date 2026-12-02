@@ -1,4 +1,4 @@
-// `SheetTitleBar`: fester Kopf eines Sheets (Brief v2, 4): Titel (`title`,
+// `SheetTitleBar`: fester Kopf eines Sheets (Brief v3 4): Titel (`title`,
 // skaliert bis 150 %, Überschrift für den Screenreader) links und die
 // Schließen-Schaltfläche (48 dp) rechts, optional mit Untertitel (`secondary`,
 // „Deine Daten“). Gemeinsam für „Manny-Look“, „Darstellung“, „Deine Daten“ und
@@ -7,9 +7,10 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/strings_de.dart';
 import '../../theme/cura_colors.dart';
+import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
-import 'header_icon_button.dart';
+import 'cura_icon_button.dart';
 
 class SheetTitleBar extends StatelessWidget {
   const SheetTitleBar({super.key, required this.title, this.subtitle});
@@ -58,8 +59,8 @@ class SheetTitleBar extends StatelessWidget {
               ],
             ),
           ),
-          HeaderIconButton(
-            icon: Icons.close_rounded,
+          CuraIconButton(
+            icon: CuraIcons.close,
             tooltip: S.close,
             onPressed: () => Navigator.of(context).maybePop(),
           ),

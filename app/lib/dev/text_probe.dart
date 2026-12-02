@@ -1,46 +1,35 @@
-// Text-Sonde der Prüfumgebung (Plan 12.5 `dumpText`): geht
-// durch den Element-Baum und liefert zu jedem `RenderParagraph` das
-// Text-Rechteck (globale Koordinaten), die Textfarbe, Schriftgröße und
-// -gewicht und den Untergrund (`bg` = direkt auf der Welt, `glass` = Karte,
-// Leiste, Blase, `opaque`). Dieselbe Sonde
-// läuft in der Matrix und im Release-Build der Preview (Browser), darum
-// arbeitet sie über Elemente und nicht über `debugCreator`.
+// Text-Sonde der Prüfumgebung (Plan 12.5 `dumpText`): geht durch den
+// Element-Baum und liefert zu jedem `RenderParagraph` das Text-Rechteck
+// (globale Koordinaten), die Textfarbe, Schriftgröße und -gewicht und den
+// **exakten Untergrund**. Seit V3-8 ist jede Fläche der App deckend (Brief v3
+// 3.1, 3.4): Die Sonde führt beim Abstieg die Farbe des nächsten
+// Vorfahren-`DecoratedBox`/`ColoredBox` mit (halbtransparente Füllungen werden
+// über den Untergrund darunter komponiert) und hält sie als [groundColor] am
+// Text fest. Die Matrix rechnet daraus das echte Paar (Textfarbe gegen
+// Untergrund). Steht ein Text auf einem Bild oder Verlauf (Eisberg-Szene, Himmel)
+// ohne eigene deckende Fläche, ist der Untergrund [TextGround.image]: dort
+// gilt das Paar aus den Tokens (`test/path/iceberg_contrast_test.dart`) bzw. die
+// Pixelmessung im Browser (`shoot.mjs`). Dieselbe Sonde läuft in der Matrix und
+// im Release-Build der Preview (Browser), darum arbeitet sie über Elemente und
+// nicht über `debugCreator`.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
-import '../theme/world_painter.dart';
-import '../ui/components/bottom_nav.dart';
-import '../ui/components/floating_nav.dart';
-import '../ui/components/glass_card.dart';
-import '../ui/components/header_card.dart';
-import '../ui/components/manny_bubble.dart';
-import '../ui/components/manny_look_picker.dart';
-import '../ui/components/node_hint.dart';
-import '../ui/components/opaque_surface.dart';
-import '../ui/components/orb_node.dart';
-import '../ui/components/pill_button.dart';
-import '../ui/components/status_chip.dart';
-import '../ui/components/world_label_chip.dart';
-import '../ui/components/category_card.dart';
-import '../ui/components/cura_dialog.dart';
-import '../ui/components/cura_snackbar.dart';
-import '../ui/routes/cura_sheet_route.dart';
+import '../theme/contrast.dart' show compose;
+import '../ui/components/cura_pressable.dart';
+import '../ui/path/iceberg/iceberg_path_view.dart';
+import '../ui/path/iceberg/iceberg_scene.dart';
 
-/// Untergrund eines Textes (Plan 8.2; seit Brief v2 „Text nie direkt auf der
-/// Welt“).
+/// Untergrund eines Textes.
 enum TextGround {
-  /// Text direkt auf der Welt (`bg`).
-  bg,
-
-  /// Karte (`GlassCard`, `card` 92 %, Blase); der Kontrast gilt im Worst Case
-  /// über Schwarz, Weiß, Mandarine und Grau unter der Karte (Brief 3.2).
-  glass,
-
-  /// Fläche mit eigener, gemessener Farbpaarung: Kopf-Karte, Leiste, Label-
-  /// Chip (Tabelle 3.1, `contrast_world_test`), Snackbar, Dialog, Sheet,
-  /// Hinweis, Primär-/Neutral-Button, Status-Chip, Kugel.
+  /// Deckende Fläche mit bekannter Farbe ([ProbedText.groundColor]): Seite,
+  /// Karte, Tafel, Knopf, Blase, Leiste, Sheet, Dialog, Snackbar.
   opaque,
+
+  /// Bild oder Verlauf (Eisberg-Szene, Himmel) ohne eigene deckende Fläche:
+  /// die Farbe lässt sich nicht aus dem Baum lesen.
+  image,
 }
 
 class ProbedText {
@@ -51,9 +40,11 @@ class ProbedText {
     required this.sizeSp,
     required this.weight,
     required this.ground,
+    required this.groundColor,
     required this.onScreen,
     required this.isIcon,
     this.inOverlay = false,
+    this.inactive = false,
   });
 
   final String text;
@@ -70,6 +61,9 @@ class ProbedText {
   final int weight;
   final TextGround ground;
 
+  /// Deckende Untergrundfarbe (nur bei [TextGround.opaque], sonst `null`).
+  final Color? groundColor;
+
   /// Das Rechteck schneidet die sichtbare Fläche.
   final bool onScreen;
 
@@ -83,6 +77,11 @@ class ProbedText {
   /// lässt sie dann aus.
   final bool inOverlay;
 
+  /// Der Text gehört zu einem **inaktiven** Bedienelement (ein `CuraPressable`
+  /// ohne `onPressed`, z. B. „Speichern“ vor der ersten Änderung). WCAG 1.4.3
+  /// nimmt inaktive Bedienelemente aus; die Matrix verlangt hier 3:1.
+  final bool inactive;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'text': text,
     'x': rect.left,
@@ -94,9 +93,11 @@ class ProbedText {
     'fontSize': sizeSp,
     'weight': weight,
     'ground': ground.name,
+    'groundColor': groundColor == null ? null : _hex(groundColor!),
     'onScreen': onScreen,
     'isIcon': isIcon,
     'inOverlay': inOverlay,
+    'inactive': inactive,
   };
 }
 
@@ -108,93 +109,70 @@ String _hex(Color c) {
 
 /// Ergebnis einer Sonde.
 class TextProbe {
-  const TextProbe({
-    required this.texts,
-    required this.hasWorld,
-    required this.worldDecor,
-    required this.view,
-  });
+  const TextProbe({required this.texts, required this.view});
 
   final List<ProbedText> texts;
-
-  /// Ein `WorldPainter` ist im Baum.
-  final bool hasWorld;
-
-  /// Die Welt zeigt Körnung, Dunst, Sterne und Sonne/Mond (aus bei Hoher
-  /// Kontrast).
-  final bool worldDecor;
   final Size view;
+}
+
+/// Untergrund beim Abstieg: deckende Farbe oder „Bild“ (`color == null`).
+class _Ground {
+  const _Ground(this.color);
+
+  /// Wurzel: der Grund `page` liegt in jedem Screen; bis dahin unbekannt.
+  static const _Ground unknown = _Ground(null);
+
+  final Color? color;
+
+  /// Legt die Füllung [fill] über diesen Untergrund. Deckend ersetzt sie ihn,
+  /// halbtransparent wird sie über einem bekannten Untergrund komponiert; über
+  /// einem unbekannten bleibt er unbekannt.
+  _Ground under(Color fill) {
+    if (fill.a >= 0.999) return _Ground(fill);
+    final Color? below = color;
+    return below == null ? this : _Ground(compose(fill, below));
+  }
 }
 
 /// Sonde über den ganzen Baum ab [root] (Standard: Wurzel-Element).
 TextProbe probeTexts({Element? root, required Size view}) {
   final Element? start = root ?? WidgetsBinding.instance.rootElement;
   if (start == null) {
-    return TextProbe(
-      texts: const <ProbedText>[],
-      hasWorld: false,
-      worldDecor: false,
-      view: view,
-    );
+    return TextProbe(texts: const <ProbedText>[], view: view);
   }
-  WorldPainter? world;
-
-  // 1. Welt suchen.
-  void findWorld(Element e) {
-    if (world != null) return;
-    final Widget w = e.widget;
-    if (w is CustomPaint) {
-      final CustomPainter? painter = w.painter;
-      if (painter is WorldPainter) {
-        world = painter;
-        return;
-      }
-    }
-    e.visitChildren(findWorld);
-  }
-
-  findWorld(start);
-
-  // 2. Texte einsammeln.
   final List<ProbedText> out = <ProbedText>[];
   final Rect screen = Offset.zero & view;
 
-  void walk(Element e, TextGround ground, bool covered, bool inOverlay) {
+  void walk(
+    Element e,
+    _Ground ground,
+    bool covered,
+    bool inOverlay,
+    bool inactive,
+  ) {
     final Widget w = e.widget;
     if (w is Offstage && w.offstage) return;
-    TextGround g = ground;
-    if (w is GlassCard || w is MannyBubble) {
-      g = TextGround.glass;
-    } else if (w is HeaderCard ||
-        w is FloatingNav ||
-        // v3: opake Leiste (`card`), Paar `text`/`card` aus den Token-Tests.
-        w is BottomNav ||
-        w is WorldLabelChip ||
-        w is StatusChip ||
-        w is OrbNode ||
-        w is CuraSnackbar ||
-        w is CuraDialog ||
-        w is NodeHint ||
-        w is CategoryIconTile ||
-        // Die Look-Karten sind deckend (`surface-opaque`, gewählt `#FFF1E4`).
-        w is MannyLookPicker ||
-        w is OpaqueSurface) {
-      g = TextGround.opaque;
-    } else if (w is PillButton) {
-      // Primär und Glas haben eine eigene Fläche (auch deaktiviert); der
-      // Umriss behält den Untergrund dahinter.
-      g = w.variant == PillButtonVariant.outline ? ground : TextGround.opaque;
-    } else if (w is CuraSheetFrame) {
-      // Sheet: `card` zu 100 % opak, kein Blur (Brief v2, 4).
-      g = TextGround.opaque;
+    _Ground g = ground;
+    if (w is IcebergPathView || w is IcebergScene) {
+      // Himmel, Bild und Kopf darüber: Text direkt darauf hat keinen lesbaren
+      // Untergrund (der Himmel liegt als Geschwister hinter dem Kopf).
+      g = _Ground.unknown;
+    } else if (w is ColoredBox) {
+      g = ground.under(w.color);
+    } else if (w is DecoratedBox &&
+        w.position == DecorationPosition.background) {
+      final Decoration d = w.decoration;
+      if (d is BoxDecoration) {
+        if (d.gradient != null || d.image != null) {
+          g = _Ground.unknown;
+        } else if (d.color != null) {
+          g = ground.under(d.color!);
+        }
+      }
     }
-    // Weitere Flächentypen ordnen die Pakete, die sie einführen, mit einer
-    // `is`-Prüfung ein (nie über `runtimeType`: Release-Builds minifizieren
-    // die Typnamen): `NodeHint` ist deckend; `ExampleNotice` und die Blase
-    // des Gegenübers sind `GlassCard`s (Glas, schon erkannt), Eingabeleiste und
-    // eigene Blasen `OpaqueSurface`s (deckend, oben).
     // Texte unter einer anderen Route (Dialog, Sheet mit Scrim) oder in einer
     // verdeckten Route zählen nicht als sichtbar (R-U2 Punkt 12).
+    final bool off = inactive || (w is CuraPressable && w.onPressed == null);
     bool c = covered;
     final Key? key = w.key;
     final bool o =
@@ -204,8 +182,35 @@ TextProbe probeTexts({Element? root, required Size view}) {
       if (!c && _isBuriedRoute(e)) c = true;
       final RenderObject? r = e.renderObject;
       if (r is RenderParagraph && r.attached && r.hasSize) {
-        final ProbedText? p = _probe(r, g, screen, c, o);
+        final ProbedText? p = _probe(r, g, screen, c, o, off);
         if (p != null) out.add(p);
+      }
+    }
+    if (w is EditableText) {
+      // Eingabewert (Textfeld): `RenderEditable`, kein `RenderParagraph`.
+      if (!c && _isBuriedRoute(e)) c = true;
+      final RenderObject? r = e.renderObject;
+      final String value = w.controller.text;
+      if (value.trim().isNotEmpty &&
+          r is RenderBox &&
+          r.attached &&
+          r.hasSize) {
+        final Rect rect = r.localToGlobal(Offset.zero) & r.size;
+        out.add(
+          ProbedText(
+            text: value,
+            rect: rect,
+            color: w.style.color ?? Colors.transparent,
+            sizeSp: w.style.fontSize ?? 14,
+            weight: w.style.fontWeight?.value ?? 400,
+            ground: g.color == null ? TextGround.image : TextGround.opaque,
+            groundColor: g.color,
+            onScreen: !c && rect.overlaps(screen),
+            isIcon: false,
+            inOverlay: o,
+            inactive: off,
+          ),
+        );
       }
     }
     if (w is IndexedStack && w.index != null) {
@@ -218,33 +223,25 @@ TextProbe probeTexts({Element? root, required Size view}) {
       e.visitChildren((Element raw) {
         int i = 0;
         raw.visitChildren((Element child) {
-          if (i++ == shown) walk(child, g, c, o);
+          if (i++ == shown) walk(child, g, c, o, off);
         });
       });
       return;
     }
-    e.visitChildren((Element child) => walk(child, g, c, o));
+    e.visitChildren((Element child) => walk(child, g, c, o, off));
   }
 
-  // Ohne Welt im Baum (v3: Grund `page`, Brief 3.4) steht Text auf einer
-  // deckenden Fläche; die Paare `text`/`page` und `text`/`card` sichern die
-  // Token-Tests (`test/theme/contrast_*`). Mit Welt (Pfad bis V3-6) bleibt der
-  // Grund `bg`.
-  walk(start, world == null ? TextGround.opaque : TextGround.bg, false, false);
-  return TextProbe(
-    texts: out,
-    hasWorld: world != null,
-    worldDecor: world?.decor ?? false,
-    view: view,
-  );
+  walk(start, _Ground.unknown, false, false, false);
+  return TextProbe(texts: out, view: view);
 }
 
 ProbedText? _probe(
   RenderParagraph r,
-  TextGround ground,
+  _Ground ground,
   Rect screen,
   bool covered,
   bool inOverlay,
+  bool inactive,
 ) {
   final String plain = r.text.toPlainText(includePlaceholders: false);
   if (plain.trim().isEmpty) return null;
@@ -311,10 +308,12 @@ ProbedText? _probe(
     color: color ?? Colors.transparent,
     sizeSp: fontSize,
     weight: weight,
-    ground: ground,
+    ground: ground.color == null ? TextGround.image : TextGround.opaque,
+    groundColor: ground.color,
     onScreen: !covered && !clipped && rect.overlaps(screen),
     isIcon: _isIcon(plain),
     inOverlay: inOverlay,
+    inactive: inactive,
   );
 }
 

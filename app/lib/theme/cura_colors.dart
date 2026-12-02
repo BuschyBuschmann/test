@@ -7,10 +7,8 @@
 // „Transparenz reduzieren“ gibt es nicht mehr.
 //
 // Die Rollen des Briefs sind die gespeicherten Felder (`page`, `card`,
-// `raised`, `hair`, `text1` … `scrim`). Darunter stehen **Übergangs-Aliase**
-// mit den Namen der v2-Tokens (`bg`, `accent`, `statusError`, `gold` …), damit
-// die v2-Komponenten bis V3-8 weiterlaufen; sie zeigen auf v3-Werte und
-// entfallen mit V3-8 (neue Komponenten nutzen sie nicht).
+// `raised`, `hair`, `text1` … `scrim`). Die v2-Namen (`bg`, `accent`,
+// `statusError`, `gold` …) sind mit V3-8 entfallen.
 import 'package:flutter/material.dart';
 
 import 'tokens.dart';
@@ -203,92 +201,6 @@ class CuraColors extends ThemeExtension<CuraColors> {
     );
     return colors!;
   }
-
-  // ===========================================================================
-  // Übergangs-Aliase der v2-Tokens (bis V3-8). Zeigen auf v3-Werte.
-  // ===========================================================================
-
-  /// v2 `bg` = `page`.
-  Color get bg => page;
-
-  /// v2 `surfaceOpaque` = `card` (immer opak).
-  Color get surfaceOpaque => card;
-
-  /// v2 `borderHair` = `hair`.
-  Color get borderHair => hair;
-
-  /// v2 `controlBorder` = `control`.
-  Color get controlBorder => control;
-
-  /// v2 `borderControl` = `control`; `borderControlHc` = `text1` 70 %
-  /// (Rand im Hohen Kontrast, 3.6).
-  Color get borderControl => control;
-  Color get borderControlHc => text1.withValues(alpha: Moss.controlHcAlpha);
-
-  /// v2 `cardFillTop`/`cardFillBottom` = `card`.
-  Color get cardFillTop => card;
-  Color get cardFillBottom => card;
-
-  /// v2 `statusError` = `error`.
-  Color get statusError => error;
-
-  /// v2 Mandarine, nur Füllung: jetzt die Leitfarbe `lead`.
-  Color get accent => lead;
-  Color get accentTop => lead;
-  Color get accentSoft => lead.withValues(alpha: 0.16);
-
-  /// Gedrückte Füllung: `lead` mit 12 % Schwarz.
-  Color get accentPressed => Color.alphaBlend(const Color(0x1F000000), lead);
-  Color get onAccent => onLead;
-  Color get accentText => leadText;
-
-  /// v2 Freeze-Symbol = `catPhysio`.
-  Color get streakFreeze => catPhysio;
-
-  /// v2 `gold`/`onGold` (Fortschritt, Ziel): jetzt Kupfer mit dunkler Tinte.
-  Color get gold => reward;
-  Color get onGold => Moss.onReward;
-
-  /// v2 Chips (Übergang; V3-2 ersetzt sie durch Chips nach Brief 4).
-  Color get chipNeutralFill => _a(
-    isDark ? Palette.cardLight : text1,
-    isDark ? Palette.chipNeutralDarkAlpha : Palette.chipNeutralLightAlpha,
-  );
-  Color get chipSuccessFill =>
-      isDark ? Palette.chipSuccessFillDark : Palette.chipSuccessFillLight;
-  Color get chipSuccessText =>
-      isDark ? Palette.chipSuccessTextDark : Palette.chipSuccessTextLight;
-  Color get chipWarnFill =>
-      isDark ? Palette.chipWarnFillDark : Palette.chipWarnFillLight;
-  Color get chipWarnText =>
-      isDark ? Palette.chipWarnTextDark : Palette.chipWarnTextLight;
-
-  /// v2 Fokusring-Namen.
-  Color get focusRing => focus;
-  Color get focusRingOuter => focusOuter;
-
-  /// Blur der v2-Glasflächen (nur bis V3-8; im Hohen Kontrast aus).
-  bool get blurEnabled => !highContrast;
-
-  /// Dekor der v2-Welt (nur bis V3-8; im Hohen Kontrast aus).
-  bool get worldDecorEnabled => !highContrast;
-
-  /// Schein/Schatten der v2-Knöpfe (nur bis V3-8; im Hohen Kontrast aus).
-  bool get shadowsEnabled => !highContrast;
-
-  /// v2 Karten-Fläche als „Verlauf“ (beide Enden gleich).
-  LinearGradient get cardFill => LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: <Color>[card, card],
-  );
-
-  /// v2 Akzentfüllung (jetzt einfarbig `lead`, kein Verlauf mehr).
-  LinearGradient get accentFill => LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: <Color>[lead, lead],
-  );
 
   @override
   CuraColors copyWith({

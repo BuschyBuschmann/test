@@ -49,12 +49,12 @@ class PreviewConfig {
     this.semantics = false,
     this.dumpText = false,
     this.live = false,
-    this.world = WorldChoice.automatic,
+    this.sky = WorldChoice.automatic,
     this.theme = ThemeChoice.system,
   });
 
   /// Liest die URL-Parameter `scenario`, `now`, `scale`, `hc`, `rm`, `a11y`,
-  /// `dumpText`, `world` (automatic, morning, midday, evening, night) und
+  /// `dumpText`, `sky` (automatic, morning, midday, evening, night) und
   /// `theme` (system, light, dark) (Plan 12.5). Ungültige Werte fallen auf den
   /// Standard zurück.
   factory PreviewConfig.fromQuery(Map<String, String> q) {
@@ -68,7 +68,7 @@ class PreviewConfig {
       semantics: flag('a11y'),
       dumpText: flag('dumpText'),
       live: flag('live'),
-      world: WorldChoice.fromJsonName(q['world']),
+      sky: WorldChoice.fromJsonName(q['sky']),
       theme: ThemeChoice.fromJsonName(q['theme']),
     );
   }
@@ -86,9 +86,9 @@ class PreviewConfig {
   /// (`page.clock`). Das Szenario liefert dann nur noch die Kennung.
   final bool live;
 
-  /// Darstellung „Welt“ und „Thema“ des App-Szenarios (wie im Profil gewählt,
+  /// Darstellung „Himmel“ und „Thema“ des App-Szenarios (wie im Profil gewählt,
   /// Brief v2 3.1/3.2); Baustein-Szenarien kennen nur Mittag und Hell.
-  final WorldChoice world;
+  final WorldChoice sky;
   final ThemeChoice theme;
 
   PreviewConfig copyWith({
@@ -106,7 +106,7 @@ class PreviewConfig {
       semantics: semantics,
       dumpText: dumpText,
       live: live,
-      world: world,
+      sky: sky,
       theme: theme,
     );
   }
@@ -155,7 +155,7 @@ class PreviewOverrides extends StatelessWidget {
             height: viewInsetsBottom,
             child: KeyedSubtree(
               key: ProbeKeys.keyboard,
-              child: ColoredBox(color: CuraColors.of(context).surfaceOpaque),
+              child: ColoredBox(color: CuraColors.of(context).card),
             ),
           ),
         ],
@@ -168,18 +168,31 @@ class PreviewOverrides extends StatelessWidget {
   }
 }
 
-/// Wählt den Token-Satz nach `MediaQuery.highContrast` (Normal oder
-/// „Hoher Kontrast“). Die App bekommt später ihren eigenen Wähler (U2b); der
-/// Aufbau ist derselbe.
+/// Wählt den Token-Satz der Baustein-Szenarien wie `CuraThemeSelector` der App:
+/// Thema aus der URL (`theme`; „system“ folgt `platformBrightness`) und Kontrast
+/// nach `MediaQuery.highContrast`.
 class PreviewThemeSelector extends StatelessWidget {
-  const PreviewThemeSelector({super.key, required this.child});
+  const PreviewThemeSelector({
+    super.key,
+    required this.child,
+    this.theme = ThemeChoice.system,
+  });
 
   final Widget child;
+  final ThemeChoice theme;
 
   @override
   Widget build(BuildContext context) {
+    final Brightness brightness = switch (theme) {
+      ThemeChoice.light => Brightness.light,
+      ThemeChoice.dark => Brightness.dark,
+      ThemeChoice.system => MediaQuery.platformBrightnessOf(context),
+    };
     return Theme(
-      data: CuraTheme.build(highContrast: MediaQuery.highContrastOf(context)),
+      data: CuraTheme.build(
+        brightness: brightness,
+        highContrast: MediaQuery.highContrastOf(context),
+      ),
       child: child,
     );
   }
@@ -240,7 +253,7 @@ class _AppRuntime {
         null,
         DisplayController(
           worldClock: WorldClock(clock),
-          initial: DisplaySettings(world: config.world, theme: config.theme),
+          initial: DisplaySettings(world: config.sky, theme: config.theme),
         ),
       );
     }
@@ -264,10 +277,10 @@ class _AppRuntime {
               await c.deleteAll();
             }
           : null,
-      // Die Welt läuft auf der Uhr des Szenarios (deterministisch).
+      // Der Himmel läuft auf der Uhr des Szenarios (deterministisch).
       DisplayController(
         worldClock: WorldClock(() => clock.now),
-        initial: DisplaySettings(world: config.world, theme: config.theme),
+        initial: DisplaySettings(world: config.sky, theme: config.theme),
       ),
       clock,
     );
@@ -288,7 +301,7 @@ class _AppRuntime {
   final AppSeed seed;
   final Future<void> Function(AppController)? startup;
 
-  /// Darstellungs-Einstellungen des Szenarios (Welt nach der Szenario-Uhr).
+  /// Darstellungs-Einstellungen des Szenarios (Himmel nach der Szenario-Uhr).
   final DisplayController display;
 
   void dispose() {
@@ -344,7 +357,7 @@ class _PreviewAppState extends State<PreviewApp> {
     if (a.scenarioId != b.scenarioId ||
         a.live != b.live ||
         a.now != b.now ||
-        a.world != b.world ||
+        a.sky != b.sky ||
         a.theme != b.theme) {
       _runtime?.dispose();
       _runtime = null;
@@ -376,9 +389,8 @@ class _PreviewAppState extends State<PreviewApp> {
         todaySource: runtime.todaySource,
         previewWrapper: (BuildContext context, Widget child) {
           return PreviewScript(
-            taps: runtime.seed.scriptTaps,
+            taps: runtime.seed.taps,
             focusField: runtime.seed.focusField,
-            scrollPathToEnd: runtime.seed.scriptScrollPathToEnd,
             afterTaps: runtime.seed.daysAfterTaps == 0
                 ? null
                 : () => runtime.advanceDays(runtime.seed.daysAfterTaps),
@@ -404,7 +416,7 @@ class _PreviewAppState extends State<PreviewApp> {
       builder: (BuildContext context, Widget? app) {
         return PreviewOverrides(
           config: config,
-          child: PreviewThemeSelector(child: app!),
+          child: PreviewThemeSelector(theme: config.theme, child: app!),
         );
       },
       home: Scaffold(

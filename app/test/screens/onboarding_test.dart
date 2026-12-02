@@ -12,13 +12,15 @@ import 'package:curaone/logic/manny_look.dart';
 import 'package:curaone/logic/migrations.dart' show encodeDocument;
 import 'package:curaone/state/app_controller.dart';
 import 'package:curaone/ui/components/cura_buttons.dart';
-import 'package:curaone/ui/components/cura_choice_card.dart';
+import 'package:curaone/ui/components/choice_card.dart';
 import 'package:curaone/ui/components/cura_pressable.dart';
 import 'package:curaone/ui/components/cura_snackbar.dart';
 import 'package:curaone/ui/components/input_field.dart';
 import 'package:curaone/ui/components/manny.dart';
 import 'package:curaone/ui/components/manny_bubble.dart';
-import 'package:curaone/ui/components/manny_chat_button.dart';
+
+import '../support/removed_components.dart';
+
 import 'package:curaone/ui/components/page_header.dart';
 import 'package:curaone/ui/components/segment_bar.dart';
 import 'package:curaone/ui/home/home_shell.dart';
@@ -60,8 +62,8 @@ Finder get _mic => find.byTooltip(S.micUnavailable);
 
 /// Titel der gewählten Look-Karte.
 String _selectedLook(WidgetTester tester) => tester
-    .widgetList<CuraChoiceCard>(find.byType(CuraChoiceCard))
-    .singleWhere((CuraChoiceCard c) => c.selected)
+    .widgetList<ChoiceCard>(find.byType(ChoiceCard))
+    .singleWhere((ChoiceCard c) => c.selected)
     .title;
 
 Future<void> _enterName(WidgetTester tester, String name) async {
@@ -244,7 +246,7 @@ void main() {
         await _pumpAtName(tester, h);
         await _advanceTo(tester, 2);
 
-        expect(find.byType(CuraChoiceCard), findsNWidgets(4));
+        expect(find.byType(ChoiceCard), findsNWidgets(4));
         expect(_primary(tester).onPressed, isNull);
         await tester.tap(find.text(S.injuryAnkle));
         await tester.pumpAndSettle();
@@ -252,10 +254,10 @@ void main() {
         await tester.tap(find.text(S.injuryMuscle));
         await tester.pumpAndSettle();
         expect(h.state.onboarding.injuryType, InjuryType.muscle);
-        final Iterable<CuraChoiceCard> selected = tester
-            .widgetList<CuraChoiceCard>(find.byType(CuraChoiceCard))
-            .where((CuraChoiceCard c) => c.selected);
-        expect(selected.map((CuraChoiceCard c) => c.title), <String>[
+        final Iterable<ChoiceCard> selected = tester
+            .widgetList<ChoiceCard>(find.byType(ChoiceCard))
+            .where((ChoiceCard c) => c.selected);
+        expect(selected.map((ChoiceCard c) => c.title), <String>[
           S.injuryMuscle,
         ]);
         expect(find.byType(TextField), findsNothing);
@@ -415,8 +417,8 @@ void main() {
       expect(find.text(S.onboardingStep3('Jakob')), findsOneWidget);
       expect(
         tester
-            .widgetList<CuraChoiceCard>(find.byType(CuraChoiceCard))
-            .where((CuraChoiceCard c) => c.selected)
+            .widgetList<ChoiceCard>(find.byType(ChoiceCard))
+            .where((ChoiceCard c) => c.selected)
             .single
             .title,
         S.injuryOther,
@@ -575,7 +577,7 @@ void main() {
         final Harness h = await _boot();
         await _pumpAtName(tester, h);
         void expectNone() {
-          expect(find.byType(MannyButton), findsNothing);
+          expect(findMannyButton(), findsNothing);
           expect(find.byType(BottomNav), findsNothing);
         }
 
@@ -677,7 +679,7 @@ void main() {
         expect(find.text(S.dataDeleted), findsOneWidget);
         // Der Look ist auf die Vorbelegung zurückgesetzt (Ergänzung 1, 6b).
         expect(h.state.mannyLook, MannyLook.brille);
-        expect(find.byType(CuraChoiceCard), findsNWidgets(2));
+        expect(find.byType(ChoiceCard), findsNWidgets(2));
         expect(_selectedLook(tester), S.mannyLookWith);
         // Vertrag: Schreibsperre ist nach dem Neuaufbau aufgehoben; ohne Eingabe
         // bleibt der Speicher leer (UI-51).
@@ -750,7 +752,7 @@ void main() {
         expect(find.text('Schritt 1 von 5'), findsNothing);
         expect(raw.deletes, 0, reason: 'bei Lesefehlern nichts löschen');
         // Keine Button-Gruppe beim StartGate-Fehler (A-43).
-        expect(find.byType(MannyButton), findsNothing);
+        expect(findMannyButton(), findsNothing);
         expect(find.byType(BottomNav), findsNothing);
 
         await tester.tap(find.text(S.retry));
@@ -786,19 +788,20 @@ void main() {
       expect(find.text(S.retry), findsOneWidget);
     });
 
-    testWidgets('abgeschlossenes Onboarding startet auf Home, Tab Pfad (A-1)', (
-      WidgetTester tester,
-    ) async {
-      final Harness h = await Harness.onboarded();
-      addTearDown(h.dispose);
-      await pumpCura(tester, h.controller);
-      expect(find.byType(HomeShell), findsOneWidget);
-      expect(
-        tester.state<HomeShellState>(find.byType(HomeShell)).activeTab,
-        HomeTab.path,
-      );
-      await disposeApp(tester);
-    });
+    testWidgets(
+      'abgeschlossenes Onboarding startet auf Home, Ziel Heute (A-1)',
+      (WidgetTester tester) async {
+        final Harness h = await Harness.onboarded();
+        addTearDown(h.dispose);
+        await pumpCura(tester, h.controller);
+        expect(find.byType(HomeShell), findsOneWidget);
+        expect(
+          tester.state<HomeShellState>(find.byType(HomeShell)).activeTab,
+          HomeTab.today,
+        );
+        await disposeApp(tester);
+      },
+    );
 
     testWidgets('Ladeansicht ohne künstliche Verzögerung (A-33)', (
       WidgetTester tester,

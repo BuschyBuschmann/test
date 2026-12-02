@@ -5,9 +5,8 @@
 // der echten App, in den Blick gescrollt). Nur Prüfumgebung.
 import 'package:flutter/material.dart';
 
-import '../ui/components/cura_choice_card.dart';
+import '../ui/components/choice_card.dart';
 import '../ui/components/cura_pressable.dart';
-import '../ui/components/pill_button.dart';
 import '../ui/components/probe_keys.dart';
 import '../ui/components/cura_dialog.dart' show CuraDialog;
 import '../ui/home/home_shell.dart';
@@ -41,7 +40,6 @@ class PreviewScript extends StatefulWidget {
     required this.taps,
     required this.child,
     this.focusField = false,
-    this.scrollPathToEnd = false,
     this.afterTaps,
   });
 
@@ -55,9 +53,6 @@ class PreviewScript extends StatefulWidget {
   /// Nach den Tipps das erste sichtbare Textfeld fokussieren.
   final bool focusField;
 
-  /// Vor den Tipps den Pfad bis ans Ende scrollen (unterste Unit über die
-  /// Button-Gruppe geschoben, `path-scrolled-bottom`).
-  final bool scrollPathToEnd;
   final Widget child;
 
   @override
@@ -68,7 +63,6 @@ class _PreviewScriptState extends State<PreviewScript> {
   late final List<String> _pending = List<String>.of(widget.taps);
   int _frames = 0;
   late bool _focusPending = widget.focusField;
-  late bool _scrollEndPending = widget.scrollPathToEnd;
   late bool _afterPending = widget.afterTaps != null;
   int _endJumps = 0;
   int _found = 0;
@@ -82,10 +76,7 @@ class _PreviewScriptState extends State<PreviewScript> {
   }
 
   void _schedule() {
-    if ((_pending.isEmpty &&
-            !_focusPending &&
-            !_scrollEndPending &&
-            !_afterPending) ||
+    if ((_pending.isEmpty && !_focusPending && !_afterPending) ||
         _frames >= _maxFrames) {
       return;
     }
@@ -96,9 +87,7 @@ class _PreviewScriptState extends State<PreviewScript> {
   void _step() {
     if (!mounted) return;
     _frames++;
-    if (_scrollEndPending) {
-      if (_scrollPathToEnd()) _scrollEndPending = false;
-    } else if (_pending.isNotEmpty && _pending.first == kPreviewScrollStart) {
+    if (_pending.isNotEmpty && _pending.first == kPreviewScrollStart) {
       if (_scrollPath(toEnd: false) && ++_endJumps >= _endJumpFrames) {
         _pending.removeAt(0);
         _endJumps = 0;
@@ -172,13 +161,8 @@ class _PreviewScriptState extends State<PreviewScript> {
               };
         return;
       }
-      // Primärbuttons tragen ihr Label als Text („Training eintragen“).
-      if (w is PillButton && w.label == label && w.onPressed != null) {
-        found = w.onPressed;
-        return;
-      }
       // Wahlkarten (Darstellung, Manny-Look) tragen ihren Titel.
-      if (w is CuraChoiceCard && w.title == label) {
+      if (w is ChoiceCard && w.title == label) {
         found = w.onSelected;
         return;
       }

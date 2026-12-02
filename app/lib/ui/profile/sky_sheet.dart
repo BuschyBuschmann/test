@@ -12,7 +12,7 @@ import '../../state/display_scope.dart';
 import '../../theme/cura_colors.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
-import '../components/cura_choice_card.dart';
+import '../components/choice_card.dart';
 import '../components/cura_pressable.dart';
 import '../components/sheet_title_bar.dart';
 import '../routes/cura_sheet_route.dart';

@@ -25,7 +25,7 @@ import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
 import '../components/cura_buttons.dart';
 import '../components/cura_card.dart';
-import '../components/cura_choice_card.dart';
+import '../components/choice_card.dart';
 import '../components/probe_keys.dart';
 import '../components/segmented.dart';
 import '../components/settings_row.dart';
@@ -119,7 +119,7 @@ class _DisplaySheetState extends State<DisplaySheet> {
                 S.displayTodayView,
                 ChoicePair(
                   cards: <Widget>[
-                    CuraChoiceCard(
+                    ChoiceCard(
                       title: S.todayViewBoard,
                       preview: const BoardPreview(),
                       selected: settings.todayView == TodayView.board,
@@ -127,7 +127,7 @@ class _DisplaySheetState extends State<DisplaySheet> {
                       total: 2,
                       onSelected: () => display.setTodayView(TodayView.board),
                     ),
-                    CuraChoiceCard(
+                    ChoiceCard(
                       title: S.todayViewCards,
                       preview: const CardsPreview(),
                       selected: settings.todayView == TodayView.cards,
@@ -145,7 +145,7 @@ class _DisplaySheetState extends State<DisplaySheet> {
                 S.displayPathView,
                 ChoicePair(
                   cards: <Widget>[
-                    CuraChoiceCard(
+                    ChoiceCard(
                       title: S.pathViewIceberg,
                       preview: const IcebergPreview(),
                       selected: settings.pathView == PathView.iceberg,
@@ -153,7 +153,7 @@ class _DisplaySheetState extends State<DisplaySheet> {
                       total: 2,
                       onSelected: () => display.setPathView(PathView.iceberg),
                     ),
-                    CuraChoiceCard(
+                    ChoiceCard(
                       title: S.pathViewSchedule,
                       preview: const SchedulePreview(),
                       selected: settings.pathView == PathView.schedule,

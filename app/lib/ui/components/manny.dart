@@ -12,10 +12,8 @@
 // Dichte-Variante (`2.0x/`, `3.0x/`) selbst; kein Bild wird größer als seine
 // Leinwand in dp dargestellt (Körper 158 × 193 dp, Kopf 110 dp).
 //
-// Sichtbarkeit (6.4): Auf der Welt Nacht verschwindet die dunkle Kontur; dort
-// steht hinter der Figur ein **Halo** (Weiß 28 %, 1,15 × Leinwandbreite). Der
-// **Kopf** steht immer auf einer hellen Scheibe (`MannyAvatar`) und ist nie
-// kleiner als 40 dp (6.5).
+// Brief v3 6: keine Tönung, kein Schatten, kein Rahmen, kein Halo und keine
+// Scheibe um Manny. Der **Kopf** (`MannyCrop.head`) ist nie kleiner als 40 dp.
 //
 // Diese Datei enthält keine Animation (Regel 9): Hüpfen und Wippen gehören zu
 // den Feier-Momenten und kommen mit ihnen; bei „Bewegung reduzieren“ ist Manny
@@ -26,10 +24,7 @@ import '../../l10n/strings_de.dart';
 import '../../logic/manny_look.dart';
 import '../../logic/manny_occasions.dart';
 import '../../state/app_scope.dart';
-import '../../state/world_scope.dart';
-import '../../theme/cura_colors.dart';
 import '../../theme/cura_metrics.dart';
-import '../../theme/cura_roles.dart';
 
 export '../../logic/manny_occasions.dart' show MannyPose;
 
@@ -49,7 +44,6 @@ class MannyIllustration extends StatelessWidget {
     this.look,
     this.onTap,
     this.excludeSemantics = false,
-    this.onWorld = false,
   }) : assert(height > 0),
        assert(
          crop == MannyCrop.full
@@ -75,9 +69,6 @@ class MannyIllustration extends StatelessWidget {
 
   /// Bild-Label ausblenden (Knopf, Avatar und Zeile tragen ihr eigenes Label).
   final bool excludeSemantics;
-
-  /// Manny steht direkt auf der Welt (Pfad): in der Welt Nacht mit Halo.
-  final bool onWorld;
 
   /// Zusätzlicher Platz um die Figur, wenn Manny tippbar ist: links, rechts und
   /// oben der Trefferrand bzw. so viel, dass das Mindestquadrat Platz hat;
@@ -134,7 +125,6 @@ class MannyIllustration extends StatelessWidget {
       gaplessPlayback: true,
       excludeFromSemantics: true,
     );
-    if (onWorld) art = _Halo(size: size, child: art);
     if (tappable) {
       art = ExcludeFocus(
         child: GestureDetector(
@@ -149,99 +139,5 @@ class MannyIllustration extends StatelessWidget {
     }
     if (excludeSemantics) return ExcludeSemantics(child: art);
     return Semantics(label: S.mannyImageLabel, image: true, child: art);
-  }
-}
-
-/// Halo hinter der Figur (6.4): nur in der Welt Nacht, Kreis mit 1,15 × der
-/// Leinwandbreite, Weiß 28 % mit weichem Auslauf am Rand; die Deckkraft folgt
-/// `moonAmount` der Welt (in der Überblendung Abend/Nacht wächst er mit). Mit
-/// „Transparenz reduzieren“/Hoher Kontrast opak (`card`).
-class _Halo extends StatelessWidget {
-  const _Halo({required this.size, required this.child});
-
-  final Size size;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final double night = WorldScope.paletteOf(context).moonAmount;
-    if (night <= 0) return child;
-    final CuraColors colors = CuraColors.of(context);
-    final double d = size.width * CuraSize.mannyHaloScale;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: <Widget>[
-        Positioned.fill(
-          child: OverflowBox(
-            minWidth: 0,
-            minHeight: 0,
-            maxWidth: d,
-            maxHeight: d,
-            child: ExcludeSemantics(
-              child: IgnorePointer(
-                child: SizedBox.square(
-                  key: const ValueKey<String>('manny-halo'),
-                  dimension: d,
-                  child: DecoratedBox(
-                    decoration: colors.mannyHaloDecoration(night),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        child,
-      ],
-    );
-  }
-}
-
-/// Manny-Kopf auf heller Scheibe (6.4): Avatar in Chat-Liste, Chat-Kopf und
-/// Nachrichten. Die Scheibe misst [size] (Durchmesser), der Kopf darin 86 %
-/// (mindestens 40 dp, daher [size] ≥ 48). Scheibe `#FBF3E4` in Hell und
-/// Dunkel gleich. Das Bild ist ausgeblendet: die Zeile oder der Kopf trägt das
-/// Label (V2-71).
-class MannyAvatar extends StatelessWidget {
-  const MannyAvatar({super.key, required this.size, this.look})
-    : assert(
-        size * CuraSize.mannyDiscHeadFactor >= CuraSize.mannyHeadMin,
-        'Manny-Kopf kleiner als 40 dp: Scheibe mindestens 48 dp.',
-      );
-
-  /// Durchmesser der Scheibe.
-  final double size;
-  final MannyLook? look;
-
-  /// Kantenlänge des Kopfes in der Scheibe.
-  static double headFor(double size) => size * CuraSize.mannyDiscHeadFactor;
-
-  @override
-  Widget build(BuildContext context) {
-    final CuraColors colors = CuraColors.of(context);
-    return ExcludeSemantics(
-      child: SizedBox.square(
-        dimension: size,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: colors.mannyDisc,
-            border: colors.highContrast
-                ? Border.all(
-                    color: colors.lightSurfaceBorder,
-                    width: CuraSize.controlBorder,
-                  )
-                : null,
-          ),
-          child: Center(
-            child: MannyIllustration(
-              height: headFor(size),
-              crop: MannyCrop.head,
-              look: look,
-              excludeSemantics: true,
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

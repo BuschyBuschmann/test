@@ -48,7 +48,7 @@ class FocusRing extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(radius + outsetOuter),
                   border: Border.all(
-                    color: colors.focusRingOuter,
+                    color: colors.focusOuter,
                     width: CuraSize.focusRingOuterWidth,
                   ),
                 ),
@@ -67,7 +67,7 @@ class FocusRing extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(radius + outset),
                   border: Border.all(
-                    color: colors.focusRing,
+                    color: colors.focus,
                     width: CuraSize.focusRingWidth,
                   ),
                 ),

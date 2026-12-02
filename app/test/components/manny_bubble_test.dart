@@ -4,6 +4,7 @@
 import 'package:curaone/theme/cura_colors.dart';
 import 'package:curaone/theme/cura_metrics.dart';
 import 'package:curaone/theme/cura_motion.dart';
+import 'package:curaone/theme/cura_icons.dart';
 import 'package:curaone/ui/components/manny_bubble.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,10 +52,10 @@ void main() {
     final BoxDecoration d = decorationsUnder(
       tester,
       find.byType(MannyBubble),
-    ).firstWhere((BoxDecoration x) => x.color == c.cardFillTop);
-    expect(c.cardFillTop, c.card);
+    ).firstWhere((BoxDecoration x) => x.color == c.card);
+    expect(c.card, c.card);
     expect(d.borderRadius, BorderRadius.circular(CuraRadius.card));
-    expect(d.border, Border.all(color: c.borderHair, width: 1));
+    expect(d.border, Border.all(color: c.hair, width: 1));
     expect(d.boxShadow, isNull);
     final TextStyle s = tester.widget<Text>(find.text(_text)).style!;
     expect(s.fontSize, 14.5);
@@ -76,11 +77,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(backdropCount(tester), 0);
     final CuraColors c = colorsAt(tester, find.byType(MannyBubble));
-    expect(c.cardFillTop, c.surfaceOpaque);
+    expect(c.card, c.card);
     expect(
       decorationsUnder(tester, find.byType(MannyBubble)).any(
         (BoxDecoration x) =>
-            x.color == c.surfaceOpaque &&
+            x.color == c.card &&
             x.border == Border.all(color: c.cardBorder, width: 1),
       ),
       isTrue,
@@ -94,7 +95,7 @@ void main() {
     int closed = 0;
     await pumpApp(tester, _bubble(onClose: () => closed++));
     await tester.pumpAndSettle();
-    final Finder x = find.byIcon(Icons.close_rounded);
+    final Finder x = find.byType(CuraIcon);
     expect(find.byTooltip('Nachricht schließen'), findsOneWidget);
     expect(
       tester.getSize(

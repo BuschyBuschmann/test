@@ -1,48 +1,49 @@
-// Bausteinszenarien `cmp-*` (V3-2: aus `scenarios.dart` herausgelöst).
+// Bausteinszenarien `cmp-*` (V3-2: aus `scenarios.dart` herausgelöst; V3-8:
+// auf die v3-Bausteine umgestellt, keine Welt, kein Glas, kein Manny-Knopf).
 import 'package:flutter/material.dart';
 
 import '../l10n/strings_de.dart';
 import '../logic/manny_look.dart';
 import '../theme/cura_colors.dart';
+import '../theme/cura_icons.dart';
 import '../theme/cura_metrics.dart';
 import '../theme/cura_typography.dart';
-import '../theme/tokens.dart' show BlurTokens;
+import '../ui/components/avatar.dart';
+import '../ui/components/bottom_nav.dart';
 import '../ui/components/choice_card.dart';
 import '../ui/components/content_frame.dart';
+import '../ui/components/cura_buttons.dart';
+import '../ui/components/cura_card.dart';
 import '../ui/components/cura_dialog.dart';
-import '../ui/components/cura_label.dart';
+import '../ui/components/cura_icon_button.dart';
 import '../ui/components/cura_snackbar.dart';
 import '../ui/components/cura_text_field.dart';
-import '../ui/components/date_card.dart';
-import '../ui/components/floating_nav.dart';
-import '../ui/components/glass_card.dart';
-import '../ui/components/header_icon_button.dart';
+import '../ui/components/input_field.dart';
 import '../ui/components/manny.dart';
 import '../ui/components/manny_bubble.dart';
-import '../ui/components/manny_chat_button.dart';
-import '../ui/components/manny_look_picker.dart';
-import '../ui/components/mic_button.dart';
-import '../ui/components/pill_button.dart';
-import '../ui/components/step_progress.dart';
-import '../ui/components/world_background.dart';
+import '../ui/components/segment_bar.dart';
 import 'preview_texts.dart';
 import 'scenario_core.dart';
 
-/// Welt hinter dem Inhalt, Inhalt im `ContentFrame`, Overlays darüber.
+/// Grund `page`, Inhalt im `ContentFrame`, Overlays darüber.
 Widget _screen({required Widget body, List<Widget> overlays = const []}) {
-  return Stack(
-    children: <Widget>[
-      const Positioned.fill(child: WorldBackground()),
-      Positioned.fill(child: ContentFrame(child: body)),
-      ...overlays,
-    ],
+  return Builder(
+    builder: (BuildContext context) => ColoredBox(
+      color: CuraColors.of(context).page,
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(child: ContentFrame(child: body)),
+          ...overlays,
+        ],
+      ),
+    ),
   );
 }
 
 Widget _gap() => const SizedBox(height: CuraSpace.s3);
 
-/// Platz über den Inhalten der Szenarien (stammt aus der Zeit des Glow, der
-/// Wert bleibt, damit die Szenario-Layouts stabil sind).
+/// Platz über den Inhalten der Szenarien (Layouts der Szenarien bleiben
+/// stabil).
 const double _topClearance = CuraSpace.s10 * 5;
 Widget _scrollBody(List<Widget> children, {double bottom = CuraSpace.s6}) {
   return SingleChildScrollView(
@@ -75,19 +76,18 @@ String _styleCaption(MapEntry<String, TextStyle> e) =>
 Widget _typo(BuildContext context, ScenarioEnv env) {
   final CuraColors c = CuraColors.of(context);
   final CuraTypography t = CuraTypography.of(context);
-  // Die Schriftmuster stehen auf einer Karte (V2-5: kein Text direkt auf der
-  // Welt).
+  // Die Schriftmuster stehen auf einer Karte.
   return _screen(
     body: SingleChildScrollView(
       key: PreviewKeys.scroll,
       padding: const EdgeInsets.all(CuraSpace.pageMargin),
-      child: GlassCard(
+      child: CuraCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             for (final MapEntry<String, TextStyle> e
                 in t.all.entries) ...<Widget>[
-              Text(_styleCaption(e), style: t.caption.copyWith(color: c.text2)),
+              Text(_styleCaption(e), style: t.meta.copyWith(color: c.text2)),
               Text(
                 _sampleFor(e.key),
                 style: e.value.copyWith(color: e.value.color ?? c.text1),
@@ -104,31 +104,24 @@ Widget _typo(BuildContext context, ScenarioEnv env) {
 Widget _buttons(BuildContext context, ScenarioEnv env) {
   return _screen(
     body: _scrollBody(<Widget>[
-      PillButton(
+      const PrimaryButton(
         key: PreviewKeys.primary,
         label: PreviewTexts.startTraining,
-        icon: Icons.play_arrow_rounded,
+        start: true,
         onPressed: _noop,
       ),
       _gap(),
-      PillButton(
-        label: PreviewTexts.cancel,
-        variant: PillButtonVariant.neutral,
-        onPressed: _noop,
-      ),
+      const SecondaryButton(label: PreviewTexts.cancel, onPressed: _noop),
       _gap(),
-      PillButton(
+      SecondaryButton(
         label: PreviewTexts.deleteAll,
-        variant: PillButtonVariant.outline,
-        icon: Icons.delete_outline_rounded,
+        icon: CuraIcons.trash,
         onPressed: _noop,
       ),
       _gap(),
-      const PillButton(
-        label: PreviewTexts.doneToday,
-        icon: Icons.check_rounded,
-        onPressed: null,
-      ),
+      const CuraTextButton(label: PreviewTexts.cancel, onPressed: _noop),
+      _gap(),
+      const PrimaryButton(label: PreviewTexts.doneToday, onPressed: null),
     ]),
   );
 }
@@ -138,9 +131,8 @@ Widget _buttons(BuildContext context, ScenarioEnv env) {
 Widget _busy(BuildContext context, ScenarioEnv env) {
   return _screen(
     body: _scrollBody(<Widget>[
-      const PillButton(
+      const PrimaryButton(
         label: PreviewTexts.deleteAll,
-        variant: PillButtonVariant.outline,
         busy: true,
         onPressed: _noop,
       ),
@@ -151,27 +143,41 @@ Widget _busy(BuildContext context, ScenarioEnv env) {
 Widget _forms(BuildContext context, ScenarioEnv env) {
   return _screen(
     body: _scrollBody(<Widget>[
-      const StepProgress(step: 2),
+      const SegmentBar(count: 5, filled: 2),
       _gap(),
-      const CuraLabel(PreviewTexts.injuryLabel),
+      Text(
+        PreviewTexts.injuryLabel,
+        style: CuraTypography.of(context).secondary
+            .copyWith(color: CuraColors.of(context).text2),
+      ),
       _gap(),
       ChoiceCard(
         title: PreviewTexts.choiceAcl,
         selected: true,
-        onPressed: _noop,
+        onSelected: _noop,
+        index: 1,
+        total: 3,
       ),
       _gap(),
       ChoiceCard(
         title: PreviewTexts.choiceAnkle,
         selected: false,
-        onPressed: _noop,
+        onSelected: _noop,
+        index: 2,
+        total: 3,
       ),
       _gap(),
       ChoiceCard(
         title: PreviewTexts.choiceOther,
         selected: false,
-        leadingIcon: Icons.edit_rounded,
-        onPressed: _noop,
+        onSelected: _noop,
+        index: 3,
+        total: 3,
+      ),
+      _gap(),
+      InputField(
+        label: PreviewTexts.nameLabel,
+        controller: TextEditingController(text: PreviewTexts.nameValue),
       ),
       _gap(),
       CuraTextField(
@@ -180,9 +186,9 @@ Widget _forms(BuildContext context, ScenarioEnv env) {
         controller: TextEditingController(text: PreviewTexts.nameValue),
       ),
       _gap(),
-      DateCard(valueText: PreviewTexts.dateValue, onPressed: _noop),
+      const DateField(valueText: PreviewTexts.dateValue, onPressed: _noop),
       _gap(),
-      DateCard(onPressed: _noop),
+      const DateField(onPressed: _noop),
     ]),
     // Tafel für 768 × 1024 und 2,0: durchgehend scrollbar, kein Primärbutton.
   );
@@ -196,13 +202,17 @@ Widget _controls(BuildContext context, ScenarioEnv env) {
         spacing: gap,
         runSpacing: gap,
         children: <Widget>[
-          MicButton(onPressed: _noop),
-          HeaderIconButton(
-            icon: Icons.person_outline_rounded,
+          CuraIconButton(
+            icon: CuraIcons.mic,
+            tooltip: S.micUnavailable,
+            outlined: true,
+            onPressed: _noop,
+          ),
+          CuraIconButton(
+            icon: CuraIcons.close,
             tooltip: PreviewTexts.yourData,
             onPressed: _noop,
           ),
-          MannyButton(onPressed: _noop),
         ],
       ),
     ]),
@@ -212,7 +222,7 @@ Widget _controls(BuildContext context, ScenarioEnv env) {
 Widget _surfaces(BuildContext context, ScenarioEnv env) {
   return _screen(
     body: _scrollBody(<Widget>[
-      const GlassCard(child: Text(PreviewTexts.glassCardText)),
+      const CuraCard(child: Text(PreviewTexts.cardText)),
       _gap(),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,23 +246,23 @@ Widget _surfaces(BuildContext context, ScenarioEnv env) {
       _gap(),
       const CuraSnackbar(text: PreviewTexts.snackbarDeleted),
       _gap(),
-      CuraDialog(
-        icon: Icons.delete_outline_rounded,
-        title: PreviewTexts.dialogTitle,
-        message: PreviewTexts.dialogMessage,
-        actions: <Widget>[
-          PillButton(
-            label: PreviewTexts.cancel,
-            variant: PillButtonVariant.neutral,
-            onPressed: _noop,
-          ),
-          PillButton(
-            label: PreviewTexts.deleteAll,
-            variant: PillButtonVariant.outline,
-            icon: Icons.delete_outline_rounded,
-            onPressed: _noop,
-          ),
-        ],
+      // Der Dialog braucht eine begrenzte Höhe (die Route stellt sie).
+      ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxHeight: CuraSize.dialogCompactMaxHeight * 2,
+        ),
+        child: CuraDialog(
+          title: PreviewTexts.dialogTitle,
+          message: PreviewTexts.dialogMessage,
+          actions: <Widget>[
+            const SecondaryButton(label: PreviewTexts.cancel, onPressed: _noop),
+            SecondaryButton(
+              label: PreviewTexts.deleteAll,
+              icon: CuraIcons.trash,
+              onPressed: _noop,
+            ),
+          ],
+        ),
       ),
     ]),
   );
@@ -261,14 +271,14 @@ Widget _surfaces(BuildContext context, ScenarioEnv env) {
 Widget _manny(BuildContext context, ScenarioEnv env) {
   return _screen(
     body: _scrollBody(<Widget>[
-      for (final MannyLook look in MannyLookPicker.order) ...<Widget>[
+      for (final MannyLook look in MannyLook.values) ...<Widget>[
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.end,
           spacing: CuraSpace.s4,
           runSpacing: CuraSpace.s4,
           children: <Widget>[
             // Die drei gelieferten Posen (Ergänzung 1, 6.3): normal, freudig,
-            // traurig; Kopf auf heller Scheibe in 48 und 56 dp.
+            // traurig; dazu der Kopf als Avatar in 40 und 48 dp.
             for (final MannyPose p in const <MannyPose>[
               MannyPose.neutral,
               MannyPose.feiernd,
@@ -279,48 +289,37 @@ Widget _manny(BuildContext context, ScenarioEnv env) {
                 pose: p,
                 look: look,
               ),
-            MannyAvatar(size: CuraSize.avatar, look: look),
-            MannyAvatar(size: CuraSize.emblemHeader, look: look),
+            const Avatar.manny(),
+            const Avatar.manny(size: CuraSize.avatar),
           ],
         ),
         _gap(),
       ],
-      MannyLookPicker(value: MannyLook.brille, onChanged: (_) {}),
     ]),
   );
 }
 
-/// Leiste (vier Ziele) und Manny-Knopf über scrollenden Auswahlkarten: Reserve
-/// am Listenende wie auf dem Pfad (Leiste + 16 + 56 + 16).
-Widget _navManny(BuildContext context, ScenarioEnv env) {
-  final double nav = FloatingNav.occupiedHeight(context);
-  const double reserve =
-      CuraSize.mannyButtonNavGap +
-      CuraSize.mannyChatButton +
-      CuraSpace.pageMargin;
+/// Die Leiste (vier Ziele) über scrollenden Wahlkarten: Reserve am Listenende
+/// wie auf den Zielen (Leiste plus 16).
+Widget _nav(BuildContext context, ScenarioEnv env) {
+  final double nav = BottomNav.occupiedHeight(context);
   return _screen(
     body: _scrollBody(<Widget>[
       for (int i = 1; i <= 8; i++) ...<Widget>[
         ChoiceCard(
           title: '${PreviewTexts.cardPrefix} $i',
           selected: i == 2,
-          onPressed: _noop,
+          onSelected: _noop,
+          index: i,
+          total: 8,
         ),
         _gap(),
       ],
-    ], bottom: nav + reserve),
+    ], bottom: nav + CuraSpace.pageMargin),
     overlays: <Widget>[
       Align(
         alignment: Alignment.bottomCenter,
         child: KeyedSubtree(key: PreviewKeys.nav, child: _NavDemo()),
-      ),
-      Positioned(
-        right: CuraSize.mannyButtonSideMargin,
-        bottom: nav + CuraSize.mannyButtonNavGap,
-        child: KeyedSubtree(
-          key: PreviewKeys.mannyButton,
-          child: MannyButton(onPressed: _noop),
-        ),
       ),
     ],
   );
@@ -336,31 +335,25 @@ class _NavDemoState extends State<_NavDemo> {
 
   @override
   Widget build(BuildContext context) {
-    return FloatingNav(
-      currentIndex: _index,
+    return BottomNav(
+      selectedIndex: _index,
       onSelected: (int i) => setState(() => _index = i),
-      items: const <NavItem>[
-        NavItem(icon: Icons.route_rounded, label: PreviewTexts.pathTab),
-        NavItem(
-          icon: Icons.event_available_rounded,
-          label: PreviewTexts.todayTab,
-        ),
-        NavItem(
-          icon: Icons.chat_bubble_outline_rounded,
+      items: <BottomNavItem>[
+        BottomNavItem(icon: CuraIcons.route, label: PreviewTexts.pathTab),
+        BottomNavItem(icon: CuraIcons.today, label: PreviewTexts.todayTab),
+        BottomNavItem(
+          icon: CuraIcons.chat,
           label: PreviewTexts.chatsTab,
-          badgeCount: 2,
+          badge: 2,
         ),
-        NavItem(
-          icon: Icons.person_outline_rounded,
-          label: PreviewTexts.profileTab,
-          avatarInitials: PreviewTexts.profileInitial,
-        ),
+        BottomNavItem(icon: CuraIcons.user, label: PreviewTexts.profileTab),
       ],
     );
   }
 }
 
-/// Snackbar mit Aktion über der Nav (Einblenden prüft „Bewegung reduzieren“).
+/// Snackbar mit Aktion über der Leiste (Einblenden prüft „Bewegung
+/// reduzieren“).
 Widget _snackbar(BuildContext context, ScenarioEnv env) {
   return _screen(
     body: const SizedBox.expand(),
@@ -413,15 +406,13 @@ class _SnackbarDemoState extends State<_SnackbarDemo> {
       // sichtbare Leiste (`CuraSnackbar`) selbst.
       child: SnackbarHost(
         controller: _controller,
-        bottomOffset:
-            FloatingNav.occupiedHeight(context) + CuraSpace.snackbarGap,
+        bottomOffset: BottomNav.occupiedHeight(context) + CuraSpace.snackbarGap,
       ),
     );
   }
 }
 
-/// Messpunkte für die Pipette (UI-2): glowfreie Fläche (oben mittig, dort ist
-/// der Glow-Alpha 0 bei allen Viewports ab 320 dp), Primärbutton, Titel.
+/// Messpunkte für die Pipette (UI-2): Grund, Primärbutton, Titel.
 Widget _pipette(BuildContext context, ScenarioEnv env) {
   final CuraTypography t = CuraTypography.of(context);
   return _screen(
@@ -448,10 +439,10 @@ Widget _pipette(BuildContext context, ScenarioEnv env) {
               Text(
                 PreviewTexts.pipetteTitle,
                 key: PreviewKeys.probeTitle,
-                style: t.display,
+                style: t.titleXL,
               ),
               _gap(),
-              PillButton(
+              const PrimaryButton(
                 key: PreviewKeys.probePrimary,
                 label: PreviewTexts.startTraining,
                 onPressed: _noop,
@@ -465,7 +456,7 @@ Widget _pipette(BuildContext context, ScenarioEnv env) {
 }
 
 // ---------------------------------------------------------------------------
-// App-Szenarien (U2b): Onboarding und Home-Gerüst
+// Registrierung
 // ---------------------------------------------------------------------------
 
 /// Szenarien dieses Bereichs, in der Reihenfolge der Kontaktbögen.
@@ -477,19 +468,7 @@ final List<Scenario> kComponentScenarios = <Scenario>[
   Scenario(id: 'cmp-controls', builder: _controls),
   Scenario(id: 'cmp-surfaces', builder: _surfaces, tablet: true),
   Scenario(id: 'cmp-manny', builder: _manny),
-  Scenario(
-    id: 'cmp-nav-manny',
-    builder: _navManny,
-    maxBackdrops: BlurTokens.maxPerScreen,
-    expectsNav: true,
-    expectsMannyButton: true,
-    tablet: true,
-  ),
-  Scenario(
-    id: 'cmp-snackbar',
-    builder: _snackbar,
-    maxBackdrops: BlurTokens.maxPerScreen,
-    expectsNav: true,
-  ),
+  Scenario(id: 'cmp-nav', builder: _nav, expectsNav: true, tablet: true),
+  Scenario(id: 'cmp-snackbar', builder: _snackbar, expectsNav: true),
   Scenario(id: 'cmp-pipette', builder: _pipette),
 ];

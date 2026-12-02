@@ -8,7 +8,9 @@ import 'package:curaone/logic/manny_occasions.dart' show MannyPose;
 import 'package:curaone/state/app_controller.dart';
 import 'package:curaone/ui/components/cura_snackbar.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
-import 'package:curaone/ui/components/manny_chat_button.dart';
+
+import '../support/removed_components.dart';
+
 import 'package:curaone/ui/home/home_shell.dart';
 import 'package:curaone/ui/today/today_screen.dart';
 import 'package:curaone/ui/path/path_screen.dart';
@@ -28,7 +30,8 @@ Future<Harness> _home(
 }) async {
   final Harness h = await Harness.onboarded(now: now);
   addTearDown(h.dispose);
-  await pumpCura(tester, h.controller, startOnPath: startOnPath);
+  await pumpCura(tester, h.controller);
+  if (startOnPath) await openPathTab(tester);
   return h;
 }
 
@@ -98,7 +101,7 @@ void main() {
       ]) {
         await tester.tap(_navEntry(label));
         await tester.pumpAndSettle();
-        expect(find.byType(MannyButton), findsNothing, reason: label);
+        expect(findMannyButton(), findsNothing, reason: label);
       }
       await disposeApp(tester);
     });
@@ -110,7 +113,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey<String>('path-manny')));
       await tester.pumpAndSettle();
       expect(find.byType(BottomNav), findsNothing);
-      expect(find.byType(MannyButton), findsNothing);
+      expect(findMannyButton(), findsNothing);
       await disposeApp(tester);
     });
 

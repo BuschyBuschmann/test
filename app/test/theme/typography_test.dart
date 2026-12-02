@@ -3,7 +3,6 @@
 // Kursive, kein negativer Buchstabenabstand, tabellarische Ziffern und die
 // Grenzen der Skalierung.
 
-import 'package:curaone/theme/cura_colors.dart';
 import 'package:curaone/theme/cura_typography.dart';
 import 'package:curaone/theme/tokens.dart';
 import 'package:flutter/painting.dart';
@@ -41,24 +40,12 @@ void main() {
         'physioValue': ('BarlowCondensed', 26, 30, 600),
       };
 
-  /// Übergangs-Stile der v2-Komponenten (V3-8 entfernt).
-  const Set<String> transitional = <String>{
-    'display',
-    'titleHeader',
-    'counterUnit',
-    'numeral',
-    'numeralSmall',
-    'numeralLarge',
-    'label',
-    'caption',
-    'chip',
-    'bubble',
-    'segment',
-    'segmentSelected',
-  };
+  /// Weitere Stile (Sprechblase und Zustandswort des Schalters), nicht in der
+  /// Tabelle 3.2.
+  const Set<String> further = <String>{'bubble', 'stateLabel'};
 
   test('Tabelle 3.2 und Zusatz-Tokens: Familie, Größe, Zeile, Gewicht', () {
-    expect(t.all.keys.toSet(), <String>{...brief.keys, ...transitional});
+    expect(t.all.keys.toSet(), <String>{...brief.keys, ...further});
     for (final MapEntry<String, (String, double, double, int)> e
         in brief.entries) {
       final TextStyle s = t.all[e.key]!;
@@ -208,12 +195,14 @@ void main() {
     expect(textScalerFor(TypeScale.meta, system).scale(10), closeTo(20, 1e-9));
   });
 
-  test('Segmentfarben (Übergang) und Farblosigkeit der übrigen Stile', () {
-    expect(t.segment.color, CuraColors.light.text2);
-    expect(t.segmentSelected.color, CuraColors.light.text1);
-    expect(CuraTypography.dark.segment.color, CuraColors.dark.text2);
-    expect(t.body.color, isNull);
-  });
+  test(
+    'Stile tragen keine Farbe (die Komponente setzt sie aus CuraColors)',
+    () {
+      for (final MapEntry<String, TextStyle> e in t.all.entries) {
+        expect(e.value.color, isNull, reason: e.key);
+      }
+    },
+  );
 
   test('ThemeExtension: copyWith und lerp', () {
     final CuraTypography changed = t.copyWith(

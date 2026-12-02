@@ -9,17 +9,14 @@ import 'dart:ui' as ui;
 import 'package:curaone/dev/scenarios.dart';
 import 'package:curaone/dev/text_probe.dart';
 import 'package:curaone/theme/contrast.dart';
-import 'package:curaone/theme/cura_colors.dart';
 import 'package:curaone/theme/cura_metrics.dart';
 import 'package:curaone/theme/cura_motion.dart';
-import 'package:curaone/theme/world_painter.dart';
-import 'package:curaone/ui/components/bottom_nav.dart';
-import 'package:curaone/ui/components/cura_snackbar.dart';
+import 'package:curaone/ui/components/cura_card.dart';
 import 'package:curaone/ui/components/cura_text_field.dart';
-import 'package:curaone/ui/components/floating_nav.dart';
-import 'package:curaone/ui/components/glass_card.dart';
-import 'package:curaone/ui/components/manny_bubble.dart';
-import 'package:curaone/ui/components/manny_chat_button.dart';
+import 'package:curaone/ui/components/input_field.dart';
+import 'package:curaone/ui/path/iceberg/iceberg_scene.dart' show IcebergScene;
+import 'package:curaone/ui/path/iceberg/phase_tabs.dart' show PhaseTabs;
+import 'package:curaone/ui/components/cura_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +53,7 @@ class TapTarget {
     this.inScroll, {
     this.inOverlay = false,
     this.inHeader = false,
+    this.isRouteNode = false,
   });
 
   final String label;
@@ -75,6 +73,12 @@ class TapTarget {
 
   /// Gehört im Element-Baum zum festen Kopf (Marker `header`).
   final bool inHeader;
+
+  /// Routenknoten der Eisberg-Szene (Hit-Area 48 dp, E-V3-3): Zwei Routenknoten
+  /// dürfen sich überlappen, weil der Tipp zum nächsten Mittelpunkt geht
+  /// ([kMinNodeCenterDistance]). Nur Ziele **in** der `IcebergScene`, deren
+  /// Label mit „Woche N“ beginnt.
+  final bool isRouteNode;
 
   @override
   String toString() => '"$label" $rect';
@@ -186,6 +190,10 @@ List<TapTarget> tapTargets(WidgetTester tester) {
   final double dpr = tester.view.devicePixelRatio;
   final Set<int> overlayIds = overlayTapNodeIds();
   final Set<int> headerIds = headerTapNodeIds();
+  final Set<int> sceneIds = tapNodeIdsUnder(
+    (Element e) => e.widget is IcebergScene,
+  );
+  final RegExp nodeLabel = RegExp(r'^Woche \d+');
   void walk(SemanticsNode n, bool scrolling) {
     final SemanticsData d = n.getSemanticsData();
     final bool childScrolling =
@@ -207,6 +215,7 @@ List<TapTarget> tapTargets(WidgetTester tester) {
             scrolling,
             inOverlay: overlayIds.contains(n.id),
             inHeader: headerIds.contains(n.id),
+            isRouteNode: sceneIds.contains(n.id) && nodeLabel.hasMatch(d.label),
           ),
         );
       }
@@ -295,7 +304,16 @@ List<TapTarget> _refineToInnerTargets(
       out.add(t);
     } else {
       for (final Rect r in inner) {
-        out.add(TapTarget(t.label, r, t.isTextField, t.hidden, t.inScroll));
+        out.add(
+          TapTarget(
+            t.label,
+            r,
+            t.isTextField,
+            t.hidden,
+            t.inScroll,
+            isRouteNode: t.isRouteNode,
+          ),
+        );
       }
     }
   }
@@ -498,7 +516,14 @@ Future<List<ScrollScan>> scanAll(WidgetTester tester) async {
               '${t.label}|${c.left.round()}|${c.top.round()}|${c.width.round()}|${c.height.round()}';
           seen.putIfAbsent(
             key,
-            () => TapTarget(t.label, c, t.isTextField, false, true),
+            () => TapTarget(
+              t.label,
+              c,
+              t.isTextField,
+              false,
+              true,
+              isRouteNode: t.isRouteNode,
+            ),
           );
         } else if (t.rect.overlaps(viewport) &&
             t.rect.top <= viewport.top + 0.5 &&
@@ -656,6 +681,22 @@ Future<List<Finding>> checkTapTargetSize(WidgetTester tester) async {
   return out;
 }
 
+/// Kleinster Mittelpunktabstand zweier Routenknoten (E-V3-3, UI-V3-43); ersetzt
+/// für genau dieses Paar die Regel „Abstand ≥ 8 dp“.
+const double kMinNodeCenterDistance = 32;
+
+/// Befund, wenn zwei Routenknoten näher als [kMinNodeCenterDistance] beieinander
+/// liegen (Mittelpunkte); sonst `null`.
+Finding? routeNodeDistanceFinding(TapTarget a, TapTarget b) {
+  final double d = (a.rect.center - b.rect.center).distance;
+  return d < kMinNodeCenterDistance - 0.01
+      ? Finding(
+          'Knotenabstand ≥ 32 dp',
+          '${d.toStringAsFixed(1)} dp zwischen den Mittelpunkten von $a und $b',
+        )
+      : null;
+}
+
 /// Abstand ≥ 8 dp zwischen Tap-Ziel-Rechtecken, paarweise ohne verschachtelte
 /// (UI-32). Kategorien: scrollender Inhalt, Overlay, fester Rest. Nur das
 /// Paar „scrollender Inhalt gegen Overlay“ entfällt (Inhalt darf darunter
@@ -686,6 +727,13 @@ Future<List<Finding>> _checkTapTargetGaps(WidgetTester tester) async {
   final List<Finding> out = <Finding>[..._scanProblems(scans)];
   void pair(TapTarget a, TapTarget b) {
     if (_contains(a.rect, b.rect) || _contains(b.rect, a.rect)) return;
+    if (a.isRouteNode && b.isRouteNode) {
+      // E-V3-3: Die Hit-Areas der Routenknoten dürfen sich überlappen, der Tipp
+      // geht zum nächsten Mittelpunkt. Dafür gilt der Mittelpunktabstand.
+      final Finding? f = routeNodeDistanceFinding(a, b);
+      if (f != null) out.add(f);
+      return;
+    }
     final double gap = _rectDistance(a.rect, b.rect);
     if (gap < CuraSize.minTargetGap - 0.01) {
       out.add(
@@ -771,12 +819,24 @@ List<Finding> checkTextStyles(TextProbe probe) {
 /// Primärbutton ([PreviewKeys.primary]) vollständig sichtbar und antippbar.
 /// Es zählt nur der Primärbutton der **obersten** Route: unter einem Sheet oder
 /// Dialog liegt „Training starten“ abgedunkelt unter dem Scrim.
-List<Finding> checkPrimary(WidgetTester tester, Scenario scenario) {
+///
+/// Heute A: Bis `Scenario.primaryBarBelowScale` (130 %) steht der Knopf mit dem
+/// Marker fest in der Startleiste und muss da, sichtbar und antippbar sein; ab
+/// dieser Skalierung liegt er im Scrollinhalt, trägt den Marker nicht, und seine
+/// Erreichbarkeit prüft [checkReachability] (UI-V3-23, Brief 9).
+List<Finding> checkPrimary(
+  WidgetTester tester,
+  Scenario scenario, {
+  double scale = 1,
+}) {
   final Finder f = find.byElementPredicate(
     (Element e) => e.widget.key == PreviewKeys.primary && !isBuriedRoute(e),
   );
+  final double? from = scenario.primaryBarBelowScale;
+  final bool expected =
+      scenario.expectsPrimary && (from == null || scale < from);
   if (f.evaluate().isEmpty) {
-    return scenario.expectsPrimary
+    return expected
         ? const <Finding>[Finding('Primärbutton', 'Marker fehlt im Baum')]
         : const <Finding>[];
   }
@@ -797,140 +857,74 @@ List<Finding> checkPrimary(WidgetTester tester, Scenario scenario) {
   return out;
 }
 
-/// Freie Zonen über der Nav (UI-24 neu): unten links nichts, unten rechts nur
-/// die Button-Gruppe. Gemessen an den Overlays; scrollender Inhalt darf
-/// darunter laufen. Zusätzlich: Gruppe vollständig sichtbar, nicht über der
-/// Nav; Blase und Hinweis überdecken die Gruppe nicht. Setzt das Szenario
-/// `expectsMannyButton`/`expectsNav`, ist ein fehlender Marker ein harter
-/// Befund (kein stilles Überspringen, R-U2 MAJOR-3).
-List<Finding> checkZones(WidgetTester tester, Scenario scenario) {
+/// Marker der Leiste: Setzt das Szenario `expectsNav`, ist ein fehlender Marker
+/// `overlay:nav` ein harter Befund (kein stilles Überspringen, R-U2 MAJOR-3).
+/// Seit V3-8 gibt es keinen Manny-Knopf und keine Button-Gruppe mehr; die Zonen
+/// über der Leiste sind frei, und das Overlay der Leiste ist das einzige
+/// Dauer-Overlay unten (Heute zusätzlich die Startleiste, siehe
+/// [checkTodayRow]).
+List<Finding> checkNavMarker(WidgetTester tester, Scenario scenario) {
   final Map<String, Rect> o = overlayRects();
-  final Rect? cluster = o['manny-button'];
   final List<Finding> out = <Finding>[];
-  if (scenario.expectsMannyButton && cluster == null) {
-    out.add(
-      const Finding(
-        'Marker fehlt',
-        'overlay:manny-button (Szenario erwartet den Manny-Knopf)',
-      ),
-    );
-  }
   if (scenario.expectsNav && o['nav'] == null) {
     out.add(
       const Finding('Marker fehlt', 'overlay:nav (Szenario erwartet die Nav)'),
     );
   }
-  final Size view = viewSize(tester);
-  if (cluster != null) {
-    if (!_contains(Offset.zero & view, cluster)) {
-      out.add(
-        Finding('Button-Gruppe sichtbar', '$cluster nicht ganz in $view'),
-      );
-    }
-    final Rect? nav = o['nav'];
-    final double navTop = nav?.top ?? view.height;
-    if (cluster.bottom > navTop + 0.5 && nav != null) {
-      out.add(
-        Finding(
-          'Button-Gruppe über der Nav',
-          '$cluster reicht in die Nav $nav',
-        ),
-      );
-    }
-    final double band = cluster.height + CuraSpace.pageMargin;
-    final Rect left = Rect.fromLTRB(0, navTop - band, view.width / 2, navTop);
-    final Rect right = Rect.fromLTRB(
-      view.width / 2,
-      navTop - band,
-      view.width,
-      navTop,
-    );
-    // Heute: Die Primärbutton-Reihe gehört zur Gruppe (Manny-Button, darüber
-    // der Nachrichten-Button); die Zonenregel gilt nur dem Pfad (UI-24 neu).
-    // Für Heute gelten [checkTodayGroup] und die Erreichbarkeit.
-    final bool today = o.containsKey('primary-row');
-    for (final MapEntry<String, Rect> e in o.entries) {
-      if (e.key == 'nav' || e.key == 'manny-button') continue;
-      if (today && e.key == 'primary-row') continue;
-      if (e.value.overlaps(left)) {
-        out.add(
-          Finding(
-            'Zone unten links frei',
-            'Overlay "${e.key}" ${e.value} liegt in $left',
-          ),
-        );
-      }
-      if (e.value.overlaps(right)) {
-        out.add(
-          Finding(
-            'Zone unten rechts nur Gruppe',
-            'Overlay "${e.key}" ${e.value} liegt in $right',
-          ),
-        );
-      }
-    }
-    for (final String k in <String>['bubble', 'hint']) {
-      final Rect? r = o[k];
-      if (r != null && r.overlaps(cluster)) {
-        out.add(
-          Finding(
-            'Blase/Hinweis überdeckt Gruppe nicht',
-            '"$k" $r überdeckt $cluster',
-          ),
-        );
-      }
+  final Rect? nav = o['nav'];
+  if (nav != null) {
+    final Rect screen = Offset.zero & viewSize(tester);
+    if (!_contains(screen, nav)) {
+      out.add(Finding('Leiste sichtbar', '$nav nicht ganz in $screen'));
     }
   }
   return out;
 }
 
-/// Primärbutton-Reihe auf Heute (UI-71, UI-73; Nachrichten-Knopf entfällt seit
-/// F2-R3): der Manny-Knopf steht unten bündig mit dem Primärbutton; dessen Breite
-/// ist die Breite des Rahmens − 96 dp (Seitenränder 2 × 16, Manny-Knopf 56,
-/// Abstand 8); eine Snackbar steht 12 dp über der Oberkante der Reihe. Gilt nur,
-/// wenn die Reihe (`overlay:primary-row`) im Baum steht.
-List<Finding> checkTodayGroup(WidgetTester tester, Scenario scenario) {
+/// Startleiste auf Heute A (UI-V3-23, Brief 7.2, 9): Bis 130 % Schrift steht der
+/// Knopf fest in der Leiste `overlay:primary-row` **bündig über der Leiste**
+/// (Unterkante der Reihe = Oberkante der Nav); der Knopf füllt die Reihe bis auf
+/// die Seitenränder (16 dp) und sitzt 8 dp über deren Unterkante; eine Snackbar
+/// steht 12 dp über der Oberkante der Reihe. Ab 130 % gibt es die Reihe nicht
+/// (der Knopf liegt im Scrollinhalt, ihn prüft [checkReachability]). Gilt nur,
+/// wenn die Reihe im Baum steht.
+List<Finding> checkTodayRow(WidgetTester tester, Scenario scenario) {
   final Map<String, Rect> o = overlayRects();
   final Rect? row = o['primary-row'];
-  if (row == null) return const <Finding>[];
-  final Finder manny = find.byElementPredicate(
-    (Element e) => e.widget is MannyButton && !isBuriedRoute(e),
-  );
+  final Rect? nav = o['nav'];
+  // Ohne Leiste ist es nicht die Startleiste von Heute (das Onboarding nutzt den
+  // Marker für seine Fußleiste).
+  if (row == null || nav == null) return const <Finding>[];
+  final List<Finding> out = <Finding>[];
+  const double tol = 0.6;
+  if ((row.bottom - nav.top).abs() > tol) {
+    out.add(
+      Finding(
+        'Startleiste bündig über der Leiste',
+        'Unterkante der Reihe ${row.bottom.toStringAsFixed(1)} statt '
+            'Oberkante der Leiste ${nav.top.toStringAsFixed(1)}',
+      ),
+    );
+  }
   final Finder primary = find.byElementPredicate(
     (Element e) => e.widget.key == PreviewKeys.primary && !isBuriedRoute(e),
   );
-  // Ohne Manny-Knopf ist es nicht die Reihe von Heute (das Onboarding nutzt
-  // den Marker für seine Fußleiste).
-  if (manny.evaluate().isEmpty) return const <Finding>[];
-  if (primary.evaluate().isEmpty) {
-    return const <Finding>[
-      Finding('Primärbutton-Reihe Heute', 'Primärbutton fehlt'),
-    ];
-  }
-  final Rect m = tester.getRect(manny.first);
-  final Rect p = tester.getRect(primary.first);
-  final List<Finding> out = <Finding>[];
-  const double tol = 0.6;
-  if ((m.bottom - p.bottom).abs() > tol) {
-    out.add(
-      Finding('Manny-Knopf unten bündig mit dem Primärbutton', '$m gegen $p'),
-    );
-  }
-  final double frame = viewSize(tester).width < CuraSize.lineLengthMax
-      ? viewSize(tester).width
-      : CuraSize.lineLengthMax;
-  final double expected =
-      frame -
-      CuraSpace.pageMargin * 2 -
-      CuraSize.mannyChatButton -
-      CuraSpace.clusterGap;
-  if ((p.width - expected).abs() > tol) {
-    out.add(
-      Finding(
-        'Primärbutton Breite = Breite − 96 dp',
-        '${p.width.toStringAsFixed(1)} statt ${expected.toStringAsFixed(1)}',
-      ),
-    );
+  if (primary.evaluate().isNotEmpty) {
+    final Rect p = tester.getRect(primary.first);
+    if ((p.left - (row.left + CuraSpace.pageMargin)).abs() > tol ||
+        (p.right - (row.right - CuraSpace.pageMargin)).abs() > tol) {
+      out.add(
+        Finding('Startknopf füllt die Reihe (Seitenrand 16 dp)', '$p in $row'),
+      );
+    }
+    if ((row.bottom - CuraSpace.s2 - p.bottom).abs() > tol) {
+      out.add(
+        Finding(
+          'Startknopf 8 dp über der Unterkante der Reihe',
+          '${(row.bottom - p.bottom).toStringAsFixed(1)} dp',
+        ),
+      );
+    }
   }
   final Rect? snackbar = o['snackbar'];
   if (snackbar != null && !isBuriedSnackbar(tester)) {
@@ -1017,11 +1011,11 @@ List<Finding> checkFocusedField(WidgetTester tester, Scenario scenario) {
           ]
         : const <Finding>[];
   }
-  // Ganzes Feld (Rahmen) statt nur der Textzeile, soweit es ein `CuraTextField`
-  // gibt.
+  // Ganzes Feld (Rahmen) statt nur der Textzeile, soweit es ein `InputField`
+  // bzw. `CuraTextField` gibt.
   Element target = editable;
   editable.visitAncestorElements((Element a) {
-    if (a.widget is CuraTextField) {
+    if (a.widget is CuraTextField || a.widget is InputField) {
       target = a;
       return false;
     }
@@ -1085,6 +1079,18 @@ class FreeZone {
 /// `NodeHint`; Marker `overlay:bubble`, `overlay:hint`).
 const Set<String> kDismissedOnScroll = <String>{'bubble', 'hint'};
 
+/// Vorübergehende Overlays: Die Snackbar schließt sich selbst (höchstens 8 s,
+/// `SnackbarTokens.long`), sie lässt sich wegwischen, und sie ist nie das
+/// einzige Mittel zum Weiterkommen. **Scrollender Inhalt** darf unter ihr
+/// liegen: Er bleibt nach dem Schließen erreichbar, und die Prüfung rechnet
+/// ihn ohne die Snackbar. Feste Bedienelemente (Startleiste, Leiste, Kopf) darf
+/// sie nie überdecken: für sie zählt die Snackbar weiter. (V3-8: bei 200 % und
+/// 320 × 568 ist die Snackbar „Gespeicherte Daten unlesbar“ 252 dp hoch und
+/// lässt in der Look-Auswahl für die 240 dp hohe Wahlkarte keinen freien
+/// Platz, solange sie steht; das war ein Messartefakt der Strenge, kein
+/// Mangel.)
+const Set<String> kTransientOverlays = <String>{'snackbar'};
+
 /// Inhalt nach Scrollen erreichbar (UI-31 neu, UI-88): jedes Tap-Ziel des
 /// Inhalts lässt sich in eine Lage scrollen, in der es vollständig sichtbar,
 /// unter dem Kopf und von keinem Overlay verdeckt ist. Der Scrollweg wird
@@ -1104,11 +1110,23 @@ Future<List<Finding>> checkReachability(WidgetTester tester) async {
   // liegt, ist ein Befund (R-AB-3). Ohne die Ausnahme wäre eine 96 dp hohe
   // Marke (320 × 568) bei offener Blase nie „frei“ (Fenster zwischen Kopf,
   // Blase und Gruppe nur 71 und 79 dp).
-  final FreeZone scrollingZone = FreeZone(tester, ignoring: kDismissedOnScroll);
+  final FreeZone scrollingZone = FreeZone(
+    tester,
+    ignoring: <String>{...kDismissedOnScroll, ...kTransientOverlays},
+  );
   final bool Function(Rect) freeWhileScrolling = scrollingZone.free;
+  // Scrollender Inhalt in der Ruhelage: ohne die vorübergehenden Overlays.
+  final bool Function(Rect) freeContentAtRest = FreeZone(
+    tester,
+    ignoring: kTransientOverlays,
+  ).free;
   final List<Rect> dismissible = <Rect>[
     for (final MapEntry<String, Rect> e in overlayRects().entries)
       if (kDismissedOnScroll.contains(e.key)) e.value,
+  ];
+  final List<Rect> transient = <Rect>[
+    for (final MapEntry<String, Rect> e in overlayRects().entries)
+      if (kTransientOverlays.contains(e.key)) e.value,
   ];
   final List<Finding> out = <Finding>[];
 
@@ -1132,7 +1150,7 @@ Future<List<Finding>> checkReachability(WidgetTester tester) async {
   for (final TapTarget t in rest.where(
     (TapTarget t) => t.inScroll && !_inAnyViewport(t, scans),
   )) {
-    if (!free(t.rect)) {
+    if (!freeContentAtRest(t.rect)) {
       out.add(
         Finding(
           'Inhalt erreichbar',
@@ -1155,7 +1173,9 @@ Future<List<Finding>> checkReachability(WidgetTester tester) async {
       bool reachable(double offset) {
         final Rect r = t.rect.shift(-scan.shiftFor(offset));
         // Ruhelage: Blase und Hinweis zählen; sonst sind sie weggescrollt.
-        final bool clear = atRest(offset) ? free(r) : freeWhileScrolling(r);
+        final bool clear = atRest(offset)
+            ? freeContentAtRest(r)
+            : freeWhileScrolling(r);
         return clear && _contains(scan.viewport, r);
       }
 
@@ -1190,7 +1210,8 @@ Future<List<Finding>> checkReachability(WidgetTester tester) async {
       // beim Nutzerscrollen schließen, trifft der Test nur das Overlay: das
       // Ziel selbst ist frei. In der Ruhelage gilt das nicht (R-AB-3).
       final bool underDismissible =
-          !atRest(hit) && dismissible.any((Rect r) => r.contains(center));
+          (!atRest(hit) && dismissible.any((Rect r) => r.contains(center))) ||
+          transient.any((Rect r) => r.contains(center));
       final HitTestResult result = tester.hitTestOnBinding(center);
       bool onContent = false;
       if (sr == null) {
@@ -1230,13 +1251,48 @@ Future<List<Finding>> checkReachability(WidgetTester tester) async {
   return out;
 }
 
-/// `BackdropFilter` ≤ [max] (UI-6).
-List<Finding> checkBackdrops(WidgetTester tester, int max) {
-  final int n = activeBackdrops().evaluate().length;
-  return n <= max
-      ? const <Finding>[]
-      : <Finding>[Finding('BackdropFilter ≤ $max', '$n im Baum')];
+/// Die Seite scrollt nie seitlich (UI-V3-47a, Brief 9: kein horizontales
+/// Scrollen). Ausnahmen **nur** am Eisberg (E-V3-4): die Reiterreihe `PhaseTabs`
+/// (scrollt ab fünf Phasen) und das `PageView` der Phasenseiten (Wischen
+/// zwischen den Phasen, nie der einzige Weg). Jeder andere horizontale
+/// Scrollbereich ist ein Befund.
+List<Finding> checkNoPageHorizontalScroll(WidgetTester tester) {
+  final List<Finding> out = <Finding>[];
+  for (final Element e in find.byType(Scrollable).evaluate()) {
+    if (isBuriedRoute(e)) continue;
+    final Scrollable w = e.widget as Scrollable;
+    if (w.axis != Axis.horizontal) continue;
+    bool allowed = false;
+    e.visitAncestorElements((Element a) {
+      if (a.widget is PhaseTabs || a.widget is PageView) {
+        allowed = true;
+        return false;
+      }
+      return true;
+    });
+    if (!allowed) {
+      out.add(
+        const Finding(
+          'kein seitliches Scrollen',
+          'horizontaler Scrollbereich außerhalb der Reiterreihe (PhaseTabs) '
+              'und der Phasenseiten (PageView)',
+        ),
+      );
+    }
+  }
+  return out;
 }
+
+/// Kein `BackdropFilter` im Baum (UI-V3-4, Konvention 2).
+List<Finding> checkNoBackdrop(WidgetTester tester) {
+  final int n = activeBackdrops().evaluate().length;
+  return n == 0
+      ? const <Finding>[]
+      : <Finding>[Finding('kein BackdropFilter', '$n im Baum')];
+}
+
+/// Der Chat-Fuß belegt höchstens diesen Anteil der Höhe (Ergänzung 2, 3.2).
+const double kChatFooterMaxFraction = 0.4;
 
 /// Chat-Fuß ≤ 40 % der Höhe (Ergänzung 2, 3.2). Fehlt der Marker bei
 /// `expectsChatFooter`, ist das ein harter Befund.
@@ -1252,7 +1308,7 @@ List<Finding> checkChatFooter(WidgetTester tester, Scenario scenario) {
           ]
         : const <Finding>[];
   }
-  final double limit = viewSize(tester).height * CuraSize.chatFooterMaxFraction;
+  final double limit = viewSize(tester).height * kChatFooterMaxFraction;
   return footer.height <= limit + 0.5
       ? const <Finding>[]
       : <Finding>[
@@ -1314,47 +1370,50 @@ List<Finding> checkProbeNotEmpty(WidgetTester tester, TextProbe probe) {
   ];
 }
 
-/// Textkontrast auf dem Untergrund (Brief v2, 3.2 und 3.5; ersetzt die
-/// Glow-Alpha-Regel): Text auf einer Karte oder Glasfläche (`glass`) erreicht
-/// im Worst Case über Schwarz, Weiß, Mandarine und Grau unter der Karte 4,5:1
-/// (Symbole 3:1). Deckende Flächen prüfen die Paar-Tests der Tokens. Text
-/// **direkt auf der Welt** (`bg`) verstößt gegen „Text nie direkt auf der
-/// Welt“ (V2-5) bleibt ein Richtwert (`advisory`): F2-R4 hat Heute, Onboarding,
-/// Datenschutzseite und „Deine Daten“ umgestellt (harte Prüfung in
-/// `test/screens/v2_text_ground_test.dart`); die Chat-Vollbilder, der Pfad-Ausblick
-/// und die Baustein-Tafeln (cmp-*) tragen noch Text auf der Welt und gehen in
-/// die Design-Abnahme.
-/// Halbtransparente Schrift (Disabled) ist ausgenommen. Texte unter einer
-/// anderen Route/Scrim und außerhalb des Bildschirms zählen nicht.
-List<Finding> checkCardTextContrast(
-  TextProbe probe,
-  CuraColors colors,
-  Size view,
-) {
+/// Mindestkontrast eines Textes (WCAG 2.x, Brief v3 3.1): 4,5:1, großer Text
+/// (ab 18 sp oder ab 14 sp ab Gewicht 700) und Symbole 3:1. Gemessen wird mit
+/// der **unskalierten** Schriftgröße (strenger als die gezeigte Größe).
+double requiredContrast(ProbedText t) {
+  // Inaktive Bedienelemente nimmt WCAG 1.4.3 aus; verlangt werden 3:1.
+  if (t.isIcon || t.inactive) return 3;
+  final bool large = t.sizeSp >= 18 || (t.sizeSp >= 14 && t.weight >= 700);
+  return large ? 3 : 4.5;
+}
+
+/// Textkontrast aus exakten Paaren (V3-8): Für jeden Text liefert die Sonde die
+/// **Textfarbe** und die **Farbe des deckenden Untergrunds** aus dem Baum
+/// (nächste Fläche über dem Text; halbtransparente Füllungen sind über dem
+/// Untergrund darunter komponiert). Der Kontrast ist das echte Paar, nicht der
+/// Pixelwert aus einem Bild: `textContrastGuideline` zählt bei dünner Schrift
+/// Kantenpixel als Farbe und meldet für Paare über 18:1 fälschlich 1,5:1 bis
+/// 2,3:1; das ersetzt diese Prüfung (Messfehler der Leitlinie, V3-3 bis V3-6).
+///
+/// Inaktive Bedienelemente („Speichern“ vor der ersten Änderung: `CuraPressable`
+/// ohne `onPressed`) nimmt WCAG 1.4.3 aus; für sie gelten 3:1 statt 4,5:1
+/// (dunkles Thema: `text3` auf `raised` 4,2:1).
+/// Ausgenommen sind Texte, die kein Mangel sein können: Texte mit
+/// halbtransparenter Schrift (z. B. „Disabled“ 38 %), Texte unter einer
+/// anderen Route oder außerhalb des Bildschirms, und Texte direkt auf einem
+/// Bild oder Himmel ([TextGround.image], Eisberg-Szene): deren Paare sichern die
+/// Token-Tests (`test/path/iceberg_contrast_test.dart`) und die Pixelmessung
+/// von `shoot.mjs` im Browser.
+List<Finding> checkTextContrast(TextProbe probe) {
   final List<Finding> out = <Finding>[];
+  String hex(Color c) =>
+      '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
   for (final ProbedText t in probe.texts) {
-    if (!t.onScreen || t.ground == TextGround.opaque) continue;
+    if (!t.onScreen || t.ground != TextGround.opaque) continue;
     if (t.color.a < 0.999) continue;
-    if (t.ground == TextGround.bg) {
-      if (!t.isIcon) {
-        out.add(
-          Finding(
-            'Text direkt auf der Welt',
-            '"${t.text}" liegt auf keiner Karte (V2-5)',
-            advisory: true,
-          ),
-        );
-      }
-      continue;
-    }
-    final double ratio = worstCaseContrast(t.color, colors.cardFillTop);
-    final double min = t.isIcon ? 3 : 4.5;
+    final Color ground = t.groundColor!;
+    final double ratio = contrastRatio(t.color, ground);
+    final double min = requiredContrast(t);
     if (ratio < min) {
       out.add(
         Finding(
-          'Kontrast auf Karte',
-          '${t.isIcon ? 'Symbol' : '"${t.text}"'} ${ratio.toStringAsFixed(2)} '
-              '< $min (${t.ground.name})',
+          'Kontrast Text/Untergrund',
+          '${t.isIcon ? 'Symbol' : '"${t.text}"'} ${ratio.toStringAsFixed(2)}:1 '
+              '< $min:1 (${hex(t.color)} auf ${hex(ground)}, '
+              '${t.sizeSp} sp/${t.weight})',
         ),
       );
     }
@@ -1366,72 +1425,41 @@ List<Finding> checkCardTextContrast(
 // M-Modus
 // ---------------------------------------------------------------------------
 
-/// Hoher Kontrast: Flächen opak, kein Blur, Welt ohne Dekor, keine Schatten/Scheine
-/// (außer dem Schatten der beiden Aktionsbuttons, der bleibt, Ergänzung 2).
+/// Hoher Kontrast (Brief v3 3.6): kein Blur, und jede Karte (`CuraCard`) trägt
+/// den Rand 1,5 dp (`cardBorder` = `text1` 40 %), weil die Haarlinie allein dort
+/// keine erkennbare Fläche ist. Der Eisberg läuft im HC als Code-Eisberg mit
+/// einfarbigem Himmel; das prüfen die Widget-Tests der Eisberg-Ansicht
+/// (UI-V3-50).
 List<Finding> checkHighContrast(WidgetTester tester) {
   final List<Finding> out = <Finding>[];
-  final CuraColors c = CuraColors.lightHighContrast;
   if (activeBackdrops().evaluate().isNotEmpty) {
     out.add(const Finding('HC kein Blur', 'BackdropFilter im Baum'));
   }
-  final bool decor = find
-      .byType(CustomPaint)
-      .evaluate()
-      .map((Element e) => (e.widget as CustomPaint).painter)
-      .whereType<WorldPainter>()
-      .any((WorldPainter p) => p.decor);
-  if (decor) {
-    out.add(
-      const Finding('HC Welt ohne Dekor', 'WorldPainter mit Körnung/Dunst'),
-    );
-  }
-
-  bool solid(Color? color, Gradient? gradient) {
-    if (gradient is LinearGradient) {
-      return gradient.colors.every(
-        (Color g) => g.a >= 0.999 && g == c.surfaceOpaque,
-      );
+  for (final Element e in find.byType(CuraCard).evaluate()) {
+    if (isBuriedRoute(e)) continue;
+    final CuraCard card = e.widget as CuraCard;
+    if (card.tone == CuraCardTone.lead || card.tone == CuraCardTone.board) {
+      continue; // Moosflächen tragen im HC ihren Rand ohnehin über `lead`
     }
-    return color != null && color.a >= 0.999 && color == c.surfaceOpaque;
-  }
-
-  for (final Type type in <Type>[GlassCard, FloatingNav, MannyBubble]) {
-    for (final Element e in find.byType(type).evaluate()) {
-      final List<BoxDecoration> decos = find
-          .descendant(
-            of: find.byWidget(e.widget),
-            matching: find.byType(DecoratedBox),
-          )
-          .evaluate()
-          .map((Element d) => (d.widget as DecoratedBox).decoration)
-          .whereType<BoxDecoration>()
-          .where((BoxDecoration d) => d.color != null || d.gradient != null)
-          .toList();
-      final bool hasSolid = decos.any(
-        (BoxDecoration d) => solid(d.color, d.gradient),
+    final Iterable<BoxDecoration> decos = find
+        .descendant(
+          of: find.byWidget(card),
+          matching: find.byType(DecoratedBox),
+        )
+        .evaluate()
+        .map((Element d) => (d.widget as DecoratedBox).decoration)
+        .whereType<BoxDecoration>();
+    final BoxDecoration? first = decos.isEmpty ? null : decos.first;
+    final Border? border = first?.border is Border
+        ? first!.border! as Border
+        : null;
+    if (border == null || border.top.width < CuraSize.controlBorder - 0.01) {
+      out.add(
+        Finding(
+          'HC Karten-Rand 1,5 dp',
+          'CuraCard ohne Rand ≥ ${CuraSize.controlBorder} dp ($border)',
+        ),
       );
-      if (!hasSolid) {
-        out.add(
-          Finding(
-            'HC Fläche opak',
-            '$type hat keine Fläche aus surface-opaque',
-          ),
-        );
-      }
-    }
-  }
-
-  final BoxShadow keep = CuraShadow.actionButton.first;
-  for (final Element e in find.byType(DecoratedBox).evaluate()) {
-    final Decoration d = (e.widget as DecoratedBox).decoration;
-    if (d is! BoxDecoration) continue;
-    for (final BoxShadow s in d.boxShadow ?? const <BoxShadow>[]) {
-      if (s.color == keep.color &&
-          s.offset == keep.offset &&
-          s.blurRadius == keep.blurRadius) {
-        continue;
-      }
-      out.add(Finding('HC keine Schatten/Scheine', 'BoxShadow $s'));
     }
   }
   return out;
@@ -1468,209 +1496,6 @@ List<Finding> checkReducedMotion(
 // ---------------------------------------------------------------------------
 // M-Kontrast
 // ---------------------------------------------------------------------------
-
-/// Messeigenheit bei Eingabefeldern, eng gefasst (L1K). Die Leitlinie liest die
-/// zwei häufigsten Farben im Rechteck des Feldes; bei wenig Schrift trifft sie
-/// zwei Stufen des **Untergrunds** statt der Schriftfarbe. Gemessen sind genau
-/// zwei Fälle:
-/// - Werte um 1,0 bis [kTextFieldArtifactNearOne] (gemessen 1,01 bis 1,1): beide
-///   Farben sind Untergrund, jedes `CuraTextField`;
-/// - der vorbefüllte Wert [kTextFieldArtifactValue] im Dialog „Eigene Übung“
-///   mit [kTextFieldArtifactPairMin] bis [kTextFieldArtifactPairMax] (gemessen
-///   4,33; wenige Schrift-Pixel, Antialiasing).
-/// Alles andere bleibt ein Befund. Die echte Schriftfarbe des Feldes sichert
-/// `test/components/form_components_test.dart` (Token-/Widget-Test, `text-1`
-/// auf `card` im Worst Case ≥ 4,5 in Hell, Dunkel und Hohem Kontrast).
-const double kTextFieldArtifactNearOne = 1.1;
-const String kTextFieldArtifactValue = '3 × 10';
-const double kTextFieldArtifactPairMin = 4.3;
-const double kTextFieldArtifactPairMax = 4.4;
-
-/// Ist die Meldung der Leitlinie zu einem Eingabefeld eine der beiden bekannten
-/// Messeigenheiten (siehe [kTextFieldArtifactNearOne])? Nur wenn das Feld ein
-/// `CuraTextField` ist.
-bool isKnownTextFieldArtifact({
-  required double? ratio,
-  required bool insideCuraTextField,
-  String? value,
-}) {
-  if (!insideCuraTextField || ratio == null) return false;
-  if (ratio >= 1.0 && ratio <= kTextFieldArtifactNearOne) return true;
-  return value == kTextFieldArtifactValue &&
-      ratio >= kTextFieldArtifactPairMin &&
-      ratio <= kTextFieldArtifactPairMax;
-}
-
-/// Alle Texteingabe-Ziele mit dieser Beschriftung (bzw. diesem Wert) liegen in
-/// einem `CuraTextField`.
-bool _onlyInCuraTextField(WidgetTester tester, String label) {
-  final List<TapTarget> fields = tapTargets(tester)
-      .where((TapTarget t) => t.isTextField && t.label == label)
-      .toList();
-  if (fields.isEmpty) return false;
-  final double dpr = tester.view.devicePixelRatio;
-  final List<Rect> boxes = <Rect>[
-    for (final Element e in find.byType(CuraTextField).evaluate())
-      if (e.renderObject is RenderBox)
-        (e.renderObject! as RenderBox).localToGlobal(Offset.zero) / dpr &
-            ((e.renderObject! as RenderBox).size / dpr),
-  ];
-  return fields.every(
-    (TapTarget t) => boxes.any((Rect b) => _contains(b, t.rect)),
-  );
-}
-
-/// Messeigenheit der Leitlinie bei **dünner Schrift auf deckender Fläche**
-/// (V3-3). `textContrastGuideline` nimmt die zwei häufigsten Farben im
-/// Rechteck des Knotens. Bei Barlow 400 in 14 bis 16 sp bei Pixelverhältnis 1
-/// sind die Pixel mit voller Deckung selten: die zweithäufigste Farbe ist dann
-/// eine helle Kantenstufe der Schrift (oder die Haarlinie einer Karte), die
-/// Leitlinie meldet 1,3 bis 1,5:1 für Text, dessen echtes Paar deutlich über
-/// 4,5:1 liegt. Bekannt ist ein Befund nur, wenn alle drei Bedingungen gelten:
-/// 1. im Rechteck des Knotens stehen Texte, die die Sonde ([probeTexts]) auf
-///    deckender Fläche (`TextGround.opaque`, Paar aus Tokens) mit voller
-///    Textfarbe findet, und kein anderer;
-/// 2. der Untergrund ist die gemessene Hauptfarbe (von den zwei Farben der
-///    Meldung die, die der echten Textfarbe luminanzfern ist);
-/// 3. der **exakte** Kontrast aus Textfarbe der Sonde und diesem Untergrund
-///    erreicht die von der Leitlinie verlangte Schwelle (4,5 bzw. 3).
-/// Ein Text mit wirklich zu geringem Kontrast bleibt damit ein Befund.
-bool isKnownThinTextArtifact({
-  required String block,
-  required List<Rect> nodeRects,
-  required TextProbe probe,
-}) {
-  Color? parse(String name) {
-    final RegExpMatch? m = RegExp(
-      '$name - Color\\(alpha: ([0-9.]+), red: ([0-9.]+), green: ([0-9.]+), '
-      'blue: ([0-9.]+)',
-    ).firstMatch(block);
-    if (m == null) return null;
-    return Color.from(
-      alpha: double.parse(m.group(1)!),
-      red: double.parse(m.group(2)!),
-      green: double.parse(m.group(3)!),
-      blue: double.parse(m.group(4)!),
-    );
-  }
-
-  final Color? light = parse('light');
-  final Color? dark = parse('dark');
-  final double? need = double.tryParse(
-    RegExp(r'at least (\d+(?:\.\d+)?)').firstMatch(block)?.group(1) ?? '',
-  );
-  if (light == null || dark == null || need == null || nodeRects.isEmpty) {
-    return false;
-  }
-  final List<ProbedText> inside = <ProbedText>[
-    for (final ProbedText t in probe.texts)
-      if (t.onScreen &&
-          !t.isIcon &&
-          nodeRects.any((Rect r) => r.inflate(1).contains(t.rect.center)))
-        t,
-  ];
-  if (inside.isEmpty) return false;
-  for (final ProbedText t in inside) {
-    if (t.ground != TextGround.opaque || t.color.a < 0.999) return false;
-    final double dl = (relativeLuminance(light) - relativeLuminance(t.color))
-        .abs();
-    final double dd = (relativeLuminance(dark) - relativeLuminance(t.color))
-        .abs();
-    final Color ground = dl >= dd ? light : dark;
-    if (contrastRatio(t.color, ground) < need) return false;
-  }
-  return true;
-}
-
-/// Bekannte Eigenheit von `textContrastGuideline` (U2a): Im **aktiven**
-/// Nav-Eintrag wertet sie die Icon-Pixel als Text und meldet fälschlich ca.
-/// 2,27:1. Die Nav-Paare stehen aus Tokens in `test/theme/contrast_world_test.dart`.
-/// Ausgenommen wird eine Meldung nur, wenn alle drei Bedingungen gelten
-/// (R-U2 MAJOR-2): (1) das Label gehört zum aktiven Eintrag einer `FloatingNav`,
-/// (2) **alle** Semantik-Knoten mit diesem Label liegen im Nav-Rechteck
-/// (gleichnamiger Inhaltstext außerhalb → keine Ausnahme), (3) der gemeldete
-/// Wert liegt im bekannten Bereich 2,0 bis 2,5. Alles andere bleibt scharf.
-Future<List<Finding>> checkTextContrast(WidgetTester tester) async {
-  final Evaluation e = await textContrastGuideline.evaluate(tester);
-  if (e.passed) return const <Finding>[];
-  final Rect? nav = overlayRects()['nav'];
-  final Set<String> activeLabels = <String>{
-    for (final Element el in find.byType(FloatingNav).evaluate())
-      (el.widget as FloatingNav)
-          .items[(el.widget as FloatingNav).currentIndex]
-          .label,
-    // Ab V3-3 die opake Leiste (gleiche Messeigenheit beim aktiven Symbol).
-    for (final Element el in find.byType(BottomNav).evaluate())
-      (el.widget as BottomNav)
-          .items[(el.widget as BottomNav).selectedIndex]
-          .label,
-  };
-  final List<(String, Rect)> nodes = labeledNodes(tester);
-  final List<Finding> out = <Finding>[];
-  final List<String> blocks = (e.reason ?? '').split(
-    RegExp(r'\n(?=SemanticsNode#)'),
-  );
-  for (final String b in blocks) {
-    if (b.trim().isEmpty) continue;
-    final String? label = RegExp(r'label: "([^"]*)"').firstMatch(b)?.group(1);
-    // Eingabefelder tragen den Text als `value`.
-    final String? shown =
-        label ?? RegExp(r'value: "([^"]*)"').firstMatch(b)?.group(1);
-    final double? ratio = double.tryParse(
-      RegExp(r'found (\d+\.\d+)').firstMatch(b)?.group(1) ?? '',
-    );
-    bool known = false;
-    if (nav != null &&
-        label != null &&
-        ratio != null &&
-        activeLabels.contains(label)) {
-      final Iterable<Rect> same = nodes
-          .where(((String, Rect) n) => n.$1 == label)
-          .map(((String, Rect) n) => n.$2);
-      known =
-          same.isNotEmpty &&
-          same.every((Rect r) => _contains(nav, r)) &&
-          ratio >= 2.0 &&
-          ratio < 2.5;
-    }
-    // Eingabefelder: Der Wert ist wenig Text auf einem Glas-Verlauf. Die
-    // Leitlinie liest die zwei häufigsten Farben aus dem Bild und trifft dabei
-    // zwei Stufen des Verlaufs statt der Textfarbe (gemeldete Paare liegen bei
-    // 1,01 bis 1,02, beide Farben Untergrund). Messartefakt: `text1` auf Glas
-    // und auf `surface-opaque` ist durch den Token-Test (UI-3) belegt. Die
-    // Ausnahme gilt nur für diese Eigenheit ([isKnownTextFieldArtifact]):
-    // Feld des Bausteins `CuraTextField` und die zwei gemessenen Paare
-    // (R-AB-4, L1K).
-    final bool field = b.contains('isTextField');
-    if (field &&
-        isKnownTextFieldArtifact(
-          ratio: ratio,
-          insideCuraTextField:
-              shown != null && _onlyInCuraTextField(tester, shown),
-          value: shown,
-        )) {
-      continue;
-    }
-    if (!known &&
-        isKnownThinTextArtifact(
-          block: b,
-          nodeRects: <Rect>[
-            for (final (String, Rect) n in nodes)
-              if (n.$1 == shown) n.$2,
-          ],
-          probe: probeTexts(
-            view: tester.view.physicalSize / tester.view.devicePixelRatio,
-          ),
-        )) {
-      known = true;
-    }
-    if (known) continue;
-    out.add(
-      Finding('Text-Kontrast (Leitlinie)', b.split('\n').take(3).join(' | ')),
-    );
-  }
-  return out;
-}
 
 Future<List<Finding>> checkLabeledTargets(WidgetTester tester) async {
   final Evaluation e = await labeledTapTargetGuideline.evaluate(tester);

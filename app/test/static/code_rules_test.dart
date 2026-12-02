@@ -1,7 +1,7 @@
-// Test C (Plan 12.3): statische Code-Regeln 1–16 gegen `lib/`.
-// Anfangs läuft er gegen eine fast leere UI; damit die Regeln trotzdem
-// belastbar sind, prüft ein Selbsttest je Regel Beispielcode (Verstoß wird
-// erkannt, erlaubte Form nicht).
+// Test C (Plan 12.3): statische Code-Regeln 1–23 gegen `lib/` (seit V3-8 auf
+// Design-Brief v3 umgestellt). Ein Selbsttest je Regel prüft Beispielcode
+// (Verstoß wird erkannt, erlaubte Form nicht), damit die Regeln auch dann
+// belastbar sind, wenn `lib/` sauber ist.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -35,8 +35,22 @@ void main() {
   group('lib/ verletzt keine Regel', () {
     for (final MapEntry<int, List<Violation> Function(Map<String, String>)> r
         in kRules.entries) {
+      if (r.key == 23) continue; // Regel 23 liest die pubspec.yaml (unten)
       test('Regel ${r.key}', () => expectNoViolations(r.value(lib)));
     }
+
+    test('Regel 23: genau ein Eisberg-Asset in der pubspec.yaml', () {
+      expectNoViolations(
+        checkRule23(<String, String>{
+          'pubspec.yaml': File('pubspec.yaml').readAsStringSync(),
+        }),
+      );
+      final List<FileSystemEntity> files = Directory('assets/eisberg')
+          .listSync()
+          .whereType<File>()
+          .toList();
+      expect(files, hasLength(1), reason: 'genau eine Datei im Ordner');
+    });
   });
 
   group('Scanner', () {
@@ -195,163 +209,112 @@ void main() {
       );
     });
 
-    test('Regel 3: BackdropFilter und CuraBlur an festen Stellen', () {
+    test('Regel 3: kein BackdropFilter und kein Blur, an keiner Stelle', () {
+      for (final String code in <String>[
+        'BackdropFilter(filter: f)',
+        'CuraBlur(child: x)',
+        'ImageFiltered(imageFilter: f)',
+        'ImageFilter.blur(sigmaX: s)',
+        'BlurBudgetScope(child: x)',
+      ]) {
+        for (final String path in <String>[
+          'lib/ui/a.dart',
+          'lib/ui/components/bottom_nav.dart',
+          'lib/ui/routes/cura_sheet_route.dart',
+          'lib/theme/x.dart',
+        ]) {
+          expect(
+            checkRule3(<String, String>{path: code}),
+            hasLength(1),
+            reason: '$path $code',
+          );
+        }
+      }
+      // Kommentare zählen nicht.
       expect(
         checkRule3(<String, String>{
-          'lib/ui/a.dart': 'BackdropFilter(filter: f)',
-        }),
-        hasLength(1),
-      );
-      expect(
-        checkRule3(<String, String>{'lib/ui/a.dart': 'CuraBlur(child: x)'}),
-        hasLength(1),
-      );
-      expect(
-        checkRule3(<String, String>{
-          'lib/ui/components/cura_blur.dart': 'BackdropFilter(filter: f)',
+          'lib/ui/a.dart': '// BackdropFilter ist weg',
         }),
         isEmpty,
-      );
-      expect(
-        checkRule3(<String, String>{
-          'lib/ui/components/floating_nav.dart': 'CuraBlur(child: x)',
-        }),
-        isEmpty,
-      );
-      // Brief v2 (V2-11): Leiste, Kopf-Karte, Manny-Knopf; Blase und Sheet nicht.
-      for (final String ok in <String>[
-        'lib/ui/components/header_card.dart',
-        'lib/ui/components/manny_chat_button.dart',
-      ]) {
-        expect(
-          checkRule3(<String, String>{ok: 'CuraBlur(child: x)'}),
-          isEmpty,
-          reason: ok,
-        );
-      }
-      for (final String no in <String>[
-        'lib/ui/components/manny_bubble.dart',
-        'lib/ui/routes/cura_sheet_route.dart',
-        'lib/ui/components/cura_dialog.dart',
-        'lib/ui/components/cura_snackbar.dart',
-        'lib/ui/components/status_chip.dart',
-        'lib/ui/components/orb_node.dart',
-      ]) {
-        expect(
-          checkRule3(<String, String>{no: 'CuraBlur(child: x)'}),
-          hasLength(1),
-          reason: no,
-        );
-      }
-      expect(
-        checkRule3(<String, String>{
-          'lib/ui/components/glass_card.dart': 'CuraBlur(child: x)',
-        }),
-        hasLength(1),
-      );
-      expect(
-        checkRule3(<String, String>{
-          'lib/ui/components/floating_nav.dart': 'BackdropFilter(filter: f)',
-        }),
-        hasLength(1),
       );
     });
 
-    test('Regel 4: Status-Tokens', () {
-      const String errView = 'lib/ui/path/path_error_view.dart';
+    test('Regel 4: Statusfarbe error', () {
+      const String notice = 'lib/ui/components/notice_card.dart';
       // nicht erlaubte Datei
       expect(
-        checkRule4(<String, String>{
-          'lib/ui/a.dart': 'Icon(color: c.statusError)',
-        }),
+        checkRule4(<String, String>{'lib/ui/a.dart': 'Icon(color: c.error)'}),
         hasLength(1),
       );
-      // in Allowlist: erlaubt
+      // in der Allowlist: erlaubt
+      expect(
+        checkRule4(<String, String>{notice: 'Icon(color: c.error)'}),
+        isEmpty,
+      );
+      // nie in Knöpfen, Wahlkarten und Segmenten
+      for (final String f in <String>[
+        'lib/ui/components/cura_buttons.dart',
+        'lib/ui/components/choice_card.dart',
+        'lib/ui/components/segmented.dart',
+      ]) {
+        expect(
+          checkRule4(<String, String>{f: 'final c2 = colors.error;'}),
+          hasLength(greaterThanOrEqualTo(1)),
+          reason: f,
+        );
+      }
+      // Alias zählt wie das Token
       expect(
         checkRule4(<String, String>{
-          errView: 'Icon(Icons.error, color: c.statusError)',
+          'lib/ui/a.dart': 'final e = c.error; Icon(color: e);',
+        }),
+        hasLength(2),
+      );
+      // lib/theme ausgenommen (Definition der Rolle)
+      expect(
+        checkRule4(<String, String>{
+          'lib/theme/cura_theme.dart': 'error: colors.error',
         }),
         isEmpty,
       );
-      // aber nicht in einem Widget mit onPressed/onTap
+      // `NoticeKind.error` ist keine Farbe
       expect(
-        checkRule4(<String, String>{
-          errView: 'PillButton(color: c.statusError, onPressed: retry)',
-        }),
-        hasLength(1),
-      );
-      expect(
-        checkRule4(<String, String>{
-          errView: 'GestureDetector(onTap: f, child: Icon(color: c.triRot))',
-        }),
-        hasLength(1),
-      );
-      // nie in PillButton/CuraChip
-      expect(
-        checkRule4(<String, String>{
-          'lib/ui/components/pill_button.dart': 'final c = x.catFrist;',
-        }),
-        hasLength(1),
-      );
-      expect(
-        checkRule4(<String, String>{
-          'lib/ui/components/cura_chip.dart': 'final c = x.triGelb;',
-        }),
-        hasLength(1),
-      );
-      // accent/accentText nicht in Fehler-/Status-Widgets
-      expect(
-        checkRule4(<String, String>{errView: 'Icon(color: c.accentText)'}),
-        hasLength(1),
-      );
-      expect(
-        checkRule4(<String, String>{errView: 'Icon(color: c.accent)'}),
-        hasLength(1),
-      );
-      // lib/theme ausgenommen (Definition der Tokens)
-      expect(
-        checkRule4(<String, String>{
-          'lib/theme/cura_colors.dart': 'statusError: Palette.statusError',
-        }),
+        checkRule4(<String, String>{'lib/ui/a.dart': 'kind: NoticeKind.error'}),
         isEmpty,
       );
     });
 
-    test('Regel 5: accent nie als Textfarbe', () {
+    test('Regel 5: lead/reward nie als Textfarbe', () {
       Map<String, String> f(String code, [String p = 'lib/ui/a.dart']) =>
           <String, String>{p: code};
       expect(
-        checkRule5(f('Text(x, style: TextStyle(color: c.accent))')),
+        checkRule5(f('Text(x, style: TextStyle(color: c.lead))')),
         hasLength(1),
       );
       expect(
-        checkRule5(f('final s = base.copyWith(color: colors.accent);')),
+        checkRule5(f('final s = base.copyWith(color: colors.reward);')),
         hasLength(1),
       );
       expect(
         checkRule5(
           f(
-            'TextButton.styleFrom(foregroundColor: colors.accent)',
+            'TextButton.styleFrom(foregroundColor: colors.lead)',
             'lib/theme/cura_theme.dart',
           ),
         ),
         hasLength(1),
       );
       // erlaubt
-      expect(checkRule5(f('TextStyle(color: c.accentText)')), isEmpty);
+      expect(checkRule5(f('TextStyle(color: c.leadText)')), isEmpty);
+      expect(checkRule5(f('TextStyle(color: c.rewardText)')), isEmpty);
       expect(checkRule5(f('TextStyle(color: c.text1)')), isEmpty);
+      expect(checkRule5(f('BoxDecoration(color: c.lead)')), isEmpty); // Fläche
       expect(
-        checkRule5(f('BoxDecoration(color: c.accent)')),
-        isEmpty,
-      ); // Fläche
-      expect(
-        checkRule5(f('Icon(Icons.flag, color: c.accent)')),
+        checkRule5(f('CuraIcon(CuraIcons.flag, color: c.lead)')),
         isEmpty,
       ); // Symbol
       expect(
-        checkRule5(
-          f('TextButton.styleFrom(foregroundColor: colors.accentText)'),
-        ),
+        checkRule5(f('TextButton.styleFrom(foregroundColor: colors.leadText)')),
         isEmpty,
       );
     });
@@ -378,12 +341,12 @@ void main() {
       );
       // beide Orte vorhanden: beide müssen die Klasse nutzen
       final Map<String, String> both = <String, String>{
-        'lib/ui/components/date_card.dart': 'class DateCard {}',
-        'lib/ui/onboarding/step4.dart': 'DateCard()',
+        'lib/ui/components/input_field.dart': 'class DateField {}',
+        'lib/ui/onboarding/step4.dart': 'DateField()',
         'lib/ui/data_sheet/sheet.dart': 'Text(x)',
       };
       expect(checkRule6(both), hasLength(1));
-      both['lib/ui/data_sheet/sheet.dart'] = 'DateCard()';
+      both['lib/ui/data_sheet/sheet.dart'] = 'DateField()';
       expect(checkRule6(both), isEmpty);
     });
 
@@ -463,41 +426,35 @@ void main() {
       );
     });
 
-    test(
-      'Regel 9: keine Animation in world_background.dart und manny.dart',
-      () {
-        for (final String name in <String>[
-          'world_background.dart',
-          'manny.dart',
-        ]) {
-          final String p = 'lib/ui/components/$name';
-          expect(
-            checkRule9(<String, String>{p: 'late AnimationController c;'}),
-            hasLength(1),
-          );
-          expect(
-            checkRule9(<String, String>{
-              p: 'class X extends State with SingleTickerProviderStateMixin {}',
-            }),
-            hasLength(1),
-          );
-          expect(
-            checkRule9(<String, String>{p: 'final t = Ticker(cb);'}),
-            hasLength(1),
-          );
-          expect(
-            checkRule9(<String, String>{p: 'CustomPaint(painter: p)'}),
-            isEmpty,
-          );
-        }
+    test('Regel 9: keine Animation in manny.dart', () {
+      for (final String name in <String>['manny.dart']) {
+        final String p = 'lib/ui/components/$name';
+        expect(
+          checkRule9(<String, String>{p: 'late AnimationController c;'}),
+          hasLength(1),
+        );
         expect(
           checkRule9(<String, String>{
-            'lib/ui/components/path_node.dart': 'AnimationController c;',
+            p: 'class X extends State with SingleTickerProviderStateMixin {}',
           }),
+          hasLength(1),
+        );
+        expect(
+          checkRule9(<String, String>{p: 'final t = Ticker(cb);'}),
+          hasLength(1),
+        );
+        expect(
+          checkRule9(<String, String>{p: 'CustomPaint(painter: p)'}),
           isEmpty,
         );
-      },
-    );
+      }
+      expect(
+        checkRule9(<String, String>{
+          'lib/ui/components/path_node.dart': 'AnimationController c;',
+        }),
+        isEmpty,
+      );
+    });
 
     test('Regel 10: Ton in strings_de.dart', () {
       Map<String, String> f(String code) => <String, String>{
@@ -626,63 +583,19 @@ void main() {
       );
     });
 
-    test('Regel 12: Ergänzung 2 (Chat, Button-Gruppe)', () {
+    test('Regel 12: Manny-Chat ohne Mikrofon, Menü und „Neuer Chat“', () {
       Map<String, String> f(String path, String code) => <String, String>{
         path: code,
       };
-      const String cluster = 'lib/ui/components/action_cluster.dart';
-      expect(checkRule12(f(cluster, 'c.accent')), hasLength(1));
-      expect(checkRule12(f(cluster, 'c.accentText')), hasLength(1));
-      // Der Manny-Knopf ist seit Brief v2 Glas (Blur über CuraBlur erlaubt).
       expect(
         checkRule12(
-          f('lib/ui/components/manny_chat_button.dart', 'CuraBlur(child: x)'),
-        ),
-        isEmpty,
-      );
-      expect(
-        checkRule12(
-          f('lib/ui/components/manny_chat_button.dart', 'BackdropFilter(x)'),
-        ),
-        isEmpty,
-        reason: 'Regel 3 prüft BackdropFilter, nicht Regel 12',
-      );
-      expect(
-        checkRule12(f('lib/ui/components/messages_button.dart', 'CuraBlur(x)')),
-        hasLength(1),
-      );
-      expect(
-        checkRule12(f('lib/ui/components/manny_chat_button.dart', 'c.accent')),
-        hasLength(1),
-      );
-      expect(
-        checkRule12(f('lib/ui/components/chat_header.dart', 'c.statusError')),
-        hasLength(1),
-      );
-      expect(
-        checkRule12(
-          f('lib/ui/components/chat_composer.dart', 'WorldBackground()'),
+          f('lib/ui/chat/manny_chat_screen.dart', 'CuraIcon(CuraIcons.mic)'),
         ),
         hasLength(1),
       );
       expect(
         checkRule12(
-          f('lib/ui/components/chat_screen_scaffold.dart', 'WorldBackground()'),
-        ),
-        isEmpty,
-      );
-      expect(
-        checkRule12(
-          f(
-            'lib/ui/chat/manny_chat_screen.dart',
-            'Icon(Icons.mic_none_rounded)',
-          ),
-        ),
-        hasLength(1),
-      );
-      expect(
-        checkRule12(
-          f('lib/ui/chat/manny_chat_screen.dart', 'Icon(Icons.menu_rounded)'),
+          f('lib/ui/chat/manny_chat_screen.dart', 'CuraIcon(CuraIcons.menu)'),
         ),
         hasLength(1),
       );
@@ -695,23 +608,12 @@ void main() {
       // Mikro im Onboarding bleibt erlaubt, außerhalb der Chat-Gruppe
       expect(
         checkRule12(
-          f(
-            'lib/ui/components/mic_button.dart',
-            'Icon(Icons.mic_none_rounded)',
-          ),
+          f('lib/ui/onboarding/step1_name.dart', 'CuraIcon(CuraIcons.mic)'),
         ),
         isEmpty,
       );
       expect(
-        checkRule12(f('lib/ui/messages/contact_row.dart', 'c.accent')),
-        hasLength(1),
-      );
-      // chat_*.dart außerhalb lib/ui ist keine Chat-Gruppe (z. B. Modell)
-      expect(checkRule12(f('lib/logic/chat_model.dart', 'accent')), isEmpty);
-      expect(
-        checkRule12(
-          f('lib/ui/chat/a.dart', 'Icon(Icons.chat_bubble_outline_rounded)'),
-        ),
+        checkRule12(f('lib/ui/chat/a.dart', 'CuraIcon(CuraIcons.chat)')),
         isEmpty,
       );
     });
@@ -815,8 +717,8 @@ void main() {
       );
     });
 
-    test('Regel 16: ChatComposer nur deaktiviert', () {
-      const String p = 'lib/ui/components/chat_composer.dart';
+    test('Regel 16: Eingabeleiste des Chats nur deaktiviert', () {
+      const String p = 'lib/ui/chat/chat_frame.dart';
       expect(checkRule16(<String, String>{p: 'TextField()'}), hasLength(1));
       expect(checkRule16(<String, String>{p: 'EditableText()'}), hasLength(1));
       expect(
@@ -843,42 +745,12 @@ void main() {
       );
     });
   });
-  group('Regel 17: Blur-Budget und Uhr der Welt', () {
-    test('Budget im Token: 3 ist erlaubt, 4 und fehlend nicht', () {
-      expect(
-        checkRule17(<String, String>{
-          kTokensFile: 'static const int maxPerScreen = 3;',
-        }),
-        isEmpty,
-      );
-      expect(
-        checkRule17(<String, String>{
-          kTokensFile: 'static const int maxPerScreen = 4;',
-        }),
-        hasLength(1),
-      );
-      expect(
-        checkRule17(<String, String>{kTokensFile: 'static const int x = 3;'}),
-        hasLength(1),
-      );
-    });
-
-    test('CuraBlur muss gegen das Budget zählen', () {
-      expect(
-        checkRule17(<String, String>{kBlurFile: 'budget.tryAcquire();'}),
-        isEmpty,
-      );
-      expect(
-        checkRule17(<String, String>{kBlurFile: 'BackdropFilter(filter: f)'}),
-        hasLength(1),
-      );
-    });
-
-    test('DateTime.now nur im Kompositions- und Weltuhr-Code', () {
+  group('Regel 17: Uhr nur über Clock', () {
+    test('DateTime.now nur im Kompositions- und Himmelsuhr-Code', () {
       for (final String path in <String>[
-        'lib/ui/components/world_background.dart',
-        'lib/theme/world_tokens.dart',
-        'lib/state/world_scope.dart',
+        'lib/ui/components/screen_frame.dart',
+        'lib/theme/sky_tokens.dart',
+        'lib/state/sky_scope.dart',
         'lib/logic/streak.dart',
       ]) {
         expect(
@@ -906,6 +778,149 @@ void main() {
         }),
         isEmpty,
       );
+    });
+  });
+
+  group('Regeln 19 bis 23 (v3, V3-8)', () {
+    Map<String, String> f(String code, [String p = 'lib/ui/a.dart']) =>
+        <String, String>{p: code};
+
+    test('Regel 19: keine Altkomponente, kein Manny-Knopf, keine Welt', () {
+      for (final String code in <String>[
+        'MannyChatButton(onPressed: f)',
+        'MannyButton()',
+        "import 'manny_chat_button.dart';",
+        'GlassCard(child: x)',
+        'WorldBackground()',
+        'WorldScope.paletteOf(context)',
+        'BlurTokens.sigma',
+        'FloatingNav(items: i)',
+        'PillButton(label: l)',
+        'OrbNode()',
+        "import '../../logic/path_layout.dart';",
+        'class ChatComposer {}',
+      ]) {
+        expect(checkRule19(f(code)), hasLength(1), reason: code);
+      }
+      // erlaubte Nachfolger und Kommentare
+      for (final String code in <String>[
+        'PrimaryButton(label: l)',
+        'BottomNav(items: i)',
+        'ChoiceCard()',
+        'Avatar.manny()',
+        '// früher: MannyChatButton und GlassCard',
+        'final mannyChat = 1;',
+      ]) {
+        expect(checkRule19(f(code)), isEmpty, reason: code);
+      }
+    });
+
+    test('Regel 20: Verläufe nur in sky_tokens und iceberg_painter', () {
+      expect(checkRule20(f('LinearGradient(colors: c)')), hasLength(1));
+      expect(checkRule20(f('RadialGradient(colors: c)')), hasLength(1));
+      expect(
+        checkRule20(
+          f('LinearGradient(colors: c)', 'lib/theme/cura_colors.dart'),
+        ),
+        hasLength(1),
+      );
+      for (final String ok in kGradientAllowlist) {
+        expect(
+          checkRule20(f('LinearGradient(colors: c)', ok)),
+          isEmpty,
+          reason: ok,
+        );
+      }
+      expect(checkRule20(f('// LinearGradient früher')), isEmpty);
+    });
+
+    test('Regel 21: keine Emojis im Code, in Kommentaren erlaubt', () {
+      for (final String code in <String>[
+        "final a = 'Geschafft 🎉';",
+        "final a = '🔥';",
+        "final a = '⭐';",
+        "final a = '✓ erledigt';",
+        "final a = '→ weiter';",
+      ]) {
+        expect(checkRule21(f(code)), hasLength(1), reason: code);
+      }
+      expect(checkRule21(f("final a = 'Geschafft';")), isEmpty);
+      expect(checkRule21(f("final a = 'Wdh. · 3 × 12';")), isEmpty);
+      expect(checkRule21(f('// 🔥 war früher ein Emoji')), isEmpty);
+    });
+
+    test('Regel 22: Schriftgewichte 400 bis 600, keine Kursive, ab 13 sp', () {
+      expect(
+        checkRule22(f('TextStyle(fontWeight: FontWeight.bold)')),
+        hasLength(1),
+      );
+      expect(
+        checkRule22(f('TextStyle(fontWeight: FontWeight.w700)')),
+        hasLength(1),
+      );
+      expect(
+        checkRule22(f('TextStyle(fontWeight: FontWeight.w300)')),
+        hasLength(1),
+      );
+      expect(
+        checkRule22(f('TextStyle(fontStyle: FontStyle.italic)')),
+        hasLength(1),
+      );
+      expect(checkRule22(f('TextStyle(fontWeight: FontWeight.w500)')), isEmpty);
+      expect(checkRule22(f('TextStyle(fontWeight: FontWeight.w600)')), isEmpty);
+      const String t = 'lib/theme/tokens.dart';
+      expect(
+        checkRule22(
+          f('static const TypeSpec a = TypeSpec(barlow, 12, 16, 500);', t),
+        ),
+        hasLength(1),
+      );
+      expect(
+        checkRule22(
+          f('static const TypeSpec a = TypeSpec(barlow, 16, 22, 700);', t),
+        ),
+        hasLength(1),
+      );
+      expect(
+        checkRule22(
+          f('static const TypeSpec a = TypeSpec(barlow, 16, 22, 300);', t),
+        ),
+        hasLength(1),
+      );
+      expect(
+        checkRule22(
+          f(
+            'static const TypeSpec a = TypeSpec(\n  barlowCondensed,\n  96,\n  96,\n  600,\n);',
+            t,
+          ),
+        ),
+        isEmpty,
+      );
+      expect(
+        checkRule22(
+          f('static const TypeSpec a = TypeSpec(barlow, 13, 16, 400);', t),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('Regel 23: genau ein Eisberg-Asset', () {
+      Map<String, String> y(String assets) => <String, String>{
+        'pubspec.yaml': 'flutter:\n  assets:\n$assets',
+      };
+      expect(
+        checkRule23(y('    - assets/eisberg/eisberg_szene.webp\n')),
+        isEmpty,
+      );
+      expect(checkRule23(y('    - assets/manny/brille/\n')), hasLength(1));
+      expect(
+        checkRule23(
+          y('    - assets/eisberg/a.webp\n    - assets/eisberg/b.webp\n'),
+        ),
+        hasLength(1),
+      );
+      expect(checkRule23(y('    - assets/eisberg/\n')), hasLength(1));
+      expect(checkRule23(<String, String>{}), isEmpty);
     });
   });
 
@@ -955,34 +970,28 @@ void main() {
     });
 
     test('Regel 5: apply(color:), ButtonStyle(foregroundColor:), Alias', () {
-      expect(r(5, 'type.body.apply(color: colors.accent)'), isNotEmpty);
+      expect(r(5, 'type.body.apply(color: colors.lead)'), isNotEmpty);
       expect(
         r(
           5,
-          'ButtonStyle(foregroundColor: WidgetStatePropertyAll(colors.accent))',
+          'ButtonStyle(foregroundColor: WidgetStatePropertyAll(colors.lead))',
         ),
         isNotEmpty,
       );
       expect(
-        r(5, 'final c = colors.accent;\nfinal s = TextStyle(color: c);'),
+        r(5, 'final c = colors.lead;\nfinal s = TextStyle(color: c);'),
         isNotEmpty,
       );
       expect(
-        r(
-          5,
-          'final c = colors.accent;\nfinal s = type.body.copyWith(color: c);',
-        ),
+        r(5, 'final c = colors.lead;\nfinal s = type.body.copyWith(color: c);'),
         isNotEmpty,
       );
-      expect(r(5, 'type.body.apply(color: colors.accentText)'), isEmpty);
-      expect(
-        r(5, 'final c = colors.accentText;\nTextStyle(color: c)'),
-        isEmpty,
-      );
+      expect(r(5, 'type.body.apply(color: colors.leadText)'), isEmpty);
+      expect(r(5, 'final c = colors.leadText;\nTextStyle(color: c)'), isEmpty);
       // accent als Fläche/Symbol bleibt erlaubt
-      expect(r(5, 'Icon(Icons.add, color: colors.accent)'), isEmpty);
+      expect(r(5, 'Icon(CuraIcons.plus, color: colors.lead)'), isEmpty);
       expect(
-        r(5, 'DecoratedBox(decoration: BoxDecoration(color: colors.accent))'),
+        r(5, 'DecoratedBox(decoration: BoxDecoration(color: colors.lead))'),
         isEmpty,
       );
     });
@@ -997,7 +1006,7 @@ void main() {
       expect(r(15, 'final n = c.state.onboarding.name;', p), isEmpty);
     });
 
-    test('Regel 3: Pfad statt Dateiname', () {
+    test('Regel 3: auch in Dateien mit „alten“ Namen und in lib/dev', () {
       expect(
         r(3, 'BackdropFilter(filter: f)', 'lib/ui/today/cura_blur.dart'),
         isNotEmpty,
@@ -1011,27 +1020,7 @@ void main() {
         r(3, 'ImageFiltered(imageFilter: f)', 'lib/ui/a.dart'),
         isNotEmpty,
       );
-      expect(
-        r(3, 'BackdropFilter(filter: f)', 'lib/ui/components/cura_blur.dart'),
-        isEmpty,
-      );
-      expect(
-        r(3, 'CuraBlur(child: x)', 'lib/ui/components/floating_nav.dart'),
-        isEmpty,
-      );
-      expect(
-        r(3, 'CuraBlur(child: x)', 'lib/ui/routes/cura_sheet_route.dart'),
-        isNotEmpty,
-        reason: 'Sheets sind opak ohne Blur (V2-11)',
-      );
-      expect(
-        r(3, 'CuraBlur(child: x)', 'lib/ui/components/header_card.dart'),
-        isEmpty,
-      );
-      expect(
-        r(3, 'CuraBlur(child: x)', 'lib/ui/components/manny_chat_button.dart'),
-        isEmpty,
-      );
+      expect(r(3, 'BackdropFilter(filter: f)', 'lib/dev/a.dart'), isNotEmpty);
     });
 
     test('Regel 18: Manny nur aus PNGs, kein Painter, kein Platzhalter', () {
@@ -1051,7 +1040,7 @@ void main() {
       // andere Platzhalter und gezeichnete Nicht-Manny-Dinge bleiben erlaubt
       expect(r(18, "const t = 'Platzhalter für Übungsbild';", u), isEmpty);
       expect(
-        r(18, 'CustomPaint(painter: p)', 'lib/ui/components/orb_node.dart'),
+        r(18, 'CustomPaint(painter: p)', 'lib/ui/components/cura_card.dart'),
         isEmpty,
       );
       expect(
@@ -1062,13 +1051,9 @@ void main() {
       expect(r(18, '// früher MannyPlaceholder', m), isEmpty);
     });
 
-    test('Regel 4: Status-Token über Variable und in Handlungselement', () {
+    test('Regel 4: Statusfarbe über Variable', () {
       expect(
-        r(4, 'final c = colors.statusError;\nFoo(onPressed: x, color: c)'),
-        isNotEmpty,
-      );
-      expect(
-        r(4, 'final c = colors.statusError;\nText(style: TextStyle(color: c))'),
+        r(4, 'final c = colors.error;\nFoo(onPressed: x, color: c)'),
         isNotEmpty,
       );
       expect(r(4, 'final c = colors.text1;'), isEmpty);

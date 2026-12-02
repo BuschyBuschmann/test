@@ -23,17 +23,13 @@ class DisplayController extends ChangeNotifier implements DataEraser {
 
   final DisplayStore _store;
 
-  /// Die Uhr der Welt (Brief 3.1); Tests setzen eine feste Uhr.
+  /// Die Uhr des Himmels (Brief v3 3.7); Tests setzen eine feste Uhr.
   final WorldClock worldClock;
 
   DisplaySettings _settings;
   Future<void> _writeChain = Future<void>.value();
 
   DisplaySettings get settings => _settings;
-
-  /// Welt zum jetzigen Zeitpunkt (fester Look oder Zeitregel). Übergang für
-  /// die v2-Welt bis V3-8.
-  WorldMix worldNow() => worldClock.mixFor(_settings.world);
 
   /// Himmelsphase jetzt, ohne Überblendung (Brief v3 3.7).
   WorldPhase skyNow() => worldClock.skyPhaseFor(_settings.world);

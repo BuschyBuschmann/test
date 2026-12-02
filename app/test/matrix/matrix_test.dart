@@ -3,7 +3,7 @@
 //   M-Layout   × 320×568, 390×844, 430×932 × Skalierung 1,0/2,0 (normal),
 //              zusätzlich 768×1024 für Szenarien mit `tablet`
 //   M-Modus    × 390×844 × 1,0 × {Hoher Kontrast, Bewegung reduzieren}
-//   M-Kontrast × 390×844 × 1,0 × {normal, Hoher Kontrast}
+//   M-Kontrast × 390×844 × 1,0 × {hell, dunkel} × {normal, Hoher Kontrast}
 // Lauf: `flutter test --tags matrix`. Bericht: build/matrix/matrix.txt.
 @Tags(<String>['matrix'])
 library;
@@ -49,19 +49,16 @@ void main() {
               ...await checkTapTargetGaps(tester),
               ...checkProbeNotEmpty(tester, probe(tester)),
               ...checkTextStyles(probe(tester)),
-              ...checkPrimary(tester, s),
-              ...checkZones(tester, s),
-              ...checkTodayGroup(tester, s),
+              ...checkPrimary(tester, s, scale: scale),
+              ...checkNavMarker(tester, s),
+              ...checkTodayRow(tester, s),
               ...checkVisibleArea(tester, s),
               ...await checkReachability(tester),
               ...checkFocusedField(tester, s),
-              ...checkBackdrops(tester, s.maxBackdrops),
+              ...checkNoBackdrop(tester),
+              ...checkNoPageHorizontalScroll(tester),
               ...checkChatFooter(tester, s),
-              ...checkCardTextContrast(
-                probe(tester),
-                colorsFor(hc: false),
-                size,
-              ),
+              ...checkTextContrast(probe(tester)),
               ...takeLayoutExceptions(tester),
             ];
             await tester.pumpWidget(const SizedBox.shrink());
@@ -82,11 +79,7 @@ void main() {
           ...takeLayoutExceptions(tester),
           ...checkProbeNotEmpty(tester, probe(tester)),
           ...checkHighContrast(tester),
-          ...checkCardTextContrast(
-            probe(tester),
-            colorsFor(hc: true),
-            Viewports.phone,
-          ),
+          ...checkTextContrast(probe(tester)),
         ];
         await tester.pumpWidget(const SizedBox.shrink());
         expectNoFindings(f, report: _report, caseName: hcName);
@@ -121,16 +114,28 @@ void main() {
     }
   });
 
+  // M-Kontrast: exakte Paare aus der Sonde (Textfarbe gegen deckenden
+  // Untergrund, siehe `checkTextContrast`), je Szenario in Hell, Dunkel und
+  // jeweils mit Hohem Kontrast.
   group('M-Kontrast', () {
     for (final Scenario s in kScenarios) {
-      for (final bool hc in <bool>[false, true]) {
-        final String name = _name(s, Viewports.phone, hc ? 'HC' : 'normal');
+      for (final (bool hc, bool dark) in <(bool, bool)>[
+        (false, false),
+        (true, false),
+        (false, true),
+        (true, true),
+      ]) {
+        final String name = _name(
+          s,
+          Viewports.phone,
+          '${dark ? 'dunkel ' : ''}${hc ? 'HC' : 'normal'}',
+        );
         testWidgets(name, (WidgetTester tester) async {
           final SemanticsHandle semantics = tester.ensureSemantics();
-          await pumpScenario(tester, s, hc: hc);
+          await pumpScenario(tester, s, hc: hc, dark: dark);
           final List<Finding> f = <Finding>[
             ...takeLayoutExceptions(tester),
-            ...await checkTextContrast(tester),
+            ...checkTextContrast(probe(tester)),
             ...await checkLabeledTargets(tester),
           ];
           await tester.pumpWidget(const SizedBox.shrink());

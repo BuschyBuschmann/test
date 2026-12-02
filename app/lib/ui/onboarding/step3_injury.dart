@@ -1,4 +1,4 @@
-// Schritt 4: Verletzungstyp (Design-Brief v3 7.1, UI-14). Vier `CuraChoiceCard`s
+// Schritt 4: Verletzungstyp (Design-Brief v3 7.1, UI-14). Vier `ChoiceCard`s
 // (Radio-Gruppe), Einfachauswahl; bei „Anderes“ erscheint ein optionales
 // Textfeld („Was ist passiert?“), „Weiter“ ist trotzdem aktiv. Auswahl und
 // Freitext werden sofort gespeichert. Bei allen Typen außer Kreuzband erscheint
@@ -14,7 +14,7 @@ import '../../state/app_scope.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_motion.dart';
 import '../../theme/tokens.dart';
-import '../components/cura_choice_card.dart';
+import '../components/choice_card.dart';
 import '../components/input_field.dart';
 import '../components/notice_card.dart';
 
@@ -69,7 +69,7 @@ class _Step3InjuryState extends State<Step3Injury> {
           builder: (BuildContext cardContext) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              CuraChoiceCard(
+              ChoiceCard(
                 title: title,
                 selected: selected == type,
                 index: i + 1,

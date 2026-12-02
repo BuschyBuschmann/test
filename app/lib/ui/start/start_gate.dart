@@ -89,7 +89,6 @@ class _StartGateState extends State<StartGate> {
     final bool error =
         _failed || AppScope.of(context).loadStatus == LoadStatus.error;
     return ScreenFrame(
-      world: false,
       child: error
           ? StartErrorView(onRetry: _retry, message: S.startLoadError)
           : const StartLoadingScreen(),

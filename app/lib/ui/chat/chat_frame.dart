@@ -22,13 +22,13 @@ import '../../theme/cura_colors.dart';
 import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
-import '../components/chat_screen_scaffold.dart'
+import '../components/chat_footer_layout.dart'
     show ChatBodyBuilder, ChatFooterLayout, ChatScaffoldExtras;
 import '../components/cura_icon_button.dart';
 import '../components/probe_keys.dart';
 import '../components/screen_frame.dart';
 
-export '../components/chat_screen_scaffold.dart'
+export '../components/chat_footer_layout.dart'
     show ChatBodyBuilder, ChatScaffoldExtras;
 
 class ChatFrame extends StatelessWidget {
@@ -81,7 +81,6 @@ class ChatFrame extends StatelessWidget {
     // Shortcuts/Actions unterhalb des `Scaffold`: er registriert selbst eine
     // `DismissIntent`-Aktion (Drawer), die sonst vor unserer greift.
     return ScreenFrame(
-      world: false,
       resizeToAvoidBottomInset: false,
       child: Shortcuts(
         shortcuts: const <ShortcutActivator, Intent>{

@@ -19,7 +19,9 @@ import 'package:curaone/ui/components/cura_buttons.dart';
 import 'package:curaone/ui/components/cura_icon_button.dart';
 import 'package:curaone/ui/components/page_header.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
-import 'package:curaone/ui/components/manny_chat_button.dart';
+
+import '../support/removed_components.dart';
+
 import 'package:curaone/ui/home/home_shell.dart';
 import 'package:curaone/ui/messages/chat_bubble.dart';
 import 'package:curaone/ui/messages/contact_row.dart';
@@ -70,6 +72,7 @@ Future<Harness> _home(
     size: size,
     display: display,
   );
+  await openPathTab(tester);
   return h;
 }
 
@@ -158,8 +161,8 @@ void main() {
       WidgetTester tester,
     ) async {
       await _home(tester);
-      expect(find.byType(MannyButton), findsNothing);
-      expect(find.byTooltip(S.mannyChatOpen), findsNothing);
+      expect(findMannyButton(), findsNothing);
+      expect(find.byTooltip(kRemovedMannyChatOpen), findsNothing);
       await disposeApp(tester);
     });
 
@@ -178,15 +181,15 @@ void main() {
     testWidgets('Manny-Knopf gibt es auf keinem Ziel mehr, auch nicht auf '
         'Heute (UI-V3-13, V3-7)', (WidgetTester tester) async {
       await _home(tester);
-      expect(find.byType(MannyButton), findsNothing);
+      expect(findMannyButton(), findsNothing);
       await _openChats(tester);
-      expect(find.byType(MannyButton), findsNothing);
+      expect(findMannyButton(), findsNothing);
       await tester.tap(_navEntry(S.navProfile));
       await tester.pumpAndSettle();
-      expect(find.byType(MannyButton), findsNothing);
+      expect(findMannyButton(), findsNothing);
       await _openToday(tester);
-      expect(find.byType(MannyButton), findsNothing);
-      expect(find.byTooltip(S.mannyChatOpen), findsNothing);
+      expect(findMannyButton(), findsNothing);
+      expect(find.byTooltip(kRemovedMannyChatOpen), findsNothing);
       await disposeApp(tester);
     });
 
@@ -313,7 +316,7 @@ void main() {
       expect(find.byType(ActionChip), findsNothing);
       // Keine Nav, keine Button-Gruppe, kein Blur (UI-85).
       expect(find.byType(BottomNav), findsNothing);
-      expect(find.byType(MannyButton), findsNothing);
+      expect(findMannyButton(), findsNothing);
       expect(activeBackdrops(), findsNothing);
       await disposeApp(tester);
     });

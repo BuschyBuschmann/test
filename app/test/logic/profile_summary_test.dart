@@ -1,8 +1,6 @@
 // Kennzahlen für Kopf-Karte und Profil (Brief 7.1, 7.6; F2-R3).
 import 'package:curaone/logic/clock.dart';
 import 'package:curaone/logic/path_generator.dart';
-import 'package:curaone/logic/path_layout.dart';
-import 'package:curaone/logic/path_model.dart';
 import 'package:curaone/logic/profile_summary.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -41,31 +39,5 @@ void main() {
     );
     // Wochen 1 bis 4 je 3 Trainingstage plus w5-d1.
     expect(trainingDaysDone(week5), 13);
-  });
-
-  test('layoutPath: die aktuelle Unit misst metrics.current, der Boss nie', () {
-    const PathLayoutMetrics m = PathLayoutMetrics(
-      small: 56,
-      medium: 62,
-      large: 80,
-      boss: 104,
-      current: 92,
-      sideMargin: 16,
-      verticalGap: 84,
-    );
-    expect(m.diameterFor(UnitKind.trainingDay), 56);
-    expect(m.diameterFor(UnitKind.trainingDay, isCurrent: true), 92);
-    expect(m.diameterFor(UnitKind.boss, isCurrent: true), 104);
-    final List<PathUnit> units = kSamplePath.take(4).toList();
-    final PathLayout l = layoutPath(
-      units: units,
-      width: 390,
-      viewportHeight: 700,
-      metrics: m,
-      currentIndex: 1,
-    );
-    expect(l.placements[0].diameter, 56);
-    expect(l.placements[1].diameter, 92);
-    expect(l.placements[3].diameter, 62);
   });
 }

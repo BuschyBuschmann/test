@@ -65,10 +65,10 @@ void main() {
       final Finder f = find.byType(CuraSnackbar);
       final CuraColors c = colorsAt(tester, f);
       final BoxDecoration d = decorationsUnder(tester, f).first;
-      expect(d.color, c.surfaceOpaque);
-      expect(d.color, c.surfaceOpaque);
+      expect(d.color, c.card);
+      expect(d.color, c.card);
       expect(d.borderRadius, BorderRadius.circular(CuraRadius.snackbar));
-      expect(d.border, Border.all(color: c.borderHair, width: 1));
+      expect(d.border, Border.all(color: c.hair, width: 1));
       expect(d.boxShadow, isNull);
       expect(backdropCount(tester), 0);
       final Rect r = tester.getRect(f);
@@ -79,7 +79,7 @@ void main() {
       expect(t.fontSize, 16);
       expect(t.color, c.text1);
       final TextStyle a = tester.widget<Text>(find.text('Rückgängig')).style!;
-      expect(a.color, c.accentText);
+      expect(a.color, c.leadText);
       expect(a.fontWeight, FontWeight.w500);
     });
 
@@ -92,7 +92,7 @@ void main() {
         tester,
         find.byType(CuraSnackbar),
       ).first;
-      expect(d.color, c.surfaceOpaque);
+      expect(d.color, c.card);
       expect(d.border, Border.all(color: c.cardBorder, width: 1));
     });
 

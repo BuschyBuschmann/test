@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/pump_app.dart';
-import '../support/world_app.dart';
+import '../support/precache_images.dart';
 
 /// Grund, warum die Szenario-Goldens bis zur Neuerzeugung übersprungen sind.
 const String kGoldensRemovedV3 =

@@ -65,16 +65,13 @@ void main() {
         tester.widget<DecoratedBox>(ring).decoration as BoxDecoration;
     expect(d.borderRadius, BorderRadius.circular(17));
     expect(d.border!.top.width, 3);
-    expect(
-      d.border!.top.color,
-      colorsAt(tester, find.byType(FocusRing)).focusRing,
-    );
+    expect(d.border!.top.color, colorsAt(tester, find.byType(FocusRing)).focus);
     final BoxDecoration o =
         tester.widget<DecoratedBox>(outer).decoration as BoxDecoration;
     expect(o.border!.top.width, 2);
     expect(
       o.border!.top.color,
-      colorsAt(tester, find.byType(FocusRing)).focusRingOuter,
+      colorsAt(tester, find.byType(FocusRing)).focusOuter,
     );
     // Der Ring fängt keine Tipps ab und ist nicht in der Semantik.
     expect(

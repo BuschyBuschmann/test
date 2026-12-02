@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'display_controller.dart';
 
-/// Stellt den [DisplayController] bereit; Theme-Wahl und Welt lesen per
+/// Stellt den [DisplayController] bereit; Theme-Wahl und Himmel lesen per
 /// `DisplayScope.maybeOf(context)` und bauen bei jeder Änderung neu.
 class DisplayScope extends InheritedNotifier<DisplayController> {
   const DisplayScope({

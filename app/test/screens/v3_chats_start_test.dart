@@ -8,10 +8,7 @@ import 'package:curaone/theme/cura_icons.dart';
 import 'package:curaone/ui/chat/chat_frame.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/cura_buttons.dart';
-import 'package:curaone/ui/components/glass_card.dart';
-import 'package:curaone/ui/components/header_card.dart';
 import 'package:curaone/ui/components/notice_card.dart';
-import 'package:curaone/ui/components/opaque_surface.dart';
 import 'package:curaone/ui/messages/chats_screen.dart';
 import 'package:curaone/ui/messages/example_contacts.dart';
 import 'package:curaone/ui/start/start_error_view.dart';
@@ -64,17 +61,15 @@ void main() {
       sem.dispose();
     });
 
-    testWidgets('keine Glas-, Welt- und Blur-Bausteine; Beispieldaten als '
-        'NoticeCard', (WidgetTester tester) async {
+    testWidgets('kein Blur; Beispieldaten als NoticeCard', (
+      WidgetTester tester,
+    ) async {
       final Harness h = await Harness.onboarded();
       addTearDown(h.dispose);
       await pumpApp(
         tester,
         AppScope(controller: h.controller, child: const ChatsScreen()),
       );
-      expect(find.byType(GlassCard), findsNothing);
-      expect(find.byType(OpaqueSurface), findsNothing);
-      expect(find.byType(HeaderCard), findsNothing);
       expect(activeBackdrops(), findsNothing);
       expect(find.byType(NoticeCard), findsOneWidget);
       expect(find.text(S.chatsExampleLabel), findsOneWidget);
@@ -112,7 +107,6 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.text(S.loading), findsOneWidget);
       expect(find.bySemanticsLabel(S.loading), findsOneWidget);
-      expect(find.byType(GlassCard), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       sem.dispose();
     });

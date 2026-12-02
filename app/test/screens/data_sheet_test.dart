@@ -20,7 +20,7 @@ import 'package:curaone/theme/cura_colors.dart';
 import 'package:curaone/theme/cura_icons.dart';
 import 'package:curaone/ui/chat/manny_chat_screen.dart';
 import 'package:curaone/ui/components/cura_buttons.dart';
-import 'package:curaone/ui/components/cura_choice_card.dart';
+import 'package:curaone/ui/components/choice_card.dart';
 import 'package:curaone/ui/components/cura_dialog.dart';
 import 'package:curaone/ui/components/cura_pressable.dart';
 import 'package:curaone/ui/components/cura_snackbar.dart';
@@ -28,10 +28,12 @@ import 'package:curaone/ui/components/input_field.dart';
 import 'package:curaone/ui/components/notice_card.dart';
 import 'package:curaone/ui/components/settings_row.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
-import 'package:curaone/ui/components/header_icon_button.dart';
+import 'package:curaone/ui/components/cura_icon_button.dart';
 import 'package:curaone/ui/components/manny.dart';
 import 'package:curaone/ui/components/manny_bubble.dart';
-import 'package:curaone/ui/components/manny_chat_button.dart';
+
+import '../support/removed_components.dart';
+
 import 'package:curaone/ui/components/probe_keys.dart';
 import 'package:curaone/ui/data_sheet/data_sheet.dart';
 import 'package:curaone/ui/data_sheet/delete_dialog.dart';
@@ -156,11 +158,11 @@ Future<Harness> _pumpPath(
     accessibleNavigation: screenReader,
     keyboard: keyboard,
     navigatorKey: navigatorKey,
-    startOnPath: startOnPath,
     // Die Pfad-Prüfungen dieser Datei messen am Spielplan (V3-5); seit V3-6
     // ist der Eisberg Standard und wird hier ausdrücklich abgewählt.
     display: _scheduleDisplay(),
   );
+  if (startOnPath) await openPathTab(tester);
   return h;
 }
 
@@ -178,13 +180,13 @@ Finder get _nameField => find
     .descendant(of: find.byType(InputField), matching: find.byType(TextField))
     .first;
 Finder _card(String title) => find.byWidgetPredicate(
-  (Widget w) => w is CuraChoiceCard && w.title == title,
+  (Widget w) => w is ChoiceCard && w.title == title,
   skipOffstage: false,
 );
 Finder get _closeX => find.descendant(
   of: _sheet,
   matching: find.byWidgetPredicate(
-    (Widget w) => w is HeaderIconButton && w.tooltip == S.close,
+    (Widget w) => w is CuraIconButton && w.tooltip == S.close,
   ),
 );
 
@@ -345,12 +347,9 @@ void main() {
       ]) {
         expect(_card(t), findsOneWidget);
       }
+      expect(tester.widget<ChoiceCard>(_card(S.injuryAcl)).selected, isTrue);
       expect(
-        tester.widget<CuraChoiceCard>(_card(S.injuryAcl)).selected,
-        isTrue,
-      );
-      expect(
-        tester.widget<CuraChoiceCard>(_card(S.injuryMuscle)).selected,
+        tester.widget<ChoiceCard>(_card(S.injuryMuscle)).selected,
         isFalse,
       );
       // Datum (30 Tage vor dem 7. Oktober 2026).
@@ -401,10 +400,7 @@ void main() {
         find.descendant(of: _sheet, matching: find.byType(TextField)).at(1),
       );
       expect(other.controller!.text, 'Schulter');
-      expect(
-        tester.widget<CuraChoiceCard>(_card(S.injuryOther)).selected,
-        isTrue,
-      );
+      expect(tester.widget<ChoiceCard>(_card(S.injuryOther)).selected, isTrue);
       await disposeApp(tester);
     });
 
@@ -539,11 +535,11 @@ void main() {
       // Erste Tab-Station im Sheet ist „Schließen“; Enter schließt (UI-68).
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
-      final HeaderIconButton? focused = FocusManager
+      final CuraIconButton? focused = FocusManager
           .instance
           .primaryFocus
           ?.context
-          ?.findAncestorWidgetOfExactType<HeaderIconButton>();
+          ?.findAncestorWidgetOfExactType<CuraIconButton>();
       expect(focused, isNotNull);
       expect(focused!.tooltip, S.close);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -861,10 +857,7 @@ void main() {
       await _settle(tester);
       expect(find.byType(DiscardDialog), findsNothing);
       expect(_sheet, findsOneWidget);
-      expect(
-        tester.widget<CuraChoiceCard>(_card(S.injuryMuscle)).selected,
-        isTrue,
-      );
+      expect(tester.widget<ChoiceCard>(_card(S.injuryMuscle)).selected, isTrue);
       expect(_saveEnabled(tester), isTrue);
       // Aufräumen für den nächsten Weg: Änderung zurücknehmen, direkt schließen.
       await _tapIn(tester, _card(S.injuryAcl));
@@ -972,10 +965,7 @@ void main() {
       await h.controller.idle;
       // Erneut öffnen: wieder der gespeicherte Stand.
       await _openSheet(tester);
-      expect(
-        tester.widget<CuraChoiceCard>(_card(S.injuryAcl)).selected,
-        isTrue,
-      );
+      expect(tester.widget<ChoiceCard>(_card(S.injuryAcl)).selected, isTrue);
       expect(_saveEnabled(tester), isFalse);
       await disposeApp(tester);
     });
@@ -1384,7 +1374,7 @@ void main() {
       final SemanticsHandle semantics = tester.ensureSemantics();
       await _pumpPath(tester);
       final Rect chat = tester.getRect(find.byType(BottomNav));
-      expect(find.byType(MannyButton), findsNothing);
+      expect(findMannyButton(), findsNothing);
       expect(find.bySemanticsLabel(S.navToday), findsOneWidget);
       await _openSheet(tester);
 
@@ -1411,7 +1401,7 @@ void main() {
       }
 
       void expectBlocked() {
-        expect(hasLabel(S.mannyChatOpen), isFalse);
+        expect(hasLabel(kRemovedMannyChatOpen), isFalse);
         expect(hasLabel(S.navToday), isFalse);
       }
 

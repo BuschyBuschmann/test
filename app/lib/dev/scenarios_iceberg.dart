@@ -6,12 +6,13 @@
 // - **Bausteine mit Phasenpfad** ([IcebergPhaseDemo]): andere Wochen- und
 //   Phasenzahlen (6 Phasen, 1 Woche je Phase, eine Phase mit 13 Wochen). Die
 //   Phasenpfad-Quelle hat in der App noch keine Oberfläche (F2-4).
-//   Phasen mit 5, 8 und 12 Wochen und 6 Phasen erzeugen nur Goldens
-//   ([kIcebergGoldenOnlyDemos]) und stehen **nicht** in der Matrix: Bei vielen
-//   Wochen überlappen die Knoten-Hit-Areas gewollt (E-V3-3, Tipp zum nächsten
-//   Mittelpunkt), die Matrix-Regel „Abstand ≥ 8 dp“ kennt diese Ausnahme noch
-//   nicht; bei 6 Phasen scrollt die Reiterreihe horizontal (E-V3-4), die
-//   Matrix scannt nur vertikale Bereiche. Offener Punkt für V3-8.
+//   Phasen mit 5, 8 und 12 Wochen und 6 Phasen ([kIcebergGoldenOnlyDemos]) sind
+//   seit V3-8 auch in der Matrix. Bei vielen Wochen überlappen die Knoten-
+//   Hit-Areas gewollt (E-V3-3, Tipp zum nächsten Mittelpunkt); die Matrix lässt
+//   diese Überlappung **nur** zwischen zwei Routenknoten zu und prüft dafür den
+//   Mittelpunktabstand ≥ 32 dp. Bei 6 Phasen scrollt die Reiterreihe horizontal
+//   (E-V3-4); die Matrix lässt das **nur** dort zu und prüft, dass die Seite
+//   selbst nicht seitlich scrollt.
 import 'package:flutter/widgets.dart';
 
 import '../l10n/strings_de.dart';
@@ -54,12 +55,12 @@ String _tab(int index) {
 }
 
 AppSeed _current(ScenarioEnv env) =>
-    AppSeed(state: pathState(env, streak: streakActive(env)));
+    AppSeed.viaPath(state: pathState(env, streak: streakActive(env)));
 
 AppSeed _week1(ScenarioEnv env) =>
-    AppSeed(state: pathState(env, daysSinceInjury: 0));
+    AppSeed.viaPath(state: pathState(env, daysSinceInjury: 0));
 
-AppSeed _phaseEndToday(ScenarioEnv env) => AppSeed(
+AppSeed _phaseEndToday(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(
     env,
     daysSinceInjury: 21,
@@ -76,10 +77,11 @@ AppSeed _phaseEndToday(ScenarioEnv env) => AppSeed(
 AppSeed _withTab(AppSeed seed, int tab) => AppSeed(
   state: seed.state,
   now: seed.now,
-  taps: <String>[_tab(tab), ...seed.taps],
+  // `seed.taps` beginnt mit dem Ziel Pfad (`AppSeed.viaPath`).
+  taps: <String>[S.navPath, _tab(tab), ...seed.taps.skip(1)],
 );
 
-AppSeed _goalToday(ScenarioEnv env) => AppSeed(
+AppSeed _goalToday(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(
     env,
     daysSinceInjury: 200,
@@ -88,7 +90,7 @@ AppSeed _goalToday(ScenarioEnv env) => AppSeed(
   ),
 );
 
-AppSeed _goalDone(ScenarioEnv env) => AppSeed(
+AppSeed _goalDone(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(
     env,
     daysSinceInjury: 200,
@@ -98,7 +100,7 @@ AppSeed _goalDone(ScenarioEnv env) => AppSeed(
 );
 
 /// Tipp auf einen gesperrten Knoten (Woche 7): Hinweis „Kommt in Woche 7“.
-AppSeed _nodeHint(ScenarioEnv env) => AppSeed(
+AppSeed _nodeHint(ScenarioEnv env) => AppSeed.viaPath(
   state: pathState(env, streak: streakActive(env)),
   taps: <String>[S.nodeLabel(7, S.statusLocked)],
 );
@@ -240,8 +242,7 @@ Scenario _demo(String id, List<int> weeks, int current, {int done = 0}) =>
     );
 
 /// Sechs Phasen (scrollende Reiterreihe) sowie Phasen mit 5, 8 und 12 Wochen
-/// (aktuelle Phase 1, ungespiegelt, Mitte der Phase): nur Goldens, nicht in der
-/// Matrix (siehe Kopf).
+/// (aktuelle Phase 1, ungespiegelt, Mitte der Phase): Goldens und Matrix.
 final Map<String, IcebergPhaseDemo> kIcebergGoldenOnlyDemos =
     <String, IcebergPhaseDemo>{
       'iceberg-phases-6': const IcebergPhaseDemo(
@@ -278,4 +279,12 @@ final List<Scenario> kIcebergScenarios = <Scenario>[
   _app('iceberg-node-hint', _nodeHint),
   _demo('iceberg-weeks-1', <int>[1, 1, 1], 2),
   _demo('iceberg-too-long', <int>[4, 13, 4], 2, done: 9),
+  for (final MapEntry<String, IcebergPhaseDemo> e
+      in kIcebergGoldenOnlyDemos.entries)
+    Scenario(
+      id: e.key,
+      builder: (BuildContext context, ScenarioEnv env) => e.value,
+      expectsNav: true,
+      expectsHeader: true,
+    ),
 ];

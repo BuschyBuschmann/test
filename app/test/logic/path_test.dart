@@ -289,7 +289,6 @@ void main() {
 
     test('Texte: Schlüssel und Wortlaut aus Ergänzung 3', () {
       expect(S.outlookTitle, 'Prävention & Gesundheitssport');
-      expect(S.outlookSubtitle, 'Danach geht es weiter');
       expect(
         S.outlookHint,
         'Nach Return to Sport geht es hier weiter. Die Details folgen noch.',

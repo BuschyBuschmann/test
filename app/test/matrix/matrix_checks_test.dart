@@ -3,16 +3,11 @@
 // Sonst wäre eine grüne Matrix wertlos.
 import 'package:curaone/dev/scenarios.dart';
 import 'package:curaone/dev/text_probe.dart';
+import 'package:curaone/theme/contrast.dart' show contrastRatio;
+import 'package:curaone/ui/components/cura_card.dart';
+import 'package:curaone/ui/components/manny_bubble.dart';
 import 'package:curaone/theme/cura_colors.dart';
-import 'package:curaone/theme/cura_metrics.dart';
-import 'package:curaone/theme/cura_theme.dart';
-import 'package:curaone/theme/cura_typography.dart';
 import 'package:curaone/ui/components/content_frame.dart';
-import 'package:curaone/ui/components/cura_dialog.dart';
-import 'package:curaone/ui/components/glass_card.dart';
-import 'package:curaone/ui/components/floating_nav.dart';
-import 'package:curaone/ui/components/world_background.dart';
-import 'package:curaone/ui/components/manny_chat_button.dart';
 import 'package:curaone/ui/routes/cura_sheet_route.dart';
 
 import 'dart:async';
@@ -44,7 +39,6 @@ Widget _tap(double w, double h, {Key? key}) => Semantics(
 Scenario _scenario({
   bool primary = false,
   bool nav = false,
-  bool cluster = false,
   bool header = false,
   bool chatFooter = false,
 }) => Scenario(
@@ -52,14 +46,14 @@ Scenario _scenario({
   builder: (BuildContext c, ScenarioEnv e) => const SizedBox(),
   expectsPrimary: primary,
   expectsNav: nav,
-  expectsMannyButton: cluster,
   expectsHeader: header,
   expectsChatFooter: chatFooter,
 );
 
 ProbedText _text(
   String text, {
-  required TextGround ground,
+  TextGround ground = TextGround.opaque,
+  Color? groundColor,
   required Color color,
   double size = 16,
   int weight = 400,
@@ -71,6 +65,9 @@ ProbedText _text(
   sizeSp: size,
   weight: weight,
   ground: ground,
+  groundColor: ground == TextGround.opaque
+      ? (groundColor ?? Colors.white)
+      : null,
   onScreen: true,
   isIcon: icon,
 );
@@ -235,119 +232,59 @@ void main() {
       expect(checkPrimary(tester, _scenario(primary: true)), isEmpty);
     });
 
-    testWidgets('Zonen: links frei, rechts nur Gruppe, Gruppe sichtbar', (
+    testWidgets('Leiste: Marker fehlt, Leiste nicht ganz im Bild', (
       WidgetTester tester,
     ) async {
-      Widget board({Widget? extra}) => Stack(
-        children: <Widget>[
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 90,
-            child: KeyedSubtree(
-              key: PreviewKeys.nav,
-              child: const SizedBox.expand(),
-            ),
-          ),
-          Positioned(
-            right: 16,
-            bottom: 106,
-            child: KeyedSubtree(
-              key: PreviewKeys.mannyButton,
-              child: const SizedBox(width: 56, height: 112),
-            ),
-          ),
-          ?extra,
-        ],
-      );
-      await pump(tester, board());
-      expect(checkZones(tester, _scenario()), isEmpty);
-
-      await pump(
-        tester,
-        board(
-          extra: Positioned(
-            left: 16,
-            bottom: 110,
-            child: KeyedSubtree(
-              key: PreviewKeys.bubble,
-              child: const SizedBox(width: 100, height: 60),
-            ),
-          ),
-        ),
-      );
+      await pump(tester, const SizedBox());
       expect(
-        checkZones(tester, _scenario()).map((Finding f) => f.check),
-        contains('Zone unten links frei'),
+        checkNavMarker(
+          tester,
+          _scenario(nav: true),
+        ).map((Finding f) => f.check),
+        contains('Marker fehlt'),
       );
-
-      await pump(
-        tester,
-        board(
-          extra: Positioned(
-            right: 80,
-            bottom: 200,
-            child: KeyedSubtree(
-              key: const ValueKey<String>('overlay:snackbar'),
-              child: const SizedBox(width: 120, height: 40),
-            ),
-          ),
-        ),
-      );
-      expect(
-        checkZones(tester, _scenario()).map((Finding f) => f.check),
-        contains('Zone unten rechts nur Gruppe'),
-      );
-
+      expect(checkNavMarker(tester, _scenario()), isEmpty);
       await pump(
         tester,
         Stack(
           children: <Widget>[
             Positioned(
-              right: 16,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 80,
+              child: KeyedSubtree(
+                key: PreviewKeys.nav,
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ],
+        ),
+      );
+      expect(checkNavMarker(tester, _scenario(nav: true)), isEmpty);
+      await pump(
+        tester,
+        Stack(
+          children: <Widget>[
+            Positioned(
+              left: 0,
+              right: 0,
               bottom: -20,
+              height: 80,
               child: KeyedSubtree(
-                key: PreviewKeys.mannyButton,
-                child: const SizedBox(width: 56, height: 112),
+                key: PreviewKeys.nav,
+                child: const SizedBox.expand(),
               ),
             ),
           ],
         ),
       );
       expect(
-        checkZones(tester, _scenario()).map((Finding f) => f.check),
-        contains('Button-Gruppe sichtbar'),
-      );
-    });
-
-    testWidgets('Blase überdeckt die Gruppe', (WidgetTester tester) async {
-      await pump(
-        tester,
-        Stack(
-          children: <Widget>[
-            Positioned(
-              right: 16,
-              top: 400,
-              child: KeyedSubtree(
-                key: PreviewKeys.mannyButton,
-                child: const SizedBox(width: 56, height: 112),
-              ),
-            ),
-            Positioned(
-              right: 40,
-              top: 450,
-              child: KeyedSubtree(
-                key: PreviewKeys.bubble,
-                child: const SizedBox(width: 100, height: 60),
-              ),
-            ),
-          ],
-        ),
-      );
-      expect(
-        checkZones(tester, _scenario()).map((Finding f) => f.check),
-        contains('Blase/Hinweis überdeckt Gruppe nicht'),
+        checkNavMarker(
+          tester,
+          _scenario(nav: true),
+        ).map((Finding f) => f.check),
+        contains('Leiste sichtbar'),
       );
     });
 
@@ -448,15 +385,17 @@ void main() {
       expect(await checkReachability(tester), isNotEmpty);
     });
 
-    testWidgets('BackdropFilter-Grenze', (WidgetTester tester) async {
+    testWidgets('kein BackdropFilter', (WidgetTester tester) async {
       Widget blur() => BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 1, sigmaY: 1),
         child: const SizedBox(width: 10, height: 10),
       );
+      await pump(tester, const SizedBox(width: 10, height: 10));
+      expect(checkNoBackdrop(tester), isEmpty);
+      await pump(tester, Column(children: <Widget>[blur()]));
+      expect(checkNoBackdrop(tester), isNotEmpty);
       await pump(tester, Column(children: <Widget>[blur(), blur(), blur()]));
-      expect(checkBackdrops(tester, 2), isNotEmpty);
-      expect(checkBackdrops(tester, 3), isEmpty);
-      expect(checkBackdrops(tester, 0), isNotEmpty);
+      expect(checkNoBackdrop(tester), isNotEmpty);
     });
 
     testWidgets('Chat-Fuß höchstens 40 %', (WidgetTester tester) async {
@@ -474,273 +413,362 @@ void main() {
     });
   });
 
-  group('Messeigenheit dünner Schrift auf deckender Fläche (V3-3)', () {
-    const Size v = Size(390, 844);
-    // Meldung wie sie `textContrastGuideline` liefert: Hauptfarbe Weiß, die
-    // zweithäufigste Farbe eine helle Kantenstufe der Schrift.
-    const String block =
-        'SemanticsNode#1(label: "Deine Daten"):\n'
-        'Expected contrast ratio of at least 4.5 but found 1.44 for a font size '
-        'of 16.0.\nThe computed colors was:\n'
-        'light - Color(alpha: 1.0000, red: 1.0000, green: 1.0000, blue: 1.0000, '
-        'colorSpace: ColorSpace.sRGB), dark - Color(alpha: 1.0000, red: 0.8431, '
-        'green: 0.8431, blue: 0.8392, colorSpace: ColorSpace.sRGB)';
-    const List<Rect> node = <Rect>[Rect.fromLTWH(0, 0, 200, 56)];
-
-    TextProbe p(List<ProbedText> t) =>
-        TextProbe(texts: t, hasWorld: false, worldDecor: false, view: v);
-
-    test('dunkle Schrift mit echtem Kontrast ≥ 4,5 auf Weiß: bekannt', () {
-      expect(
-        isKnownThinTextArtifact(
-          block: block,
-          nodeRects: node,
-          probe: p(<ProbedText>[
-            _text(
-              'Deine Daten',
-              ground: TextGround.opaque,
-              color: CuraColors.light.text1,
-            ),
-          ]),
-        ),
-        isTrue,
-      );
-    });
-
-    test('wirklich zu schwacher Kontrast bleibt ein Befund', () {
-      expect(
-        isKnownThinTextArtifact(
-          block: block,
-          nodeRects: node,
-          probe: p(<ProbedText>[
-            _text(
-              'Deine Daten',
-              ground: TextGround.opaque,
-              color: const Color(0xFF9A9A9A), // 2,7:1 auf Weiß
-            ),
-          ]),
-        ),
-        isFalse,
-      );
-    });
-
-    test('Glas, Welt, halbtransparente Schrift und fehlende Sonde bleiben '
-        'Befunde', () {
-      for (final ProbedText t in <ProbedText>[
-        _text('a', ground: TextGround.glass, color: CuraColors.light.text1),
-        _text('a', ground: TextGround.bg, color: CuraColors.light.text1),
-        _text(
-          'a',
-          ground: TextGround.opaque,
-          color: CuraColors.light.text1.withValues(alpha: 0.5),
-        ),
-      ]) {
-        expect(
-          isKnownThinTextArtifact(
-            block: block,
-            nodeRects: node,
-            probe: p(<ProbedText>[t]),
-          ),
-          isFalse,
-          reason: '${t.ground} ${t.color}',
-        );
-      }
-      expect(
-        isKnownThinTextArtifact(
-          block: block,
-          nodeRects: node,
-          probe: p(const <ProbedText>[]),
-        ),
-        isFalse,
-      );
-      expect(
-        isKnownThinTextArtifact(
-          block: block,
-          nodeRects: const <Rect>[],
-          probe: p(<ProbedText>[
-            _text(
-              'a',
-              ground: TextGround.opaque,
-              color: CuraColors.light.text1,
-            ),
-          ]),
-        ),
-        isFalse,
-      );
-    });
-  });
-
-  group('Textkontrast auf Karte und Welt (V2-5)', () {
+  group('Textkontrast aus exakten Paaren (V3-8)', () {
     final CuraColors c = CuraColors.light;
     const Size v = Size(390, 844);
+    TextProbe p(List<ProbedText> t) => TextProbe(texts: t, view: v);
 
-    TextProbe p(ProbedText t) => TextProbe(
-      texts: <ProbedText>[t],
-      hasWorld: true,
-      worldDecor: true,
-      view: v,
+    // Textfarbe mit echtem Kontrast von etwa 2,3:1 auf Weiß.
+    const Color blass = Color(0xFFAEAEAE);
+
+    test(
+      'Gegenprobe: echte 2,3:1 auf Weiß werden rot, mit dem Paar im Befund',
+      () {
+        expect(contrastRatio(blass, Colors.white), closeTo(2.3, 0.15));
+        final List<Finding> f = checkTextContrast(
+          p(<ProbedText>[_text('Blass', color: blass)]),
+        );
+        expect(f, hasLength(1));
+        expect(f.single.check, 'Kontrast Text/Untergrund');
+        expect(f.single.message, contains('"Blass"'));
+        expect(f.single.message, contains('#AEAEAE'));
+        expect(f.single.message, contains('#FFFFFF'));
+        expect(f.single.advisory, isFalse);
+      },
     );
 
-    test('Text auf Karte: Worst Case ≥ 4,5, Symbol ≥ 3', () {
+    test('Grenze: 4,5:1 besteht, 4,4:1 nicht; großer Text und Symbole 3:1', () {
+      // text2 hell auf card ist das Brief-Paar (≥ 4,5)
       expect(
-        checkCardTextContrast(
-          p(_text('a', ground: TextGround.glass, color: c.text1)),
-          c,
-          v,
+        checkTextContrast(
+          p(<ProbedText>[
+            _text('a', color: c.text2, groundColor: c.card),
+            _text('a', color: c.text1, groundColor: c.page),
+          ]),
         ),
         isEmpty,
       );
+      // 3:1-Grau auf Weiß: Text 16 sp fällt durch, 18 sp (groß) und Symbol nicht
+      const Color grey3 = Color(0xFF949494);
+      expect(contrastRatio(grey3, Colors.white), closeTo(3.0, 0.1));
       expect(
-        checkCardTextContrast(
-          p(_text('a', ground: TextGround.glass, color: c.accentText)),
-          c,
-          v,
+        checkTextContrast(p(<ProbedText>[_text('a', color: grey3)])),
+        hasLength(1),
+      );
+      expect(
+        checkTextContrast(p(<ProbedText>[_text('a', color: grey3, size: 18)])),
+        isEmpty,
+      );
+      expect(
+        checkTextContrast(
+          p(<ProbedText>[_text('a', color: grey3, icon: true)]),
         ),
         isEmpty,
       );
-      // Kupfer als Text auf der Karte fällt durch (Brief v3 3.1: nie auf Weiß).
-      final List<Finding> f = checkCardTextContrast(
-        p(_text('a', ground: TextGround.glass, color: c.reward)),
-        c,
-        v,
+      // Symbol unter 3:1 fällt durch
+      expect(
+        checkTextContrast(
+          p(<ProbedText>[_text('a', color: blass, icon: true)]),
+        ),
+        hasLength(1),
       );
-      expect(f.map((Finding x) => x.check), contains('Kontrast auf Karte'));
-      expect(f.every((Finding x) => !x.advisory), isTrue);
     });
 
-    test('deckende Flächen und halbtransparente Schrift sind ausgenommen', () {
-      expect(
-        checkCardTextContrast(
-          p(_text('a', ground: TextGround.opaque, color: c.accent)),
-          c,
-          v,
-        ),
-        isEmpty,
-      );
-      expect(
-        checkCardTextContrast(
-          p(
-            _text(
-              'a',
-              ground: TextGround.glass,
-              color: c.text1.withValues(alpha: 0.38),
+    test(
+      'Ausnahmen: halbtransparente Schrift, Bild-Untergrund, nicht sichtbar',
+      () {
+        expect(
+          checkTextContrast(
+            p(<ProbedText>[_text('a', color: blass.withValues(alpha: 0.38))]),
+          ),
+          isEmpty,
+        );
+        expect(
+          checkTextContrast(
+            p(<ProbedText>[_text('a', color: blass, ground: TextGround.image)]),
+          ),
+          isEmpty,
+        );
+        final ProbedText hidden = ProbedText(
+          text: 'a',
+          rect: const Rect.fromLTWH(0, 0, 10, 10),
+          color: blass,
+          sizeSp: 16,
+          weight: 400,
+          ground: TextGround.opaque,
+          groundColor: Colors.white,
+          onScreen: false,
+          isIcon: false,
+        );
+        expect(checkTextContrast(p(<ProbedText>[hidden])), isEmpty);
+      },
+    );
+
+    testWidgets(
+      'Sonde: Untergrund ist die Farbe der nächsten deckenden Fläche',
+      (WidgetTester tester) async {
+        await pump(
+          tester,
+          ColoredBox(
+            color: c.page,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text('Auf Seite'),
+                CuraCard(
+                  child: Text('Auf Karte', style: TextStyle(color: c.text1)),
+                ),
+                CuraCard(
+                  tone: CuraCardTone.lead,
+                  child: Text('Auf Moos', style: TextStyle(color: c.onLead)),
+                ),
+                CuraCard(
+                  tone: CuraCardTone.raised,
+                  child: CuraCard(child: Text('Verschachtelt')),
+                ),
+              ],
             ),
           ),
-          c,
-          v,
+        );
+        final TextProbe pr = probe(tester);
+        Color? g(String t) =>
+            pr.texts.firstWhere((ProbedText x) => x.text == t).groundColor;
+        expect(g('Auf Seite'), c.page);
+        expect(g('Auf Karte'), c.card);
+        expect(g('Auf Moos'), c.lead);
+        expect(g('Verschachtelt'), c.card, reason: 'die innere Karte gewinnt');
+        expect(checkTextContrast(pr), isEmpty);
+      },
+    );
+
+    testWidgets('Sonde: halbtransparente Füllung wird über dem Untergrund '
+        'komponiert', (WidgetTester tester) async {
+      await pump(
+        tester,
+        const ColoredBox(
+          color: Color(0xFF000000),
+          child: ColoredBox(
+            color: Color(0x80FFFFFF),
+            child: Text('Grau', style: TextStyle(color: Color(0xFFFFFFFF))),
+          ),
         ),
-        isEmpty,
       );
+      final ProbedText t = probe(tester).texts
+          .firstWhere((ProbedText x) => x.text == 'Grau');
+      expect(t.ground, TextGround.opaque);
+      // Weiß 50 % über Schwarz = Grau #808080 (nicht Weiß, nicht Schwarz).
+      expect(t.groundColor!.r, closeTo(0.5, 0.01));
+      expect(t.groundColor!.g, closeTo(0.5, 0.01));
+      // Weißer Text auf #808080: 3,95:1, unter 4,5: Befund mit dem echten Paar.
+      expect(checkTextContrast(probe(tester)), hasLength(1));
     });
 
-    test('Text direkt auf der Welt ist ein Richtwert (V2-5, Abnahme)', () {
-      final List<Finding> f = checkCardTextContrast(
-        p(_text('Titel', ground: TextGround.bg, color: c.text1)),
-        c,
-        v,
-      );
-      expect(f, hasLength(1));
-      expect(f.single.check, 'Text direkt auf der Welt');
-      expect(f.single.advisory, isTrue);
-    });
-
-    testWidgets('Sonde: Untergrund Karte, Welt und deckend', (
+    testWidgets('Sonde: Verlauf und Bild sind kein bekannter Untergrund', (
       WidgetTester tester,
     ) async {
       await pump(
         tester,
-        const Stack(
-          children: <Widget>[
-            Positioned.fill(child: WorldBackground()),
-            Positioned(
-              left: 16,
-              top: 60,
-              child: GlassCard(child: Text('Glas')),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: <Color>[Color(0xFF000000), Color(0xFFFFFFFF)],
             ),
-            Positioned(left: 16, top: 300, child: Text('Boden')),
-            Positioned(
-              left: 16,
-              top: 500,
-              child: CuraDialog(
-                title: 'T',
-                message: 'Deckend',
-                actions: <Widget>[],
-              ),
-            ),
-          ],
+          ),
+          child: Text('Auf Verlauf'),
         ),
       );
-      final TextProbe p = probe(tester);
-      final ProbedText glass = p.texts.firstWhere(
-        (ProbedText t) => t.text == 'Glas',
+      final ProbedText t = probe(tester).texts
+          .firstWhere((ProbedText x) => x.text == 'Auf Verlauf');
+      expect(t.ground, TextGround.image);
+      expect(t.groundColor, isNull);
+    });
+
+    testWidgets('echter Mangel in der Oberfläche wird gefunden (Text 2,3:1 auf '
+        'der Karte), die richtige Schrift nicht', (WidgetTester tester) async {
+      await pump(
+        tester,
+        ColoredBox(
+          color: c.page,
+          child: CuraCard(
+            child: const Text('Blass', style: TextStyle(color: blass)),
+          ),
+        ),
       );
-      final ProbedText bg = p.texts.firstWhere(
-        (ProbedText t) => t.text == 'Boden',
+      expect(checkTextContrast(probe(tester)), hasLength(1));
+      await pump(
+        tester,
+        ColoredBox(
+          color: c.page,
+          child: CuraCard(
+            child: Text('Gut', style: TextStyle(color: c.text1)),
+          ),
+        ),
       );
-      final ProbedText opaque = p.texts.firstWhere(
-        (ProbedText t) => t.text == 'Deckend',
+      expect(checkTextContrast(probe(tester)), isEmpty);
+    });
+
+    testWidgets('Dunkles Thema: dieselbe Messung mit den Paaren des dunklen '
+        'Satzes', (WidgetTester tester) async {
+      final CuraColors d = CuraColors.dark;
+      await pump(
+        tester,
+        ColoredBox(
+          color: d.page,
+          child: CuraCard(
+            child: Text('Hell auf dunkel', style: TextStyle(color: d.text1)),
+          ),
+        ),
       );
-      expect(p.hasWorld, isTrue);
-      expect(p.worldDecor, isTrue);
-      expect(glass.ground, TextGround.glass);
-      expect(bg.ground, TextGround.bg);
-      expect(opaque.ground, TextGround.opaque);
+      // Die Hülle von `pump` ist hell; die Karte liest `CuraColors` des Themes.
+      final ProbedText t = probe(tester).texts
+          .firstWhere((ProbedText x) => x.text == 'Hell auf dunkel');
+      expect(t.groundColor, CuraColors.light.card);
+      // Mit dunklem Theme (pumpScenario-Weg, Preview-App) gilt der dunkle Satz:
+      final Scenario s = scenarioById('cmp-surfaces')!;
+      await pumpScenario(tester, s, dark: true);
+      final TextProbe pd = probe(tester);
+      expect(
+        pd.texts.any((ProbedText x) => x.groundColor == d.card),
+        isTrue,
+        reason: 'Texte stehen im dunklen Thema auf dem dunklen card',
+      );
+    });
+
+    testWidgets(
+      'inaktives Bedienelement: 3:1 statt 4,5:1; derselbe Text als gewöhnlicher '
+      'Text bleibt ein Befund; zu blasse Schrift im inaktiven Knopf auch',
+      (WidgetTester tester) async {
+        final CuraColors d = CuraColors.dark;
+        // Dunkles Thema: Text text3 auf raised ist 4,2:1.
+        expect(contrastRatio(d.text3, d.raised), closeTo(4.22, 0.05));
+        await pumpScenario(tester, scenarioById('cmp-buttons')!, dark: true);
+        final TextProbe pd = probe(tester);
+        final ProbedText off = pd.texts.firstWhere(
+          (ProbedText t) => t.text == 'Heute erledigt',
+        );
+        expect(off.inactive, isTrue);
+        expect(off.groundColor, d.raised);
+        expect(checkTextContrast(pd), isEmpty);
+        // Gegenprobe: dasselbe Paar als gewöhnlicher Text (nicht inaktiv).
+        final List<Finding> normal = checkTextContrast(
+          TextProbe(
+            texts: <ProbedText>[
+              ProbedText(
+                text: 'gewöhnlich',
+                rect: off.rect,
+                color: off.color,
+                sizeSp: 16,
+                weight: 400,
+                ground: TextGround.opaque,
+                groundColor: off.groundColor,
+                onScreen: true,
+                isIcon: false,
+              ),
+            ],
+            view: pd.view,
+          ),
+        );
+        expect(normal, hasLength(1));
+        // Zu blass auch im inaktiven Knopf (unter 3:1) bleibt ein Befund.
+        final List<Finding> faint = checkTextContrast(
+          TextProbe(
+            texts: <ProbedText>[
+              ProbedText(
+                text: 'zu blass',
+                rect: off.rect,
+                color: const Color(0xFF999999),
+                sizeSp: 16,
+                weight: 400,
+                ground: TextGround.opaque,
+                groundColor: const Color(0xFFFFFFFF),
+                onScreen: true,
+                isIcon: false,
+                inactive: true,
+              ),
+            ],
+            view: pd.view,
+          ),
+        );
+        expect(faint, hasLength(1));
+      },
+    );
+
+    testWidgets(
+      'Eisberg: der Kopf über dem Himmel hat keinen lesbaren Untergrund '
+      '(kein falscher Befund im dunklen Thema), der Rest der Seite schon',
+      (WidgetTester tester) async {
+        await pumpScenario(
+          tester,
+          scenarioById('iceberg-current')!,
+          dark: true,
+        );
+        final TextProbe pd = probe(tester);
+        final ProbedText title = pd.texts.firstWhere(
+          (ProbedText t) => t.text == 'Woche 5',
+        );
+        expect(title.ground, TextGround.image);
+        expect(checkTextContrast(pd), isEmpty);
+        // Der Titel steht im Himmel: Seite dunkel, Titelschrift dunkel. Ohne die
+        // Einstufung wäre das ein Scheinbefund (1,04:1 gegen `page`).
+        expect(contrastRatio(title.color, CuraColors.dark.page), lessThan(1.1));
+      },
+    );
+
+    testWidgets('Blase von Manny: deckende Karte, echtes Paar 18:1, kein '
+        'Befund (vorher 1,69:1 aus der Pixelmessung)', (
+      WidgetTester tester,
+    ) async {
+      await pump(
+        tester,
+        ColoredBox(
+          color: c.page,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: MannyBubble(
+              text: 'Moin Jakob, los geht\'s. Dein Weg beginnt hier.',
+              onClose: () {},
+            ),
+          ),
+        ),
+      );
+      final ProbedText t = probe(tester).texts
+          .firstWhere((ProbedText x) => x.text.startsWith('Moin'));
+      expect(t.ground, TextGround.opaque);
+      expect(t.groundColor, c.card);
+      expect(contrastRatio(t.color, t.groundColor!), greaterThan(15));
+      expect(checkTextContrast(probe(tester)), isEmpty);
     });
   });
 
   group('M-Modus', () {
-    testWidgets('Hoher Kontrast: Blur, Glow, Fläche, Schatten', (
+    testWidgets('Hoher Kontrast: Blur und Karten-Rand 1,5 dp', (
       WidgetTester tester,
     ) async {
-      // Eine halbtransparente Kartenfläche ist kein gültiger HC-Zustand (seit
-      // Brief v3 ist `card` auch im Normalfall opak; der Fall wird deshalb
-      // über ein Theme mit durchscheinender Karte erzeugt).
-      final CuraColors translucent = CuraColors.light.copyWith(
-        card: const Color(0xEBFFFFFF),
+      // Normales Thema: die Karte hat nur die Haarlinie, also kein HC-Zustand.
+      await pump(tester, const CuraCard(child: Text('x')));
+      expect(
+        checkHighContrast(tester).map((Finding f) => f.check),
+        contains('HC Karten-Rand 1,5 dp'),
       );
+      // HC-Thema: die Karte trägt den Rand 1,5 dp.
+      await pumpApp(
+        tester,
+        const CuraCard(child: Text('x')),
+        highContrast: true,
+      );
+      await tester.pumpAndSettle(); // Theme-Übergang (200 ms)
+      expect(checkHighContrast(tester), isEmpty);
+
       await pump(
         tester,
-        Theme(
-          data: CuraTheme.build().copyWith(
-            extensions: <ThemeExtension<dynamic>>[
-              translucent,
-              CuraTypography.light,
-            ],
-          ),
-          child: const GlassCard(child: Text('x')),
+        BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 1, sigmaY: 1),
+          child: const SizedBox(width: 5, height: 5),
         ),
       );
       expect(
         checkHighContrast(tester).map((Finding f) => f.check),
-        contains('HC Fläche opak'),
-      );
-
-      await pump(
-        tester,
-        Stack(
-          children: <Widget>[
-            const Positioned.fill(child: WorldBackground()),
-            BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 1, sigmaY: 1),
-              child: const SizedBox(width: 5, height: 5),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(boxShadow: CuraShadow.primaryGlow),
-              child: const SizedBox(width: 10, height: 10),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(boxShadow: CuraShadow.actionButton),
-              child: const SizedBox(width: 10, height: 10),
-            ),
-          ],
-        ),
-      );
-      final Set<String> checks = checkHighContrast(tester)
-          .map((Finding f) => f.check)
-          .toSet();
-      expect(
-        checks,
-        containsAll(<String>['HC kein Blur', 'HC keine Schatten/Scheine']),
+        contains('HC kein Blur'),
       );
     });
 
@@ -814,7 +842,7 @@ void main() {
   });
 
   group('M-Kontrast', () {
-    testWidgets('Leitlinie erkennt zu geringen Kontrast', (
+    testWidgets('Sonde erkennt zu geringen Kontrast im echten Baum', (
       WidgetTester tester,
     ) async {
       await pump(
@@ -829,24 +857,28 @@ void main() {
           ),
         ),
       );
-      expect(await checkTextContrast(tester), isNotEmpty);
+      expect(checkTextContrast(probe(tester)), isNotEmpty);
     });
 
-    testWidgets(
-      'Nav: bekannte Eigenheit der Leitlinie ist ausgenommen, der Rest nicht',
-      (WidgetTester tester) async {
-        final Scenario nav = scenarioById('cmp-nav-manny')!;
-        await pumpScenario(tester, nav);
-        // Die rohe Leitlinie meldet im aktiven Nav-Eintrag ca. 2,27:1 (Icon-Pixel als Text) ...
-        final Evaluation raw = await textContrastGuideline.evaluate(tester);
-        // Im hellen Thema tritt sie nicht auf (Leitlinie besteht); trat sie auf,
-        // ist nur dieser Wert zulässig.
-        if (!raw.passed) expect(raw.reason, contains('2.2'));
-        // ... die Matrix-Prüfung lässt sie nur dort zu.
-        expect(await checkTextContrast(tester), isEmpty);
-      },
-    );
+    testWidgets('Leiste (BottomNav): aktives und inaktives Label bestehen die '
+        'exakte Messung in allen vier Sätzen', (WidgetTester tester) async {
+      final Scenario nav = scenarioById('cmp-nav')!;
+      for (final (bool hc, bool dark) in <(bool, bool)>[
+        (false, false),
+        (true, false),
+        (false, true),
+        (true, true),
+      ]) {
+        await pumpScenario(tester, nav, hc: hc, dark: dark);
+        expect(
+          checkTextContrast(probe(tester)),
+          isEmpty,
+          reason: 'hc=$hc dunkel=$dark',
+        );
+      }
+    });
   });
+
   group('Gegenproben aus Review R-U2 (E1 bis E4)', () {
     Widget navOverlay() => Positioned(
       left: 0,
@@ -924,21 +956,6 @@ void main() {
       },
     );
 
-    Widget navDemo() => Align(
-      alignment: Alignment.bottomCenter,
-      child: KeyedSubtree(
-        key: PreviewKeys.nav,
-        child: FloatingNav(
-          currentIndex: 0,
-          onSelected: (_) {},
-          items: const <NavItem>[
-            NavItem(icon: Icons.route_rounded, label: 'Pfad'),
-            NavItem(icon: Icons.event_available_rounded, label: 'Heute'),
-          ],
-        ),
-      ),
-    );
-
     Widget grey(String t, double top) => Positioned(
       left: 20,
       top: top,
@@ -948,9 +965,7 @@ void main() {
           padding: const EdgeInsets.all(8),
           child: Text(
             t,
-            // Echter Verstoß (2,3:1 auf #222222): Seit V3-3 gilt ein Befund der
-            // Leitlinie bei deckender Fläche nur als Messeigenheit, wenn der
-            // exakte Kontrast der Sonde die Schwelle erreicht.
+            // Echter Verstoß: 2,3:1 auf #222222.
             style: const TextStyle(color: Color(0xFF5A5A5A), fontSize: 16),
           ),
         ),
@@ -958,7 +973,8 @@ void main() {
     );
 
     testWidgets(
-      'E3/MAJOR-2: gleichnamiger Inhaltstext mit 2,3:1 bleibt ein Befund',
+      'E3/MAJOR-2: gleichnamiger Inhaltstext mit 2,3:1 bleibt ein Befund '
+      '(Namensgleichheit mit einem Leistenziel schützt nicht)',
       (WidgetTester tester) async {
         await pump(
           tester,
@@ -966,79 +982,180 @@ void main() {
             children: <Widget>[
               grey('Heute', 100),
               grey('Woche', 200),
-              navDemo(),
+              grey('Pfad', 300),
             ],
           ),
         );
-        final List<Finding> f = await checkTextContrast(tester);
+        final List<Finding> f = checkTextContrast(probe(tester));
         final String all = f.map((Finding x) => x.message).join('\n');
-        expect(
-          all,
-          contains('"Heute"'),
-          reason: 'Inhaltstext "Heute" darf nicht durch die Nav-Ausnahme verschwinden',
-        );
+        expect(all, contains('"Heute"'));
         expect(all, contains('"Woche"'));
+        expect(all, contains('"Pfad"'));
       },
     );
 
-    testWidgets(
-      'MAJOR-2: echter 2,x-Verstoß in der Nav-Zeile außerhalb der Nav bleibt',
-      (WidgetTester tester) async {
-        // Gleicher Name wie der aktive Eintrag („Pfad“), aber außerhalb der Nav.
-        await pump(
+    testWidgets('E4/MAJOR-3: Marker fehlt bei gesetztem Flag', (
+      WidgetTester tester,
+    ) async {
+      await pump(tester, const SizedBox());
+      expect(
+        checkNavMarker(
           tester,
-          Stack(children: <Widget>[grey('Pfad', 100), navDemo()]),
-        );
-        final List<Finding> f = await checkTextContrast(tester);
-        expect(f.map((Finding x) => x.message).join(), contains('"Pfad"'));
-      },
-    );
+          _scenario(nav: true),
+        ).map((Finding f) => f.check),
+        contains('Marker fehlt'),
+      );
+      expect(
+        checkVisibleArea(
+          tester,
+          _scenario(header: true),
+        ).map((Finding f) => f.check),
+        contains('Marker fehlt'),
+      );
+      expect(
+        checkChatFooter(
+          tester,
+          _scenario(chatFooter: true),
+        ).map((Finding f) => f.check),
+        contains('Marker fehlt'),
+      );
+      expect(checkNavMarker(tester, _scenario()), isEmpty);
+    });
 
     testWidgets(
-      'E4/MAJOR-3: Marker fehlt bei gesetztem Flag, Bubble in Zone ohne Gruppe',
+      'vorübergehende Snackbar: scrollender Inhalt darf darunter liegen, '
+      'dauerhafte Overlays und feste Ziele nicht (V3-8)',
       (WidgetTester tester) async {
-        await pump(
-          tester,
-          Stack(
-            children: <Widget>[
-              navOverlay(),
-              Positioned(
-                left: 16,
-                bottom: 110,
-                child: KeyedSubtree(
-                  key: PreviewKeys.bubble,
-                  child: const SizedBox(width: 100, height: 40),
+        // Inhalt: ein 240 dp hohes Ziel in einem Scrollbereich von 300 dp, das
+        // Overlay deckt 200 dp davon.
+        Widget board(Key overlayKey, {bool fixedTarget = false}) => Stack(
+          children: <Widget>[
+            SizedBox(
+              height: 300,
+              child: SingleChildScrollView(
+                key: PreviewKeys.scroll,
+                child: Column(
+                  children: <Widget>[
+                    _tap(300, 240),
+                    const SizedBox(height: 400),
+                  ],
                 ),
               ),
-            ],
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 40,
+              height: 200,
+              child: KeyedSubtree(
+                key: overlayKey,
+                child: const AbsorbPointer(
+                  child: ColoredBox(color: Colors.black),
+                ),
+              ),
+            ),
+            if (fixedTarget) Positioned(left: 20, top: 60, child: _tap(48, 48)),
+          ],
+        );
+        await pump(tester, board(const ValueKey<String>('overlay:snackbar')));
+        expect(
+          await checkReachability(tester),
+          isEmpty,
+          reason: 'Snackbar schließt sich selbst: der Inhalt bleibt erreichbar',
+        );
+        await pump(tester, board(PreviewKeys.nav));
+        expect(
+          await checkReachability(tester),
+          isNotEmpty,
+          reason: 'ein dauerhaftes Overlay (Leiste) verdeckt das Ziel immer',
+        );
+        await pump(
+          tester,
+          board(const ValueKey<String>('overlay:snackbar'), fixedTarget: true),
+        );
+        expect(
+          await checkReachability(tester),
+          isNotEmpty,
+          reason: 'ein festes Ziel unter der Snackbar ist ein Befund',
+        );
+      },
+    );
+
+    testWidgets('E-V3-3: überlappende Hit-Areas der Routenknoten sind erlaubt, überlappende '
+        'Ziele sonst nicht', (WidgetTester tester) async {
+      // Zwei 48-dp-Ziele, 40 dp Mittelpunktabstand: überlappen sich.
+      Widget two() => Stack(
+        children: <Widget>[
+          Positioned(left: 20, top: 100, child: _tap(48, 48)),
+          Positioned(left: 60, top: 100, child: _tap(48, 48)),
+        ],
+      );
+      await pump(tester, two());
+      expect(
+        await checkTapTargetGaps(tester),
+        isNotEmpty,
+        reason: 'gewöhnliche Ziele: Abstand ≥ 8 dp gilt',
+      );
+      // Dieselbe Überlappung in der echten Szene (12 Wochen): erlaubt.
+      final Scenario twelve = scenarioById('iceberg-weeks-12')!;
+      await pumpScenario(tester, twelve);
+      expect(
+        tapTargets(tester).where((TapTarget t) => t.isRouteNode).length,
+        greaterThan(10),
+        reason: 'die Routenknoten sind als solche erkannt',
+      );
+      expect(await checkTapTargetGaps(tester), isEmpty);
+    });
+
+    test('E-V3-3: Mittelpunktabstand ≥ 32 dp ersetzt die Abstandsregel', () {
+      TapTarget node(double cx) => TapTarget(
+        'Woche 1, erledigt',
+        Rect.fromCenter(center: Offset(cx, 100), width: 48, height: 48),
+        false,
+        false,
+        true,
+        isRouteNode: true,
+      );
+      expect(routeNodeDistanceFinding(node(100), node(133)), isNull);
+      expect(routeNodeDistanceFinding(node(100), node(132)), isNull);
+      expect(routeNodeDistanceFinding(node(100), node(131)), isNotNull);
+      expect(routeNodeDistanceFinding(node(100), node(110)), isNotNull);
+    });
+
+    testWidgets(
+      'E-V3-4: seitliches Scrollen nur in der Reiterreihe (ab 5 Phasen) und im '
+      'Phasenwischen, nie auf der Seite',
+      (WidgetTester tester) async {
+        // Gegenprobe: ein horizontaler Scrollbereich außerhalb der Reiterreihe
+        // wird gemeldet.
+        await pump(
+          tester,
+          SizedBox(
+            height: 80,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: <Widget>[
+                for (int i = 0; i < 10; i++) const SizedBox(width: 100),
+              ],
+            ),
           ),
         );
-        final Set<String> withFlag = checkZones(
-          tester,
-          _scenario(nav: true, cluster: true),
-        ).map((Finding f) => f.check).toSet();
-        expect(withFlag, contains('Marker fehlt'));
-        // Nav-Marker fehlt bei gesetztem Flag.
-        await pump(tester, const SizedBox());
+        expect(checkNoPageHorizontalScroll(tester), isNotEmpty);
+        // Sechs Phasen: die Reiterreihe scrollt, die Seite nicht.
+        await pumpScenario(tester, scenarioById('iceberg-phases-6')!);
         expect(
-          checkZones(tester, _scenario(nav: true)).map((Finding f) => f.check),
-          contains('Marker fehlt'),
+          find
+              .byWidgetPredicate(
+                (Widget w) => w is Scrollable && w.axis == Axis.horizontal,
+              )
+              .evaluate(),
+          isNotEmpty,
+          reason: 'bei sechs Phasen scrollt die Reiterreihe seitlich',
         );
-        expect(
-          checkVisibleArea(
-            tester,
-            _scenario(header: true),
-          ).map((Finding f) => f.check),
-          contains('Marker fehlt'),
-        );
-        expect(
-          checkChatFooter(
-            tester,
-            _scenario(chatFooter: true),
-          ).map((Finding f) => f.check),
-          contains('Marker fehlt'),
-        );
-        expect(checkZones(tester, _scenario()), isEmpty);
+        expect(checkNoPageHorizontalScroll(tester), isEmpty);
+        // Vier Phasen (Beispielpfad): gar kein seitliches Scrollen.
+        await pumpScenario(tester, scenarioById('iceberg-current')!);
+        expect(checkNoPageHorizontalScroll(tester), isEmpty);
       },
     );
 
@@ -1061,7 +1178,6 @@ void main() {
         tester,
         const Stack(
           children: <Widget>[
-            Positioned.fill(child: WorldBackground()),
             Align(
               alignment: Alignment.bottomCenter,
               child: CuraSheetFrame(header: Text('Kopf'), body: Text('Inhalt')),
@@ -1086,7 +1202,6 @@ void main() {
           tester,
           const Stack(
             children: <Widget>[
-              Positioned.fill(child: WorldBackground()),
               Align(
                 alignment: Alignment.bottomCenter,
                 child: CuraSheetScope(
@@ -1564,8 +1679,6 @@ void main() {
       // Eine Sonde, der Texte fehlen (hier: leer), schlägt an.
       const TextProbe empty = TextProbe(
         texts: <ProbedText>[],
-        hasWorld: false,
-        worldDecor: false,
         view: Size(390, 844),
       );
       expect(checkProbeNotEmpty(tester, empty), hasLength(2));
@@ -1588,8 +1701,6 @@ void main() {
       final TextProbe real = probe(tester);
       final TextProbe swapped = TextProbe(
         texts: <ProbedText>[real.texts.first, real.texts.first],
-        hasWorld: real.hasWorld,
-        worldDecor: real.worldDecor,
         view: real.view,
       );
       expect(swapped.texts.length, real.texts.length);
@@ -1852,73 +1963,8 @@ void _u3aMatrixTests(
       expect(await checkReachability(tester), isNotEmpty);
     });
 
-    test(
-      'R-AB-4/L1K: Messeigenheit nur für genau die zwei gemessenen Paare',
-      () {
-        expect(
-          isKnownTextFieldArtifact(ratio: 1.01, insideCuraTextField: true),
-          isTrue,
-        );
-        expect(
-          isKnownTextFieldArtifact(ratio: 1.1, insideCuraTextField: true),
-          isTrue,
-        );
-        // Genau das gemessene Paar: vorbefüllter Wert im Dialog „Eigene Übung“.
-        expect(
-          isKnownTextFieldArtifact(
-            ratio: 4.33,
-            insideCuraTextField: true,
-            value: '3 × 10',
-          ),
-          isTrue,
-        );
-        // Derselbe Wert in einem anderen Feld oder ein anderer Wert: Befund.
-        expect(
-          isKnownTextFieldArtifact(ratio: 4.33, insideCuraTextField: true),
-          isFalse,
-        );
-        expect(
-          isKnownTextFieldArtifact(
-            ratio: 4.33,
-            insideCuraTextField: true,
-            value: 'Plank',
-          ),
-          isFalse,
-        );
-        expect(
-          isKnownTextFieldArtifact(
-            ratio: 4.0,
-            insideCuraTextField: true,
-            value: '3 × 10',
-          ),
-          isFalse,
-        );
-        // Dazwischen und darüber: Befund (früher bis 4,5 ausgenommen).
-        expect(
-          isKnownTextFieldArtifact(ratio: 1.5, insideCuraTextField: true),
-          isFalse,
-        );
-        expect(
-          isKnownTextFieldArtifact(ratio: 2.5, insideCuraTextField: true),
-          isFalse,
-        );
-        expect(
-          isKnownTextFieldArtifact(ratio: 2.5, insideCuraTextField: false),
-          isFalse,
-        );
-        expect(
-          isKnownTextFieldArtifact(ratio: 1.01, insideCuraTextField: false),
-          isFalse,
-        );
-        expect(
-          isKnownTextFieldArtifact(ratio: null, insideCuraTextField: true),
-          isFalse,
-        );
-      },
-    );
-
     testWidgets('R-AB-4: Eingabefeld mit grauer Schrift auf grauem Grund '
-        '(kein CuraTextField) bleibt ein Befund', (WidgetTester tester) async {
+        'bleibt ein Befund', (WidgetTester tester) async {
       await pump(
         tester,
         ColoredBox(
@@ -1934,8 +1980,10 @@ void _u3aMatrixTests(
           ),
         ),
       );
-      final List<Finding> f = await checkTextContrast(tester);
+      // Der Eingabewert steht im `EditableText`; die Sonde liest ihn mit.
+      final List<Finding> f = checkTextContrast(probe(tester));
       expect(f, isNotEmpty);
+      expect(f.map((Finding x) => x.message).join(), contains('Wert im Feld'));
     });
 
     testWidgets('R-AB-6: clipped() — Ziel in einem zweiten Scrollbereich ohne '
@@ -1986,82 +2034,110 @@ void _u3aMatrixTests(
       expect(ok.where((Finding f) => f.message.contains('220.0')), isEmpty);
     });
 
-    group('checkTodayGroup', () {
-      Widget group({double primaryBottom = 100, double primaryWidth = 294}) =>
-          Stack(
-            children: <Widget>[
-              Positioned(
-                left: 16,
-                bottom: 100,
-                width: 358,
-                height: 56,
-                child: KeyedSubtree(
-                  key: PreviewKeys.primaryRow,
-                  child: const SizedBox.expand(),
-                ),
+    group('checkTodayRow', () {
+      Widget today({
+        double rowBottom = 80,
+        double primaryBottom = 88,
+        double primaryLeft = 16,
+        double primaryWidth = 358,
+        bool withNav = true,
+      }) => Stack(
+        children: <Widget>[
+          if (withNav)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 80,
+              child: KeyedSubtree(
+                key: PreviewKeys.nav,
+                child: const SizedBox.expand(),
               ),
-              Positioned(
-                left: 16,
-                bottom: primaryBottom,
-                width: primaryWidth,
-                height: 56,
-                child: KeyedSubtree(
-                  key: PreviewKeys.primary,
-                  child: const SizedBox.expand(),
-                ),
-              ),
-              Positioned(
-                right: 16,
-                bottom: 100,
-                child: MannyButton(onPressed: () {}),
-              ),
-            ],
-          );
+            ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: rowBottom,
+            height: 73,
+            child: KeyedSubtree(
+              key: PreviewKeys.primaryRow,
+              child: const SizedBox.expand(),
+            ),
+          ),
+          Positioned(
+            left: primaryLeft,
+            bottom: primaryBottom,
+            width: primaryWidth,
+            height: 56,
+            child: KeyedSubtree(
+              key: PreviewKeys.primary,
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ],
+      );
 
       testWidgets('richtige Anordnung: kein Befund; jede Abweichung einzeln '
           'ein Befund', (WidgetTester tester) async {
         final Scenario s = _scenario();
-        await pump(tester, group());
-        expect(checkTodayGroup(tester, s), isEmpty);
-        await pump(tester, group(primaryBottom: 110));
-        expect(checkTodayGroup(tester, s), isNotEmpty);
-        await pump(tester, group(primaryWidth: 280));
-        expect(checkTodayGroup(tester, s), hasLength(1));
+        await pump(tester, today());
+        expect(checkTodayRow(tester, s), isEmpty);
+        // Reihe nicht bündig über der Leiste
+        await pump(tester, today(rowBottom: 100, primaryBottom: 108));
+        expect(
+          checkTodayRow(tester, s).map((Finding f) => f.check),
+          contains('Startleiste bündig über der Leiste'),
+        );
+        // Knopf nicht 8 dp über der Unterkante
+        await pump(tester, today(primaryBottom: 100));
+        expect(
+          checkTodayRow(tester, s).map((Finding f) => f.check),
+          contains('Startknopf 8 dp über der Unterkante der Reihe'),
+        );
+        // Knopf füllt die Reihe nicht (Seitenrand 16 dp)
+        await pump(tester, today(primaryWidth: 280));
+        expect(
+          checkTodayRow(tester, s).map((Finding f) => f.check),
+          contains('Startknopf füllt die Reihe (Seitenrand 16 dp)'),
+        );
+        await pump(tester, today(primaryLeft: 30, primaryWidth: 344));
+        expect(
+          checkTodayRow(tester, s).map((Finding f) => f.check),
+          contains('Startknopf füllt die Reihe (Seitenrand 16 dp)'),
+        );
       });
 
-      testWidgets(
-        'ohne Manny-Knopf ist es nicht die Reihe von Heute (Onboarding): kein Befund',
-        (WidgetTester tester) async {
-          await pump(
-            tester,
-            Stack(
-              children: <Widget>[
-                Positioned(
-                  left: 16,
-                  bottom: 100,
-                  width: 358,
-                  height: 56,
-                  child: KeyedSubtree(
-                    key: PreviewKeys.primaryRow,
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-                Positioned(
-                  right: 16,
-                  bottom: 164,
-                  width: 56,
-                  height: 56,
-                  child: KeyedSubtree(
-                    key: PreviewKeys.mannyButton,
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-              ],
-            ),
-          );
-          expect(checkTodayGroup(tester, _scenario()), isEmpty);
-        },
-      );
+      testWidgets('ohne Leiste ist es nicht die Reihe von Heute (Onboarding, '
+          'Fußleiste mit demselben Marker): kein Befund', (
+        WidgetTester tester,
+      ) async {
+        await pump(tester, today(withNav: false, rowBottom: 20));
+        expect(checkTodayRow(tester, _scenario()), isEmpty);
+      });
+
+      testWidgets('ohne Reihe (Heute D, ab 130 % Schrift) gibt es nichts zu '
+          'prüfen', (WidgetTester tester) async {
+        await pump(tester, const SizedBox());
+        expect(checkTodayRow(tester, _scenario()), isEmpty);
+      });
+    });
+
+    group('checkPrimary ab 130 % (Heute A)', () {
+      testWidgets('bis 130 % muss der Marker da sein, danach nicht', (
+        WidgetTester tester,
+      ) async {
+        final Scenario heute = Scenario(
+          id: 'synthetisch',
+          builder: (BuildContext c, ScenarioEnv e) => const SizedBox(),
+          expectsPrimary: true,
+          primaryBarBelowScale: 1.3,
+        );
+        await pump(tester, const SizedBox());
+        expect(checkPrimary(tester, heute, scale: 1), isNotEmpty);
+        expect(checkPrimary(tester, heute, scale: 1.29), isNotEmpty);
+        expect(checkPrimary(tester, heute, scale: 1.3), isEmpty);
+        expect(checkPrimary(tester, heute, scale: 2), isEmpty);
+      });
     });
   });
 }

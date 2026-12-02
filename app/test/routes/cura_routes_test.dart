@@ -5,7 +5,7 @@ import 'package:curaone/l10n/strings_de.dart';
 import 'package:curaone/theme/cura_colors.dart';
 import 'package:curaone/theme/cura_metrics.dart';
 import 'package:curaone/ui/components/cura_dialog.dart';
-import 'package:curaone/ui/components/pill_button.dart';
+import 'package:curaone/ui/components/cura_buttons.dart';
 import 'package:curaone/ui/routes/cura_dialog_route.dart';
 import 'package:curaone/ui/routes/cura_sheet_route.dart';
 import 'package:curaone/ui/routes/route_focus.dart';
@@ -61,7 +61,7 @@ Widget _sheet({bool canPop = true, VoidCallback? onBlocked, int rows = 30}) {
             SizedBox(height: 48, child: Text('Zeile $i')),
         ],
       ),
-      footer: PillButton(label: 'Speichern', onPressed: () {}),
+      footer: PrimaryButton(label: 'Speichern', onPressed: () {}),
     ),
   );
 }
@@ -157,14 +157,14 @@ void main() {
         expect(
           decorationsUnder(tester, find.byType(CuraSheetFrame)).any(
             (BoxDecoration x) =>
-                x.color == c.surfaceOpaque &&
+                x.color == c.card &&
                 x.borderRadius ==
                     const BorderRadius.vertical(top: Radius.circular(20)),
           ),
           isTrue,
           reason: 'card 100 % opak, Radius 20 oben',
         );
-        expect(c.surfaceOpaque.a, 1);
+        expect(c.card.a, 1);
         expect(
           tester
               .widget<AnimatedModalBarrier>(
@@ -442,13 +442,11 @@ void main() {
                 if (!didPop) onBlocked?.call();
               },
               child: CuraDialog(
-                icon: Icons.delete_outline_rounded,
                 title: 'Alles löschen?',
                 message: 'Text',
                 actions: <Widget>[
-                  PillButton(
+                  SecondaryButton(
                     label: 'Abbrechen',
-                    variant: PillButtonVariant.neutral,
                     autofocus: true,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
@@ -473,7 +471,9 @@ void main() {
         closeTo(Viewports.phone.width / 2, 0.5),
       );
       expect(find.bySemanticsLabel('Alles löschen?'), findsWidgets);
-      final PillButton cancel = tester.widget(find.byType(PillButton));
+      final SecondaryButton cancel = tester.widget(
+        find.byType(SecondaryButton),
+      );
       expect(cancel.autofocus, isTrue);
       handle.dispose();
     });

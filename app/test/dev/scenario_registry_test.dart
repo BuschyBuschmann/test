@@ -27,6 +27,12 @@ const Set<String> kRemovedScenarioIds = <String>{
   'path-cluster-bubble',
   'path-cluster-hint',
   'path-scrolled-bottom',
+  // V3-8: Die Leiste trägt keinen Manny-Knopf mehr; der Baustein „Leiste über
+  // Wahlkarten“ heißt `cmp-nav`.
+  'cmp-nav-manny',
+  // V3-8: Das Sheet „Deine Daten“ öffnet über Profil, nicht mehr über dem Pfad;
+  // `data-sheet` deckt den Fall (Szenario unter dem Scrim wäre ein Duplikat).
+  'path-sheet-open',
 };
 
 List<String> _ids(List<Scenario> list) =>

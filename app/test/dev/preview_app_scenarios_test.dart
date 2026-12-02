@@ -8,7 +8,9 @@ import 'package:curaone/ui/components/cura_dialog.dart';
 import 'package:curaone/theme/cura_metrics.dart';
 import 'package:curaone/ui/components/manny.dart';
 import 'package:curaone/ui/components/manny_bubble.dart';
-import 'package:curaone/ui/components/manny_chat_button.dart';
+
+import '../support/removed_components.dart';
+
 import 'package:curaone/ui/components/info_chip.dart';
 import 'package:curaone/ui/path/schedule/finale_card.dart';
 import 'package:curaone/ui/path/schedule/schedule_view.dart';
@@ -142,7 +144,7 @@ void main() {
     ) async {
       await _pump(tester, const PreviewConfig(scenarioId: 'shell-tab-path'));
       expect(shell(tester).activeTab, HomeTab.path);
-      expect(find.byType(MannyButton), findsNothing);
+      expect(findMannyButton(), findsNothing);
       await disposeApp(tester);
     });
 
@@ -386,7 +388,7 @@ void main() {
       expect(find.textContaining('Mittwoch, 7. Oktober'), findsOneWidget);
       expect(find.text(S.apptPhysioTitle), findsOneWidget);
       expect(find.text('Übungen · ca. 20 Min'), findsOneWidget);
-      expect(find.byType(MannyButton), findsNothing);
+      expect(findMannyButton(), findsNothing);
       expect(find.byKey(ProbeKeys.primaryRow), findsOneWidget);
       await disposeApp(tester);
     });
@@ -452,7 +454,7 @@ void main() {
       await today(tester, 'today-error');
       expect(find.text(S.todayLoadError), findsOneWidget);
       expect(find.text(S.retry), findsOneWidget);
-      expect(find.byType(MannyButton), findsNothing);
+      expect(findMannyButton(), findsNothing);
       await disposeApp(tester);
     });
 

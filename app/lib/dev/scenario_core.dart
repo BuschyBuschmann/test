@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../l10n/strings_de.dart';
 import '../logic/app_state.dart';
-import '../theme/tokens.dart' show BlurTokens;
 import '../ui/components/probe_keys.dart';
 import 'preview_script.dart' show kPreviewScrollEnd;
 
@@ -13,7 +12,6 @@ import 'preview_script.dart' show kPreviewScrollEnd;
 /// (schwebt über dem Inhalt), `probe:` als Messpunkt für die Pipette.
 abstract final class PreviewKeys {
   static const ValueKey<String> nav = ProbeKeys.nav;
-  static const ValueKey<String> mannyButton = ProbeKeys.mannyButton;
   static const ValueKey<String> primaryRow = ProbeKeys.primaryRow;
   static const ValueKey<String> bubble = ProbeKeys.bubble;
   static const ValueKey<String> hint = ProbeKeys.hint;
@@ -71,39 +69,27 @@ class AppSeed {
     this.now,
     this.pathMode = PathSeedMode.ready,
     this.todayMode = TodaySeedMode.ready,
-    this.scrollPathToEnd = false,
     this.daysAfterTaps = 0,
     this.deleteMode = DeleteSeedMode.normal,
-    this.realStart = false,
   });
 
-  /// Die App startet wie in der Produktion auf dem Ziel **Heute** (V3-3,
-  /// Brief 5.1). Standard `false`: Das Skript tippt zuerst das Ziel Pfad (bis
-  /// V3-8, damit die Szenarien der noch nicht umgebauten Bereiche ihre
-  /// Ausgangslage behalten); Szenarien ohne Home (Onboarding, Start) sind
-  /// davon nicht berührt.
-  final bool realStart;
-
-  bool get _prependsPath {
-    final bool home =
-        state != null &&
-        state!.onboarding.completed &&
-        !deleteFirst &&
-        !unreadable &&
-        !loadError;
-    return home && !realStart;
-  }
-
-  /// Die Tipps, die das Skript tatsächlich ausführt: bei fertigem Onboarding
-  /// und ohne [realStart] zuerst das Ziel Pfad (Übergang bis V3-8); das
-  /// Scrollen ans Ende ([scrollPathToEnd]) folgt dann diesem Tipp.
-  List<String> get scriptTaps => _prependsPath
-      ? <String>[S.navPath, if (scrollPathToEnd) kPreviewScrollEnd, ...taps]
-      : taps;
-
-  /// Ob das Skript den Pfad vor allen Tipps ans Ende scrollt (sonst, bei
-  /// vorangestelltem Pfad-Tipp, steht das Scrollen in [scriptTaps]).
-  bool get scriptScrollPathToEnd => scrollPathToEnd && !_prependsPath;
+  /// Szenario auf dem Ziel **Pfad**: Die App startet wie in der Produktion auf
+  /// Heute (Brief v3 5.1); das Skript tippt zuerst das Ziel Pfad der Leiste
+  /// (der echte Weg) und danach [taps]; soll der Pfad ans Ende scrollen, steht
+  /// [kPreviewScrollEnd] in [taps].
+  factory AppSeed.viaPath({
+    AppState? state,
+    List<String> taps = const <String>[],
+    DateTime? now,
+    PathSeedMode pathMode = PathSeedMode.ready,
+    bool focusField = false,
+  }) => AppSeed(
+    state: state,
+    taps: <String>[S.navPath, ...taps],
+    now: now,
+    pathMode: pathMode,
+    focusField: focusField,
+  );
 
   /// Verhalten des Löschens (Löschdialog-Szenarien).
   final DeleteSeedMode deleteMode;
@@ -122,11 +108,6 @@ class AppSeed {
 
   /// Ladezustand des Pfad-Tabs.
   final PathSeedMode pathMode;
-
-  /// Der Hauptscrollbereich (Marker `scroll`: Pfad bzw. Liste von Heute) wird
-  /// nach dem Start bis ans Ende gescrollt (unterste Unit bzw. letzter Eintrag
-  /// über die Button-Gruppe geschoben).
-  final bool scrollPathToEnd;
 
   /// Gespeicherter Zustand; `null` = Erststart (nichts gespeichert).
   final AppState? state;
@@ -159,10 +140,9 @@ class Scenario {
     required this.id,
     this.builder,
     this.app,
-    this.maxBackdrops = BlurTokens.maxPerScreen,
     this.expectsPrimary = false,
+    this.primaryBarBelowScale,
     this.expectsNav = false,
-    this.expectsMannyButton = false,
     this.expectsHeader = false,
     this.expectsChatFooter = false,
     this.tablet = false,
@@ -183,24 +163,25 @@ class Scenario {
   /// App-Szenario: die echte App mit diesem Speicher (siehe [AppSeed]).
   final AppSeedBuilder? app;
 
-  /// Obergrenze `BackdropFilter` (Pfad/Heute 2, Chat/Nachrichten 0, UI-6).
-  final int maxBackdrops;
-
   /// Das Szenario enthält den Primärbutton ([PreviewKeys.primary]); die
   /// Matrix prüft ihn dann auf Sichtbarkeit und Treffbarkeit.
   final bool expectsPrimary;
+
+  /// Heute A (Brief 9): Der Primärbutton steht nur **unter** dieser Textskalierung
+  /// fest in der Startleiste und trägt dort den Marker; ab dieser Skalierung
+  /// liegt er im Scrollinhalt ohne Marker (die Erreichbarkeitsprüfung der Matrix
+  /// deckt ihn dann ab). `null`: der Marker steht bei jeder Skalierung.
+  final double? primaryBarBelowScale;
 
   /// Das Szenario enthält eine dauerhaft laufende Animation (Fortschrittskreis):
   /// kein `pumpAndSettle`, und bei „Bewegung reduzieren“ sind genau diese
   /// Fortschrittsanzeigen als laufende Animation erlaubt.
   final bool loops;
 
-  /// Das Szenario enthält Nav, Manny-Knopf, Kopf bzw. Chat-Fuß mit dem
-  /// jeweiligen Marker (`overlay:nav`, `overlay:manny-button`, `header`,
-  /// `overlay:chat-footer`). Fehlt der Marker, ist das ein harter Befund der
+  /// Das Szenario enthält Nav, Kopf bzw. Chat-Fuß mit dem jeweiligen Marker
+  /// (`overlay:nav`, `header`, `overlay:chat-footer`). Fehlt der Marker, ist das ein harter Befund der
   /// Matrix; ohne Flag würde die jeweilige Prüfung still entfallen.
   final bool expectsNav;
-  final bool expectsMannyButton;
   final bool expectsHeader;
   final bool expectsChatFooter;
 

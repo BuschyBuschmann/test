@@ -1,4 +1,5 @@
-// Statische Code-Regeln 1–17 (Plan 12.3, Test C) als prüfbare Funktionen.
+// Statische Code-Regeln 1–23 (Plan 12.3, Test C; seit V3-8 auf Design-Brief v3
+// umgestellt) als prüfbare Funktionen.
 // Jede Regel bekommt die Dateien als `Map<Pfad, Quelltext>` (Pfade relativ zum
 // Paketstamm, mit `/`, z. B. `lib/ui/components/glass_card.dart`) und liefert
 // die Verstöße. `code_rules_test.dart` wendet sie auf `lib/` an und prüft sie
@@ -10,17 +11,21 @@ import 'code_scan.dart';
 // Allowlists (Begründung je Eintrag; neue Einträge nur mit Begründung)
 // ---------------------------------------------------------------------------
 
-/// Regel 4: Dateien, in denen `statusError`, `catFrist`, `tri*` stehen dürfen
-/// (Fehler-/Status-Widgets). Dateinamen sind vorläufig und werden von U3a/U3b/
-/// U4 beim Anlegen der Fehleransichten bestätigt bzw. angepasst.
+/// Regel 4: Dateien, in denen die Statusfarbe `error` stehen darf (Hinweise,
+/// Zähler, Fristen, Fehlerzustände; Brief v3 3.1: `error` nie als
+/// Handlungsfarbe).
 const Set<String> kStatusTokenAllowlist = <String>{
+  'lib/ui/components/notice_card.dart', // Fehlerkarte
+  'lib/ui/components/info_chip.dart', // Warn-Chip
+  'lib/ui/components/bottom_nav.dart', // Zähler der Chats
+  'lib/ui/components/appointment_row.dart', // Frist
+  'lib/ui/messages/contact_row.dart', // Ungelesen-Zähler
   'lib/ui/path/path_error_view.dart', // Fehleransicht Pfad
-  'lib/ui/today/today_error_view.dart', // Fehleransicht Heute
   'lib/ui/data_sheet/delete_error_notice.dart', // Löschfehler im Dialog
 };
 
-/// Regel 5: Dateien, deren Text nachweislich auf `bg` liegt und die `accent`
-/// als Textfarbe verwenden dürfen (derzeit leer).
+/// Regel 5: Dateien, die `lead`/`reward` (Füllfarben) als Textfarbe verwenden
+/// dürfen (derzeit leer: Text nimmt `leadText`/`rewardText`).
 const Set<String> kAccentTextAllowlist = <String>{};
 
 /// Regel 10: `Sie` am Satzanfang ist mehrdeutig; erlaubte Texte mit Begründung
@@ -36,8 +41,7 @@ const Map<String, String> kSieAllowlist = <String, String>{};
 const Set<String> kMaxLinesAllowlist = <String>{};
 
 /// Regel 2: Dateien, in denen Painter-Geometrie Zahlen enthalten darf (seit
-/// Brief v2 keine: Manny kommt aus PNGs, die Kugeln malt `orb_node.dart` mit
-/// Tokens aus `OrbGeometry`).
+/// Brief v2 keine: Manny kommt aus PNGs).
 const Set<String> kNumberLiteralExempt = <String>{};
 
 const String kStringsFile = 'lib/l10n/strings_de.dart';
@@ -174,68 +178,38 @@ List<Violation> checkRule2(Map<String, String> files) {
 }
 
 // ---------------------------------------------------------------------------
-// Regel 3: BackdropFilter und CuraBlur nur an festen Stellen
+// Regel 3: kein Blur (Konvention 2, UI-V3-4)
 // ---------------------------------------------------------------------------
 
-/// Vollständige Pfade (nicht nur Dateinamen): `lib/ui/today/cura_blur.dart`
-/// darf keinen Blur enthalten.
-const Set<String> _r3BackdropFiles = <String>{
-  'lib/ui/components/cura_blur.dart',
-};
-
-/// Brief v2 (3.5, V2-11): Blur nur in Leiste, Kopf-Karte und Manny-Knopf.
-/// Sheets, Dialoge, Blasen, Karten, Chips und Listenzeilen haben keinen.
-const Set<String> _r3BlurFiles = <String>{
-  'lib/ui/components/cura_blur.dart',
-  'lib/ui/components/floating_nav.dart',
-  'lib/ui/components/header_card.dart',
-  'lib/ui/components/manny_chat_button.dart',
-};
 final RegExp _r3Backdrop = RegExp(
-  r'\b(?:BackdropFilter|ImageFiltered)\b|\bImageFilter\s*\.\s*blur\b',
+  r'\b(?:BackdropFilter|ImageFiltered|CuraBlur|BlurBudgetScope)\b|\bImageFilter\s*\.\s*blur\b',
 );
-final RegExp _r3Blur = RegExp(r'\bCuraBlur\b');
 
 List<Violation> checkRule3(Map<String, String> files) {
   final List<Violation> out = <Violation>[];
   _stripped(files).forEach((String path, String code) {
-    if (!_r3BackdropFiles.contains(path)) {
-      _addMatches(
-        out,
-        3,
-        path,
-        code,
-        _r3Backdrop,
-        'BackdropFilter/Blur nur in lib/ui/components/cura_blur.dart',
-      );
-    }
-    if (!_r3BlurFiles.contains(path)) {
-      _addMatches(
-        out,
-        3,
-        path,
-        code,
-        _r3Blur,
-        'CuraBlur nur in floating_nav, header_card, manny_chat_button (V2-11)',
-      );
-    }
+    _addMatches(
+      out,
+      3,
+      path,
+      code,
+      _r3Backdrop,
+      'kein BackdropFilter, kein Blur, an keiner Stelle (UI-V3-4)',
+    );
   });
   return out;
 }
 
 // ---------------------------------------------------------------------------
-// Regel 4: Status-Tokens nur in Fehler-/Status-Widgets, nie in Handlungselementen
+// Regel 4: Statusfarbe `error` nur in Hinweis-/Status-Bausteinen
 // ---------------------------------------------------------------------------
 
-final RegExp _r4Token = RegExp(
-  r'\b(?:statusError|catFrist|tri(?:Gruen|Gelb|Orange|Rot))\b',
-);
-final RegExp _r4Accent = RegExp(r'\baccent(?:Text|Top)?\b');
-final RegExp _anyCall = RegExp(r'\b[A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*\s*\(');
-final RegExp _handlerArg = RegExp(r'^on(?:Pressed|Tap)\w*$');
+final RegExp _r4Token = RegExp(r'\b(?:c|colors)\s*\.\s*error\b');
 const Set<String> _r4ActionFiles = <String>{
-  'pill_button.dart',
-  'cura_chip.dart',
+  'cura_buttons.dart',
+  'cura_icon_button.dart',
+  'choice_card.dart',
+  'segmented.dart',
 };
 
 List<Violation> checkRule4(Map<String, String> files) {
@@ -247,65 +221,25 @@ List<Violation> checkRule4(Map<String, String> files) {
       // Erste Fundstelle ist die Zuweisung selbst; sie ist schon ein Treffer.
       hits.addAll(RegExp('\\b$alias\\b').allMatches(code).skip(1));
     }
-    if (hits.isEmpty && !kStatusTokenAllowlist.contains(path)) return;
-
-    if (kStatusTokenAllowlist.contains(path)) {
-      _addMatches(
-        out,
-        4,
-        path,
-        code,
-        _r4Accent,
-        'accent/accentText nicht in Fehler-/Status-Widgets',
-      );
-    }
-    if (hits.isEmpty) return;
-
-    if (_r4ActionFiles.contains(baseName(path))) {
-      for (final RegExpMatch m in hits) {
-        out.add(
-          Violation(
-            4,
-            path,
-            lineOf(code, m.start),
-            'Status-Token in PillButton/CuraChip (${m.group(0)})',
-          ),
-        );
-      }
-      return;
-    }
-    if (!kStatusTokenAllowlist.contains(path)) {
-      for (final RegExpMatch m in hits) {
-        out.add(
-          Violation(
-            4,
-            path,
-            lineOf(code, m.start),
-            'Status-Token ${m.group(0)} nur in Fehler-/Status-Widgets (Allowlist)',
-          ),
-        );
-      }
-      return;
-    }
-    // Allowlist-Datei: das Token darf nicht in einem Widget mit onPressed/onTap stehen.
-    final List<Call> calls = findCalls(code, _anyCall);
     for (final RegExpMatch m in hits) {
-      for (final Call c in calls) {
-        if (c.open < m.start &&
-            m.start < c.close &&
-            c.args.any(
-              (Arg a) => a.name != null && _handlerArg.hasMatch(a.name!),
-            )) {
-          out.add(
-            Violation(
-              4,
-              path,
-              lineOf(code, m.start),
-              'Status-Token ${m.group(0)} in ${c.name}(…) mit onPressed/onTap',
-            ),
-          );
-          break;
-        }
+      if (_r4ActionFiles.contains(baseName(path))) {
+        out.add(
+          Violation(
+            4,
+            path,
+            lineOf(code, m.start),
+            'Statusfarbe in Handlungselement (${m.group(0)}): Knöpfe, Wahlkarten und Segmente sind nie rot',
+          ),
+        );
+      } else if (!kStatusTokenAllowlist.contains(path)) {
+        out.add(
+          Violation(
+            4,
+            path,
+            lineOf(code, m.start),
+            'Statusfarbe ${m.group(0)} nur in Hinweis-/Status-Bausteinen (Allowlist)',
+          ),
+        );
       }
     }
   });
@@ -313,10 +247,10 @@ List<Violation> checkRule4(Map<String, String> files) {
 }
 
 // ---------------------------------------------------------------------------
-// Regel 5: accent nie als Textfarbe (Brief-E-2)
+// Regel 5: Füllfarben `lead`/`reward` nie als Textfarbe (UI-V3-6)
 // ---------------------------------------------------------------------------
 
-final RegExp _r5Accent = RegExp(r'\baccent(?:Top)?\b');
+final RegExp _r5Accent = RegExp(r'\.\s*(?:lead|reward)\b');
 final RegExp _r5Calls = RegExp(
   r'\b(?:TextStyle|ButtonStyle|DefaultTextStyle)\s*\(|\.\s*(?:copyWith|apply|merge|styleFrom)\s*\(',
 );
@@ -346,7 +280,7 @@ List<Violation> checkRule5(Map<String, String> files) {
               5,
               path,
               lineOf(code, arg.offset),
-              'accent als Textfarbe in ${call.name}(${arg.name}: …): accentText oder text1 verwenden',
+              'lead/reward als Textfarbe in ${call.name}(${arg.name}: …): leadText, rewardText oder text1 verwenden',
             ),
           );
         }
@@ -357,23 +291,16 @@ List<Violation> checkRule5(Map<String, String> files) {
 }
 
 // ---------------------------------------------------------------------------
-// Regel 6: ChoiceCard, CuraTextField, DateCard genau einmal definiert
+// Regel 6: ChoiceCard, InputField, DateField genau einmal definiert
 // ---------------------------------------------------------------------------
 
+/// Die gemeinsamen Eingabebausteine von Onboarding und „Deine Daten“
+/// (Brief v3 4): genau eine Klasse je Name, beide Orte verwenden sie.
 const List<String> kSharedWidgetClasses = <String>[
   'ChoiceCard',
-  'CuraTextField',
-  'DateCard',
+  'InputField',
+  'DateField',
 ];
-
-/// Die v3-Nachfolger (V3-4): Onboarding und „Deine Daten“ nutzen sie statt der
-/// v2-Klassen; gezählt wird die Verwendung der Klasse **oder** ihres
-/// Nachfolgers. V3-8 löscht die v2-Klassen und stellt die Liste um.
-const Map<String, String> kSharedWidgetSuccessors = <String, String>{
-  'ChoiceCard': 'CuraChoiceCard',
-  'CuraTextField': 'InputField',
-  'DateCard': 'DateField',
-};
 
 List<Violation> checkRule6(Map<String, String> files) {
   final List<Violation> out = <Violation>[];
@@ -386,8 +313,7 @@ List<Violation> checkRule6(Map<String, String> files) {
   );
   for (final String cls in kSharedWidgetClasses) {
     final RegExp def = RegExp('\\bclass\\s+_?$cls\\b');
-    final String successor = kSharedWidgetSuccessors[cls] ?? cls;
-    final RegExp use = RegExp('\\b(?:$cls|$successor)\\b');
+    final RegExp use = RegExp('\\b$cls\\b');
     final List<String> defining = <String>[];
     int count = 0;
     code.forEach((String path, String src) {
@@ -609,7 +535,7 @@ List<Violation> checkRule8(Map<String, String> files) {
 }
 
 // ---------------------------------------------------------------------------
-// Regel 9: keine Animation in world_background.dart und manny.dart
+// Regel 9: keine Animation in manny.dart
 // ---------------------------------------------------------------------------
 
 final RegExp _r9Anim = RegExp(
@@ -619,8 +545,7 @@ final RegExp _r9Anim = RegExp(
 List<Violation> checkRule9(Map<String, String> files) {
   final List<Violation> out = <Violation>[];
   _stripped(files).forEach((String path, String code) {
-    final String name = baseName(path);
-    if (name != 'world_background.dart' && name != 'manny.dart') return;
+    if (baseName(path) != 'manny.dart') return;
     _addMatches(
       out,
       9,
@@ -763,104 +688,30 @@ List<Violation> checkRule11(Map<String, String> files) {
 }
 
 // ---------------------------------------------------------------------------
-// Regel 12: Ergänzung 2 (UI-72, UI-78, UI-85), angepasst an Brief v2
+// Regel 12: Manny-Chat und Chats (Ergänzung 2, UI-72, UI-78, UI-85; v3)
 // ---------------------------------------------------------------------------
 
-/// Der Manny-Knopf ist seit Brief v2 Glas (Weiß 78 %, Blur über `CuraBlur`):
-/// dort ist der Blur erlaubt (Regel 3 prüft die Stelle); alle übrigen
-/// Chat-/Button-Gruppen-Bausteine bleiben ohne Blur.
-const Set<String> kBlurAllowedChatFiles = <String>{'manny_chat_button.dart'};
-
-const Set<String> _r12Files = <String>{
-  'manny_chat_button.dart',
-  'messages_button.dart',
-  'action_cluster.dart',
-  'example_notice.dart',
-};
-final RegExp _r12Accent = RegExp(r'\baccent(?:Text|Top|Soft)?\b');
-final RegExp _r12Blur = RegExp(r'\b(?:CuraBlur|BackdropFilter)\b');
-final RegExp _r12World = RegExp(r'\bWorldBackground\b');
-final RegExp _r12Status = RegExp(
-  r'\b(?:statusError|catFrist|tri(?:Gruen|Gelb|Orange|Rot))\b',
-);
-final RegExp _r12Mic = RegExp(r'\bIcons\s*\.\s*mic\w*');
-final RegExp _r12Menu = RegExp(
-  r'\bIcons\s*\.\s*(?:menu|more_vert|more_horiz|more)\w*',
-);
+final RegExp _r12Mic = RegExp(r'\bCuraIcons\s*\.\s*mic\w*');
+final RegExp _r12Menu = RegExp(r'\bCuraIcons\s*\.\s*(?:menu|more)\w*');
 final RegExp _r12NewChat = RegExp(
   r'Neuer\s+Chat|neuerChat|newChat',
   caseSensitive: false,
 );
 
-bool _inChatGroup(String path) {
-  final String name = baseName(path);
-  return _r12Files.contains(name) ||
-      inDir(path, 'lib/ui/chat') ||
-      inDir(path, 'lib/ui/messages') ||
-      (inDir(path, 'lib/ui') &&
-          name.startsWith('chat_') &&
-          name.endsWith('.dart'));
-}
-
 List<Violation> checkRule12(Map<String, String> files) {
   final List<Violation> out = <Violation>[];
   _stripped(files).forEach((String path, String code) {
-    if (!_inChatGroup(path)) return;
+    if (!inDir(path, 'lib/ui/chat')) return;
+    _addMatches(out, 12, path, code, _r12Mic, 'kein Mikrofon im Manny-Chat');
+    _addMatches(out, 12, path, code, _r12Menu, 'kein Menü-Icon im Manny-Chat');
     _addMatches(
       out,
       12,
       path,
       code,
-      _r12Accent,
-      'kein Akzent in Chat-/Button-Gruppen-Bausteinen',
+      _r12NewChat,
+      'kein „Neuer Chat“ im Manny-Chat',
     );
-    if (!kBlurAllowedChatFiles.contains(baseName(path))) {
-      _addMatches(
-        out,
-        12,
-        path,
-        code,
-        _r12Blur,
-        'kein Blur in Chat-/Button-Gruppen-Bausteinen',
-      );
-    }
-    if (baseName(path) != 'chat_screen_scaffold.dart') {
-      _addMatches(
-        out,
-        12,
-        path,
-        code,
-        _r12World,
-        'WorldBackground nur im ChatScreenScaffold',
-      );
-    }
-    _addMatches(
-      out,
-      12,
-      path,
-      code,
-      _r12Status,
-      'kein Status-Token in Chat-/Button-Gruppen-Bausteinen',
-    );
-    if (inDir(path, 'lib/ui/chat')) {
-      _addMatches(out, 12, path, code, _r12Mic, 'kein Mikrofon im Manny-Chat');
-      _addMatches(
-        out,
-        12,
-        path,
-        code,
-        _r12Menu,
-        'kein Menü-Icon im Manny-Chat',
-      );
-      _addMatches(
-        out,
-        12,
-        path,
-        code,
-        _r12NewChat,
-        'kein „Neuer Chat“ im Manny-Chat',
-      );
-    }
   });
   return out;
 }
@@ -980,7 +831,7 @@ List<Violation> checkRule15(Map<String, String> files) {
 }
 
 // ---------------------------------------------------------------------------
-// Regel 16: ChatComposer nur deaktiviert
+// Regel 16: Eingabeleiste des Chats nur deaktiviert
 // ---------------------------------------------------------------------------
 
 final RegExp _r16 = RegExp(
@@ -990,36 +841,27 @@ final RegExp _r16 = RegExp(
 List<Violation> checkRule16(Map<String, String> files) {
   final List<Violation> out = <Violation>[];
   _stripped(files).forEach((String path, String code) {
-    if (baseName(path) != 'chat_composer.dart') return;
+    if (path != 'lib/ui/chat/chat_frame.dart') return;
     _addMatches(
       out,
       16,
       path,
       code,
       _r16,
-      'ChatComposer ist nur deaktiviert: keine Eingabe, keine aktive Variante',
+      'Die Eingabeleiste des Chats ist nur deaktiviert: keine Eingabe, keine aktive Variante',
     );
   });
   return out;
 }
 
 // ---------------------------------------------------------------------------
-// Regel 17: Blur-Budget und Uhr der Welt (Brief v2 3.1, 3.5, 9; Plan 3.6)
+// Regel 17: Uhr nur über Clock (Brief v3 3.7; Plan 3.6)
 // ---------------------------------------------------------------------------
 
-const String kTokensFile = 'lib/theme/tokens.dart';
-const String kBlurFile = 'lib/ui/components/cura_blur.dart';
-
-/// Höchstens so viele gleichzeitig sichtbare `BackdropFilter` je Screen
-/// (Brief 3.5: Leiste, Kopf-Karte, Manny-Knopf).
-const int kBlurBudgetMax = 3;
-
-final RegExp _r17Budget = RegExp(r'\bmaxPerScreen\s*=\s*(\d+)\s*;');
-final RegExp _r17Acquire = RegExp(r'\btryAcquire\b');
 final RegExp _r17Now = RegExp(r'\bDateTime\s*\.\s*now\b');
 
 /// Dateien in `lib/logic`, die eine Systemuhr nennen dürfen: `clock.dart`
-/// (Typ `Clock`) und `world_time.dart` (`WorldClock`, die Uhr der Welt).
+/// (Typ `Clock`) und `world_time.dart` (`WorldClock`, die Uhr des Himmels).
 const Set<String> kSystemClockFiles = <String>{
   'lib/logic/clock.dart',
   'lib/logic/world_time.dart',
@@ -1027,37 +869,7 @@ const Set<String> kSystemClockFiles = <String>{
 
 List<Violation> checkRule17(Map<String, String> files) {
   final List<Violation> out = <Violation>[];
-  final Map<String, String> code = _stripped(files);
-  final String? tokens = code[kTokensFile];
-  if (tokens != null) {
-    final RegExpMatch? m = _r17Budget.firstMatch(tokens);
-    if (m == null) {
-      out.add(
-        const Violation(17, kTokensFile, 1, 'BlurTokens.maxPerScreen fehlt'),
-      );
-    } else if (int.parse(m.group(1)!) > kBlurBudgetMax) {
-      out.add(
-        Violation(
-          17,
-          kTokensFile,
-          lineOf(tokens, m.start),
-          'Blur-Budget über $kBlurBudgetMax (Brief 3.5)',
-        ),
-      );
-    }
-  }
-  final String? blur = code[kBlurFile];
-  if (blur != null && !_r17Acquire.hasMatch(blur)) {
-    out.add(
-      const Violation(
-        17,
-        kBlurFile,
-        1,
-        'CuraBlur zählt nicht gegen das Budget',
-      ),
-    );
-  }
-  code.forEach((String path, String src) {
+  _stripped(files).forEach((String path, String src) {
     final bool uiSide =
         inDir(path, 'lib/ui') ||
         inDir(path, 'lib/theme') ||
@@ -1087,11 +899,7 @@ final RegExp _r18Old = RegExp(
 final RegExp _r18Painter = RegExp(r'\bCustomPainter\b|\bCustomPaint\b');
 
 /// Dateien des Manny-Bildes selbst (die Blase malt nur ihren Pfeil).
-const Set<String> kMannyFiles = <String>{
-  'manny.dart',
-  'manny_chat_button.dart',
-  'manny_look_picker.dart',
-};
+const Set<String> kMannyFiles = <String>{'manny.dart'};
 
 final RegExp _r18Hint = RegExp(r'Platzhalter', caseSensitive: false);
 final RegExp _r18Manny = RegExp(r'Manny', caseSensitive: false);
@@ -1139,6 +947,222 @@ List<Violation> checkRule18(Map<String, String> files) {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// Regel 19: keine Altkomponente, kein Manny-Knopf, keine Welt (UI-V3-13, Plan
+// 6.3; V3-8 hat sie gelöscht)
+// ---------------------------------------------------------------------------
+
+/// Namen der gelöschten v2-Komponenten, -Hüllen und -Tokens. Sie dürfen nirgends
+/// mehr vorkommen (Klasse, Verwendung oder Import).
+const List<String> kRemovedNames = <String>[
+  // Manny-Knopf (Brief v3 0.2 Nr. 9, UI-V3-13)
+  'MannyChatButton',
+  'MannyButton',
+  'manny_chat_button',
+  // Glas, Welt, Blur
+  'GlassCard',
+  'GlassPill',
+  'OpaqueSurface',
+  'WorldBackground',
+  'WorldHost',
+  'WorldScope',
+  'WorldPalette',
+  'WorldPainter',
+  'WorldMix',
+  'BlurTokens',
+  'world_background',
+  'world_tokens',
+  'world_painter',
+  'world_scope',
+  'path_layout',
+  'cura_blur',
+  'glass_card',
+  'glass_pill',
+  'opaque_surface',
+  // Kopf-Karte, Leiste, Pfad-Kugeln, Hinweise
+  'HeaderCard',
+  'FloatingNav',
+  'OrbNode',
+  'NodeHint',
+  'PathOutlook',
+  'WorldLabelChip',
+  // Knöpfe, Segmente, Wahlkarten
+  'PrimaryPill',
+  'PillButton',
+  'TimeSegment',
+  'OptionChips',
+  'CategoryCard',
+  'CategoryIconTile',
+  'MannyLookPicker',
+  'StepProgress',
+  'DateCard',
+  'MicButton',
+  'ListRow',
+  'InfoNote',
+  'DashedAction',
+  'CuraChip',
+  'StatusChip',
+  'CuraLabel',
+  'HeaderIconButton',
+  // Chat-Bausteine von v2
+  'ChatHeader',
+  'ChatComposer',
+  'ChatMessageList',
+  'ChatAvatar',
+  'ChatScreenScaffold',
+  'ExampleNotice',
+  'AvatarOrb',
+  'MannyAvatar',
+];
+
+final RegExp _r19 = RegExp('\\b(?:${kRemovedNames.join('|')})\\b');
+
+List<Violation> checkRule19(Map<String, String> files) {
+  final List<Violation> out = <Violation>[];
+  _stripped(files).forEach((String path, String code) {
+    if (!inDir(path, 'lib')) return;
+    _addMatches(
+      out,
+      19,
+      path,
+      code,
+      _r19,
+      'gelöschte Altkomponente bzw. Welt/Blur/Manny-Knopf (V3-8, UI-V3-13)',
+    );
+  });
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Regel 20: keine Verläufe außer Himmel und Eisberg (UI-V3-5, UI-V3-80)
+// ---------------------------------------------------------------------------
+
+/// Dateien, die Verläufe malen dürfen: der Himmel über dem Eisberg und der
+/// Code-Eisberg (Brief v3 3.7, 7.6).
+const Set<String> kGradientAllowlist = <String>{
+  'lib/theme/sky_tokens.dart',
+  'lib/theme/iceberg_painter.dart',
+};
+
+final RegExp _r20 = RegExp(
+  r'\b(?:LinearGradient|RadialGradient|SweepGradient|Gradient)\b',
+);
+
+List<Violation> checkRule20(Map<String, String> files) {
+  final List<Violation> out = <Violation>[];
+  _stripped(files).forEach((String path, String code) {
+    if (!inDir(path, 'lib') || kGradientAllowlist.contains(path)) return;
+    _addMatches(
+      out,
+      20,
+      path,
+      code,
+      _r20,
+      'Verlauf nur in sky_tokens.dart und iceberg_painter.dart (UI-V3-5)',
+    );
+  });
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Regel 21: keine Emojis in lib/ (UI-V3-81); in Kommentaren erlaubt
+// ---------------------------------------------------------------------------
+
+/// Emoji und Piktogramme (Symbole, Dingbats, Pfeile mit Emoji-Darstellung,
+/// Flaggen, Variationsselektor 16 und Zero-Width-Joiner).
+final RegExp _r21 = RegExp(
+  '[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}'
+  '\u{FE0F}\u{200D}\u{2190}-\u{21FF}\u{2300}-\u{23FF}]',
+  unicode: true,
+);
+
+List<Violation> checkRule21(Map<String, String> files) {
+  final List<Violation> out = <Violation>[];
+  _stripped(files).forEach((String path, String code) {
+    if (!inDir(path, 'lib')) return;
+    _addMatches(
+      out,
+      21,
+      path,
+      code,
+      _r21,
+      'Emoji/Piktogramm im Code (UI-V3-81): Symbole kommen aus CuraIcons',
+    );
+  });
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Regel 22: Schriften (UI-V3-9): Gewichte 400 bis 600, keine Kursive, ab 13 sp
+// ---------------------------------------------------------------------------
+
+final RegExp _r22Weight = RegExp(
+  r'\bFontWeight\s*\.\s*(?:bold|w[1237]00|w800|w900)\b',
+);
+final RegExp _r22Italic = RegExp(r'\bFontStyle\s*\.\s*italic\b');
+final RegExp _r22Spec = RegExp(
+  r'\bTypeSpec\s*\(\s*\w+\s*,\s*([0-9.]+)\s*,\s*[0-9.]+\s*,\s*(\d+)',
+);
+
+List<Violation> checkRule22(Map<String, String> files) {
+  final List<Violation> out = <Violation>[];
+  _stripped(files).forEach((String path, String code) {
+    if (!inDir(path, 'lib')) return;
+    _addMatches(
+      out,
+      22,
+      path,
+      code,
+      _r22Weight,
+      'Schriftgewicht außerhalb 400 bis 600',
+    );
+    _addMatches(out, 22, path, code, _r22Italic, 'keine Kursive');
+    if (path == 'lib/theme/tokens.dart') {
+      for (final RegExpMatch m in _r22Spec.allMatches(code)) {
+        final double size = double.parse(m.group(1)!);
+        final int weight = int.parse(m.group(2)!);
+        if (size < 13 || weight < 400 || weight > 600) {
+          out.add(
+            Violation(
+              22,
+              path,
+              lineOf(code, m.start),
+              'TypeSpec $size sp, Gewicht $weight: erlaubt sind ab 13 sp und 400 bis 600',
+            ),
+          );
+        }
+      }
+    }
+  });
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Regel 23: genau ein Eisberg-Asset (UI-V3-47b)
+// ---------------------------------------------------------------------------
+
+/// Zählt die Eisberg-Bilder, die `pubspec.yaml` einträgt. Der Test reicht den
+/// Text unter dem Schlüssel `pubspec.yaml` ein.
+List<Violation> checkRule23(Map<String, String> files) {
+  final String? yaml = files['pubspec.yaml'];
+  if (yaml == null) return const <Violation>[];
+  final List<String> entries = RegExp(
+    r'^\s*-\s*(assets/eisberg/\S+)\s*$',
+    multiLine: true,
+  ).allMatches(yaml).map((RegExpMatch m) => m.group(1)!).toList();
+  if (entries.length == 1 && !entries.single.endsWith('/')) {
+    return const <Violation>[];
+  }
+  return <Violation>[
+    Violation(
+      23,
+      'pubspec.yaml',
+      1,
+      'genau ein Eisberg-Asset als Datei erwartet, gefunden: $entries',
+    ),
+  ];
+}
+
 /// Alle Regeln in Reihenfolge.
 final Map<int, List<Violation> Function(Map<String, String>)> kRules =
     <int, List<Violation> Function(Map<String, String>)>{
@@ -1160,4 +1184,9 @@ final Map<int, List<Violation> Function(Map<String, String>)> kRules =
       16: checkRule16,
       17: checkRule17,
       18: checkRule18,
+      19: checkRule19,
+      20: checkRule20,
+      21: checkRule21,
+      22: checkRule22,
+      23: checkRule23,
     };

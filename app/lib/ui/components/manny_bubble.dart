@@ -1,11 +1,10 @@
-// `MannyBubble` (Brief 5.6, Plan 9; Brief v2 3.5): Sprechblase als Karte E1
-// (`card` 92 %, Radius 20, Rand `border-hair`, **kein Blur**: Blur gibt es nur
-// in Leiste, Kopf-Karte und Manny-Knopf, V2-11), Text `bubble` (14,5 sp),
+// `MannyBubble` (Brief v3 4, 6): Sprechblase als opake Karte (`card`, Radius 12,
+// Haarlinie `hair`, **kein Blur**, kein Schatten), Text `bubble` (14,5 sp),
 // X-Button oben rechts (Hit-Area 48 dp), höchstens 280 dp breit, Live-Region,
 // nicht modal. Platzierung: rechts neben Manny mit Pfeil nach links; bleiben
 // rechts weniger als 140 dp, steht sie oberhalb von Manny (Pfeil nach unten),
 // siehe [MannyBubble.arrowFor]. Einblenden plus 8 dp Schiebung (`dur-base`);
-// bei reduzierter Bewegung höchstens `dur-fast` ohne Schiebung. Kein Schatten.
+// bei reduzierter Bewegung höchstens `dur-fast` ohne Schiebung.
 //
 // Schließen: X, Tipp auf die Blase oder ein Tipp irgendwo ([TapAnywhereDismiss]
 // um den Inhalt). Beides ruft `onClose`; der Besitzer behandelt `onClose`
@@ -15,6 +14,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/strings_de.dart';
 import '../../theme/cura_colors.dart';
+import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_motion.dart';
 import '../../theme/cura_roles.dart';
@@ -76,7 +76,7 @@ class MannyBubble extends StatelessWidget {
         onTap: onClose,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: colors.cardFillTop,
+            color: colors.card,
             borderRadius: shape,
             border: Border.all(
               color: colors.cardBorder,
@@ -122,10 +122,12 @@ class MannyBubble extends StatelessWidget {
                         shape: BoxShape.circle,
                         color: pressed ? colors.pressedOverlay : null,
                       ),
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: CuraComponent.iconSize,
-                        color: colors.text2,
+                      child: Center(
+                        child: CuraIcon(
+                          CuraIcons.close,
+                          size: CuraComponent.iconSize,
+                          color: colors.text2,
+                        ),
                       ),
                     ),
                   );
@@ -150,7 +152,7 @@ class MannyBubble extends StatelessWidget {
               ),
         painter: _ArrowPainter(
           direction: arrow,
-          fill: colors.cardFillTop,
+          fill: colors.card,
           border: colors.cardBorder,
         ),
       ),

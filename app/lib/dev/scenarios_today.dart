@@ -1,6 +1,6 @@
 // Heute-Szenarien `today-*` (V3-2: aus `scenarios.dart` herausgelöst; V3-7
 // schreibt diese Datei). Seit V3-7 starten sie auf dem Ziel Heute wie die echte
-// App (`AppSeed.realStart`); die Ansicht Kartenstapel (D) wählt das Skript über
+// App (der Standard); die Ansicht Kartenstapel (D) wählt das Skript über
 // Profil -> Darstellung (der echte Weg, UI-V3-14).
 
 import '../l10n/strings_de.dart';
@@ -15,6 +15,7 @@ import '../logic/path_model.dart';
 import '../logic/streak.dart';
 import 'preview_script.dart' show kPreviewScrollEnd;
 import 'preview_texts.dart';
+import '../theme/cura_component_metrics.dart' show CuraTodayDim;
 import 'scenario_core.dart';
 import 'scenario_support.dart';
 
@@ -92,7 +93,6 @@ AppSeed _seed(
   todayMode: mode,
   daysAfterTaps: daysAfterTaps,
   focusField: focusField,
-  realStart: true,
 );
 
 /// Profil -> Darstellung -> Kartenstapel, Sheet schließen, zurück zu Heute
@@ -110,7 +110,6 @@ AppSeed _cards(AppSeed seed) => AppSeed(
   now: seed.now,
   todayMode: seed.todayMode,
   daysAfterTaps: seed.daysAfterTaps,
-  realStart: true,
   taps: <String>[..._toCards, ...seed.taps],
 );
 
@@ -274,11 +273,7 @@ AppSeed _cardsEmpty(ScenarioEnv env) => _cards(_todayEmpty(env));
 AppSeed _cardsNext(ScenarioEnv env) {
   final AppSeed base = _todayStandard(env);
   return _cards(
-    AppSeed(
-      state: base.state,
-      realStart: true,
-      taps: const <String>[S.nextExercise],
-    ),
+    AppSeed(state: base.state, taps: const <String>[S.nextExercise]),
   );
 }
 
@@ -288,20 +283,23 @@ Scenario _todayScenario(
   AppSeedBuilder seed, {
   bool tablet = false,
   double? fixedTextScale,
+  bool startButton = false,
 }) => Scenario(
   id: id,
   app: seed,
   expectsNav: true,
+  expectsPrimary: startButton,
+  primaryBarBelowScale: startButton ? CuraTodayDim.buttonAlongFromScale : null,
   tablet: tablet,
   fixedTextScale: fixedTextScale,
 );
 
 /// Szenarien dieses Bereichs, in der Reihenfolge der Kontaktbögen.
 ///
-/// `expectsPrimary` ist für Heute aus: Ab 130 % Schrift wandert der Knopf in den
-/// Scrollinhalt (Brief 9) und trägt dort den Marker nicht, weil er nicht im
-/// Bild steht. Dass der Knopf bis 130 % da, sichtbar und antippbar ist, belegt
-/// `test/screens/today_screen_test.dart`.
+/// `startButton`: Heute A mit Startknopf. Bis 130 % Schrift steht er fest in der
+/// Startleiste und trägt den Marker (die Matrix prüft ihn auf Sichtbarkeit und
+/// Treffbarkeit); ab 130 % wandert er in den Scrollinhalt (Brief 9) ohne Marker,
+/// dort deckt ihn die Erreichbarkeitsprüfung ab (`primaryBarBelowScale`).
 final List<Scenario> kTodayScenarios = <Scenario>[
   // Laden und Fehler (Brief 8): keine Leiste mit dem Startknopf.
   Scenario(
@@ -316,23 +314,40 @@ final List<Scenario> kTodayScenarios = <Scenario>[
     expectsNav: true,
     expectsPrimary: true,
   ),
-  _todayScenario('today-standard', _todayStandard, tablet: true),
-  _todayScenario('today-friday', _todayFriday),
-  _todayScenario('today-weekend', _todayWeekend),
-  _todayScenario('today-10', _today10),
-  _todayScenario('today-30', _today30),
-  _todayScenario('today-custom', _todayCustom),
-  _todayScenario('today-empty', _todayEmpty),
+  _todayScenario(
+    'today-standard',
+    _todayStandard,
+    tablet: true,
+    startButton: true,
+  ),
+  _todayScenario('today-friday', _todayFriday, startButton: true),
+  _todayScenario('today-weekend', _todayWeekend, startButton: true),
+  _todayScenario('today-10', _today10, startButton: true),
+  _todayScenario('today-30', _today30, startButton: true),
+  _todayScenario('today-custom', _todayCustom, startButton: true),
+  _todayScenario('today-empty', _todayEmpty, startButton: true),
   _todayScenario('today-done', _todayDone),
   _todayScenario('today-empty-done', _todayEmptyDone),
   _todayScenario('today-cluster', _todayCluster),
   _todayScenario('today-done-cluster', _todayDoneCluster),
   // Umbruchszustand: großer Text (Tafel untereinander, Knopf im Inhalt).
   _todayScenario('today-wrap', _todayStandard, fixedTextScale: 1.5),
-  _todayScenario('today-snackbar-removed', _todaySnackbarRemoved),
+  _todayScenario(
+    'today-snackbar-removed',
+    _todaySnackbarRemoved,
+    startButton: true,
+  ),
   _todayScenario('today-snackbar-logged', _todaySnackbarLogged),
-  _todayScenario('today-snackbar-cluster', _todaySnackbarCluster),
-  _todayScenario('today-newday-snackbar', _todayNewDaySnackbar),
+  _todayScenario(
+    'today-snackbar-cluster',
+    _todaySnackbarCluster,
+    startButton: true,
+  ),
+  _todayScenario(
+    'today-newday-snackbar',
+    _todayNewDaySnackbar,
+    startButton: true,
+  ),
   // Sheet und Dialog: Leiste und Startknopf von Home liegen unter dem Scrim
   // (abgedunkelt, nicht bedienbar). Der Primärknopf des Sheets ist „Eintragen“;
   // der Dialog hat keinen markierten.
@@ -345,13 +360,13 @@ final List<Scenario> kTodayScenarios = <Scenario>[
     keyboard: true,
   ),
   // V3-7: Einheiten und Tafel-Zustände.
-  _todayScenario('today-frozen', _todayFrozen),
-  _todayScenario('today-goal', _todayGoal),
+  _todayScenario('today-frozen', _todayFrozen, startButton: true),
+  _todayScenario('today-goal', _todayGoal, startButton: true),
   _todayScenario('today-goal-reached', _todayGoalReached),
-  _todayScenario('today-phase-end', _todayPhaseEnd),
-  _todayScenario('today-rts', _todayRts),
-  _todayScenario('today-week12', _todayWeek12),
-  _todayScenario('today-after12', _todayAfter12),
+  _todayScenario('today-phase-end', _todayPhaseEnd, startButton: true),
+  _todayScenario('today-rts', _todayRts, startButton: true),
+  _todayScenario('today-week12', _todayWeek12, startButton: true),
+  _todayScenario('today-after12', _todayAfter12, startButton: true),
   // V3-7: Heute D (Kartenstapel).
   _todayScenario('today-cards', _cardsStandard, tablet: true),
   _todayScenario('today-cards-next', _cardsNext),

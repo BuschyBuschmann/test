@@ -131,7 +131,7 @@ class _Cell<T> extends StatelessWidget {
                           width: CuraSize.controlBorder,
                         )
                       : null,
-                  boxShadow: selected && !dark && c.shadowsEnabled
+                  boxShadow: selected && !dark && !c.highContrast
                       ? CuraShadow.floatingSmall(dark: false)
                       : null,
                 ),

@@ -122,6 +122,7 @@ Future<Harness> _pump(
     pathSource: source,
     display: display,
   );
+  await openPathTab(tester);
   return h;
 }
 
@@ -134,7 +135,6 @@ Future<void> _pumpLoading(WidgetTester tester, PathSource source) async {
     tester,
     h.controller,
     pathSource: source,
-    startOnPath: false,
     display: _schedule(),
   );
   await tester.tap(find.text(S.navPath));
@@ -759,6 +759,7 @@ void main() {
       final Harness h = await Harness.onboarded(text: FakeMannyTextSource());
       addTearDown(h.dispose);
       await pumpCura(tester, h.controller);
+      await openPathTab(tester);
       expect(find.text('FAKE fact Jakob'), findsOneWidget);
       await _close(tester);
     });
@@ -779,6 +780,7 @@ void main() {
       );
       addTearDown(h.dispose);
       await pumpCura(tester, h.controller);
+      await openPathTab(tester);
       expect(
         h.controller.transient.visibleBubble?.occasion,
         MannyOccasion.streakDanger,

@@ -1,7 +1,7 @@
 // `TrainingModeSheet` (Brief v3 4, 7.2; Plan V3-7, RF-B3 a): „Wie willst du
 // trainieren?“ mit den drei Modi, das Bestätigungs-Sheet des Knopfs „Training
 // eintragen“. Im ersten Ausschnitt ist nur **Manuell** aktiv („Ich trainiere
-// selbst und trage es ein“, `CuraChoiceCard`, gewählt); Passiv und Aktiv sind
+// selbst und trage es ein“, `ChoiceCard`, gewählt); Passiv und Aktiv sind
 // sichtbar, aber nicht bedienbar mit dem Zusatz „Folgt“. Die Fußleiste
 // „Eintragen“ (`PrimaryButton`) bestätigt den Modus Manuell. Die Feedback-
 // Abfrage gehört nicht in den Ausschnitt.
@@ -25,7 +25,7 @@ import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
 import '../components/cura_buttons.dart';
 import '../components/cura_card.dart';
-import '../components/cura_choice_card.dart';
+import '../components/choice_card.dart';
 import '../components/probe_keys.dart';
 import '../components/sheet_title_bar.dart';
 import '../routes/cura_sheet_route.dart';
@@ -58,7 +58,7 @@ class TrainingModeSheet extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            CuraChoiceCard(
+            ChoiceCard(
               title: S.modeManual,
               detail: S.modeManualHint,
               selected: true,

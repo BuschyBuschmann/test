@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:curaone/dev/preview_app.dart';
 import 'package:curaone/dev/scenarios.dart';
 import 'package:curaone/dev/text_probe.dart';
-import 'package:curaone/theme/cura_colors.dart';
+import 'package:curaone/logic/display_settings.dart' show ThemeChoice;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -45,6 +45,7 @@ Future<void> pumpScenario(
   double scale = 1,
   bool hc = false,
   bool rm = false,
+  bool dark = false,
 }) async {
   setViewport(tester, size);
   await tester.pumpWidget(
@@ -54,6 +55,7 @@ Future<void> pumpScenario(
         textScale: scale,
         highContrast: hc,
         reduceMotion: rm,
+        theme: dark ? ThemeChoice.dark : ThemeChoice.light,
       ),
     ),
   );
@@ -75,9 +77,6 @@ Future<void> settle(WidgetTester tester, Scenario scenario) async {
     await tester.pumpAndSettle();
   }
 }
-
-CuraColors colorsFor({required bool hc}) =>
-    hc ? CuraColors.lightHighContrast : CuraColors.light;
 
 TextProbe probe(WidgetTester tester) => probeTexts(view: viewSize(tester));
 

@@ -12,7 +12,7 @@ import 'package:curaone/ui/components/avatar.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/cura_buttons.dart';
 import 'package:curaone/ui/components/cura_card.dart';
-import 'package:curaone/ui/components/cura_choice_card.dart';
+import 'package:curaone/ui/components/choice_card.dart';
 import 'package:curaone/ui/components/info_chip.dart';
 import 'package:curaone/ui/components/notice_card.dart';
 import 'package:curaone/ui/components/page_header.dart';
@@ -200,7 +200,7 @@ void main() {
       expect(tester.getSize(find.byType(Segmented<String>)).height, 48);
     });
 
-    testWidgets('CuraChoiceCard: Rand 3 dp, Haken, „Ausgewählt“, Semantik', (
+    testWidgets('ChoiceCard: Rand 3 dp, Haken, „Ausgewählt“, Semantik', (
       WidgetTester tester,
     ) async {
       await pumpV3(
@@ -208,7 +208,7 @@ void main() {
         Row(
           children: <Widget>[
             Expanded(
-              child: CuraChoiceCard(
+              child: ChoiceCard(
                 title: 'Anzeigetafel',
                 selected: true,
                 index: 1,
@@ -217,7 +217,7 @@ void main() {
               ),
             ),
             Expanded(
-              child: CuraChoiceCard(
+              child: ChoiceCard(
                 title: 'Kartenstapel',
                 selected: false,
                 index: 2,
@@ -241,12 +241,12 @@ void main() {
       );
       expect(find.byType(CheckField), findsOneWidget);
       final CuraColors c = CuraColors.of(
-        tester.element(find.byType(CuraChoiceCard).first),
+        tester.element(find.byType(ChoiceCard).first),
       );
       final List<Border> borders = tester
           .widgetList<DecoratedBox>(
             find.descendant(
-              of: find.byType(CuraChoiceCard),
+              of: find.byType(ChoiceCard),
               matching: find.byType(DecoratedBox),
             ),
           )

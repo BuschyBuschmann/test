@@ -30,7 +30,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/pump_app.dart';
-import '../support/world_app.dart';
+import '../support/precache_images.dart';
 
 /// Lädt das Eisberg-Bild für die Breite [width] (Pixelverhältnis 1) echt in
 /// den Bild-Cache, bevor die Szene es anfordert: Ein Laden, das im
@@ -93,11 +93,11 @@ void main() {
     ]) {
       _golden(
         '${cur}_${sky.$1}',
-        PreviewConfig(scenarioId: cur, world: sky.$2, theme: ThemeChoice.light),
+        PreviewConfig(scenarioId: cur, sky: sky.$2, theme: ThemeChoice.light),
       );
       _golden(
         '${cur}_${sky.$1}_dark',
-        PreviewConfig(scenarioId: cur, world: sky.$2, theme: ThemeChoice.dark),
+        PreviewConfig(scenarioId: cur, sky: sky.$2, theme: ThemeChoice.dark),
       );
     }
     for (final String id in <String>[
@@ -106,6 +106,7 @@ void main() {
       'iceberg-goal-locked',
       'iceberg-goal-today',
       'iceberg-goal-done',
+      'iceberg-phase-end-today',
       'iceberg-too-long',
       'iceberg-weeks-1',
     ]) {

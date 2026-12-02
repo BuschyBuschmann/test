@@ -1,125 +1,154 @@
-// `ChoiceCard` (Brief 5.7): Onboarding-Auswahlkarte. Glas-Karte (E1), volle
-// Breite, mindestens 64 dp hoch, Text `heading`, optional Untertitel
-// `secondary`. Nicht gewählt: Rand `border-control`. Gewählt: Füllung
-// `accent-soft`, 2 dp Rand `accent-hi`, Haken-Icon rechts (zusätzlich zur
-// Farbe). Randwechsel in `dur-fast`. Die Escape-Hatch-Karte „Anderes /
-// selbst eingeben“ trägt ein Stift-Icon links. Einfachauswahl.
-// **Eine** Implementierung für Onboarding und Sheet (Regel 6).
-import 'package:flutter/material.dart';
+// `ChoiceCard` (Design-Brief v3 4, UI-V3-16): Wahlkarte für Ansichten und
+// Manny-Look. Rand 2 dp `control`, gewählt 3 dp `text1` plus Haken-Feld 24 dp
+// (`ink`) oben rechts plus die Zeile „Ausgewählt“; der Zustand hängt nie an
+// der Farbe. Radio-Gruppe: „Anzeigetafel, ausgewählt, 1 von 2“.
+import 'package:flutter/widgets.dart';
 
 import '../../l10n/strings_de.dart';
 import '../../theme/cura_colors.dart';
+import '../../theme/cura_component_metrics.dart';
+import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
-import '../../theme/cura_motion.dart';
-import '../../theme/cura_roles.dart';
 import '../../theme/cura_typography.dart';
+import 'cura_card.dart';
 import 'cura_pressable.dart';
-import 'glass_card.dart';
+
+/// Haken-Feld (`ink`/`onInk`) der gewählten Karte und der Gesichter-Kachel.
+class CheckField extends StatelessWidget {
+  const CheckField({super.key, this.size = CuraDim.checkField});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final CuraColors c = CuraColors.of(context);
+    return SizedBox.square(
+      dimension: size,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.ink,
+          borderRadius: BorderRadius.circular(CuraRadius.tile),
+        ),
+        child: Center(
+          child: CuraIcon(
+            CuraIcons.check,
+            color: c.onInk,
+            size: CuraDim.checkGlyph,
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class ChoiceCard extends StatelessWidget {
   const ChoiceCard({
     super.key,
     required this.title,
     required this.selected,
-    required this.onPressed,
-    this.subtitle,
-    this.leadingIcon,
-    this.autofocus = false,
-    this.focusNode,
+    required this.onSelected,
+    required this.index,
+    required this.total,
+    this.detail,
+    this.preview,
   });
 
   final String title;
-  final String? subtitle;
-  final bool selected;
-  final VoidCallback? onPressed;
 
-  /// Stift-Icon der Karte „Anderes / selbst eingeben“.
-  final IconData? leadingIcon;
-  final bool autofocus;
-  final FocusNode? focusNode;
+  /// Zweite Zeile (Beschreibung); die Zeile „Ausgewählt“ steht darunter.
+  final String? detail;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  /// Position in der Gruppe (1-basiert) und Größe der Gruppe.
+  final int index;
+  final int total;
+
+  /// Mini-Vorschau oder Manny-Bild oben auf der Karte.
+  final Widget? preview;
 
   @override
   Widget build(BuildContext context) {
-    final CuraColors colors = CuraColors.of(context);
-    final CuraTypography type = CuraTypography.of(context);
-    final CuraMotion motion = CuraMotion.of(context);
-    return CuraPressable(
-      onPressed: onPressed,
-      // Der Untertitel gehört zur Beschriftung: der Screenreader liest sonst
-      // nur den Titel („Manuell“), nicht „Ich trainiere selbst und trage es ein“.
-      semanticLabel: subtitle == null
-          ? S.choiceLabel(title, selected)
-          : S.choiceLabelDetail(title, subtitle!, selected),
-      autofocus: autofocus,
-      focusNode: focusNode,
-      ringRadius: CuraRadius.card,
-      builder: (BuildContext context, bool pressed) {
-        return TweenAnimationBuilder<Color?>(
-          tween: ColorTween(
-            end: selected ? colors.accent : colors.controlBorder,
-          ),
-          duration: motion.duration(motion.fast),
-          curve: motion.curve,
-          builder: (BuildContext context, Color? border, Widget? child) {
-            return GlassCard(
-              borderColor: border,
-              borderWidth: selected
-                  ? CuraSize.selectedBorder
-                  : CuraSize.controlBorder,
-              overlay: selected
-                  ? colors.accentSoft
-                  : (pressed ? colors.pressedOverlay : null),
-              padding: const EdgeInsets.symmetric(
-                horizontal: CuraSize.cardPadding,
-                vertical: CuraSpace.s3,
-              ),
-              child: child!,
-            );
-          },
+    final CuraColors c = CuraColors.of(context);
+    final CuraTypography t = CuraTypography.of(context);
+    final double inset = preview != null
+        ? CuraSpace.s3 + CuraDim.choiceInset
+        : CuraSpace.s3;
+    return Semantics(
+      container: true,
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      label: S.choiceCardLabel(
+        detail == null ? title : S.labelWithValue(title, detail!),
+        selected,
+        index,
+        total,
+      ),
+      onTap: onSelected,
+      excludeSemantics: true,
+      child: CuraPressable(
+        onPressed: onSelected,
+        ringRadius: CuraRadius.card,
+        builder: (BuildContext context, bool pressed) => PressScale(
+          pressed: pressed,
           child: ConstrainedBox(
             constraints: const BoxConstraints(
-              minHeight: CuraComponent.choiceInnerMinHeight,
+              minHeight: CuraSize.choiceCardMinHeight,
             ),
-            child: Row(
+            child: Stack(
               children: <Widget>[
-                if (leadingIcon != null) ...<Widget>[
-                  Icon(
-                    leadingIcon,
-                    size: CuraComponent.iconSize,
-                    color: colors.text2,
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: c.card,
+                    borderRadius: BorderRadius.circular(CuraRadius.card),
+                    border: Border.all(
+                      color: selected ? c.text1 : c.control,
+                      width: selected
+                          ? CuraDim.choiceBorderSelected
+                          : CuraDim.choiceBorder,
+                    ),
                   ),
-                  const SizedBox(width: CuraComponent.choiceIconGap),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
-                        title,
-                        style: type.heading.copyWith(color: colors.text1),
-                      ),
-                      if (subtitle != null)
-                        Text(
-                          subtitle!,
-                          style: type.secondary.copyWith(color: colors.text2),
+                  child: Padding(
+                    padding: const EdgeInsets.all(CuraSpace.s3),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (preview != null) ...<Widget>[
+                          preview!,
+                          const SizedBox(height: CuraSpace.s3),
+                        ],
+                        Text(title, style: t.heading.copyWith(color: c.text1)),
+                        if (detail != null)
+                          Text(
+                            detail!,
+                            style: t.secondary.copyWith(color: c.text2),
+                          ),
+                        Visibility(
+                          visible: selected,
+                          maintainSize: true,
+                          maintainAnimation: true,
+                          maintainState: true,
+                          child: Text(
+                            S.selected,
+                            style: t.secondary.copyWith(color: c.text2),
+                          ),
                         ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-                if (selected) ...<Widget>[
-                  const SizedBox(width: CuraComponent.choiceIconGap),
-                  Icon(
-                    Icons.check_circle_rounded,
-                    size: CuraComponent.iconSize,
-                    color: colors.accentText,
+                if (selected)
+                  Positioned(
+                    top: inset,
+                    right: inset,
+                    child: const CheckField(),
                   ),
-                ],
               ],
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

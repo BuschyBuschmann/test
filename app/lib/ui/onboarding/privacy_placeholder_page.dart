@@ -25,7 +25,6 @@ class PrivacyPlaceholderPage extends StatelessWidget {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     return ScreenFrame(
-      world: false,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

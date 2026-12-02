@@ -15,10 +15,9 @@ import 'pump_app.dart';
 /// Baut die echte [CuraApp] (StartGate, Routen, Theme) mit [controller].
 /// Mit [settle] läuft der Start durch (Laden, Weiterleitung, Einblenden).
 ///
-/// Die App startet auf **Heute** (V3-3, Brief 5.1). Mit [startOnPath] (Standard
-/// bis V3-8: die Tests von Pfad, Chats und Sheets setzen die frühere
-/// Ausgangslage voraus) tippt der Helfer danach das Ziel Pfad; `false` lässt
-/// die App auf Heute stehen (Tests des Startziels).
+/// Die App startet auf **Heute** (V3-3, Brief 5.1), wie in der Produktion. Wer
+/// einen anderen Ausgangspunkt braucht, geht den echten Weg über die Leiste
+/// ([openTab], [openPathTab]).
 Future<void> pumpCura(
   WidgetTester tester,
   AppController controller, {
@@ -35,7 +34,6 @@ Future<void> pumpCura(
   bool accessibleNavigation = false,
   bool highContrast = false,
   DisplayController? display,
-  bool startOnPath = true,
 }) async {
   setViewport(tester, size);
   if (keyboard > 0) {
@@ -71,16 +69,18 @@ Future<void> pumpCura(
     ),
   );
   if (settle) await tester.pumpAndSettle();
-  if (settle && startOnPath) {
-    final Finder nav = find.byType(BottomNav);
-    if (nav.evaluate().isNotEmpty) {
-      await tester.tap(
-        find.descendant(of: nav, matching: find.text(S.navPath)),
-      );
-      await tester.pumpAndSettle();
-    }
-  }
 }
+
+/// Tippt das Ziel [label] der Leiste (der echte Weg, wie der Nutzer).
+Future<void> openTab(WidgetTester tester, String label) async {
+  final Finder nav = find.byType(BottomNav);
+  await tester.tap(find.descendant(of: nav, matching: find.text(label)));
+  await tester.pumpAndSettle();
+}
+
+/// Das Ziel Pfad über die Leiste (die Pfad-Tests beginnen hier; die App
+/// startet auf Heute).
+Future<void> openPathTab(WidgetTester tester) => openTab(tester, S.navPath);
 
 /// Baut die Wurzel ab (beendet Timer der Snackbar), damit der Test sauber endet.
 Future<void> disposeApp(WidgetTester tester) async {

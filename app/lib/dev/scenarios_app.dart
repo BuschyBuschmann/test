@@ -122,11 +122,11 @@ AppSeed _obMicHint(ScenarioEnv env) => AppSeed(
   state: onboardingState(env, name: PreviewTexts.nameValue),
   taps: const <String>[S.micUnavailable],
 );
-AppSeed _shellPath(ScenarioEnv env) => AppSeed(state: completedState(env));
+AppSeed _shellPath(ScenarioEnv env) =>
+    AppSeed.viaPath(state: completedState(env));
 
 /// Start wie in der Produktion: Ziel Heute (Brief 5.1), ohne Tipp.
-AppSeed _shellToday(ScenarioEnv env) =>
-    AppSeed(state: completedState(env), realStart: true);
+AppSeed _shellToday(ScenarioEnv env) => AppSeed(state: completedState(env));
 
 // ---------------------------------------------------------------------------
 // App-Szenarien (U2c, F2-R3): Manny-Chat, Chats, Beispiel-Chats, Profil
@@ -140,20 +140,12 @@ const List<String> _openData = <String>[S.navProfile, S.dataSheetOpen];
 /// Ein anderer Typ als der gespeicherte (ACL) ist gewählt: Entwurf geändert.
 final String _otherTypeCard = S.choiceLabel(S.injuryMuscle, false);
 AppSeed _dataSheet(ScenarioEnv env) =>
-    AppSeed(state: completedState(env), taps: _openData, realStart: true);
+    AppSeed(state: completedState(env), taps: _openData);
 
 /// Sheet ans Ende gescrollt: der Abschnitt „Daten löschen“ ist sichtbar (F-8).
 AppSeed _dataSheetBottom(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: <String>[..._openData, kPreviewScrollSheetEnd],
-  realStart: true,
-);
-
-/// Gruppe unter dem Scrim: Pfad im aktiven Zustand mit offenem Sheet.
-AppSeed _pathSheetOpen(ScenarioEnv env) => AppSeed(
-  state: pathState(env, streak: streakActive(env)),
-  taps: _openData,
-  realStart: true,
 );
 
 /// „Anderes“ mit gespeichertem Freitext (Feld „Was ist passiert?“).
@@ -165,7 +157,6 @@ AppSeed _dataSheetOther(ScenarioEnv env) => AppSeed(
     ),
   ),
   taps: _openData,
-  realStart: true,
 );
 
 /// Gespeichert: Muskelfaserriss. Der Hinweis „noch keinen eigenen Pfad“ steht
@@ -176,7 +167,6 @@ AppSeed _dataSheetMuscle(ScenarioEnv env) => AppSeed(
         .copyWith(injuryType: InjuryType.muscle),
   ),
   taps: <String>[..._openData, kPreviewScrollSheetEnd],
-  realStart: true,
 );
 
 /// Link „Datenschutzerklärung“ ganz unten im Sheet: öffnet die
@@ -184,21 +174,18 @@ AppSeed _dataSheetMuscle(ScenarioEnv env) => AppSeed(
 AppSeed _dataPrivacy(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: <String>[..._openData, kPreviewScrollSheetEnd, S.dataPrivacyEntry],
-  realStart: true,
 );
 
 /// Entwurf geändert: „Speichern“ ist aktiv.
 AppSeed _dataSheetDirty(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: <String>[...(_openData), _otherTypeCard],
-  realStart: true,
 );
 
 /// Geändert, dann Schließen: „Änderungen verwerfen?“.
 AppSeed _dataDiscardDialog(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: <String>[..._openData, _otherTypeCard, S.close],
-  realStart: true,
 );
 
 /// Löschdialog ans Ende gescrollt: die Buttons sind sichtbar (R-1; bei 2,0 ohne
@@ -206,12 +193,10 @@ AppSeed _dataDiscardDialog(ScenarioEnv env) => AppSeed(
 AppSeed _dataDeleteDialogBottom(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: <String>[..._openData, S.dataDeleteButton, kPreviewScrollDialogEnd],
-  realStart: true,
 );
 AppSeed _dataDeleteDialog(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: <String>[..._openData, S.dataDeleteButton],
-  realStart: true,
 );
 
 /// Löschen läuft (der Speicher antwortet nie): nach 300 ms Fortschrittskreis.
@@ -219,7 +204,6 @@ AppSeed _dataDeleteBusy(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: <String>[..._openData, S.dataDeleteButton, S.deleteConfirm],
   deleteMode: DeleteSeedMode.slow,
-  realStart: true,
 );
 
 /// Löschen schlägt fehl: Fehlerhinweis und „Nochmal versuchen“.
@@ -227,29 +211,20 @@ AppSeed _dataDeleteError(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: <String>[..._openData, S.dataDeleteButton, S.deleteConfirm],
   deleteMode: DeleteSeedMode.failing,
-  realStart: true,
 );
 
 /// Tastatur im Sheet: das Namensfeld hat den Fokus.
-AppSeed _dataSheetKeyboard(ScenarioEnv env) => AppSeed(
-  state: completedState(env),
-  taps: _openData,
-  focusField: true,
-  realStart: true,
-);
+AppSeed _dataSheetKeyboard(ScenarioEnv env) =>
+    AppSeed(state: completedState(env), taps: _openData, focusField: true);
 
 /// Manny-Chat über den angehefteten Eintrag in Chats (der schwebende Knopf ist
 /// entfallen, Brief v3 5.1).
 AppSeed _chatManny(ScenarioEnv env) => AppSeed(
   state: completedState(env),
   taps: const <String>[S.navChats, S.chatsMannyRowLabel],
-  realStart: true,
 );
-AppSeed _chats(ScenarioEnv env) => AppSeed(
-  state: completedState(env),
-  taps: const <String>[S.navChats],
-  realStart: true,
-);
+AppSeed _chats(ScenarioEnv env) =>
+    AppSeed(state: completedState(env), taps: const <String>[S.navChats]);
 AppSeed _exampleChat(ScenarioEnv env, String contactId) {
   final ExampleContact contact = kExampleContacts.firstWhere(
     (ExampleContact c) => c.id == contactId,
@@ -260,7 +235,6 @@ AppSeed _exampleChat(ScenarioEnv env, String contactId) {
       S.navChats,
       exampleContactLabel(contact, PreviewTexts.nameValue),
     ],
-    realStart: true,
   );
 }
 
@@ -473,7 +447,6 @@ final List<Scenario> kShellScenarios = <Scenario>[
     app: _dataSheetBottom,
     expectsPrimary: true,
   ),
-  Scenario(id: 'path-sheet-open', app: _pathSheetOpen, expectsPrimary: true),
   Scenario(id: 'data-sheet-other', app: _dataSheetOther, expectsPrimary: true),
   Scenario(
     id: 'data-sheet-muscle',
@@ -496,7 +469,6 @@ final List<Scenario> kShellScenarios = <Scenario>[
   Scenario(
     id: 'chat-manny',
     app: _chatManny,
-    maxBackdrops: 0,
     expectsHeader: true,
     expectsChatFooter: true,
     tablet: true,
@@ -504,12 +476,11 @@ final List<Scenario> kShellScenarios = <Scenario>[
   Scenario(
     id: 'chat-manny-scale15',
     app: _chatManny,
-    maxBackdrops: 0,
     expectsHeader: true,
     expectsChatFooter: true,
     fixedTextScale: 1.5,
   ),
-  // Ziele der Leiste (F2-R3): Kopf-Karte, Leiste, Blur ≤ 3.
+  // Ziele der Leiste (F2-R3).
   Scenario(
     id: 'chats',
     app: _chats,
@@ -531,7 +502,7 @@ final List<Scenario> kShellScenarios = <Scenario>[
     expectsHeader: true,
     tablet: true,
   ),
-  // Sheets über dem Profil: opak, ohne Blur; Leiste und Kopf-Karte liegen
+  // Sheets über dem Profil: opak; Leiste und Kopf liegen
   // unter dem Scrim. Primärbutton ist „Fertig“.
   Scenario(id: 'profile-look-sheet', app: _profileLook, expectsPrimary: true),
   Scenario(
@@ -553,21 +524,18 @@ final List<Scenario> kShellScenarios = <Scenario>[
   Scenario(
     id: 'example-chat-physio',
     app: _exampleChatPhysio,
-    maxBackdrops: 0,
     expectsHeader: true,
     expectsChatFooter: true,
   ),
   Scenario(
     id: 'example-chat-family',
     app: _exampleChatFamily,
-    maxBackdrops: 0,
     expectsHeader: true,
     expectsChatFooter: true,
   ),
   Scenario(
     id: 'example-chat-doctor',
     app: _exampleChatDoctor,
-    maxBackdrops: 0,
     expectsHeader: true,
     expectsChatFooter: true,
   ),

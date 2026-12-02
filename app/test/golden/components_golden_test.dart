@@ -4,6 +4,7 @@
 // `components_<tafel>_<variante>.png`. Kandidaten: Erzeugung mit
 // `--update-goldens`, Sichtung durch den `ui-designer` (V3-R), gesammelte
 // Freigabe nach V3-K. Referenz ist ausschließlich diese Linux-Umgebung.
+// Dazu (V3-8, Plan 5.2): Manny-Posen je Variante (`manny_poses_<look>.png`, 2).
 @Tags(<String>['golden'])
 library;
 
@@ -16,8 +17,10 @@ import 'package:curaone/ui/components/avatar.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/cura_buttons.dart';
 import 'package:curaone/ui/components/cura_card.dart';
-import 'package:curaone/ui/components/cura_choice_card.dart';
+import 'package:curaone/ui/components/choice_card.dart';
+import 'package:curaone/logic/manny_look.dart';
 import 'package:curaone/ui/components/info_chip.dart';
+import 'package:curaone/ui/components/manny.dart';
 import 'package:curaone/ui/components/notice_card.dart';
 import 'package:curaone/ui/components/scoreboard.dart';
 import 'package:curaone/ui/components/segment_bar.dart';
@@ -187,7 +190,7 @@ Widget _buttonsBoard(BuildContext context) => _pad(<Widget>[
   Row(
     children: <Widget>[
       Expanded(
-        child: CuraChoiceCard(
+        child: ChoiceCard(
           title: 'Anzeigetafel',
           selected: true,
           index: 1,
@@ -203,7 +206,7 @@ Widget _buttonsBoard(BuildContext context) => _pad(<Widget>[
       ),
       const SizedBox(width: 12),
       Expanded(
-        child: CuraChoiceCard(
+        child: ChoiceCard(
           title: 'Kartenstapel',
           selected: false,
           index: 2,
@@ -365,6 +368,59 @@ void main() {
           );
         });
       }
+    }
+  });
+
+  // Manny-Posen je Variante (Plan 5.2): normal, freudig, traurig und der Kopf
+  // als Avatar in 40 und 48 dp, ohne Halo, ohne Scheibe (Brief v3 6).
+  group('Manny-Posen-Goldens (Kandidaten)', () {
+    for (final MannyLook look in MannyLook.values) {
+      testWidgets('manny_poses_${look.name}', (WidgetTester tester) async {
+        setViewport(tester, const Size(_w, 260));
+        await tester.pumpWidget(
+          MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: CuraTheme.build(),
+            locale: const Locale('de'),
+            supportedLocales: const <Locale>[Locale('de')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: Scaffold(
+              body: Builder(
+                builder: (BuildContext context) => ColoredBox(
+                  color: CuraColors.of(context).page,
+                  child: Center(
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.end,
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: <Widget>[
+                        for (final MannyPose p in const <MannyPose>[
+                          MannyPose.neutral,
+                          MannyPose.feiernd,
+                          MannyPose.troestend,
+                        ])
+                          MannyIllustration(height: 88, pose: p, look: look),
+                        const Avatar.manny(),
+                        const Avatar.manny(size: 48),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.runAsync(() async {
+          for (final Element e in find.byType(Image).evaluate()) {
+            await precacheImage((e.widget as Image).image, e);
+          }
+        });
+        await tester.pumpAndSettle();
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/manny_poses_${look.name}.png'),
+        );
+      });
     }
   });
 }

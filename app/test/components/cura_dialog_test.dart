@@ -4,7 +4,8 @@
 import 'package:curaone/theme/cura_colors.dart';
 import 'package:curaone/theme/cura_metrics.dart';
 import 'package:curaone/ui/components/cura_dialog.dart';
-import 'package:curaone/ui/components/pill_button.dart';
+import 'package:curaone/ui/components/cura_buttons.dart';
+import 'package:curaone/theme/cura_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,21 +28,18 @@ Widget _dialog({
   child: ConstrainedBox(
     constraints: BoxConstraints(maxHeight: screen.height - 2 * 16),
     child: CuraDialog(
-      icon: Icons.delete_outline_rounded,
       title: 'Alles löschen?',
       message: message,
       extra: extra,
       actions: <Widget>[
-        PillButton(
+        SecondaryButton(
           label: 'Abbrechen',
-          variant: PillButtonVariant.neutral,
           autofocus: true,
           onPressed: onCancel ?? () {},
         ),
-        PillButton(
+        SecondaryButton(
           label: 'Ja, alles löschen',
-          variant: PillButtonVariant.outline,
-          icon: Icons.delete_outline_rounded,
+          icon: CuraIcons.trash,
           onPressed: () {},
         ),
       ],
@@ -50,33 +48,31 @@ Widget _dialog({
 );
 
 void main() {
-  testWidgets('opak surface-opaque, Rand hair, Radius 12, Icon 28 dp, Titel '
-      'title, Text body; kein Blur', (WidgetTester tester) async {
-    await pumpApp(tester, _dialog());
-    await tester.pumpAndSettle();
-    final Finder f = find.byType(CuraDialog);
-    final CuraColors c = colorsAt(tester, f);
-    final BoxDecoration d = decorationsUnder(tester, f).first;
-    expect(d.color, c.surfaceOpaque);
-    expect(d.borderRadius, BorderRadius.circular(CuraRadius.dialog));
-    expect(d.border, Border.all(color: c.borderHair, width: 1));
-    expect(d.boxShadow, isNull);
-    expect(backdropCount(tester), 0);
-    final Icon icon = tester.widget(
-      find.byIcon(Icons.delete_outline_rounded).first,
-    );
-    expect(icon.size, 28);
-    expect(icon.color, c.text1);
-    final TextStyle title = tester
-        .widget<Text>(find.text('Alles löschen?'))
-        .style!;
-    expect(title.fontSize, 24);
-    expect(title.fontFamily, 'BarlowCondensed');
-    expect(title.color, c.text1);
-    final TextStyle body = tester.widget<Text>(find.text(_msg)).style!;
-    expect(body.fontSize, 16);
-    expect(body.color, c.text1);
-  });
+  testWidgets(
+    'opak card, Rand hair, Radius 12, schwebend (Schatten nur hell), Titel '
+    'title, Text body; kein Blur',
+    (WidgetTester tester) async {
+      await pumpApp(tester, _dialog());
+      await tester.pumpAndSettle();
+      final Finder f = find.byType(CuraDialog);
+      final CuraColors c = colorsAt(tester, f);
+      final BoxDecoration d = decorationsUnder(tester, f).first;
+      expect(d.color, c.card);
+      expect(d.borderRadius, BorderRadius.circular(CuraRadius.dialog));
+      expect(d.border, Border.all(color: c.hair, width: 1));
+      expect(d.boxShadow, CuraShadow.floatingLarge(dark: false));
+      expect(backdropCount(tester), 0);
+      final TextStyle title = tester
+          .widget<Text>(find.text('Alles löschen?'))
+          .style!;
+      expect(title.fontSize, 24);
+      expect(title.fontFamily, 'BarlowCondensed');
+      expect(title.color, c.text1);
+      final TextStyle body = tester.widget<Text>(find.text(_msg)).style!;
+      expect(body.fontSize, 16);
+      expect(body.color, c.text1);
+    },
+  );
 
   testWidgets('Breite: Bildschirm − 32 dp, höchstens 400 dp', (
     WidgetTester tester,
@@ -100,18 +96,20 @@ void main() {
     expect(tester.getSize(decoratedDialog(tester)).width, 400);
   });
 
-  testWidgets('Buttons gestapelt, volle Breite (Glas 52 dp, Umriss 56 dp), '
+  testWidgets('Buttons gestapelt, volle Breite (SecondaryButton 48 dp), '
       'Abstand 8 dp; sichere Aktion oben mit Anfangsfokus', (
     WidgetTester tester,
   ) async {
     await pumpApp(tester, _dialog());
     await tester.pumpAndSettle();
-    final Rect a = tester.getRect(find.widgetWithText(PillButton, 'Abbrechen'));
-    final Rect b = tester.getRect(
-      find.widgetWithText(PillButton, 'Ja, alles löschen'),
+    final Rect a = tester.getRect(
+      find.widgetWithText(SecondaryButton, 'Abbrechen'),
     );
-    expect(a.height, 52, reason: 'GlassPill (Abbrechen)');
-    expect(b.height, 56);
+    final Rect b = tester.getRect(
+      find.widgetWithText(SecondaryButton, 'Ja, alles löschen'),
+    );
+    expect(a.height, 48);
+    expect(b.height, 48);
     expect(a.width, b.width);
     expect(b.top - a.bottom, 8);
     final Rect dlg = tester.getRect(decoratedDialog(tester));
@@ -119,11 +117,11 @@ void main() {
     expect(a.width, dlg.width - 48);
     // Anfangsfokus auf „Abbrechen“.
     expect(
-      _focusIsWithin(find.widgetWithText(PillButton, 'Abbrechen')),
+      _focusIsWithin(find.widgetWithText(SecondaryButton, 'Abbrechen')),
       isTrue,
     );
     expect(
-      _focusIsWithin(find.widgetWithText(PillButton, 'Ja, alles löschen')),
+      _focusIsWithin(find.widgetWithText(SecondaryButton, 'Ja, alles löschen')),
       isFalse,
     );
   });
@@ -141,7 +139,7 @@ void main() {
     expect(
       tester.getRect(find.byKey(const Key('extra'))).bottom,
       lessThan(
-        tester.getRect(find.widgetWithText(PillButton, 'Abbrechen')).top,
+        tester.getRect(find.widgetWithText(SecondaryButton, 'Abbrechen')).top,
       ),
     );
   });
@@ -165,10 +163,10 @@ void main() {
     );
     expect(st.position.maxScrollExtent, greaterThan(0));
     final Rect cancel = tester.getRect(
-      find.widgetWithText(PillButton, 'Abbrechen'),
+      find.widgetWithText(SecondaryButton, 'Abbrechen'),
     );
     final Rect confirm = tester.getRect(
-      find.widgetWithText(PillButton, 'Ja, alles löschen'),
+      find.widgetWithText(SecondaryButton, 'Ja, alles löschen'),
     );
     expect(cancel.top, greaterThanOrEqualTo(0));
     expect(confirm.bottom, lessThanOrEqualTo(568));
@@ -178,7 +176,7 @@ void main() {
     await tester.pump();
     expect(tester.getRect(find.text('Alles löschen?')).top, lessThan(before));
     expect(
-      tester.getRect(find.widgetWithText(PillButton, 'Abbrechen')),
+      tester.getRect(find.widgetWithText(SecondaryButton, 'Abbrechen')),
       cancel,
     );
   });
@@ -186,9 +184,7 @@ void main() {
   group('F-4: ab 150 % scrollt der ganze Dialog', () {
     for (final double scale in <double>[1.5, 2.0]) {
       testWidgets('320 × 568 × $scale: Titel höchstens 150 %, Buttons laufen '
-          'mit, kein Symbol in den Buttons, Seitenrand s4, ohne Wortbruch', (
-        WidgetTester tester,
-      ) async {
+          'mit, Seitenrand s4, ohne Wortbruch', (WidgetTester tester) async {
         await pumpApp(
           tester,
           _dialog(screen: Viewports.small, message: '$_msg $_msg'),
@@ -204,7 +200,7 @@ void main() {
         // Nur ein Scrollbereich: der ganze Dialog (Titel, Text, Buttons).
         expect(scroll, findsOneWidget);
         expect(
-          find.descendant(of: scroll, matching: find.byType(PillButton)),
+          find.descendant(of: scroll, matching: find.byType(SecondaryButton)),
           findsNWidgets(2),
         );
         // Titel auf 150 % geklemmt.
@@ -213,17 +209,9 @@ void main() {
               .scale(10),
           lessThanOrEqualTo(15 + 0.01),
         );
-        // Kein Symbol in den Dialog-Buttons.
-        expect(
-          find.descendant(
-            of: find.byType(PillButton),
-            matching: find.byType(Icon),
-          ),
-          findsNothing,
-        );
         // Seitenrand s4 (16 dp) statt s6 (24 dp).
         final Rect button = tester.getRect(
-          find.widgetWithText(PillButton, 'Abbrechen'),
+          find.widgetWithText(SecondaryButton, 'Abbrechen'),
         );
         final Rect label = tester.getRect(find.text('Abbrechen'));
         expect(label.left - button.left, greaterThanOrEqualTo(16));
@@ -231,7 +219,7 @@ void main() {
         final Rect padded = tester.getRect(
           find
               .descendant(
-                of: find.widgetWithText(PillButton, 'Ja, alles löschen'),
+                of: find.widgetWithText(SecondaryButton, 'Ja, alles löschen'),
                 matching: find.byType(Padding),
               )
               .first,
@@ -245,12 +233,12 @@ void main() {
         }
         // Die Buttons laufen mit dem Inhalt (der ganze Dialog scrollt).
         final Rect before = tester.getRect(
-          find.widgetWithText(PillButton, 'Abbrechen'),
+          find.widgetWithText(SecondaryButton, 'Abbrechen'),
         );
         await tester.drag(scroll, const Offset(0, -80));
         await tester.pump();
         expect(
-          tester.getRect(find.widgetWithText(PillButton, 'Abbrechen')).top,
+          tester.getRect(find.widgetWithText(SecondaryButton, 'Abbrechen')).top,
           lessThan(before.top),
         );
         // Am Ende des Wegs sind beide Buttons ganz zu sehen.
@@ -261,7 +249,9 @@ void main() {
         await tester.pump();
         expect(
           tester
-              .getRect(find.widgetWithText(PillButton, 'Ja, alles löschen'))
+              .getRect(
+                find.widgetWithText(SecondaryButton, 'Ja, alles löschen'),
+              )
               .bottom,
           lessThanOrEqualTo(568),
         );
@@ -286,7 +276,7 @@ void main() {
         ),
       );
       for (final String t in <String>['Abbrechen', 'Ja, alles löschen']) {
-        final Rect b = tester.getRect(find.widgetWithText(PillButton, t));
+        final Rect b = tester.getRect(find.widgetWithText(SecondaryButton, t));
         expect(b.left - view.left, greaterThanOrEqualTo(4 - 0.01), reason: t);
         expect(view.right - b.right, greaterThanOrEqualTo(4 - 0.01), reason: t);
       }
@@ -325,8 +315,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.descendant(
-          of: find.widgetWithText(PillButton, 'Ja, alles löschen'),
-          matching: find.byType(Icon),
+          of: find.widgetWithText(SecondaryButton, 'Ja, alles löschen'),
+          matching: find.byType(CuraIcon),
         ),
         findsOneWidget,
       );
@@ -381,7 +371,7 @@ void main() {
       tester,
       find.byType(CuraDialog),
     ).first;
-    expect(d.color, c.surfaceOpaque);
+    expect(d.color, c.card);
     expect(d.border, Border.all(color: c.cardBorder, width: 1));
     expect(backdropCount(tester), 0);
   });

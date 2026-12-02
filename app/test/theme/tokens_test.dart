@@ -138,36 +138,6 @@ void main() {
     expect(dark.focusOuter, dark.card);
   });
 
-  test('Übergangs-Aliase der v2-Namen zeigen auf v3-Werte', () {
-    for (final CuraColors c in <CuraColors>[light, dark]) {
-      expect(c.bg, c.page);
-      expect(c.surfaceOpaque, c.card);
-      expect(c.cardFillTop, c.card);
-      expect(c.borderHair, c.hair);
-      expect(c.controlBorder, c.control);
-      expect(c.statusError, c.error);
-      expect(c.accent, c.lead);
-      expect(c.onAccent, c.onLead);
-      expect(c.accentText, c.leadText);
-      expect(c.gold, c.reward);
-      expect(c.streakFreeze, c.catPhysio);
-      expect(c.focusRing, c.focus);
-      expect(c.focusRingOuter, c.focusOuter);
-      // Kein Verlauf mehr: beide Enden gleich.
-      expect(c.accentFill.colors.first, c.accentFill.colors.last);
-      expect(c.cardFill.colors.first, c.cardFill.colors.last);
-    }
-  });
-
-  test('Übergangs-Schalter der v2-Komponenten: im Hohen Kontrast aus', () {
-    expect(light.blurEnabled && light.worldDecorEnabled, isTrue);
-    expect(light.shadowsEnabled, isTrue);
-    final CuraColors hc = CuraColors.darkHighContrast;
-    expect(hc.blurEnabled, isFalse);
-    expect(hc.worldDecorEnabled, isFalse);
-    expect(hc.shadowsEnabled, isFalse);
-  });
-
   test('ThemeExtension: copyWith, lerp, variant', () {
     final CuraColors changed = light.copyWith(lead: const Color(0xFF123456));
     expect(changed.lead.toARGB32(), _opaque(0x123456));

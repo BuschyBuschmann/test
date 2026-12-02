@@ -1,5 +1,5 @@
 {
-  "_hinweis": "Szenarien, Viewports und Varianten der Web-Screenshots (Plan 12.5). Jede Kennung muss in lib/dev/scenarios.dart stehen (Test test/dev/preview_test.dart). Pakete ab U2b tragen ihre Szenarien hier ein. fixedScale: Szenarien mit festem Skalierungswert (Scenario.fixedTextScale), für die die Variante scale2 entfällt.",
+  "_hinweis": "Szenarien, Viewports und Varianten der Web-Screenshots (Plan 12.5). Jede Kennung muss in lib/dev/scenarios.dart stehen (Test test/dev/preview_test.dart). Pakete ab U2b tragen ihre Szenarien hier ein. V3-8: „skies“ (Himmel × Thema) ersetzt die v2-„worlds“; die Pipette misst die Moos-Werte (page, ink, text1); sims.all = Graustufen (achromatopsia) für alle Szenarien. fixedScale: Szenarien mit festem Skalierungswert (Scenario.fixedTextScale), für die die Variante scale2 entfällt.",
   "now": "2026-10-07T12:00:00+02:00",
   "viewports": [
     { "name": "320x568", "w": 320, "h": 568 },
@@ -20,7 +20,7 @@
     "cmp-controls",
     "cmp-surfaces",
     "cmp-manny",
-    "cmp-nav-manny",
+    "cmp-nav",
     "cmp-snackbar",
     "cmp-pipette",
     "ob1-empty",
@@ -105,7 +105,6 @@
     "today-cards-empty",
     "data-sheet",
     "data-sheet-bottom",
-    "path-sheet-open",
     "data-sheet-other",
     "data-sheet-muscle",
     "data-privacy",
@@ -142,18 +141,27 @@
     "iceberg-too-long"
   ],
   "fixedScale": ["chat-manny-scale15", "chats-scale15", "path-header-wrap", "today-wrap"],
-  "worlds": {
+  "skies": {
     "viewport": "390x844",
-    "worlds": ["morning", "midday", "evening", "night"],
+    "skies": ["morning", "midday", "evening", "night"],
     "themes": ["light", "dark"],
-    "scenarios": ["path-active", "today-standard", "ob0-look", "ob1-name", "profile", "iceberg-current"]
+    "scenarios": [
+      "iceberg-current",
+      "iceberg-phase1",
+      "iceberg-goal-today",
+      "path-active",
+      "today-standard",
+      "today-cards",
+      "ob0-look",
+      "profile"
+    ]
   },
   "tablet": {
     "viewport": { "name": "768x1024", "w": 768, "h": 1024 },
     "scenarios": [
       "cmp-forms",
       "cmp-surfaces",
-      "cmp-nav-manny",
+      "cmp-nav",
       "ob0-look",
       "ob1-name",
       "path-active",
@@ -171,7 +179,7 @@
       { "name": "568x320", "w": 568, "h": 320 },
       { "name": "844x390", "w": 844, "h": 390 }
     ],
-    "scenarios": ["cmp-forms", "cmp-nav-manny", "path-active", "today-standard", "chat-manny", "chats"]
+    "scenarios": ["cmp-forms", "cmp-nav", "path-active", "today-standard", "chat-manny", "chats"]
   },
   "simulations": {
     "viewport": { "name": "390x844", "w": 390, "h": 844 },
@@ -180,22 +188,30 @@
       "types": ["protanopia", "deuteranopia", "tritanopia"],
       "scenarios": [
         "cmp-forms",
-        "cmp-nav-manny",
+        "cmp-nav",
         "cmp-surfaces",
         "ob3-acl",
         "path-active",
         "path-frozen",
+        "path-goal-today",
+        "path-phase-end-today",
+        "iceberg-current",
+        "iceberg-phase1",
+        "iceberg-goal-today",
         "today-standard",
         "today-friday",
+        "today-frozen",
+        "today-goal",
+        "today-cards",
         "chats"
       ]
     }
   },
   "pipette": {
     "scenario": "cmp-pipette",
-    "background": "#0E131A",
-    "primary": "#D9622B",
-    "title": "#F2F0EB",
+    "background": "#FAFAF7",
+    "primary": "#161614",
+    "title": "#161614",
     "tolerance": 1
   },
   "contrast": {

@@ -4,7 +4,7 @@
 // Fußleiste („Speichern“, `PrimaryButton`). Opak (`card`), kein Blur.
 //
 // - Dieselben Bausteine wie im Onboarding (UI-53, Code-Regel 6): `InputField`,
-//   `CuraChoiceCard`, `DateField`; kein Manny, keine Mikrofon-Zeile.
+//   `ChoiceCard`, `DateField`; kein Manny, keine Mikrofon-Zeile.
 // - „Speichern“ ist aktiv, wenn der Entwurf vom gespeicherten Stand abweicht, der
 //   Name nach dem Trimmen nicht leer ist, ein Typ und ein Datum (nicht in der
 //   Zukunft) gesetzt sind (`ProfileDraft.canSave`, UI-54).
@@ -38,7 +38,7 @@ import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
 import '../components/cura_buttons.dart';
-import '../components/cura_choice_card.dart';
+import '../components/choice_card.dart';
 import '../components/input_field.dart';
 import '../components/notice_card.dart';
 import '../components/probe_keys.dart';
@@ -175,7 +175,7 @@ class _DataSheetState extends State<DataSheet> {
     final (InjuryType type, String title) = _types[i];
     return Padding(
       padding: const EdgeInsets.only(bottom: CuraSpace.s3),
-      child: CuraChoiceCard(
+      child: ChoiceCard(
         title: title,
         selected: _draft.injuryType == type,
         index: i + 1,

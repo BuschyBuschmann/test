@@ -81,7 +81,7 @@ class SwitchRow extends StatelessWidget {
                   const SizedBox(width: CuraSpace.s3),
                   Text(
                     value ? S.switchOn : S.switchOff,
-                    style: type.segmentSelected.copyWith(color: colors.text1),
+                    style: type.stateLabel.copyWith(color: colors.text1),
                   ),
                   const SizedBox(width: CuraSpace.s2),
                   _Track(on: value, colors: colors, motion: motion),
@@ -111,10 +111,10 @@ class _Track extends StatelessWidget {
       height: CuraSize.switchTrackHeight,
       padding: const EdgeInsets.all(CuraSize.switchTrackPadding),
       decoration: BoxDecoration(
-        color: on ? colors.accent : colors.chipFill,
+        color: on ? colors.lead : colors.raised,
         borderRadius: BorderRadius.circular(CuraRadius.pill),
         border: Border.all(
-          color: on ? colors.accent : colors.controlBorder,
+          color: on ? colors.lead : colors.control,
           width: CuraSize.controlBorder,
         ),
       ),
@@ -127,7 +127,7 @@ class _Track extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: on ? colors.onAccent : colors.text2,
+              color: on ? colors.onLead : colors.text2,
             ),
           ),
         ),

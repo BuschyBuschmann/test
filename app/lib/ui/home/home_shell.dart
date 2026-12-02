@@ -13,8 +13,8 @@
 //   Blur, keine Ruhe/Aktiv-Zustände). Session, Chat-Vollbilder, Onboarding,
 //   Sheets und Dialoge sind Routen **über** der Home-Route: sie decken die
 //   Leiste ab (Scrim, keine Semantik, kein Fokus; V2-19).
-// - Grund: `page` einfarbig; nur das Ziel Pfad zeigt bis V3-5/V3-6 noch die
-//   Welt der v2-Optik ([ScreenFrame.world]).
+// - Grund: `page` einfarbig (Eisberg und Spielplan bringen ihre eigene Fläche
+//   mit).
 // - Zurück (Android-Taste, Browser-Zurück; RF-N10): auf Heute verlässt es die
 //   App (`SystemNavigator.pop`; auf iOS und im Web wirkungslos); aus Pfad,
 //   Chats und Profil führt es zu Heute, auf dem Pfad erst eine sichtbare
@@ -335,8 +335,8 @@ class HomeShellState extends State<HomeShell> {
   }
 
   /// Einstieg „Deine Daten“ in der Pfad-Kopfzeile (Ergänzung 1, 3.2): öffnet
-  /// das Sheet. Vorher endet das Rückgängig-Fenster, `NodeHint` und Blase
-  /// schließen (die Blase zählt als gezeigt, Blur-Budget K3) und die Snackbar
+  /// das Sheet. Vorher endet das Rückgängig-Fenster und die Blase
+  /// schließen (die Blase zählt als gezeigt) und die Snackbar
   /// verschwindet. Beim Schließen kehrt der Fokus an das Icon zurück (mit
   /// `mounted`-Prüfung in `pushReturningFocus`). Hat das Speichern einen
   /// Tageswechsel ausgelöst, setzt die Shell dessen Folgen um.
@@ -461,7 +461,6 @@ class HomeShellState extends State<HomeShell> {
               policy: OrderedTraversalPolicy(),
               child: ScreenFrame(
                 // Grund `page` in allen Zielen (V3-5: auch der Pfad).
-                world: false,
                 // Auf Home steht kein Eingabefeld; Dialoge über Heute stellen
                 // ihre Tastatur selbst frei. Die Nav bleibt unten stehen.
                 resizeToAvoidBottomInset: false,

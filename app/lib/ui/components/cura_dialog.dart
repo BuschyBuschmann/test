@@ -1,22 +1,21 @@
-// `CuraDialog` (Brief v2, 4; Ergänzung 1, Abschnitt 2): Bestätigungsdialog.
-// Fläche `card` zu 100 % opak (`surface-opaque`), Rand `border-hair` (Hoher
-// Kontrast `-hc`), Radius 28, Scrim `ink-1` 45 % (Route), Abbrechen immer
-// vorhanden, Warn-Dialoge neutral (kein Mandarine als Statusfarbe),
-// Breite Bildschirm minus 32 dp (höchstens 400 dp), Icon 28 dp `text-1`,
-// Titel `title`, Text `body`, Buttons gestapelt in voller Breite (56 dp,
-// Abstand 8 dp). Der Inhalt scrollt, wenn er nicht passt; die Buttons bleiben
-// unten sichtbar. Kein Blur, kein Skalieren, kein Glow. Scrim, Einblenden und
-// Routennamen liefert die `CuraDialogRoute` (U2b); hier steht die Semantik
-// `alertdialog` und der Titel benennt die Route.
+// `CuraDialog` (Brief v3 4, 3.4; Ergänzung 1, Abschnitt 2): Bestätigungsdialog.
+// Fläche `card` opak, Haarlinie `hair` (Hoher Kontrast Rand `control`), Radius
+// 12, schwebend (Schatten `0 8 24` nur im hellen Thema, Brief 3.4), Scrim
+// `ink-1` 45 % (Route), Abbrechen immer vorhanden, Warn-Dialoge neutral,
+// Breite Bildschirm minus 32 dp (höchstens 400 dp), Titel `title`, Text
+// `body`, Buttons gestapelt in voller Breite (56 dp, Abstand 8 dp). Der Inhalt
+// scrollt, wenn er nicht passt; die Buttons bleiben unten sichtbar. Kein Blur,
+// kein Skalieren, kein Glow. Scrim, Einblenden und Routennamen liefert die
+// `CuraDialogRoute` (U2b); hier steht die Semantik `alertdialog` und der Titel
+// benennt die Route.
 //
 // Braucht eine begrenzte Höhe vom Elternelement (die Route stellt sie). Ist sie
 // kleiner als `CuraSize.dialogCompactMaxHeight` (kleines Gerät mit Tastatur,
 // Querformat) **oder** die Textskalierung mindestens 1,5, scrollt der ganze
 // Dialog samt Buttons: bei fest unten stehenden Buttons bliebe sonst für
 // Eingabefelder bzw. den Text kein sichtbarer Platz (F-4). Ab 1,5 skaliert der
-// Titel höchstens mit 1,5, die Buttons zeigen kein Symbol, und ein Zusatz
-// (Fehlerhinweis) steht gleich unter dem Titel, damit er ohne Scrollen zu
-// sehen ist.
+// Titel höchstens mit 1,5, und ein Zusatz (Fehlerhinweis) steht gleich unter
+// dem Titel, damit er ohne Scrollen zu sehen ist.
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/material.dart';
@@ -25,7 +24,6 @@ import '../../theme/cura_colors.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_roles.dart';
 import '../../theme/cura_typography.dart';
-import 'pill_button.dart';
 
 class CuraDialog extends StatefulWidget {
   const CuraDialog({
@@ -33,7 +31,6 @@ class CuraDialog extends StatefulWidget {
     required this.title,
     required this.actions,
     this.message,
-    this.icon,
     this.extra,
   });
 
@@ -43,9 +40,8 @@ class CuraDialog extends StatefulWidget {
   /// zeigen (Eigene Übung).
   final String? message;
 
-  /// Buttons (`PillButton`s), von oben nach unten: die sichere Aktion zuerst.
+  /// Buttons (`PrimaryButton`/`SecondaryButton`), von oben nach unten: die sichere Aktion zuerst.
   final List<Widget> actions;
-  final IconData? icon;
 
   /// Zusatzinhalt unter dem Text (z. B. Fehlerhinweis), scrollt mit.
   final Widget? extra;
@@ -68,7 +64,6 @@ class _CuraDialogState extends State<CuraDialog> {
   String get title => widget.title;
   String? get message => widget.message;
   List<Widget> get actions => widget.actions;
-  IconData? get icon => widget.icon;
   Widget? get extra => widget.extra;
 
   @override
@@ -110,7 +105,8 @@ class _CuraDialogState extends State<CuraDialog> {
           explicitChildNodes: true,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: colors.surfaceOpaque,
+              color: colors.card,
+              boxShadow: CuraShadow.floatingLarge(dark: colors.isDark),
               borderRadius: BorderRadius.circular(CuraRadius.dialog),
               border: Border.all(
                 color: colors.cardBorder,
@@ -137,9 +133,7 @@ class _CuraDialogState extends State<CuraDialog> {
                     type,
                     extraFirst: compact,
                   );
-                  final Widget buttons = PillButtonDialogScope(
-                    child: _buttons(),
-                  );
+                  final Widget buttons = _buttons();
                   return SizedBox(
                     width: double.infinity,
                     child: compact
@@ -197,16 +191,6 @@ class _CuraDialogState extends State<CuraDialog> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        if (icon != null) ...<Widget>[
-          ExcludeSemantics(
-            child: Icon(
-              icon,
-              size: CuraComponent.dialogIconSize,
-              color: colors.text1,
-            ),
-          ),
-          const SizedBox(height: CuraComponent.dialogGap),
-        ],
         Semantics(
           namesRoute: true,
           header: true,

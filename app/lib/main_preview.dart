@@ -7,7 +7,7 @@
 //   scale     Textskalierung (linear), z. B. 2.0
 //   hc=1      Hoher Kontrast (Override im MaterialApp.builder)
 //   rm=1      Bewegung reduzieren (Override)
-//   world     Darstellung „Welt“: automatic (Standard), morning, midday,
+//   sky       Darstellung „Himmel“: automatic (Standard), morning, midday,
 //             evening, night (App-Szenarien, wie im Profil gewählt)
 //   theme     Darstellung „Thema“: system (Standard), light, dark
 //   a11y=1    Semantik-Baum aktivieren (ARIA im Web)
@@ -63,7 +63,7 @@ Map<String, Object?> _environment(PreviewConfig config) {
       'scale': config.textScale,
       'hc': config.highContrast,
       'rm': config.reduceMotion,
-      'world': config.world.jsonName,
+      'sky': config.sky.jsonName,
       'theme': config.theme.name,
     },
     // Systemsignale des Browsers, ohne Override (Plan 12.5 b).
@@ -134,8 +134,6 @@ void _dump(PreviewConfig config) {
         'h': size.height,
         'dpr': view.devicePixelRatio,
       },
-      'hasWorld': probe.hasWorld,
-      'worldDecor': probe.worldDecor,
       'texts': <Map<String, Object?>>[
         for (final ProbedText t in probe.texts) t.toJson(),
       ],
