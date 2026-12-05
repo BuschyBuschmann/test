@@ -322,36 +322,75 @@ List<TapTarget> _refineToInnerTargets(
   return out;
 }
 
-/// Kein Sammelknoten (UI-V3-69): Ein einzelner Semantik-Knoten, der mehr als
-/// die Hälfte der Bildschirmfläche bedeckt und ein mehrzeiliges Label oder eine
-/// Tipp-Aktion trägt, verschluckt Titel und Knöpfe darunter (Ursache war das
-/// `Focus` von `CallbackShortcuts` mit `includeSemantics: true`). Ausgenommen
-/// ist der Vorhang einer Route (`ModalBarrier`, Label „Schließen“: sein Tipp
-/// schließt die Route, er verdeckt nichts).
+/// Kein Sammelknoten (UI-V3-69): Ein einzelner Semantik-Knoten verschluckt
+/// Titel und Knöpfe darunter (Ursache war das `Focus` von `CallbackShortcuts`
+/// mit `includeSemantics: true`). Drei Kriterien, je Knoten:
+/// 1. Fläche > 50 % des Bildschirms mit mehrzeiligem Label oder Tipp-Aktion;
+/// 2. Fläche > [collectorAreaShare] (25 %) mit einem Label aus mindestens drei
+///    Zeilen, also drei oder mehr verschmolzenen Beschriftungen (die Schwelle
+///    ist ein Richtwert: Karten mit Titel und Meta bleiben darunter);
+/// 3. unabhängig von der Fläche: zwei oder mehr tippbare Kinder in einen
+///    Knoten verschmolzen (die Knöpfe wären einzeln nicht mehr bedienbar).
+/// Ausgenommen ist der Vorhang einer Route (`ModalBarrier`, Label
+/// „Schließen“: sein Tipp schließt die Route, er verdeckt nichts).
+const double collectorAreaShare = 0.25;
+
 List<Finding> checkNoCollectorNode(WidgetTester tester) {
   final RenderView view = tester.binding.renderViews.first;
   final SemanticsNode? root = view.owner!.semanticsOwner?.rootSemanticsNode;
   if (root == null) return const <Finding>[];
   final double dpr = tester.view.devicePixelRatio;
   final Size size = viewSize(tester);
-  final double half = size.width * size.height * 0.5;
+  final double screenArea = size.width * size.height;
   final List<Finding> out = <Finding>[];
+
+  /// Tippbare Kinder, die in [n] verschmolzen sind (ohne [n] selbst).
+  int mergedTappable(SemanticsNode n) {
+    int count = 0;
+    n.visitChildren((SemanticsNode c) {
+      if (c.isMergedIntoParent) {
+        if (c.getSemanticsData().hasAction(SemanticsAction.tap)) count++;
+        count += mergedTappable(c);
+      }
+      return true;
+    });
+    return count;
+  }
+
   void walk(SemanticsNode n) {
     if (!n.isMergedIntoParent && !n.isInvisible) {
       final SemanticsData d = n.getSemanticsData();
       final Rect r = _globalRect(n, dpr);
+      final double area = r.width * r.height;
       final bool tap = d.hasAction(SemanticsAction.tap);
-      final bool multi = d.label.contains('\n');
-      if (d.label != S.close &&
-          r.width * r.height > half &&
-          (multi || (tap && d.label.isNotEmpty))) {
-        out.add(
-          Finding(
-            'Semantik-Sammelknoten',
-            '${multi ? 'mehrzeiliges Label' : 'Tipp-Aktion'} auf ${r.width.round()}×${r.height.round()} dp: '
-                '"${d.label.replaceAll('\n', ' / ')}"',
-          ),
-        );
+      final int lines = d.label.isEmpty ? 0 : d.label.split('\n').length;
+      final bool multi = lines > 1;
+      final String what =
+          '${r.width.round()}×${r.height.round()} dp: '
+          '"${d.label.replaceAll('\n', ' / ')}"';
+      if (d.label != S.close) {
+        if (area > screenArea * 0.5 && (multi || (tap && d.label.isNotEmpty))) {
+          out.add(
+            Finding(
+              'Semantik-Sammelknoten',
+              '${multi ? 'mehrzeiliges Label' : 'Tipp-Aktion'} auf $what',
+            ),
+          );
+        } else if (area > screenArea * collectorAreaShare && lines >= 3) {
+          out.add(
+            Finding(
+              'Semantik-Sammelknoten',
+              '$lines Labels verschmolzen auf $what',
+            ),
+          );
+        } else if (mergedTappable(n) >= 2) {
+          out.add(
+            Finding(
+              'Semantik-Sammelknoten',
+              '${mergedTappable(n)} tippbare Kinder verschmolzen auf $what',
+            ),
+          );
+        }
       }
     }
     n.visitChildren((SemanticsNode c) {
@@ -1032,12 +1071,32 @@ List<Finding> checkVisibleArea(WidgetTester tester, Scenario scenario) {
   // Kopf in der Scrollfläche (Onboarding bei großer Schrift oder geringer
   // Höhe, Marker `scroll-header`): erfüllt die Erwartung; die Sichtfläche
   // beginnt dann am oberen Rand.
-  // Der Spielplan lässt die Tafel mitscrollen und hält nur die Spaltenköpfe
-  // fest (`pinned-head`): ist die Tafel weggescrollt, steht kein Kopf im Baum.
-  final bool scrollsAlong =
-      probeKeyedRects(prefix: 'scroll-header').isNotEmpty ||
-      probeKeyedRects(prefix: 'pinned-head').isNotEmpty;
-  if (header == null && !scrollsAlong) {
+  final bool scrollHeader = probeKeyedRects(prefix: 'scroll-header').isNotEmpty;
+  // Der Spielplan lässt die Tafel mitscrollen (`along`) und hält nur die
+  // Spaltenköpfe fest (`pinned-head`). Nur wenn die Tafel weggescrollt ist
+  // (Scrollstand > 0, Zeile oben am Scrollbereich festgehalten), steht kein
+  // Kopf im Baum; die Sichtfläche beginnt dann an `pinned-head.bottom`. Ein
+  // fehlender `header` ohne weggescrollte Tafel bleibt ein Befund.
+  double? pinnedBottom;
+  final Rect? pinned = probeKeyedRects(prefix: 'pinned-head')['pinned-head'];
+  final Rect? scrollArea = probeKeyedRects(prefix: 'scroll')['scroll'];
+  if (pinned != null && scrollArea != null) {
+    final Finder sc = find.descendant(
+      of: find.byKey(const ValueKey<String>('scroll')),
+      matching: find.byType(Scrollable),
+    );
+    final bool scrolledAway =
+        sc.evaluate().isNotEmpty &&
+        (sc.evaluate().first as StatefulElement).state is ScrollableState &&
+        ((sc.evaluate().first as StatefulElement).state as ScrollableState)
+                .position
+                .pixels >
+            0.5;
+    if (scrolledAway && pinned.top <= scrollArea.top + 0.5) {
+      pinnedBottom = pinned.bottom;
+    }
+  }
+  if (header == null && !scrollHeader && pinnedBottom == null) {
     return scenario.expectsHeader
         ? const <Finding>[
             Finding('Marker fehlt', 'header (Szenario erwartet den Kopf)'),
@@ -1049,7 +1108,7 @@ List<Finding> checkVisibleArea(WidgetTester tester, Scenario scenario) {
   for (final Rect r in overlayRects().values) {
     if (r.width >= view.width * 0.6 && r.top < top) top = r.top;
   }
-  final double free = top - (header?.bottom ?? 0);
+  final double free = top - (header?.bottom ?? pinnedBottom ?? 0);
   return free >= 120
       ? const <Finding>[]
       : <Finding>[

@@ -535,6 +535,24 @@ void main() {
       expect(IcebergImageSource.debugLiveCount, 0);
     });
 
+    testWidgets('320 dp: das Gipfel-Label ist ganz sichtbar oder ausgeblendet, '
+        'kein Reststreifen unter dem Kopf (G-1)', (WidgetTester tester) async {
+      await _pump(tester, _sample(), size: Viewports.small);
+      final Finder label = find.byKey(const ValueKey<String>('iceberg-label'));
+      final Rect header = tester.getRect(find.byKey(ProbeKeys.header));
+      // Das Label ist Teil der Seite unter dem Kopf.
+      if (label.evaluate().isNotEmpty) {
+        expect(
+          tester.getRect(label).top,
+          greaterThanOrEqualTo(header.bottom - 0.5),
+          reason: 'Label sichtbar: nicht unter dem Kopf',
+        );
+      }
+      // Gegenprobe: im Bildschirm ohne Verdeckung (Standardhandy) bleibt es.
+      await _pump(tester, _sample());
+      expect(label, findsOneWidget);
+    });
+
     testWidgets('Labels bis 130 %, darüber die Liste der Meilensteine', (
       WidgetTester tester,
     ) async {

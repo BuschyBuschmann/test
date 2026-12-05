@@ -30,13 +30,14 @@ import '../../logic/manny_occasions.dart' show MannyPose;
 import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
 import '../../theme/cura_colors.dart';
+import '../../theme/cura_component_metrics.dart';
 import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_motion.dart';
+import '../../theme/cura_roles.dart';
 import '../../theme/cura_typography.dart';
 import '../../theme/tokens.dart';
 import '../components/cura_buttons.dart';
-import '../components/cura_card.dart';
 import '../components/cura_icon_button.dart';
 import '../components/cura_snackbar.dart';
 import '../components/page_header.dart';
@@ -322,29 +323,44 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   Widget _moreToAddCard() {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
-    return CuraCard(
-      padding: const EdgeInsets.fromLTRB(
-        CuraSpace.s4,
-        CuraSpace.s1,
-        CuraSpace.s2,
-        CuraSpace.s1,
+    // Sprachfeld: Rand und Optik wie die übrigen Eingabefelder
+    // (`CuraTextField`, `InputField`): Karte, Rand `control`, Feldradius.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(CuraComponent.fieldRadius),
+        border: Border.all(color: c.control, width: CuraDim.choiceBorder),
       ),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Semantics(
-              container: true,
-              child: Text(S.moreToAdd, style: t.body.copyWith(color: c.text1)),
-            ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: CuraSize.textFieldHeight),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            CuraSpace.s4,
+            CuraSpace.s1,
+            CuraSpace.s2,
+            CuraSpace.s1,
           ),
-          const SizedBox(width: CuraSpace.s3),
-          CuraIconButton(
-            icon: CuraIcons.mic,
-            tooltip: S.micUnavailable,
-            outlined: true,
-            onPressed: _onMic,
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Semantics(
+                  container: true,
+                  child: Text(
+                    S.moreToAdd,
+                    style: t.body.copyWith(color: c.text1),
+                  ),
+                ),
+              ),
+              const SizedBox(width: CuraSpace.s3),
+              CuraIconButton(
+                icon: CuraIcons.mic,
+                tooltip: S.micUnavailable,
+                outlined: true,
+                onPressed: _onMic,
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

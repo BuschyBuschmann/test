@@ -324,6 +324,81 @@ void main() {
       expect(f.single.advisory, isTrue);
     });
 
+    Widget pinnedPlan(ScrollController ctrl, {required double navTop}) => Stack(
+      children: <Widget>[
+        KeyedSubtree(
+          key: const ValueKey<String>('scroll'),
+          child: CustomScrollView(
+            controller: ctrl,
+            slivers: <Widget>[
+              const SliverToBoxAdapter(child: SizedBox(height: 300)),
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _FixedHead(
+                  40,
+                  const KeyedSubtree(
+                    key: ValueKey<String>('pinned-head'),
+                    child: SizedBox.expand(),
+                  ),
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 2000)),
+            ],
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: navTop,
+          height: 80,
+          child: KeyedSubtree(
+            key: PreviewKeys.nav,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ],
+    );
+
+    testWidgets('Sichtfläche: pinned-head nur bei weggescrollter Tafel, '
+        'Fläche ab pinned-head.bottom; sonst fehlt der Kopf-Marker', (
+      WidgetTester tester,
+    ) async {
+      final ScrollController ctrl = ScrollController();
+      addTearDown(ctrl.dispose);
+      // Tafel weggescrollt, Zeile oben festgehalten: Fläche 150 − 40 = 110 dp
+      // (ab Bildschirmrand gerechnet wären es 150, die alte Ausnahme übersah
+      // das) -> Richtwert-Befund.
+      await pump(tester, pinnedPlan(ctrl, navTop: 150));
+      ctrl.jumpTo(400);
+      await tester.pump();
+      final List<Finding> away = checkVisibleArea(
+        tester,
+        _scenario(header: true, nav: true),
+      );
+      expect(away, hasLength(1));
+      expect(away.single.advisory, isTrue);
+      expect(away.single.message, contains('110 dp'));
+      // Genug Platz: grün.
+      await pump(tester, pinnedPlan(ctrl, navTop: 400));
+      ctrl.jumpTo(400);
+      await tester.pump();
+      expect(
+        checkVisibleArea(tester, _scenario(header: true, nav: true)),
+        isEmpty,
+      );
+      // Gegenprobe: nicht gescrollt (hoher Bildschirm), kein `header`, keine
+      // weggescrollte Tafel: der Kopf fehlt.
+      final ScrollController ctrl2 = ScrollController();
+      addTearDown(ctrl2.dispose);
+      await pump(tester, const SizedBox()); // Scrollstand verwerfen
+      await pump(tester, pinnedPlan(ctrl2, navTop: 400));
+      final List<Finding> missing = checkVisibleArea(
+        tester,
+        _scenario(header: true, nav: true),
+      );
+      expect(missing.map((Finding f) => f.check), contains('Marker fehlt'));
+    });
+
     Widget scrollBoard(double bottomPad) => Stack(
       children: <Widget>[
         SingleChildScrollView(
@@ -612,6 +687,37 @@ void main() {
         contains('Kontrast Symbol/Rand'),
       );
       expect(await run(borderOn(Colors.white)), isEmpty);
+      // Rand jeder Bedienfarbe, nicht nur `control` (Re-Review M-1): Alpha wird
+      // über den Untergrund komponiert.
+      Widget borderColored(Color ground, Color color) => ColoredBox(
+        color: ground,
+        child: DecoratedBox(
+          decoration: BoxDecoration(border: Border.all(color: color, width: 2)),
+          child: const SizedBox(width: 40, height: 40),
+        ),
+      );
+      expect(
+        (await run(
+          borderColored(Colors.white, c.control.withValues(alpha: 0.2)),
+        )).map((Finding f) => f.check),
+        contains('Kontrast Symbol/Rand'),
+        reason: 'control mit Alpha 0,2 auf Weiß: unter 3:1',
+      );
+      expect(
+        (await run(borderColored(Colors.white, const Color(0xFFF2F2F2))))
+            .map((Finding f) => f.check),
+        contains('Kontrast Symbol/Rand'),
+        reason: '#F2F2F2 auf Weiß',
+      );
+      expect(await run(borderColored(Colors.white, c.text1)), isEmpty);
+      expect(
+        await run(borderColored(Colors.white, c.text1.withValues(alpha: 0.7))),
+        isEmpty,
+        reason: 'text1 70 % (HC-control) auf Weiß: über 3:1',
+      );
+      // Zierlinien (Haarlinie, Kartenrand) sind kein Bedienrand: nicht rot.
+      expect(await run(borderColored(Colors.white, c.hair)), isEmpty);
+      expect(await run(borderColored(Colors.white, c.cardBorder)), isEmpty);
       // Moos-Schrift (leadText) auf einer Moosfläche wie lead: 1:1.
       expect(
         (await run(iconOn(c.lead, c.leadText))).map((Finding f) => f.check),
@@ -1968,6 +2074,73 @@ void _u3aMatrixTests(
     },
   );
 
+  group('Sammelknoten (UI-V3-69, Re-Review M-3)', () {
+    Widget labels(int n, double heightShare, {bool tappable = false}) => Align(
+      alignment: Alignment.topLeft,
+      child: SizedBox(
+        width: 360,
+        height: 800 * heightShare,
+        child: MergeSemantics(
+          child: Column(
+            children: <Widget>[
+              for (int i = 0; i < n; i++)
+                tappable
+                    ? Semantics(
+                        button: true,
+                        label: 'Knopf $i',
+                        onTap: () {},
+                        child: const SizedBox(height: 20, width: 100),
+                      )
+                    : Text('Label $i'),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('Normalfall: einzelne Labels und Knöpfe bleiben grün', (
+      WidgetTester tester,
+    ) async {
+      await pump(
+        tester,
+        Column(children: <Widget>[_tap(200, 48), const Text('Titel')]),
+      );
+      expect(checkNoCollectorNode(tester), isEmpty);
+      // Zwei Zeilen auf kleiner Fläche (Titel und Meta): grün.
+      await pump(tester, labels(2, 0.1));
+      expect(checkNoCollectorNode(tester), isEmpty);
+    });
+
+    testWidgets('Gegenprobe: > 50 % Fläche mit mehrzeiligem Label wird rot', (
+      WidgetTester tester,
+    ) async {
+      await pump(tester, labels(2, 0.7));
+      expect(
+        checkNoCollectorNode(tester).map((Finding f) => f.check),
+        contains('Semantik-Sammelknoten'),
+      );
+    });
+
+    testWidgets('Gegenprobe: 45 % Fläche mit drei Labels wird rot', (
+      WidgetTester tester,
+    ) async {
+      await pump(tester, labels(3, 0.45));
+      final List<Finding> f = checkNoCollectorNode(tester);
+      expect(f, isNotEmpty);
+      expect(f.first.message, contains('3 Labels verschmolzen'));
+    });
+
+    testWidgets(
+      'Gegenprobe: zwei tippbare Kinder verschmolzen, kleine Fläche',
+      (WidgetTester tester) async {
+        await pump(tester, labels(2, 0.1, tappable: true));
+        final List<Finding> f = checkNoCollectorNode(tester);
+        expect(f, isNotEmpty);
+        expect(f.first.message, contains('tippbare Kinder'));
+      },
+    );
+  });
+
   group('Abschluss-Review R-AB (R-AB-3, R-AB-4, R-AB-6)', () {
     Widget bubbleOver(double left, double top, double w, double h) =>
         Positioned(
@@ -2260,4 +2433,20 @@ class _SpinnerState extends State<_Spinner>
   @override
   Widget build(BuildContext context) =>
       FadeTransition(opacity: _c, child: const SizedBox(width: 10, height: 10));
+}
+
+class _FixedHead extends SliverPersistentHeaderDelegate {
+  _FixedHead(this.h, this.child);
+  final double h;
+  final Widget child;
+
+  @override
+  double get minExtent => h;
+  @override
+  double get maxExtent => h;
+  @override
+  Widget build(BuildContext c, double shrink, bool overlaps) =>
+      SizedBox(height: h, child: child);
+  @override
+  bool shouldRebuild(covariant _FixedHead old) => false;
 }

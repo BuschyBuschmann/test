@@ -666,38 +666,66 @@ class _IcebergSceneState extends State<IcebergScene> {
                     ),
                   ),
                 ),
-                if (label != null) ...<Widget>[
+                if (label != null)
+                  // Ganz sichtbar oder gar nicht: Die Seite schneidet unter dem
+                  // festen Kopf ab. Scrollt das Label über ihren oberen Rand
+                  // (Seite auf die aktuelle Woche gescrollt, 320 × 568), bliebe
+                  // nur ein weißer Reststreifen unter den Reitern. Eingebettet
+                  // (im gemeinsamen Scrollbereich) wird nichts abgeschnitten.
                   Positioned.fill(
-                    child: ExcludeSemantics(
-                      child: CustomPaint(
-                        painter: _LeaderPainter(
-                          Offset(label.leaderFrom.x, label.leaderFrom.y),
-                          Offset(label.leaderTo.x, label.leaderTo.y),
-                          IcebergColors.leaderOn(sky),
-                        ),
-                      ),
+                    child: ListenableBuilder(
+                      listenable: _scroll,
+                      builder: (BuildContext context, _) {
+                        final double offset = _scroll.positions.isNotEmpty
+                            ? _scroll.positions.last.pixels
+                            : l.scrollOffset;
+                        final bool covered =
+                            widget.embeddedHeight == null &&
+                            label.rect.top - offset < -0.5;
+                        if (covered) return const SizedBox.shrink();
+                        return Stack(
+                          clipBehavior: Clip.none,
+                          children: <Widget>[
+                            Positioned.fill(
+                              child: ExcludeSemantics(
+                                child: CustomPaint(
+                                  painter: _LeaderPainter(
+                                    Offset(
+                                      label.leaderFrom.x,
+                                      label.leaderFrom.y,
+                                    ),
+                                    Offset(label.leaderTo.x, label.leaderTo.y),
+                                    IcebergColors.leaderOn(sky),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              left: label.rect.left,
+                              top: label.rect.top,
+                              width: label.rect.width,
+                              child: ExcludeSemantics(
+                                child: MediaQuery(
+                                  data: MediaQuery.of(context).copyWith(
+                                    textScaler: scaler.clamp(
+                                      maxScaleFactor: CuraDim.mapLabelMaxScale,
+                                    ),
+                                  ),
+                                  child: MapLabel(
+                                    key: const ValueKey<String>(
+                                      'iceberg-label',
+                                    ),
+                                    title: title,
+                                    line: line,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
-                  Positioned(
-                    left: label.rect.left,
-                    top: label.rect.top,
-                    width: label.rect.width,
-                    child: ExcludeSemantics(
-                      child: MediaQuery(
-                        data: MediaQuery.of(context).copyWith(
-                          textScaler: scaler.clamp(
-                            maxScaleFactor: CuraDim.mapLabelMaxScale,
-                          ),
-                        ),
-                        child: MapLabel(
-                          key: const ValueKey<String>('iceberg-label'),
-                          title: title,
-                          line: line,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
                 for (int i = 0; i < l.nodes.length; i++)
                   _target(
                     l: l,

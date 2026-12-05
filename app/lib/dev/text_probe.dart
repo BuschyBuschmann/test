@@ -311,8 +311,12 @@ TextProbe probeTexts({Element? root, required Size view}) {
   return TextProbe(texts: out, view: view, marks: marks);
 }
 
-/// Bedienrand (Rahmen in der Farbe `control`) eines `DecoratedBox`: wird gegen
-/// den Untergrund **außerhalb** gemessen (UI-V3-7, 3:1).
+/// Bedienrand eines `DecoratedBox` (gleichmäßiger Rahmen jeder Farbe außer den
+/// Zierfarben `hair` und `cardBorder`): wird gegen den Untergrund **außerhalb**
+/// gemessen (UI-V3-7, 3:1), Alpha und Deckkraft über den Untergrund komponiert.
+/// Zierlinien (Kartenrand, Haarlinie) sind keine Bedienränder und zählen nicht;
+/// einseitige Trennlinien (Leiste, Chat-Kopf, Aktionszeile) sind kein
+/// gleichmäßiger Rahmen und fallen ohnehin heraus.
 void _probeBorder(
   Element e,
   BoxDecoration d,
@@ -327,7 +331,9 @@ void _probeBorder(
   if (border is! Border || !border.isUniform) return;
   if (border.top.style == BorderStyle.none || border.top.width <= 0) return;
   final CuraColors? colors = _colorsOf(e);
-  if (colors == null || border.top.color != colors.control) return;
+  if (colors == null) return;
+  final Color bc = border.top.color;
+  if (bc.a <= 0 || bc == colors.hair || bc == colors.cardBorder) return;
   final RenderObject? r = e.renderObject;
   if (r is! RenderBox || !r.attached || !r.hasSize) return;
   final Rect rect = r.localToGlobal(Offset.zero) & r.size;

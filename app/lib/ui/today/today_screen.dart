@@ -71,6 +71,7 @@ import '../routes/route_focus.dart';
 import 'components/exercise_card.dart';
 import 'components/exercise_detail_sheet.dart';
 import 'components/exercise_row.dart';
+import 'components/prev_next_row.dart';
 import 'components/time_fields.dart';
 import 'components/today_board.dart';
 import 'components/today_sections.dart';
@@ -728,9 +729,7 @@ class _TodayScreenState extends State<TodayScreen> {
           if (!d.dayDone)
             // Bei großer Schrift passen beide nicht nebeneinander: Umbruch in
             // eine zweite Zeile statt Überlauf.
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            PrevNextRow(
               runSpacing: CuraSpace.s2,
               children: <Widget>[
                 CuraTextButton(

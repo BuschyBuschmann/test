@@ -344,6 +344,51 @@ void main() {
     });
   });
 
+  group('SegmentBar: leere Segmente (G-2)', () {
+    for (final (String name, bool hc) in <(String, bool)>[
+      ('dunkel', false),
+      ('hoher Kontrast dunkel', true),
+    ]) {
+      testWidgets('Card dunkel ($name): leeres Segment ≥ 3:1 gegen die Karte', (
+        WidgetTester tester,
+      ) async {
+        await pumpV3(
+          tester,
+          const SegmentBar(count: 4, filled: 1),
+          brightness: Brightness.dark,
+          hc: hc,
+        );
+        final CuraColors c = CuraColors.of(
+          tester.element(find.byType(SegmentBar)),
+        );
+        final List<BoxDecoration> d = tester
+            .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+            .map((AnimatedContainer a) => a.decoration! as BoxDecoration)
+            .toList();
+        final BoxDecoration open = d[1];
+        final Border border = open.border! as Border;
+        final double ratio = contrastRatio(
+          compose(border.top.color, c.card),
+          c.card,
+        );
+        expect(ratio, greaterThanOrEqualTo(3), reason: '$ratio:1');
+        // Gefülltes Segment trägt keinen zusätzlichen Rand.
+        expect(d[0].border, isNull);
+      });
+    }
+
+    testWidgets('hell: unverändert (kein zusätzlicher Rand)', (
+      WidgetTester tester,
+    ) async {
+      await pumpV3(tester, const SegmentBar(count: 3, filled: 1));
+      final List<BoxDecoration> d = tester
+          .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+          .map((AnimatedContainer a) => a.decoration! as BoxDecoration)
+          .toList();
+      expect(d.every((BoxDecoration b) => b.border == null), isTrue);
+    });
+  });
+
   group('Leiste, Hinweise, Zeilen', () {
     testWidgets('BottomNav 80 dp, Tipp, Zähler im Label, kein Blur', (
       WidgetTester tester,
