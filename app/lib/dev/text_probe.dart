@@ -334,6 +334,10 @@ void _probeBorder(
   if (colors == null) return;
   final Color bc = border.top.color;
   if (bc.a <= 0 || bc == colors.hair || bc == colors.cardBorder) return;
+  // Rand in der Farbe der eigenen Füllung (Schalter „an“: Rand = `lead`) ist
+  // kein eigener Rand, sondern die Fläche selbst; ihr Zustandszeichen ist die
+  // Füllung samt Knauf, nicht der Rand.
+  if (d.color != null && d.color == bc) return;
   final RenderObject? r = e.renderObject;
   if (r is! RenderBox || !r.attached || !r.hasSize) return;
   final Rect rect = r.localToGlobal(Offset.zero) & r.size;

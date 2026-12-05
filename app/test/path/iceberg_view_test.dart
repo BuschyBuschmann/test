@@ -561,6 +561,10 @@ void main() {
         const ValueKey<String>('iceberg-milestones'),
       );
       await _pump(tester, _sample(), scale: 1.3);
+      // Auf die aktuelle Woche gescrollt liegt das Label teilweise über dem
+      // Rand und entfällt (G-1); nach oben gescrollt ist es da.
+      await tester.drag(find.byKey(ProbeKeys.scroll), const Offset(0, 300));
+      await tester.pumpAndSettle();
       expect(label, findsOneWidget);
       expect(list, findsNothing);
       for (final double scale in <double>[1.4, 2]) {

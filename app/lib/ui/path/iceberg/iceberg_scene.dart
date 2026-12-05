@@ -19,7 +19,8 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' show Theme, ThemeData, ThemeExtension;
-import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/rendering.dart'
+    show RenderAbstractViewport, ScrollDirection;
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter/widgets.dart';
 
@@ -667,21 +668,16 @@ class _IcebergSceneState extends State<IcebergScene> {
                   ),
                 ),
                 if (label != null)
-                  // Ganz sichtbar oder gar nicht: Die Seite schneidet unter dem
-                  // festen Kopf ab. Scrollt das Label über ihren oberen Rand
-                  // (Seite auf die aktuelle Woche gescrollt, 320 × 568), bliebe
-                  // nur ein weißer Reststreifen unter den Reitern. Eingebettet
-                  // (im gemeinsamen Scrollbereich) wird nichts abgeschnitten.
+                  // Ganz sichtbar oder gar nicht: Der Scrollbereich schneidet
+                  // unter dem festen Kopf ab. Liegt das Label (teilweise) über
+                  // seinem oberen Rand (auf die aktuelle Woche gescrollt,
+                  // 320 × 568), bliebe nur ein weißer Reststreifen unter den
+                  // Reitern; dann entfallen Label und Leitlinie.
                   Positioned.fill(
                     child: ListenableBuilder(
                       listenable: _scroll,
                       builder: (BuildContext context, _) {
-                        final double offset = _scroll.positions.isNotEmpty
-                            ? _scroll.positions.last.pixels
-                            : l.scrollOffset;
-                        final bool covered =
-                            widget.embeddedHeight == null &&
-                            label.rect.top - offset < -0.5;
+                        final bool covered = _labelCovered(context, l, label);
                         if (covered) return const SizedBox.shrink();
                         return Stack(
                           clipBehavior: Clip.none,
@@ -787,6 +783,40 @@ class _IcebergSceneState extends State<IcebergScene> {
         );
       },
     );
+  }
+
+  /// Das Label liegt ganz oder teilweise über dem oberen Rand des
+  /// umgebenden Scrollbereichs (eigener Scroller oder der gemeinsame der
+  /// großen Schrift).
+  bool _labelCovered(
+    BuildContext context,
+    IcebergSceneLayout l,
+    LabelPlacement label,
+  ) {
+    final ScrollableState? sc = Scrollable.maybeOf(context);
+    final RenderObject? scene = _contentKey.currentContext?.findRenderObject();
+    final RenderAbstractViewport? vp = scene == null
+        ? null
+        : RenderAbstractViewport.maybeOf(scene);
+    if (sc == null || !sc.position.hasPixels) return false;
+    if (scene == null || vp == null) {
+      // Erster Bau: Geometrie noch unbekannt, nach dem Layout neu bewerten.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+      return false;
+    }
+    double sceneTop;
+    try {
+      sceneTop = vp.getOffsetToReveal(scene, 0).offset;
+    } catch (_) {
+      // Noch nicht gelayoutet (Geometrie veraltet): nach dem Layout neu bewerten.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+      return false;
+    }
+    return sceneTop + label.rect.top < sc.position.pixels - 0.5;
   }
 
   Widget _maybeKeyed(Widget manny) => widget.keyManny
