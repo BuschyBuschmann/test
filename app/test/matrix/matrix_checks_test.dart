@@ -718,6 +718,27 @@ void main() {
       // Zierlinien (Haarlinie, Kartenrand) sind kein Bedienrand: nicht rot.
       expect(await run(borderColored(Colors.white, c.hair)), isEmpty);
       expect(await run(borderColored(Colors.white, c.cardBorder)), isEmpty);
+      // Rand = eigene Füllung (Schalter „an“) zählt als Fläche gegen den
+      // Außengrund (kein Ausnahmefall mehr): die alte Spur #4B5A1C auf `card`
+      // dunkel (2,25:1) ist rot, die aufgehellte `lead` dunkel (≥ 3:1) grün.
+      Widget filled(Color ground, Color fill) => ColoredBox(
+        color: ground,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: fill,
+            border: Border.all(color: fill, width: 2),
+          ),
+          child: const SizedBox(width: 40, height: 40),
+        ),
+      );
+      final CuraColors dk = CuraColors.dark;
+      expect(
+        (await run(filled(dk.card, const Color(0xFF4B5A1C))))
+            .map((Finding f) => f.check),
+        contains('Kontrast Symbol/Rand'),
+        reason: 'alte Spur 2,25:1 gegen card dunkel',
+      );
+      expect(await run(filled(dk.card, dk.lead)), isEmpty);
       // Moos-Schrift (leadText) auf einer Moosfläche wie lead: 1:1.
       expect(
         (await run(iconOn(c.lead, c.leadText))).map((Finding f) => f.check),
@@ -2137,8 +2158,26 @@ void _u3aMatrixTests(
         final List<Finding> f = checkNoCollectorNode(tester);
         expect(f, isNotEmpty);
         expect(f.first.message, contains('tippbare Kinder'));
+        // Bei großer Schrift läuft Kriterium 3 weiter (Gegenprobe der
+        // früheren Abschaltung bei scale > 1) ...
+        final List<Finding> big = checkNoCollectorNode(tester, scale: 2);
+        expect(big, isNotEmpty);
+        expect(big.first.message, contains('tippbare Kinder'));
       },
     );
+
+    testWidgets('bei Skalierung > 1 entfallen nur die Flächenkriterien', (
+      WidgetTester tester,
+    ) async {
+      // ... die Flächenkriterien 1 und 2 aber nicht: großer Einzelknopf und
+      // drei Labels auf großer Fläche bleiben bei 200 % grün, bei 100 % rot.
+      await pump(tester, labels(2, 0.7));
+      expect(checkNoCollectorNode(tester), isNotEmpty);
+      expect(checkNoCollectorNode(tester, scale: 2), isEmpty);
+      await pump(tester, labels(3, 0.45));
+      expect(checkNoCollectorNode(tester), isNotEmpty);
+      expect(checkNoCollectorNode(tester, scale: 2), isEmpty);
+    });
   });
 
   group('Abschluss-Review R-AB (R-AB-3, R-AB-4, R-AB-6)', () {

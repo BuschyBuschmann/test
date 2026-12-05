@@ -69,10 +69,10 @@ Alle Werte gelten als `CuraColors`-Varianten `light` und `dark`, dazu je eine Va
 | `text2` | `#4B4A45` (8,9:1) | `#B4B1A8` (7,9:1) | Untertitel, Meta |
 | `text3` | `#6A6862` (5,3:1 Seite, 4,8:1 Erhöht) | `#8B887F` (4,8:1) | nur Meta und Bildunterschriften |
 | `control` (leere Felder, Bedienränder) | `#8A877F` (3,6:1) | `#787469` (3,7:1) | leere Kästchen, Ränder von Eingaben und Wahlkarten |
-| `lead` (Fläche) | `#4B5A1C` | `#4B5A1C` | Anzeigetafel (hell), Übungskarte, Abschlusskarte Return to Sport, Primärfläche Eisberg-Knopf |
+| `lead` (Fläche) | `#4B5A1C` | `#5C6E22` (E-V3-6, Korrekturrunde 3) | Anzeigetafel (hell), Übungskarte, Abschlusskarte Return to Sport, Primärfläche Eisberg-Knopf |
 | `leadStrong` | `#3B4716` | – | leere Saisonfelder auf der Tafel (hell) |
-| `onLead` | `#FFFFFF` (7,6:1) | `#FFFFFF` (7,6:1) | Text und Symbole auf `lead` |
-| `onLead2` | `#E4EBC9` (6,1:1) | `#E4EBC9` (6,1:1) | Nebentext auf `lead` |
+| `onLead` | `#FFFFFF` (7,6:1) | `#FFFFFF` (5,7:1 auf dunklem `lead`) | Text und Symbole auf `lead` |
+| `onLead2` | `#E4EBC9` (6,1:1) | `#E4EBC9` (4,6:1 auf dunklem `lead`) | Nebentext auf `lead` |
 | `leadText` | `#4B5A1C` (7,6:1 Karte) | `#9DB25A` (7,3:1 Karte, 8,0:1 Seite) | Leitfarbe als Text, Symbol, Segment, Haken-Kreis, Route |
 | `board` | = `lead` | `#1D1C19` | Fläche der Anzeigetafel |
 | `boardNum` | `#FFFFFF` | `#9DB25A` | große Zahlen auf der Tafel |
@@ -967,5 +967,6 @@ Konvention 2 ist bereits ersetzt durch „Kein `BackdropFilter` (kein Blur)“ u
 - **Darstellung** bleibt ein Sheet (D, keine Änderung).
 - **Tafel-Untertitel:** Einheiten mit geschütztem Leerzeichen („7. Oktober“, „Woche 5“, „Trainingstag 3“, „Übung 1 von 4“); umbrochen wird nur an „ · “. Unter 360 dp oder ab 130 % Schrift steht die Einheit in einer eigenen Zeile.
 - **Segmentleisten** (`Segmented`) wechseln ab 130 % Schrift oder wenn ein Label nicht einzeilig passt zu senkrechten Radio-Zeilen (56 dp).
-- **Messung:** Die Matrix misst Symbole und Bedienränder mit 3:1 und Text mit 4,5:1 (Großschrift ab 24 sp bzw. 18,66 sp bei Gewicht 700 nur 3:1), Deckkraft und mehrfarbige Spans eingerechnet. Als Bedienrand zählt jeder gleichmäßige Rahmen (`Border.all`) eines Elements, in beliebiger Farbe und mit Alpha, komponiert über dem Untergrund außerhalb; ausgenommen sind die Zierfarben `hair` und `cardBorder` (Kartenrand, Haarlinie) sowie Ränder in der Farbe der eigenen Füllung (Schalter „an“) und einseitige Trennlinien (Leiste, Chat-Kopf, Aktionszeile), die keine Bedienränder sind.
+- **Messung:** Die Matrix misst Symbole und Bedienränder mit 3:1 und Text mit 4,5:1 (Großschrift ab 24 sp bzw. 18,66 sp bei Gewicht 700 nur 3:1), Deckkraft und mehrfarbige Spans eingerechnet. Als Bedienrand zählt jeder gleichmäßige Rahmen (`Border.all`) eines Elements, in beliebiger Farbe und mit Alpha, komponiert über dem Untergrund außerhalb; ausgenommen sind die Zierfarben `hair` und `cardBorder` (Kartenrand, Haarlinie, Zeitfelder mit nur `cardBorder`, 1,23:1: vom Brief gedeckt, die Beschriftung identifiziert das Element; das ist eine Ausnahme des Briefs, keine Aussage, es seien keine Bedienränder) und einseitige Trennlinien (Leiste, Chat-Kopf, Aktionszeile), die keine gleichmäßigen Rahmen sind. Ein Rand in der Farbe der eigenen Füllung (Schalter „an“) ist **keine** Ausnahme mehr: die Fläche wird gegen den Außengrund gemessen (Korrekturrunde 3, M-1).
+- **Korrekturrunde 3 (M-1):** Dunkles `lead` ist `#5C6E22` (vorher `#4B5A1C`): Schalter „an“ erreicht 3,0:1 gegen `card` (vorher 2,25:1), `onLead` darauf 5,7:1, `onLead2` 4,6:1 (Text ≥ 4,5:1 bleibt gewahrt). Hell unverändert.
 - **Korrekturrunde 2 (Nutzerentscheidung):** Leere Segmente der `SegmentBar` (Ton Karte) tragen im Dunkel (auch Hoher Kontrast) eine Haarlinie in `control` (3,65:1 gegen `card`; `raised` allein hat 1,14:1). Das Sprachfeld „Noch etwas hinzufügen?“ im Onboarding hat Rand (`control`, `choiceBorder`), Füllung `card` und Feldradius wie die übrigen Eingabefelder. „Nächste ›“ steht bei Umbruch rechtsbündig in der zweiten Zeile. Das Gipfel-Label des Eisbergs wird samt Leitlinie ausgeblendet, sobald es beim Scrollen unter den Kopf rückt (kein Reststreifen unter den Reitern).

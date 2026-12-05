@@ -535,6 +535,66 @@ void main() {
       expect(IcebergImageSource.debugLiveCount, 0);
     });
 
+    testWidgets('320 dp, eingebettet: Label folgt dem Scrollen des äußeren '
+        'Bereichs, ganz sichtbar oder aus (G-1)', (WidgetTester tester) async {
+      final Finder label = find.byKey(const ValueKey<String>('iceberg-label'));
+      for (final double scale in <double>[1, 1.3]) {
+        await _pump(tester, _sample(), size: Viewports.small, scale: scale);
+        final ScrollPosition pos = tester
+            .state<ScrollableState>(
+              find
+                  .descendant(
+                    of: find.byKey(ProbeKeys.scroll),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            )
+            .position;
+        final double headerBottom = tester
+            .getRect(find.byKey(ProbeKeys.header))
+            .bottom;
+        // Ganz oben (pixels = 0) liegt das Label ganz unter dem Kopf: da.
+        pos.jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(label, findsOneWidget, reason: '$scale: pixels 0');
+        final double contentTop = tester.getRect(label).top;
+        expect(contentTop, greaterThanOrEqualTo(headerBottom - 0.5));
+        int shown = 1;
+        int hidden = 0;
+        for (final double to in <double>[10, 20, 40, 80, 120, 0]) {
+          pos.jumpTo(to.clamp(pos.minScrollExtent, pos.maxScrollExtent));
+          await tester.pumpAndSettle();
+          final bool fits = contentTop - pos.pixels >= headerBottom - 0.5;
+          expect(
+            label.evaluate().isNotEmpty,
+            fits,
+            reason:
+                '$scale: pixels ${pos.pixels}: Label ${fits ? "fehlt" : "als Reststreifen"}',
+          );
+          if (fits) {
+            expect(
+              tester.getRect(label).top,
+              greaterThanOrEqualTo(headerBottom - 0.5),
+            );
+            shown++;
+          } else {
+            hidden++;
+          }
+        }
+        // Nicht leer: beide Zustände wurden tatsächlich geprüft.
+        expect(shown, greaterThan(1), reason: '$scale');
+        expect(hidden, greaterThan(0), reason: '$scale');
+        // Echte Geste: nach oben ziehen blendet aus, zurück blendet ein.
+        await tester.drag(find.byKey(ProbeKeys.scroll), const Offset(0, -60));
+        await tester.pumpAndSettle();
+        expect(label, findsNothing, reason: '$scale: nach Drag');
+        await tester.drag(find.byKey(ProbeKeys.scroll), const Offset(0, 400));
+        await tester.pumpAndSettle();
+        expect(label, findsOneWidget, reason: '$scale: zurück');
+        expect(tester.takeException(), isNull);
+      }
+    });
+
     testWidgets('320 dp: das Gipfel-Label ist ganz sichtbar oder ausgeblendet, '
         'kein Reststreifen unter dem Kopf (G-1)', (WidgetTester tester) async {
       await _pump(tester, _sample(), size: Viewports.small);

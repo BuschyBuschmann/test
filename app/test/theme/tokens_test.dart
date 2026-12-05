@@ -64,7 +64,7 @@ void main() {
     expectRgb('text2', dark.text2, 0xB4B1A8);
     expectRgb('text3', dark.text3, 0x918E85);
     expectRgb('control', dark.control, 0x787469);
-    expectRgb('lead', dark.lead, 0x4B5A1C);
+    expectRgb('lead', dark.lead, 0x5C6E22);
     expectRgb('onLead', dark.onLead, 0xFFFFFF);
     expectRgb('onLead2', dark.onLead2, 0xE4EBC9);
     expectRgb('leadText', dark.leadText, 0x9DB25A);

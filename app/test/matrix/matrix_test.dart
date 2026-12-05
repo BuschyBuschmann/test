@@ -48,9 +48,9 @@ void main() {
               ...await checkTapTargetSize(tester),
               ...await checkTapTargetGaps(tester),
               // Bei 200 % sind große einzelne Knöpfe legitim (die Zeile „Return
-              // to Sport“ füllt dann den Bildschirm); der Fehler war unabhängig
-              // von der Schrift.
-              if (scale <= 1) ...checkNoCollectorNode(tester),
+              // to Sport“ füllt dann den Bildschirm): die Flächenkriterien
+              // gelten nur bis 100 %, verschmolzene tippbare Kinder immer.
+              ...checkNoCollectorNode(tester, scale: scale),
               ...checkProbeNotEmpty(tester, probe(tester)),
               ...checkTextStyles(probe(tester)),
               ...checkPrimary(tester, s, scale: scale),

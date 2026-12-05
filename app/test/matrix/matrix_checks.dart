@@ -333,9 +333,15 @@ List<TapTarget> _refineToInnerTargets(
 ///    Knoten verschmolzen (die Knöpfe wären einzeln nicht mehr bedienbar).
 /// Ausgenommen ist der Vorhang einer Route (`ModalBarrier`, Label
 /// „Schließen“: sein Tipp schließt die Route, er verdeckt nichts).
+///
+/// Kriterium 1 und 2 (Fläche) laufen nur bei [scale] ≤ 1: Bei großer Schrift
+/// füllt auch ein legitimer einzelner Knopf den Bildschirm. Kriterium 3
+/// (verschmolzene tippbare Kinder) hängt nicht von Fläche und Schrift ab und
+/// läuft bei jeder Skalierung.
 const double collectorAreaShare = 0.25;
 
-List<Finding> checkNoCollectorNode(WidgetTester tester) {
+List<Finding> checkNoCollectorNode(WidgetTester tester, {double scale = 1}) {
+  final bool byArea = scale <= 1;
   final RenderView view = tester.binding.renderViews.first;
   final SemanticsNode? root = view.owner!.semanticsOwner?.rootSemanticsNode;
   if (root == null) return const <Finding>[];
@@ -369,14 +375,18 @@ List<Finding> checkNoCollectorNode(WidgetTester tester) {
           '${r.width.round()}×${r.height.round()} dp: '
           '"${d.label.replaceAll('\n', ' / ')}"';
       if (d.label != S.close) {
-        if (area > screenArea * 0.5 && (multi || (tap && d.label.isNotEmpty))) {
+        if (byArea &&
+            area > screenArea * 0.5 &&
+            (multi || (tap && d.label.isNotEmpty))) {
           out.add(
             Finding(
               'Semantik-Sammelknoten',
               '${multi ? 'mehrzeiliges Label' : 'Tipp-Aktion'} auf $what',
             ),
           );
-        } else if (area > screenArea * collectorAreaShare && lines >= 3) {
+        } else if (byArea &&
+            area > screenArea * collectorAreaShare &&
+            lines >= 3) {
           out.add(
             Finding(
               'Semantik-Sammelknoten',

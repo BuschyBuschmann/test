@@ -6,7 +6,7 @@
 // unverändert), um die Token-Rechnung.
 //
 // Hinweis (V3-5-Befund): `lead` trägt im dunklen Thema keinen Text in `leadText`
-// (2,0 bis 2,3:1). Auf der Übungskarte steht Text in `onLead`/`onLead2`, Kupfer
+// (2,0 bis 2,3:1; `lead` dunkel ist seit Korrekturrunde 3 `#5C6E22`, 3,0:1 als Fläche, als Text weiter unter 4,5:1). Auf der Übungskarte steht Text in `onLead`/`onLead2`, Kupfer
 // nur auf `ink`/`raised`.
 import 'dart:ui';
 
@@ -91,10 +91,12 @@ void main() {
   });
 
   test('Der V3-5-Befund bleibt belegt: `lead` als Text auf dunklen Gründen '
-      'liegt unter 3:1 (darum steht Heute dort nie so)', () {
+      'liegt unter 4,5:1 (darum steht Heute dort nie so); als Fläche (Schalter '
+      '„an“) trägt es seit Korrekturrunde 3 ≥ 3:1', () {
     final CuraColors d = CuraColors.dark;
-    expect(contrastOver(d.lead, d.card), lessThan(3));
-    expect(contrastOver(d.lead, d.page), lessThan(3));
+    expect(contrastOver(d.lead, d.card), lessThan(4.5));
+    expect(contrastOver(d.lead, d.page), lessThan(4.5));
+    expect(contrastOver(d.lead, d.card), greaterThanOrEqualTo(3));
   });
 
   test(

@@ -314,9 +314,14 @@ TextProbe probeTexts({Element? root, required Size view}) {
 /// Bedienrand eines `DecoratedBox` (gleichmäßiger Rahmen jeder Farbe außer den
 /// Zierfarben `hair` und `cardBorder`): wird gegen den Untergrund **außerhalb**
 /// gemessen (UI-V3-7, 3:1), Alpha und Deckkraft über den Untergrund komponiert.
-/// Zierlinien (Kartenrand, Haarlinie) sind keine Bedienränder und zählen nicht;
-/// einseitige Trennlinien (Leiste, Chat-Kopf, Aktionszeile) sind kein
-/// gleichmäßiger Rahmen und fallen ohnehin heraus.
+/// Auch ein Rand in der Farbe der eigenen Füllung (Schalter „an“) wird so
+/// gemessen: Dann zählt die Fläche gegen den Außengrund. `hair` und
+/// `cardBorder` sind ausgenommen, weil der Brief sie als Zierfarben freigibt
+/// (Kartenrand, Haarlinie, Zeitfelder mit nur `cardBorder`, 1,23:1; dort
+/// identifiziert die Beschriftung das Element); das ist eine Ausnahme des
+/// Briefs, keine Aussage, es seien keine Bedienränder. Einseitige Trennlinien
+/// (Leiste, Chat-Kopf, Aktionszeile) sind kein gleichmäßiger Rahmen und fallen
+/// ohnehin heraus.
 void _probeBorder(
   Element e,
   BoxDecoration d,
@@ -334,10 +339,6 @@ void _probeBorder(
   if (colors == null) return;
   final Color bc = border.top.color;
   if (bc.a <= 0 || bc == colors.hair || bc == colors.cardBorder) return;
-  // Rand in der Farbe der eigenen Füllung (Schalter „an“: Rand = `lead`) ist
-  // kein eigener Rand, sondern die Fläche selbst; ihr Zustandszeichen ist die
-  // Füllung samt Knauf, nicht der Rand.
-  if (d.color != null && d.color == bc) return;
   final RenderObject? r = e.renderObject;
   if (r is! RenderBox || !r.attached || !r.hasSize) return;
   final Rect rect = r.localToGlobal(Offset.zero) & r.size;

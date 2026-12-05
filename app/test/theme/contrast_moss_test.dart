@@ -97,8 +97,8 @@ void main() {
         _Pair('text2/card', c.text2, c.card, 4.5, 7.9),
         _Pair('text3/card', c.text3, c.card, 4.5, 5.2),
         _Pair('text3/raised', c.text3, c.raised, 4.5, 4.56),
-        _Pair('onLead/lead', c.onLead, c.lead, 4.5, 7.6),
-        _Pair('onLead2/lead', c.onLead2, c.lead, 4.5, 6.1),
+        _Pair('onLead/lead', c.onLead, c.lead, 4.5, 5.7),
+        _Pair('onLead2/lead', c.onLead2, c.lead, 4.5, 4.6),
         _Pair('boardNum/board', c.boardNum, c.board, 4.5),
         _Pair('boardText2/board', c.boardText2, c.board, 4.5),
         _Pair('leadText/card', c.leadText, c.card, 4.5, 7.3),
@@ -112,6 +112,17 @@ void main() {
         _Pair('catArzt/card', c.catArzt, c.card, 4.5, 8.4),
       ]);
     });
+
+    test(
+      'Schalter „an“: Fläche lead ≥ 3:1 gegen card, page und Knauf ≥ 3:1',
+      () {
+        _check(<_Pair>[
+          _Pair('lead/card', c.lead, c.card, 3),
+          _Pair('lead/page', c.lead, c.page, 3),
+          _Pair('onLead/lead (Knauf)', c.onLead, c.lead, 3),
+        ]);
+      },
+    );
 
     test('Bedienrand control ≥ 3:1 (UI-V3-7)', () {
       _check(<_Pair>[

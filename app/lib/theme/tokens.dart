@@ -47,7 +47,7 @@ abstract final class Moss {
   static const Color text2Dark = Color(0xFFB4B1A8);
   static const Color text3Dark = Color(0xFF918E85);
   static const Color controlDark = Color(0xFF787469);
-  static const Color leadDark = Color(0xFF4B5A1C);
+  static const Color leadDark = Color(0xFF5C6E22);
   static const Color leadTextDark = Color(0xFF9DB25A);
   static const Color boardDark = Color(0xFF1D1C19);
   static const Color boardNumDark = Color(0xFF9DB25A);

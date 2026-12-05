@@ -675,7 +675,10 @@ class _IcebergSceneState extends State<IcebergScene> {
                   // Reitern; dann entfallen Label und Leitlinie.
                   Positioned.fill(
                     child: ListenableBuilder(
-                      listenable: _scroll,
+                      // Eingebettet (320 × 568, ab 150 %) hat die Szene keinen
+                      // eigenen Scroller: Neu bewertet wird beim Scrollen des
+                      // äußeren Bereichs.
+                      listenable: _coverSignal(context),
                       builder: (BuildContext context, _) {
                         final bool covered = _labelCovered(context, l, label);
                         if (covered) return const SizedBox.shrink();
@@ -783,6 +786,13 @@ class _IcebergSceneState extends State<IcebergScene> {
         );
       },
     );
+  }
+
+  /// Quelle der Neubewertung von [_labelCovered]: der eigene Scroller, im
+  /// eingebetteten Modus die Position des umgebenden Scrollbereichs.
+  Listenable _coverSignal(BuildContext context) {
+    if (widget.embeddedHeight == null) return _scroll;
+    return Scrollable.maybeOf(context)?.position ?? _scroll;
   }
 
   /// Das Label liegt ganz oder teilweise über dem oberen Rand des
