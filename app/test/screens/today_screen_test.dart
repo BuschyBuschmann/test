@@ -23,6 +23,7 @@ import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/cura_dialog.dart';
 import 'package:curaone/ui/components/cura_pressable.dart';
 import 'package:curaone/ui/components/cura_snackbar.dart';
+import 'package:curaone/ui/components/manny_bubble.dart';
 
 import '../support/removed_components.dart';
 
@@ -42,6 +43,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/app_harness.dart';
 import '../support/builders.dart';
 import '../support/controller_harness.dart';
+import '../support/today_finders.dart';
 
 /// Hohes Fenster: der ganze Inhalt steht ohne Scrollen im Bild.
 const Size _tall = Size(390, 1600);
@@ -164,7 +166,7 @@ void main() {
       expect(find.textContaining('Jakob'), findsNothing);
       expect(find.text('Heute, Jakob'), findsNothing);
       expect(
-        find.text('Mittwoch, 7. Oktober · Woche 5 · Trainingstag 3'),
+        findTextNb('Mittwoch, 7. Oktober · Woche 5 · Trainingstag 3'),
         findsOneWidget,
       );
       // Eine Überschrift Ebene 1 auf dem Screen.
@@ -275,7 +277,7 @@ void main() {
       await disposeApp(tester);
 
       await _today(tester, tweak: _at('boss', daysSinceInjury: 200));
-      expect(find.textContaining('· Return to Sport'), findsOneWidget);
+      expect(findTextNbContaining('· Return to Sport'), findsOneWidget);
       expect(_board(tester).semanticLabel, contains('Heute Return to Sport.'));
       await disposeApp(tester);
     });
@@ -609,7 +611,7 @@ void main() {
       // die soeben erledigte.
       expect(_goalBar(tester).filled, 3);
       expect(_goalBar(tester).todayIndex, isNull);
-      expect(find.textContaining('· Trainingstag 3'), findsOneWidget);
+      expect(findTextNbContaining('· Trainingstag 3'), findsOneWidget);
       final Rect action = tester.getRect(
         find.ancestor(
           of: find.text(S.undo),
@@ -682,7 +684,7 @@ void main() {
       expect(h.state.day.done, isFalse);
       expect(find.text(S.trainingSheetTitle), findsNothing);
       expect(find.text(S.trainingLog), findsOneWidget);
-      expect(find.textContaining('Donnerstag, 8. Oktober'), findsOneWidget);
+      expect(findTextNbContaining('Donnerstag, 8. Oktober'), findsOneWidget);
       expect(find.text(S.newDaySnackbar), findsOneWidget);
       expect(find.text(S.undo), findsNothing);
       expect(
@@ -750,7 +752,7 @@ void main() {
       );
       expect(find.byType(Scoreboard), findsNothing);
       expect(find.text(S.todayTitle), findsWidgets);
-      expect(find.text('Mittwoch, 7. Oktober'), findsOneWidget);
+      expect(findTextNb('Mittwoch, 7. Oktober'), findsOneWidget);
       expect(find.text(S.weekGoalCount(2, 4)), findsOneWidget);
       expect(find.text('12'), findsOneWidget);
       expect(find.textContaining('Jakob'), findsNothing);
@@ -761,8 +763,8 @@ void main() {
         'Meta, Startknopf, Manny', (WidgetTester tester) async {
       await _today(tester, cards: true);
       expect(find.byType(ExerciseCard), findsOneWidget);
-      expect(find.text('Trainingstag 3 · Übung 1 von 4'), findsOneWidget);
-      expect(find.text(S.approxMinutes(20)), findsOneWidget);
+      expect(findTextNb('Trainingstag 3 · Übung 1 von 4'), findsOneWidget);
+      expect(findTextNb(S.approxMinutes(20)), findsOneWidget);
       expect(find.text(S.exSquatName), findsWidgets);
       expect(find.text(S.trainingLog), findsOneWidget);
       expect(find.byKey(const ValueKey<String>('today-manny')), findsOneWidget);
@@ -785,7 +787,7 @@ void main() {
           tweak: _at(id, daysSinceInjury: days),
         );
         expect(
-          find.text('$unit · Übung 1 von 4'),
+          findTextNb('$unit · Übung 1 von 4'),
           findsOneWidget,
           reason: unit,
         );
@@ -809,17 +811,17 @@ void main() {
         'Liste markiert „als Nächstes“', (WidgetTester tester) async {
       await _today(tester, cards: true);
       await _tap(tester, find.text(S.nextExercise));
-      expect(find.text('Trainingstag 3 · Übung 2 von 4'), findsOneWidget);
+      expect(findTextNb('Trainingstag 3 · Übung 2 von 4'), findsOneWidget);
       ExerciseRow row(int i) =>
           tester.widget<ExerciseRow>(find.byType(ExerciseRow).at(i));
       expect(row(0).next, isFalse);
       expect(row(1).next, isTrue);
       await _tap(tester, find.text(S.prevExercise));
-      expect(find.text('Trainingstag 3 · Übung 1 von 4'), findsOneWidget);
+      expect(findTextNb('Trainingstag 3 · Übung 1 von 4'), findsOneWidget);
       expect(row(0).next, isTrue);
       // Ein Tipp auf eine Listenzeile wählt die Übung für die Karte.
       await _tap(tester, find.byType(ExerciseRow).at(2));
-      expect(find.text('Trainingstag 3 · Übung 3 von 4'), findsOneWidget);
+      expect(findTextNb('Trainingstag 3 · Übung 3 von 4'), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -833,7 +835,7 @@ void main() {
         1200,
       );
       await tester.pumpAndSettle();
-      expect(find.text('Trainingstag 3 · Übung 2 von 4'), findsOneWidget);
+      expect(findTextNb('Trainingstag 3 · Übung 2 von 4'), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -922,6 +924,32 @@ void main() {
         final Rect r = tester.getRect(find.byWidget(e.widget));
         expect(r.height, greaterThanOrEqualTo(47.99), reason: '$r');
       }
+      await disposeApp(tester);
+    });
+  });
+
+  group('Tagessatz auf Heute A (E-V3-6)', () {
+    testWidgets('erscheint einmal pro Tag, X (48 dp) schließt, die Pfad-Blasen '
+        'bleiben unberührt', (WidgetTester tester) async {
+      final Harness h = await _today(tester);
+      expect(find.byType(MannyBubble), findsOneWidget);
+      expect(h.controller.transient.todayBubbleVisible, isTrue);
+      expect(
+        h.controller.transient.visibleBubble,
+        isNull,
+        reason: 'keine Pfad-Blase verbraucht',
+      );
+      final Finder close = find.bySemanticsLabel(S.bubbleClose);
+      expect(close, findsOneWidget);
+      expect(tester.getSize(close).shortestSide, greaterThanOrEqualTo(48));
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(find.byType(MannyBubble), findsNothing);
+      // Derselbe Tag: nach einem Neuaufbau keine zweite Blase.
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(MannyBubble), findsNothing);
+      // Die Zeile „Übungen“ steht jetzt neben Manny.
+      expect(find.text(S.exercisesHeading(20)), findsOneWidget);
       await disposeApp(tester);
     });
   });

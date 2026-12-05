@@ -269,12 +269,21 @@ class _PhaseTabsState extends State<PhaseTabs> {
         final Color frame = c.highContrast
             ? c.card
             : c.card.withValues(alpha: CuraDim.tabFrameAlpha);
-        return CallbackShortcuts(
-          bindings: <ShortcutActivator, VoidCallback>{
-            const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-                _step(1),
-            const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-                _step(-1),
+        return Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          includeSemantics: false,
+          onKeyEvent: (FocusNode _, KeyEvent event) {
+            if (event is! KeyDownEvent) return KeyEventResult.ignored;
+            if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+              _step(1);
+              return KeyEventResult.handled;
+            }
+            if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+              _step(-1);
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
           },
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -332,56 +341,53 @@ class _Tab extends StatelessWidget {
       PathTabState.locked => CuraIcons.lock,
       PathTabState.current => null,
     };
-    // Ein Knoten mit Tab-Rolle: der Container trägt die Rolle, `CuraPressable`
-    // Label, Zustand „ausgewählt“, Tipp und Fokus (verschmelzen).
-    return Semantics(
-      container: true,
+    // Ein Knoten mit Tab-Rolle: `CuraPressable` trägt Rolle, Label, Zustand
+    // „ausgewählt“, Tipp und Fokus.
+    return CuraPressable(
       role: SemanticsRole.tab,
-      child: CuraPressable(
-        onPressed: onPressed,
-        focusNode: focusNode,
-        selected: sel,
-        semanticLabel: label,
-        ringRadius: CuraRadius.segmentInner,
-        builder: (BuildContext context, bool pressed) => ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: CuraSize.touchTarget),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              vertical: CuraRadius.segmentPadding,
+      onPressed: onPressed,
+      focusNode: focusNode,
+      selected: sel,
+      semanticLabel: label,
+      ringRadius: CuraRadius.segmentInner,
+      builder: (BuildContext context, bool pressed) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: CuraSize.touchTarget),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            vertical: CuraRadius.segmentPadding,
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: sel ? c.ink : null,
+              borderRadius: BorderRadius.circular(CuraRadius.segmentInner),
             ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: sel ? c.ink : null,
-                borderRadius: BorderRadius.circular(CuraRadius.segmentInner),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: CuraDim.segmentVisible,
               ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: CuraDim.segmentVisible,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: CuraDim.tabPaddingH,
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: CuraDim.tabPaddingH,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      if (icon != null) ...<Widget>[
-                        CuraIcon(icon, color: ink, size: CuraDim.tabIcon),
-                        const SizedBox(width: CuraSpace.s1),
-                      ],
-                      Flexible(
-                        child: Text(
-                          phaseTabTitle(tab),
-                          textAlign: TextAlign.center,
-                          style: tabTextStyle(
-                            t,
-                            sel,
-                            compact: compact,
-                          ).copyWith(color: ink),
-                        ),
-                      ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    if (icon != null) ...<Widget>[
+                      CuraIcon(icon, color: ink, size: CuraDim.tabIcon),
+                      const SizedBox(width: CuraSpace.s1),
                     ],
-                  ),
+                    Flexible(
+                      child: Text(
+                        phaseTabTitle(tab),
+                        textAlign: TextAlign.center,
+                        style: tabTextStyle(
+                          t,
+                          sel,
+                          compact: compact,
+                        ).copyWith(color: ink),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

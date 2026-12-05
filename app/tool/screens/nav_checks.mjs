@@ -42,6 +42,31 @@ function check(name, ok, detail) {
   console.log(`${ok ? 'ok     ' : 'FEHLER '} ${name}${detail ? ' – ' + detail : ''}`);
 }
 
+
+/**
+ * R-1 (UI-V3-69), nur Hinweis: Im Browser-DOM zeigt sich der Sammelknoten nicht als Label oder
+ * Tipp-Aktion eines Vollbild-Knotens, sondern als **zusätzliche verschachtelte bildschirmgroße**
+ * `flt-semantics` (Onboarding Schritt 2: mit `CallbackShortcuts` 4, mit `Focus(includeSemantics:
+ * false)` 3; geprüft mit einem Gegenbau). Die Regression sichert der Matrix-Check
+ * `checkNoCollectorNode` im Semantik-Baum von Flutter; hier steht nur die Anzahl.
+ */
+async function fullScreenNodes(page) {
+  return page.evaluate(() => {
+    const area = innerWidth * innerHeight;
+    let n = 0;
+    for (const e of document.querySelectorAll('flt-semantics')) {
+      const r = e.getBoundingClientRect();
+      if (r.width * r.height >= 0.95 * area) n++;
+    }
+    return n;
+  });
+}
+async function checkNoCollector(page, where) {
+  const n = await fullScreenNodes(page);
+  console.log(`info    Bildschirmgroße Semantik-Knoten (R-1): ${where} – ${n}`);
+  results.push({ name: `Bildschirmgroße Semantik-Knoten (R-1): ${where}`, ok: null, detail: String(n) });
+}
+
 const ctxOptions = {
   viewport: { width: 390, height: 844 },
   deviceScaleFactor: 1,
@@ -211,6 +236,7 @@ const clickRadio2 = async (page, name) => { const n = radio(page, name); await n
   check('Wahl „Ohne Brille“ gilt sofort', await seen(page, 'Ohne Brille, ausgewählt, 2 von 2', 3000));
   await click(page, 'Weiter');
   check('Weiter → Schritt 2 von 5 (Name)', await seen(page, 'Schritt 2 von 5'));
+  await checkNoCollector(page, 'Onboarding, Schritt 2');
   const field = page.locator('input[data-semantics-role="text-field"]:not([disabled])').first();
   check('Namensfeld im Semantik-Baum vorhanden', (await field.count()) > 0);
   await field.click({ force: true });
@@ -264,6 +290,7 @@ const clickRadio2 = async (page, name) => { const n = radio(page, name); await n
 {
   const { ctx, page } = await seeded({}, '2026-10-07T23:59:40+02:00');
   check('Zeitsprung: Home geladen (Heute)', await seen(page, 'Übungen von heute'));
+  await checkNoCollector(page, 'Home, Heute');
   await click(page, 'Chats');
   await advanceClock(page, 30000);
   const date = await page.evaluate(() => new Date().toString());
@@ -279,11 +306,11 @@ const clickRadio2 = async (page, name) => { const n = radio(page, name); await n
   const { ctx, page } = await seeded();
   await seen(page, 'Übungen von heute');
   await click(page, 'Manny, dein Begleiter. Öffnet den Chat');
-  check('Tipp auf Manny (Heute) öffnet den Manny-Chat, ohne Leiste', (await seen(page, 'Manny ersetzt keine medizinische Beratung.', 8000)) && (await button(page, 'Chats').count()) === 0);
+  check('Tipp auf Manny (Heute) öffnet den Manny-Chat, ohne Leiste', (await seen(page, 'Manny ersetzt keine medizinische Beratung', 8000)) && (await button(page, 'Chats').count()) === 0);
   await shot(page, 'chat-manny');
   await page.goBack();
   await page.waitForTimeout(700);
-  check('Browser-Zurück im Manny-Chat → Heute', (await seen(page, 'Übungen von heute')) && (await gone(page, 'Manny ersetzt keine medizinische Beratung.')));
+  check('Browser-Zurück im Manny-Chat → Heute', (await seen(page, 'Übungen von heute')) && (await gone(page, 'Manny ersetzt keine medizinische Beratung')));
   await click(page, 'Chats');
   check('Ziel Chats: Beispieldaten gekennzeichnet, Manny angeheftet', (await seen(page, 'Beispiel-Ansicht. Echte Chats folgen.')) && (await seen(page, 'angeheftet')));
   const rows = await page.locator('flt-semantics[role="button"]', { hasText: 'Beispielkontakt' }).count();
@@ -347,6 +374,7 @@ const clickRadio2 = async (page, name) => { const n = radio(page, name); await n
   const { ctx, page } = await seeded();
   await click(page, 'Pfad');
   check('Pfad: Kopf „Woche 5“, Beispielpfad, Reiter', (await seen(page, 'Woche 5')) && (await seen(page, 'Beispielpfad')) && (await seen(page, 'Phase 2, aktuell, Reiter 2 von 4')));
+  await checkNoCollector(page, 'Pfad (Eisberg)');
   check('Pfad: Feier-Blase beim ersten Besuch', await seen(page, 'Stark, Jakob. Das war Tag 12.'));
   await shot(page, 'pfad-feier-blase');
   await page.goBack();
@@ -368,7 +396,7 @@ const clickRadio2 = async (page, name) => { const n = radio(page, name); await n
     await page.mouse.click(mb.x + mb.width / 2, mb.y + mb.height * 0.55);
     await page.waitForTimeout(700);
   }
-  check('Manny-Tipp öffnet den Manny-Chat', await seen(page, 'Manny ersetzt keine medizinische Beratung.', 8000));
+  check('Manny-Tipp öffnet den Manny-Chat', await seen(page, 'Manny ersetzt keine medizinische Beratung', 8000));
   await page.goBack();
   await page.waitForTimeout(700);
   check('Browser-Zurück im Chat → Pfad', await seen(page, 'Phase 2, aktuell, Reiter 2 von 4'));

@@ -11,3 +11,15 @@ Finder findTodayTitle() => find.descendant(
   of: find.byWidgetPredicate((Widget w) => w is Scoreboard || w is PageHeader),
   matching: find.text(S.todayTitle),
 );
+
+/// Text, dessen geschützte Leerzeichen (Einheiten wie „Woche 5“) wie
+/// gewöhnliche gelten: die Tests schreiben die sichtbare Fassung.
+Finder findTextNb(String text) => find.byWidgetPredicate(
+  (Widget w) => w is Text && w.data?.replaceAll(' ', ' ') == text,
+);
+
+/// Wie [findTextNb], aber mit Teiltext.
+Finder findTextNbContaining(String part) => find.byWidgetPredicate(
+  (Widget w) =>
+      w is Text && (w.data?.replaceAll(' ', ' ') ?? '').contains(part),
+);

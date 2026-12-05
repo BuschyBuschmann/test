@@ -146,7 +146,7 @@ Widget _board(BuildContext context) {
             InfoChip(
               icon: CuraIcons.pause,
               label: 'Wartet auf Verbindung',
-              tone: InfoChipTone.warn,
+              tone: InfoChipTone.waiting,
             ),
           ],
         ),

@@ -2,6 +2,8 @@
 // Tastaturfokus mit `FocusRing`, Enter/Leertaste (`ActivateIntent`),
 // Semantik als Schaltfläche. Keine Material-Überlagerungen (Pressed ist eine
 // Füllung des Bausteins, Brief 5).
+import 'dart:ui' show SemanticsRole;
+
 import 'package:flutter/material.dart';
 
 import '../../theme/cura_metrics.dart';
@@ -22,6 +24,7 @@ class CuraPressable extends StatefulWidget {
     this.selected,
     this.toggled,
     this.onAccessibilityFocus,
+    this.role = SemanticsRole.none,
   });
 
   /// `null` = nicht bedienbar (kein Fokus, kein Tipp).
@@ -56,6 +59,10 @@ class CuraPressable extends StatefulWidget {
   /// sich dann aktiv, Brief 4.1).
   final VoidCallback? onAccessibilityFocus;
 
+  /// Semantik-Rolle (Tab); sie gehört auf denselben Knoten wie Label und
+  /// Zustand „ausgewählt“.
+  final SemanticsRole role;
+
   @override
   State<CuraPressable> createState() => _CuraPressableState();
 }
@@ -87,6 +94,7 @@ class _CuraPressableState extends State<CuraPressable> {
       focused: _focusVisible && _active,
       radius: widget.ringRadius,
       child: Semantics(
+        role: widget.role,
         button: true,
         enabled: _active,
         selected: widget.selected,
@@ -127,6 +135,8 @@ class _CuraPressableState extends State<CuraPressable> {
     if (tooltip != null) {
       core = Tooltip(message: tooltip, excludeFromSemantics: true, child: core);
     }
-    return core;
+    // Eigener Knoten: Fokus, Tipp und Schaltflächen-Semantik verschmelzen in
+    // ihm und nicht in den Knoten eines Vorfahren (UI-V3-69).
+    return Semantics(container: true, child: core);
   }
 }

@@ -22,7 +22,10 @@ import 'dart:async';
 
 import 'package:curaone/l10n/strings_de.dart';
 import 'package:curaone/logic/app_state.dart';
+import 'package:curaone/logic/manny_occasions.dart'
+    show BubbleDecision, MannyPose;
 import 'package:curaone/logic/manny_state.dart';
+import 'package:curaone/logic/profile.dart' show ProfileDraft;
 import 'package:curaone/logic/streak.dart';
 import 'package:curaone/logic/display_settings.dart' as ds;
 import 'package:curaone/logic/clock.dart' show LocalDay;
@@ -30,7 +33,8 @@ import 'package:curaone/logic/path_generator.dart';
 import 'package:curaone/logic/path_model.dart';
 import 'package:curaone/logic/path_view_model.dart' show UnitState;
 import 'package:curaone/state/display_controller.dart';
-import 'package:curaone/state/app_controller.dart' show TrainingResult;
+import 'package:curaone/state/app_controller.dart'
+    show ProfileUpdateResult, TrainingResult;
 import 'package:curaone/ui/chat/manny_chat_screen.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/manny_bubble.dart';
@@ -936,6 +940,166 @@ void main() {
       await _pump(tester, scale: 2);
       expect(find.byKey(ProbeKeys.scrollHeader), findsOneWidget);
       expect(find.byKey(ProbeKeys.header), findsNothing);
+      await _close(tester);
+    });
+  });
+
+  group('Pfad-Besuch: Verdrahtung der Blasen (MINOR-5)', () {
+    // Bis zum nächsten Pfad-Besuch: Heute, dann wieder Pfad.
+    Future<void> revisit(WidgetTester tester) async {
+      await tester.tap(find.text(S.navToday));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.navPath));
+      await tester.pumpAndSettle();
+    }
+
+    String celebrationText(Harness h) => h.controller.bubbleText(
+      const BubbleDecision(
+        occasion: MannyOccasion.celebration,
+        pose: MannyPose.feiernd,
+      ),
+    );
+
+    testWidgets('Feier erscheint beim nächsten Besuch und gilt dann als '
+        'verbraucht', (WidgetTester tester) async {
+      final Harness h = await _pump(tester);
+      expect(h.controller.logTraining(forDay: kToday).applied, isTrue);
+      h.controller.transient.endUndoWindow();
+      await tester.pumpAndSettle();
+      expect(h.state.celebration, isNotNull);
+      await revisit(tester);
+      expect(_bubble, findsOneWidget);
+      expect(find.text(celebrationText(h)), findsOneWidget);
+      expect(h.state.celebration, isNull, reason: 'Feier verbraucht');
+      await tester.tap(find.byTooltip(S.bubbleClose));
+      await tester.pumpAndSettle();
+      await revisit(tester);
+      expect(_bubble, findsNothing, reason: 'nicht noch einmal');
+      await _close(tester);
+    });
+
+    testWidgets('Rückgängig vor dem Besuch ergibt keine Feier', (
+      WidgetTester tester,
+    ) async {
+      final Harness h = await _pump(tester);
+      final TrainingResult r = h.controller.logTraining(forDay: kToday);
+      expect(h.controller.undoTraining(r.snapshot!).applied, isTrue);
+      await tester.pumpAndSettle();
+      expect(h.state.celebration, isNull);
+      await revisit(tester);
+      expect(_bubble, findsNothing);
+      await _close(tester);
+    });
+
+    testWidgets('Priorität: Feier vor Begrüßung; jede Blase einmal, die '
+        'Begrüßung bleibt fällig', (WidgetTester tester) async {
+      final Harness h = await Harness.onboarded(
+        tweak: (AppState s) => _noBubble(
+          s,
+        ).copyWith(manny: _noBubble(s).manny.copyWith(greetingPending: true)),
+      );
+      addTearDown(h.dispose);
+      await pumpCura(tester, h.controller, display: _schedule());
+      h.controller.logTraining(forDay: kToday);
+      h.controller.transient.endUndoWindow();
+      await tester.pumpAndSettle();
+      String text(MannyOccasion o, MannyPose p) =>
+          h.controller.bubbleText(BubbleDecision(occasion: o, pose: p));
+      await openPathTab(tester);
+      expect(
+        find.text(text(MannyOccasion.celebration, MannyPose.feiernd)),
+        findsOneWidget,
+      );
+      expect(
+        find.text(text(MannyOccasion.greeting, MannyPose.gruessend)),
+        findsNothing,
+      );
+      await tester.tap(find.byTooltip(S.bubbleClose));
+      await tester.pumpAndSettle();
+      await revisit(tester);
+      expect(
+        find.text(text(MannyOccasion.greeting, MannyPose.gruessend)),
+        findsOneWidget,
+        reason: 'die Begrüßung blieb fällig',
+      );
+      await _close(tester);
+    });
+
+    testWidgets('Neustart nach Reset: zuerst „Neuer Anlauf“, dann die '
+        'Begrüßung', (WidgetTester tester) async {
+      final Harness h = await _pump(
+        tester,
+        tweak: (AppState s) => _noBubble(s).copyWith(
+          streak: s.streak.copyWith(resetNoticePending: true),
+          manny: _noBubble(s).manny.copyWith(greetingPending: true),
+        ),
+      );
+      String text(MannyOccasion o, MannyPose p) =>
+          h.controller.bubbleText(BubbleDecision(occasion: o, pose: p));
+      expect(
+        find.text(text(MannyOccasion.restart, MannyPose.motiviert)),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip(S.bubbleClose));
+      await tester.pumpAndSettle();
+      await revisit(tester);
+      expect(
+        find.text(text(MannyOccasion.greeting, MannyPose.gruessend)),
+        findsOneWidget,
+      );
+      await _close(tester);
+    });
+
+    testWidgets('Die Blase ist nicht modal: die Leiste bleibt bedienbar', (
+      WidgetTester tester,
+    ) async {
+      await _pump(tester, bubble: true);
+      expect(_bubble, findsOneWidget);
+      await tester.tap(find.text(S.navToday));
+      await tester.pumpAndSettle();
+      expect(_shell(tester).activeTab, HomeTab.today);
+      await _close(tester);
+    });
+
+    testWidgets('Unter einer Route erscheint keine Blase und nichts zählt als '
+        'gezeigt', (WidgetTester tester) async {
+      final Harness h = await Harness.onboarded();
+      addTearDown(h.dispose);
+      await pumpCura(tester, h.controller, display: _schedule());
+      await tester.pumpAndSettle();
+      final NavigatorState nav = Navigator.of(
+        tester.element(find.byType(HomeShell)),
+      );
+      unawaited(
+        nav.push(
+          MaterialPageRoute<void>(
+            builder: (BuildContext context) =>
+                const Scaffold(body: Text('Route darüber')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      _shell(tester).selectTab(HomeTab.path);
+      await tester.pumpAndSettle();
+      expect(_bubble, findsNothing);
+      expect(h.state.manny.anyShownOn(kToday), isFalse);
+      await disposeApp(tester);
+    });
+
+    testWidgets('Nach einer Profiländerung springt der Pfad zur neuen '
+        'aktuellen Woche', (WidgetTester tester) async {
+      final Harness h = await _pump(tester);
+      final double before = tester.getCenter(_manny).dy;
+      final ProfileUpdateResult r = h.controller.updateProfile(
+        ProfileDraft.fromState(h.state)
+            .copyWith(injuryDate: kToday.addDays(-60)),
+      );
+      expect(r.pathRecomputed, isTrue);
+      await tester.pumpAndSettle();
+      final double after = tester.getCenter(_manny).dy;
+      expect(after, inInclusiveRange(0, 844 / 2));
+      expect(before, inInclusiveRange(0, 844 / 2));
+      expect(find.text(S.weekTitle(9)), findsWidgets);
       await _close(tester);
     });
   });

@@ -31,6 +31,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/semantics.dart';
 
@@ -56,6 +57,8 @@ import '../components/bottom_nav.dart';
 import '../components/cura_buttons.dart';
 import '../components/cura_snackbar.dart';
 import '../components/info_chip.dart';
+import '../components/manny.dart' show MannyPose;
+import '../components/manny_bubble.dart';
 import '../components/page_header.dart';
 import '../components/probe_keys.dart';
 import '../components/segment_bar.dart';
@@ -105,8 +108,35 @@ class _TodayScreenState extends State<TodayScreen> {
   FocusNode _rowNode(String id) =>
       _rowFocus.putIfAbsent(id, () => FocusNode(debugLabel: 'Übung $id'));
 
+  AppController? _controllerRef;
+  bool _bubbleScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controllerRef = context
+        .getInheritedWidgetOfExactType<AppScope>()!
+        .notifier;
+    _controllerRef!.transient.addListener(_onTransient);
+  }
+
+  /// Die Blase (Tagessatz) wurde gezeigt oder geschlossen.
+  void _onTransient() {
+    if (!mounted) return;
+    // Nie mitten im Bauen/Layouten neu bauen lassen.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
+  }
+
   @override
   void dispose() {
+    _controllerRef?.transient.removeListener(_onTransient);
     _startFocus.dispose();
     _customFocus.dispose();
     for (final FocusNode n in _rowFocus.values) {
@@ -116,6 +146,7 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 
   AppController get _controller =>
+      _controllerRef ??
       context.getInheritedWidgetOfExactType<AppScope>()!.notifier!;
 
   HomeShellState get _shell => HomeShellScope.of(context);
@@ -368,6 +399,50 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 
   // -------------------------------------------------------------------------
+  // Tagessatz (Sprechblase auf Heute A, E-V3-6)
+  // -------------------------------------------------------------------------
+
+  /// Anlass des Tagessatzes: nach dem Training die Feier, sonst der
+  /// Beispielfakt; ohne Übungen gibt es keinen Anlass (dann steht die Zeile
+  /// „Übungen“ neben Manny). Es wird nichts als „gezeigt“ verbucht: die
+  /// Pfad-Blasen bleiben unberührt.
+  BubbleDecision? _todayDecision(TodayData d) {
+    if (d.dayDone) {
+      return const BubbleDecision(
+        occasion: MannyOccasion.celebration,
+        pose: MannyPose.feiernd,
+      );
+    }
+    if (d.exercises.isNotEmpty) {
+      return const BubbleDecision(
+        occasion: MannyOccasion.fact,
+        pose: MannyPose.neutral,
+      );
+    }
+    return null;
+  }
+
+  /// Zeigt den Tagessatz beim Sichtbarwerden von Heute (einmal pro Tag).
+  void _scheduleBubble(LocalDay day) {
+    if (_bubbleScheduled) return;
+    _bubbleScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _bubbleScheduled = false;
+      if (!mounted || widget.load != TodayLoadState.ready) return;
+      if (_shell.activeTab != HomeTab.today) return;
+      // Unter einer Route (Sheet, Dialog, Chat) erscheint keine Blase.
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      final TransientUi t = _controller.transient;
+      if (t.todayBubbleSuppressed ||
+          t.todayBubbleVisible ||
+          t.todayBubbleDay == day) {
+        return;
+      }
+      t.showTodayBubble(day);
+    });
+  }
+
+  // -------------------------------------------------------------------------
   // Heute A
   // -------------------------------------------------------------------------
 
@@ -385,16 +460,37 @@ class _TodayScreenState extends State<TodayScreen> {
     _reportGroup(shell, group);
 
     final List<DisplayedExercise> ex = d.exercises;
+    final TransientUi tu = _controller.transient;
+    final BubbleDecision? decision = _todayDecision(d);
+    if (active &&
+        decision != null &&
+        !tu.todayBubbleSuppressed &&
+        tu.todayBubbleDay != day) {
+      _scheduleBubble(day);
+    }
+    final bool bubbleOpen = decision != null && tu.todayBubbleVisible && active;
+    final Widget header = TodaySectionHeader(
+      title: exercisesHeading(ex),
+      trailing: ex.isNotEmpty && d.dayDone
+          ? S.countOfTotal(ex.length, ex.length)
+          : null,
+    );
+    // Neben Manny steht die Blase; ist sie zu oder gibt es keinen Anlass,
+    // rückt die Zeile „Übungen“ dorthin, damit kein leeres Band bleibt.
+    final Widget zone = bubbleOpen
+        ? MannyBubble(
+            text: _controller.bubbleText(decision),
+            onClose: tu.dismissTodayBubble,
+            arrowOffset: CuraSpace.s3,
+          )
+        : header;
     final Widget exercises = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        TodaySectionHeader(
-          title: exercisesHeading(ex),
-          trailing: ex.isNotEmpty && d.dayDone
-              ? S.countOfTotal(ex.length, ex.length)
-              : null,
-        ),
-        const SizedBox(height: CuraSpace.s3),
+        if (bubbleOpen) ...<Widget>[
+          header,
+          const SizedBox(height: CuraSpace.s3),
+        ],
         Segmented<int>(
           groupLabel: S.timeChoiceGroup,
           options: <SegmentedOption<int>>[
@@ -426,9 +522,11 @@ class _TodayScreenState extends State<TodayScreen> {
     );
 
     final Widget body = Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         CuraSpace.pageMargin,
-        CuraSpace.s2,
+        // 8 dp Abstand zur Trefferfläche Mannys (sie ragt um den Rand unter die
+        // Zone).
+        CuraSpace.s2 + CuraSize.mannyHitMargin,
         CuraSpace.pageMargin,
         0,
       ),
@@ -470,6 +568,10 @@ class _TodayScreenState extends State<TodayScreen> {
                           data: d,
                           day: day,
                           onMannyTap: () => shell.openChat(),
+                          mannyPose: bubbleOpen
+                              ? decision.pose
+                              : MannyPose.neutral,
+                          zone: zone,
                         ),
                       ),
                       body,
@@ -596,7 +698,15 @@ class _TodayScreenState extends State<TodayScreen> {
           ExerciseCard(
             kicker: d.dayDone
                 ? (unitName ?? S.trainingDone)
-                : S.cardKicker(unitName, index + 1, ex.length),
+                : S.cardKicker(
+                    unitName,
+                    index + 1,
+                    ex.length,
+                    unitOwnLine:
+                        MediaQuery.sizeOf(context).width <
+                            CuraTodayDim.cardCompactBelowWidth ||
+                        scale >= CuraTodayDim.buttonAlongFromScale,
+                  ),
             symbol: d.unitSymbol,
             duration: S.approxMinutes(totalMinutes(ex)),
             title: d.dayDone ? S.trainingDone : e.name,
@@ -616,15 +726,26 @@ class _TodayScreenState extends State<TodayScreen> {
           ),
           const SizedBox(height: CuraTodayDim.cardMannyOverlap),
           if (!d.dayDone)
-            Row(
+            // Bei großer Schrift passen beide nicht nebeneinander: Umbruch in
+            // eine zweite Zeile statt Überlauf.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              runSpacing: CuraSpace.s2,
               children: <Widget>[
                 CuraTextButton(
                   label: S.prevExercise,
+                  semanticLabel: index > 0 ? null : S.prevExerciseOff,
+                  icon: CuraIcons.chevronLeft,
                   onPressed: index > 0 ? () => swipe(-1) : null,
                 ),
-                const Spacer(),
                 CuraTextButton(
                   label: S.nextExercise,
+                  semanticLabel: index < ex.length - 1
+                      ? null
+                      : S.nextExerciseOff,
+                  icon: CuraIcons.chevronRight,
+                  iconAtEnd: true,
                   onPressed: index < ex.length - 1 ? () => swipe(1) : null,
                 ),
               ],

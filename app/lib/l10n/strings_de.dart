@@ -271,7 +271,7 @@ abstract final class S {
 
   /// Disclaimer, wörtlich Spec 7.
   static const String chatDisclaimer =
-      'Manny ersetzt keine medizinische Beratung.';
+      'Manny ersetzt keine medizinische Beratung';
   static const String chatComposerSemantics =
       'Nachricht an Manny, noch nicht verfügbar';
   static const String chatSendSemantics = 'Senden, noch nicht verfügbar';
@@ -400,7 +400,7 @@ abstract final class S {
       '$text $action, Schaltfläche';
 
   // -------------------------------------------------------------------------
-  // Statusansage laufender Vorgänge (Erratum E-3, `PillButton(busy)`)
+  // Statusansage laufender Vorgänge (Erratum E-3, Knopf im Zustand `busy`)
   // -------------------------------------------------------------------------
   /// Standard, wenn der Besitzer keinen eigenen Status nennt.
   static const String busyStatusDefault = 'Wird ausgeführt';
@@ -621,7 +621,7 @@ abstract final class S {
   static const String displaySoundHint = 'Wirkt, sobald es Töne gibt';
   static const String displayVibration = 'Vibration';
   static const String displayVibrationHint =
-      'Wirkt, sobald es Rückmeldungen gibt.';
+      'Wirkt, sobald es Rückmeldungen gibt';
   static const String switchOn = 'An';
   static const String switchOff = 'Aus';
 
@@ -732,6 +732,8 @@ abstract final class S {
   static const String nextUp = 'als Nächstes';
   static const String prevExercise = 'Vorige';
   static const String nextExercise = 'Nächste';
+  static const String prevExerciseOff = 'Vorige, nicht verfügbar';
+  static const String nextExerciseOff = 'Nächste, nicht verfügbar';
 
   // Spielplan (7.5)
   static const String tableWeek = 'Woche';
@@ -819,15 +821,40 @@ abstract final class S {
   static const String boardSentenceRtsNow = 'Return to Sport diese Woche.';
   static String boardSentenceWeek(int week) => 'Woche $week von 12.';
 
-  /// Untertitel der Anzeigetafel: „Mittwoch, 7. Oktober · Woche 5 · Trainingstag 3“.
-  static String todayBoardSubtitle(String date, int week, String? unit) =>
-      unit == null
-      ? labelWithMeta(date, weekTitle(week))
-      : labelWithMeta(labelWithMeta(date, weekTitle(week)), unit);
+  /// Teile mit geschütztem Leerzeichen verbinden: Ein Umbruch fällt nur an
+  /// „ · “, nie mitten in „7. Oktober“, „Woche 5“ oder „Übung 1 von 4“.
+  static String noBreak(String part) => part.replaceAll(' ', '\u00A0');
 
-  /// Zeile über dem Namen der Übungskarte: „Trainingstag 3 · Übung 2 von 3“.
-  static String cardKicker(String? unit, int i, int n) =>
-      unit == null ? exerciseOfN(i, n) : labelWithMeta(unit, exerciseOfN(i, n));
+  /// Untertitel der Anzeigetafel: „Mittwoch, 7. Oktober · Woche 5 · Trainingstag 3“.
+  /// Mit [unitOwnLine] (unter 360 dp oder ab 130 % Schrift) steht die Einheit in
+  /// einer eigenen Zeile.
+  static String todayBoardSubtitle(
+    String date,
+    int week,
+    String? unit, {
+    bool unitOwnLine = false,
+  }) {
+    final String head = labelWithMeta(noBreak(date), noBreak(weekTitle(week)));
+    if (unit == null) return head;
+    return unitOwnLine
+        ? '$head\n${noBreak(unit)}'
+        : labelWithMeta(head, noBreak(unit));
+  }
+
+  /// Zeile über dem Namen der Übungskarte: „Trainingstag 3 · Übung 2 von 3“;
+  /// mit [unitOwnLine] steht die Einheit in einer eigenen Zeile.
+  static String cardKicker(
+    String? unit,
+    int i,
+    int n, {
+    bool unitOwnLine = false,
+  }) {
+    final String of = noBreak(exerciseOfN(i, n));
+    if (unit == null) return of;
+    return unitOwnLine
+        ? '${noBreak(unit)}\n$of'
+        : labelWithMeta(noBreak(unit), of);
+  }
 
   /// „ca. 20 Min“ auf der Übungskarte.
   static String approxMinutes(int minutes) => 'ca. $minutes Min';

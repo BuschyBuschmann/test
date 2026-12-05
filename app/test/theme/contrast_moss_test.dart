@@ -95,7 +95,8 @@ void main() {
       _check(<_Pair>[
         _Pair('text1/card', c.text1, c.card, 4.5, 15.0),
         _Pair('text2/card', c.text2, c.card, 4.5, 7.9),
-        _Pair('text3/card', c.text3, c.card, 4.5, 4.8),
+        _Pair('text3/card', c.text3, c.card, 4.5, 5.2),
+        _Pair('text3/raised', c.text3, c.raised, 4.5, 4.56),
         _Pair('onLead/lead', c.onLead, c.lead, 4.5, 7.6),
         _Pair('onLead2/lead', c.onLead2, c.lead, 4.5, 6.1),
         _Pair('boardNum/board', c.boardNum, c.board, 4.5),

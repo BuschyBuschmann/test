@@ -1,13 +1,14 @@
-// `CuraTextField`: 56 dp hohes Eingabefeld mit Platzhalter (Dialog „Eigene
-// Übung“). Fläche `card`, Rand `control` 2 dp (Fokus 3 dp `leadText`), Radius
-// 10, Label oberhalb (`secondary`, `text2`), Eingabe `bodyStrong`. Das
-// Onboarding und „Deine Daten“ nutzen `InputField`; die Eingabeschrift dieses
-// Feldes (halbfett) ist eine offene Gestaltungsfrage der Design-Abnahme und
-// bleibt hier unverändert. Die Tastatur öffnet sich erst beim Antippen (kein
-// Autofokus ohne `autofocus`).
+// `CuraTextField` (Design-Brief v3 3.1, 3.3, 4; E-V3-6): die eine Eingabe der App
+// (Onboarding, „Deine Daten“, Dialog „Eigene Übung“; `InputField` ist ein
+// dünner Aufruf davon). Fläche `card`, Rand `control` 2 dp (im Fokus 3 dp
+// `text1`), Radius 10, mindestens 56 dp hoch, Label darüber (`secondary`,
+// `text2`), Eingabe `body` (Regular 400), 16 dp Innenabstand oben und unten.
+// Die Tastatur öffnet sich erst beim Antippen (kein Autofokus ohne
+// `autofocus`).
 import 'package:flutter/material.dart';
 
 import '../../theme/cura_colors.dart';
+import '../../theme/cura_component_metrics.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_roles.dart';
 import '../../theme/cura_typography.dart';
@@ -83,12 +84,6 @@ class _CuraTextFieldState extends State<CuraTextField> {
     }
   }
 
-  /// Innenabstand = größere Randbreite (gewählt 3 dp), damit die Höhe 56 dp
-  /// bleibt.
-  static const double _borderPad = CuraSize.selectedBorder;
-  static const double _innerMinHeight =
-      CuraSize.textFieldHeight - _borderPad - _borderPad;
-
   @override
   Widget build(BuildContext context) {
     final CuraColors colors = CuraColors.of(context);
@@ -109,45 +104,42 @@ class _CuraTextFieldState extends State<CuraTextField> {
             color: colors.card,
             borderRadius: BorderRadius.circular(CuraComponent.fieldRadius),
             border: Border.all(
-              color: _focused ? colors.leadText : colors.control,
+              color: _focused ? colors.text1 : colors.control,
               width: _focused
-                  ? CuraSize.selectedBorder
-                  : CuraSize.controlBorder,
+                  ? CuraDim.choiceBorderSelected
+                  : CuraDim.choiceBorder,
             ),
           ),
-          // Innenabstand = größere Randbreite: Das Feld (und sein
-          // Semantik-Knoten) liegt innerhalb des Rands.
-          child: Padding(
-            padding: const EdgeInsets.all(_borderPad),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: _innerMinHeight),
-              child: Semantics(
-                label: widget.label,
-                textField: true,
-                child: TextField(
-                  controller: widget.controller,
-                  focusNode: _node,
-                  autofocus: widget.autofocus,
-                  enabled: widget.enabled,
-                  onChanged: widget.onChanged,
-                  onSubmitted: widget.onSubmitted,
-                  textInputAction: widget.textInputAction,
-                  keyboardType: widget.keyboardType,
-                  textCapitalization: widget.textCapitalization,
-                  autofillHints: widget.autofillHints,
-                  style: type.bodyStrong.copyWith(color: colors.text1),
-                  cursorColor: colors.leadText,
-                  decoration: InputDecoration(
-                    hintText: widget.hintText,
-                    hintStyle: type.body.copyWith(color: colors.text2),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    disabledBorder: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: CuraSize.cardPadding,
-                      vertical: CuraSpace.s3,
-                    ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: CuraSize.textFieldHeight,
+            ),
+            child: Semantics(
+              label: widget.label,
+              textField: true,
+              child: TextField(
+                controller: widget.controller,
+                focusNode: _node,
+                autofocus: widget.autofocus,
+                enabled: widget.enabled,
+                onChanged: widget.onChanged,
+                onSubmitted: widget.onSubmitted,
+                textInputAction: widget.textInputAction,
+                keyboardType: widget.keyboardType,
+                textCapitalization: widget.textCapitalization,
+                autofillHints: widget.autofillHints,
+                style: type.body.copyWith(color: colors.text1),
+                cursorColor: colors.text1,
+                decoration: InputDecoration(
+                  hintText: widget.hintText,
+                  hintStyle: type.body.copyWith(color: colors.text2),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: CuraSpace.s4,
+                    vertical: CuraSpace.s4,
                   ),
                 ),
               ),

@@ -31,7 +31,7 @@ class MilestoneRow extends StatelessWidget {
   /// Manny rechts in der Zeile (heute dran).
   final Widget? manny;
 
-  /// Große Schrift: der Status steht unter dem Text.
+  /// Unverändert angenommen (Aufrufer); der Status steht immer unter dem Titel.
   final bool stacked;
 
   UnitState get _state => phase.end.state;
@@ -48,8 +48,7 @@ class MilestoneRow extends StatelessWidget {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     final UnitState s = _state;
-    // Mit Manny ist rechts kein Platz für den Status: er steht unter dem Text.
-    final bool stacked = this.stacked || manny != null;
+    // Der Status steht wie in den Wochenzeilen immer unter dem Titel (m5).
     final bool done = s == UnitState.done;
     final bool today = s == UnitState.today;
     final Widget field = SizedBox.square(
@@ -85,13 +84,12 @@ class MilestoneRow extends StatelessWidget {
     );
     final Widget statusText = Text(
       status,
-      textAlign: stacked ? TextAlign.start : TextAlign.end,
+      textAlign: TextAlign.start,
       style: (today ? t.bodyStrong : t.secondary).copyWith(
         color: today ? c.text1 : c.text2,
       ),
     );
     final bool current = today;
-    // Mit Manny ist rechts kein Platz für den Status: er steht unter dem Text.
     // Die Hit-Area ist 48 dp hoch (Manny: so hoch wie er), 4 dp Rand oben und
     // unten halten 8 dp zu den Nachbarzeilen (UI-V3-66).
     final Widget content = ConstrainedBox(
@@ -103,17 +101,11 @@ class MilestoneRow extends StatelessWidget {
             field,
             const SizedBox(width: CuraSpace.s3),
             Expanded(
-              child: stacked
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[titleText, statusText],
-                    )
-                  : titleText,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[titleText, statusText],
+              ),
             ),
-            if (!stacked) ...<Widget>[
-              const SizedBox(width: CuraSpace.s2),
-              Flexible(child: statusText),
-            ],
             if (manny != null) ...<Widget>[
               const SizedBox(width: CuraSpace.s2),
               manny!,

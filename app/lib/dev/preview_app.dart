@@ -268,8 +268,10 @@ class _AppRuntime {
             DeleteSeedMode.failing => FailingDeleteStateStore(seed.state),
           };
     final _PreviewClock clock = _PreviewClock(now);
+    final AppController controller = _controller(() => clock.now, store, store);
+    controller.transient.todayBubbleSuppressed = !seed.todayBubble;
     return _AppRuntime._(
-      _controller(() => clock.now, store, store),
+      controller,
       seed,
       seed.deleteFirst
           ? (AppController c) async {

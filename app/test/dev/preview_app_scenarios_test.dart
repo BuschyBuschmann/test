@@ -31,6 +31,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import '../support/app_harness.dart';
 import '../support/line_breaks.dart';
 import '../support/pump_app.dart';
+import '../support/today_finders.dart';
 
 Future<void> _pump(WidgetTester tester, PreviewConfig config) async {
   setViewport(tester, Viewports.phone);
@@ -212,7 +213,7 @@ void main() {
         'Spielplan', (WidgetTester tester) async {
       final SemanticsHandle h = tester.ensureSemantics();
       await path(tester, 'path-active');
-      expect(find.text('Woche 5'), findsNWidgets(2));
+      expect(findTextNb('Woche 5'), findsNWidgets(2));
       expect(find.bySemanticsLabel('Streak: 12 Tage'), findsOneWidget);
       expect(find.bySemanticsLabel('Streak-Freezes: 2'), findsOneWidget);
       expect(bubble, findsNothing);
@@ -312,13 +313,13 @@ void main() {
     testWidgets('path-week1, path-week12, path-end: Wochen und Endfall mit '
         'Manny auf Return to Sport', (WidgetTester tester) async {
       await path(tester, 'path-week1');
-      expect(find.text('Woche 1'), findsNWidgets(2));
+      expect(findTextNb('Woche 1'), findsNWidgets(2));
       await disposeApp(tester);
       await path(tester, 'path-week12');
-      expect(find.text('Woche 12'), findsNWidgets(2));
+      expect(findTextNb('Woche 12'), findsNWidgets(2));
       await disposeApp(tester);
       await path(tester, 'path-end');
-      expect(find.text('Woche 12'), findsWidgets);
+      expect(findTextNb('Woche 12'), findsWidgets);
       expect(find.text(S.bossDone), findsWidgets);
       final Rect manny = tester.getRect(
         find.byKey(const ValueKey<String>('path-manny')),
@@ -385,7 +386,7 @@ void main() {
       WidgetTester tester,
     ) async {
       await today(tester, 'today-standard');
-      expect(find.textContaining('Mittwoch, 7. Oktober'), findsOneWidget);
+      expect(findTextNbContaining('Mittwoch, 7. Oktober'), findsOneWidget);
       expect(find.text(S.apptPhysioTitle), findsOneWidget);
       expect(find.text('Übungen · ca. 20 Min'), findsOneWidget);
       expect(findMannyButton(), findsNothing);
@@ -397,12 +398,12 @@ void main() {
       WidgetTester tester,
     ) async {
       await today(tester, 'today-friday');
-      expect(find.textContaining('Freitag, 9. Oktober'), findsOneWidget);
+      expect(findTextNbContaining('Freitag, 9. Oktober'), findsOneWidget);
       expect(find.text(S.apptDoctorTitle), findsOneWidget);
       expect(find.text(S.apptPhysioTitle), findsOneWidget);
       await disposeApp(tester);
       await today(tester, 'today-weekend');
-      expect(find.textContaining('Samstag, 10. Oktober'), findsOneWidget);
+      expect(findTextNbContaining('Samstag, 10. Oktober'), findsOneWidget);
       expect(find.text(S.noAppointments), findsOneWidget);
       await disposeApp(tester);
     });
@@ -514,7 +515,7 @@ void main() {
       'today-newday-snackbar: Zeitsprung, frisches Programm, Snackbar',
       (WidgetTester tester) async {
         await today(tester, 'today-newday-snackbar');
-        expect(find.textContaining('Donnerstag, 8. Oktober'), findsOneWidget);
+        expect(findTextNbContaining('Donnerstag, 8. Oktober'), findsOneWidget);
         expect(find.text(S.newDaySnackbar), findsOneWidget);
         // Das Szenario hatte eine Übung entfernt: das neue Programm ist frisch.
         expect(find.text('Übungen · ca. 20 Min'), findsOneWidget);

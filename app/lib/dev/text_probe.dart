@@ -17,6 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../theme/contrast.dart' show compose;
+import '../theme/cura_colors.dart';
+import '../theme/cura_icons.dart' show CuraIcon;
 import '../ui/components/cura_pressable.dart';
 import '../ui/path/iceberg/iceberg_path_view.dart';
 import '../ui/path/iceberg/iceberg_scene.dart';
@@ -45,6 +47,7 @@ class ProbedText {
     required this.isIcon,
     this.inOverlay = false,
     this.inactive = false,
+    this.opacity = 1,
   });
 
   final String text;
@@ -82,6 +85,10 @@ class ProbedText {
   /// nimmt inaktive Bedienelemente aus; die Matrix verlangt hier 3:1.
   final bool inactive;
 
+  /// Produkt der `Opacity`-Vorfahren (1 = deckend). Die Matrix komponiert die
+  /// Schrift mit Farb-Alpha und [opacity] über den Untergrund.
+  final double opacity;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'text': text,
     'x': rect.left,
@@ -98,6 +105,7 @@ class ProbedText {
     'isIcon': isIcon,
     'inOverlay': inOverlay,
     'inactive': inactive,
+    'opacity': opacity,
   };
 }
 
@@ -107,12 +115,50 @@ String _hex(Color c) {
   return '#${two(c.r)}${two(c.g)}${two(c.b)}'.toUpperCase();
 }
 
+/// Art einer Nicht-Text-Marke.
+enum MarkKind { icon, border }
+
+/// Symbol (`CuraIcon`) oder Bedienrand (Rahmen in der Farbe `control`): kein
+/// Text, aber mit dem Untergrund gemessen (3:1, WCAG 1.4.11, UI-V3-7).
+class ProbedMark {
+  const ProbedMark({
+    required this.kind,
+    required this.rect,
+    required this.color,
+    required this.ground,
+    required this.groundColor,
+    required this.onScreen,
+    this.inactive = false,
+    this.opacity = 1,
+  });
+
+  final MarkKind kind;
+  final Rect rect;
+
+  /// Farbe inklusive Alpha (ohne [opacity] der Vorfahren).
+  final Color color;
+  final TextGround ground;
+  final Color? groundColor;
+  final bool onScreen;
+  final bool inactive;
+
+  /// Produkt der `Opacity`-Vorfahren.
+  final double opacity;
+}
+
 /// Ergebnis einer Sonde.
 class TextProbe {
-  const TextProbe({required this.texts, required this.view});
+  const TextProbe({
+    required this.texts,
+    required this.view,
+    this.marks = const <ProbedMark>[],
+  });
 
   final List<ProbedText> texts;
   final Size view;
+
+  /// Symbole und Bedienränder (Matrix: 3:1).
+  final List<ProbedMark> marks;
 }
 
 /// Untergrund beim Abstieg: deckende Farbe oder „Bild“ (`color == null`).
@@ -141,6 +187,7 @@ TextProbe probeTexts({Element? root, required Size view}) {
     return TextProbe(texts: const <ProbedText>[], view: view);
   }
   final List<ProbedText> out = <ProbedText>[];
+  final List<ProbedMark> marks = <ProbedMark>[];
   final Rect screen = Offset.zero & view;
 
   void walk(
@@ -149,9 +196,18 @@ TextProbe probeTexts({Element? root, required Size view}) {
     bool covered,
     bool inOverlay,
     bool inactive,
+    double opacity,
   ) {
     final Widget w = e.widget;
     if (w is Offstage && w.offstage) return;
+    double op = opacity;
+    if (w is Opacity) {
+      op *= w.opacity;
+    } else if (w is AnimatedOpacity) {
+      op *= w.opacity;
+    } else if (w is FadeTransition) {
+      op *= w.opacity.value;
+    }
     _Ground g = ground;
     if (w is IcebergPathView || w is IcebergScene) {
       // Himmel, Bild und Kopf darüber: Text direkt darauf hat keinen lesbaren
@@ -163,6 +219,7 @@ TextProbe probeTexts({Element? root, required Size view}) {
         w.position == DecorationPosition.background) {
       final Decoration d = w.decoration;
       if (d is BoxDecoration) {
+        _probeBorder(e, d, ground, covered, inactive, op, screen, marks);
         if (d.gradient != null || d.image != null) {
           g = _Ground.unknown;
         } else if (d.color != null) {
@@ -178,12 +235,30 @@ TextProbe probeTexts({Element? root, required Size view}) {
     final bool o =
         inOverlay ||
         (key is ValueKey<String> && key.value.startsWith('overlay:'));
+    if (w is CuraIcon) {
+      if (!c && _isBuriedRoute(e)) c = true;
+      final RenderObject? r = e.renderObject;
+      if (r is RenderBox && r.attached && r.hasSize) {
+        final Rect rect = r.localToGlobal(Offset.zero) & r.size;
+        marks.add(
+          ProbedMark(
+            kind: MarkKind.icon,
+            rect: rect,
+            color: w.color,
+            ground: g.color == null ? TextGround.image : TextGround.opaque,
+            groundColor: g.color,
+            onScreen: !c && rect.overlaps(screen),
+            inactive: off,
+            opacity: op,
+          ),
+        );
+      }
+    }
     if (w is RichText) {
       if (!c && _isBuriedRoute(e)) c = true;
       final RenderObject? r = e.renderObject;
       if (r is RenderParagraph && r.attached && r.hasSize) {
-        final ProbedText? p = _probe(r, g, screen, c, o, off);
-        if (p != null) out.add(p);
+        out.addAll(_probe(r, g, screen, c, o, off, op));
       }
     }
     if (w is EditableText) {
@@ -209,6 +284,7 @@ TextProbe probeTexts({Element? root, required Size view}) {
             isIcon: false,
             inOverlay: o,
             inactive: off,
+            opacity: op,
           ),
         );
       }
@@ -223,28 +299,73 @@ TextProbe probeTexts({Element? root, required Size view}) {
       e.visitChildren((Element raw) {
         int i = 0;
         raw.visitChildren((Element child) {
-          if (i++ == shown) walk(child, g, c, o, off);
+          if (i++ == shown) walk(child, g, c, o, off, op);
         });
       });
       return;
     }
-    e.visitChildren((Element child) => walk(child, g, c, o, off));
+    e.visitChildren((Element child) => walk(child, g, c, o, off, op));
   }
 
-  walk(start, _Ground.unknown, false, false, false);
-  return TextProbe(texts: out, view: view);
+  walk(start, _Ground.unknown, false, false, false, 1);
+  return TextProbe(texts: out, view: view, marks: marks);
 }
 
-ProbedText? _probe(
+/// Bedienrand (Rahmen in der Farbe `control`) eines `DecoratedBox`: wird gegen
+/// den Untergrund **außerhalb** gemessen (UI-V3-7, 3:1).
+void _probeBorder(
+  Element e,
+  BoxDecoration d,
+  _Ground outside,
+  bool covered,
+  bool inactive,
+  double opacity,
+  Rect screen,
+  List<ProbedMark> marks,
+) {
+  final BoxBorder? border = d.border;
+  if (border is! Border || !border.isUniform) return;
+  if (border.top.style == BorderStyle.none || border.top.width <= 0) return;
+  final CuraColors? colors = _colorsOf(e);
+  if (colors == null || border.top.color != colors.control) return;
+  final RenderObject? r = e.renderObject;
+  if (r is! RenderBox || !r.attached || !r.hasSize) return;
+  final Rect rect = r.localToGlobal(Offset.zero) & r.size;
+  marks.add(
+    ProbedMark(
+      kind: MarkKind.border,
+      rect: rect,
+      color: border.top.color,
+      ground: outside.color == null ? TextGround.image : TextGround.opaque,
+      groundColor: outside.color,
+      onScreen: !covered && !_isBuriedRoute(e) && rect.overlaps(screen),
+      inactive: inactive,
+      opacity: opacity,
+    ),
+  );
+}
+
+CuraColors? _colorsOf(Element e) {
+  try {
+    return CuraColors.of(e);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Je Textfarbe ein Eintrag: Mehrfarbige `TextSpan`s werden je Span
+/// gemessen (R-V3 MINOR-3), alle übrigen wie bisher als ein Text.
+List<ProbedText> _probe(
   RenderParagraph r,
   _Ground ground,
   Rect screen,
   bool covered,
   bool inOverlay,
   bool inactive,
+  double opacity,
 ) {
   final String plain = r.text.toPlainText(includePlaceholders: false);
-  if (plain.trim().isEmpty) return null;
+  if (plain.trim().isEmpty) return const <ProbedText>[];
   final List<TextBox> boxes = r.getBoxesForSelection(
     TextSelection(baseOffset: 0, extentOffset: plain.length),
   );
@@ -278,19 +399,30 @@ ProbedText? _probe(
     rect = visible;
   }
 
-  Color? color;
-  double fontSize = double.infinity;
-  int weight = 1000;
+  // Je Farbe: Text, kleinste Größe, kleinstes Gewicht (Reihenfolge erhalten).
+  final List<Color?> colors = <Color?>[];
+  final List<StringBuffer> texts = <StringBuffer>[];
+  final List<double> sizes = <double>[];
+  final List<int> weights = <int>[];
   void visit(InlineSpan span, TextStyle? inherited) {
     final TextStyle? style = span.style == null
         ? inherited
         : (inherited?.merge(span.style) ?? span.style);
     if (span is TextSpan && (span.text?.trim().isNotEmpty ?? false)) {
-      color ??= style?.color;
+      final Color? col = style?.color;
+      int i = colors.indexWhere((Color? x) => x == col);
+      if (i < 0) {
+        colors.add(col);
+        texts.add(StringBuffer());
+        sizes.add(double.infinity);
+        weights.add(1000);
+        i = colors.length - 1;
+      }
+      texts[i].write(span.text);
       final double fs = style?.fontSize ?? 14;
-      if (fs < fontSize) fontSize = fs;
+      if (fs < sizes[i]) sizes[i] = fs;
       final int wt = style?.fontWeight?.value ?? 400;
-      if (wt < weight) weight = wt;
+      if (wt < weights[i]) weights[i] = wt;
     }
     if (span is TextSpan) {
       for (final InlineSpan child in span.children ?? const <InlineSpan>[]) {
@@ -300,21 +432,24 @@ ProbedText? _probe(
   }
 
   visit(r.text, null);
-  if (fontSize == double.infinity) return null;
-
-  return ProbedText(
-    text: plain,
-    rect: rect,
-    color: color ?? Colors.transparent,
-    sizeSp: fontSize,
-    weight: weight,
-    ground: ground.color == null ? TextGround.image : TextGround.opaque,
-    groundColor: ground.color,
-    onScreen: !covered && !clipped && rect.overlaps(screen),
-    isIcon: _isIcon(plain),
-    inOverlay: inOverlay,
-    inactive: inactive,
-  );
+  return <ProbedText>[
+    for (int i = 0; i < colors.length; i++)
+      ProbedText(
+        // Ein Eintrag je Farbe; bei nur einer Farbe der ganze Text wie bisher.
+        text: colors.length == 1 ? plain : texts[i].toString(),
+        rect: rect,
+        color: colors[i] ?? Colors.transparent,
+        sizeSp: sizes[i],
+        weight: weights[i],
+        ground: ground.color == null ? TextGround.image : TextGround.opaque,
+        groundColor: ground.color,
+        onScreen: !covered && !clipped && rect.overlaps(screen),
+        isIcon: _isIcon(plain),
+        inOverlay: inOverlay,
+        inactive: inactive,
+        opacity: opacity,
+      ),
+  ];
 }
 
 /// Rechtecke aller Widgets mit einem Marker-Schlüssel `ValueKey<String>` mit

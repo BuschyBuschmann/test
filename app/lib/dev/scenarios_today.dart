@@ -86,11 +86,13 @@ AppSeed _seed(
   TodaySeedMode mode = TodaySeedMode.ready,
   int daysAfterTaps = 0,
   bool focusField = false,
+  bool bubble = false,
 }) => AppSeed(
   state: state,
   taps: taps,
   now: now,
   todayMode: mode,
+  todayBubble: bubble,
   daysAfterTaps: daysAfterTaps,
   focusField: focusField,
 );
@@ -109,6 +111,7 @@ AppSeed _cards(AppSeed seed) => AppSeed(
   state: seed.state,
   now: seed.now,
   todayMode: seed.todayMode,
+  todayBubble: seed.todayBubble,
   daysAfterTaps: seed.daysAfterTaps,
   taps: <String>[..._toCards, ...seed.taps],
 );
@@ -117,7 +120,8 @@ AppSeed _todayLoading(ScenarioEnv env) =>
     _seed(_todayState(env), mode: TodaySeedMode.loading);
 AppSeed _todayError(ScenarioEnv env) =>
     _seed(_todayState(env), mode: TodaySeedMode.error);
-AppSeed _todayStandard(ScenarioEnv env) => _seed(_todayState(env));
+AppSeed _todayStandard(ScenarioEnv env) =>
+    _seed(_todayState(env), bubble: true);
 
 /// Freitag: Arzttermin 09:30 und Physio 17:00.
 AppSeed _todayFriday(ScenarioEnv env) {

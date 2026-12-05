@@ -4,9 +4,11 @@
 // `advisory` sind Richtwerte (Plan 12.2): sie werden gemeldet, lassen den Test
 // aber nicht scheitern („Befund an den ui-designer, nicht still umgestalten“).
 import 'dart:async' show FutureOr;
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:curaone/dev/scenarios.dart';
+import 'package:curaone/l10n/strings_de.dart';
 import 'package:curaone/dev/text_probe.dart';
 import 'package:curaone/theme/contrast.dart';
 import 'package:curaone/theme/cura_metrics.dart';
@@ -320,6 +322,48 @@ List<TapTarget> _refineToInnerTargets(
   return out;
 }
 
+/// Kein Sammelknoten (UI-V3-69): Ein einzelner Semantik-Knoten, der mehr als
+/// die Hälfte der Bildschirmfläche bedeckt und ein mehrzeiliges Label oder eine
+/// Tipp-Aktion trägt, verschluckt Titel und Knöpfe darunter (Ursache war das
+/// `Focus` von `CallbackShortcuts` mit `includeSemantics: true`). Ausgenommen
+/// ist der Vorhang einer Route (`ModalBarrier`, Label „Schließen“: sein Tipp
+/// schließt die Route, er verdeckt nichts).
+List<Finding> checkNoCollectorNode(WidgetTester tester) {
+  final RenderView view = tester.binding.renderViews.first;
+  final SemanticsNode? root = view.owner!.semanticsOwner?.rootSemanticsNode;
+  if (root == null) return const <Finding>[];
+  final double dpr = tester.view.devicePixelRatio;
+  final Size size = viewSize(tester);
+  final double half = size.width * size.height * 0.5;
+  final List<Finding> out = <Finding>[];
+  void walk(SemanticsNode n) {
+    if (!n.isMergedIntoParent && !n.isInvisible) {
+      final SemanticsData d = n.getSemanticsData();
+      final Rect r = _globalRect(n, dpr);
+      final bool tap = d.hasAction(SemanticsAction.tap);
+      final bool multi = d.label.contains('\n');
+      if (d.label != S.close &&
+          r.width * r.height > half &&
+          (multi || (tap && d.label.isNotEmpty))) {
+        out.add(
+          Finding(
+            'Semantik-Sammelknoten',
+            '${multi ? 'mehrzeiliges Label' : 'Tipp-Aktion'} auf ${r.width.round()}×${r.height.round()} dp: '
+                '"${d.label.replaceAll('\n', ' / ')}"',
+          ),
+        );
+      }
+    }
+    n.visitChildren((SemanticsNode c) {
+      walk(c);
+      return true;
+    });
+  }
+
+  walk(root);
+  return out;
+}
+
 /// Beschriftete Semantik-Knoten (Label, globales Rechteck), egal ob tippbar.
 List<(String, Rect)> labeledNodes(WidgetTester tester) {
   final RenderView view = tester.binding.renderViews.first;
@@ -496,9 +540,19 @@ Future<List<ScrollScan>> scanAll(WidgetTester tester) async {
       // Anfang/Ende des Scrollwegs darf ein Ziel den Rand berühren.
       final bool atStart = position.pixels <= 0.5;
       final bool atEnd = position.pixels >= position.maxScrollExtent - 0.5;
+      // Feste Zeile im Scrollbereich (`pinned-head`): steht sie oben am
+      // Rand, schneidet sie darunter wegscrollenden Inhalt an ihrer
+      // Unterkante ab; das Sichtfenster beginnt dann dort.
+      final Rect? pinned = probeKeyedRects(
+        prefix: 'pinned-head',
+      )['pinned-head'];
+      final double pinnedBottom =
+          pinned != null && pinned.top <= viewport.top + 0.5
+          ? pinned.bottom
+          : viewport.top;
       final Rect inner = Rect.fromLTRB(
         viewport.left - 0.5,
-        viewport.top + (atStart ? -0.5 : 0.5),
+        math.max(viewport.top, pinnedBottom) + (atStart ? -0.5 : 0.5),
         viewport.right + 0.5,
         viewport.bottom + (atEnd ? 0.5 : -0.5),
       );
@@ -526,7 +580,7 @@ Future<List<ScrollScan>> scanAll(WidgetTester tester) async {
             ),
           );
         } else if (t.rect.overlaps(viewport) &&
-            t.rect.top <= viewport.top + 0.5 &&
+            t.rect.top <= math.max(viewport.top, pinnedBottom) + 0.5 &&
             t.rect.bottom >= viewport.bottom - 0.5) {
           // Angeschnitten und überdeckt den ganzen Bereich: höher als er.
           oversize.add(t.label);
@@ -978,7 +1032,11 @@ List<Finding> checkVisibleArea(WidgetTester tester, Scenario scenario) {
   // Kopf in der Scrollfläche (Onboarding bei großer Schrift oder geringer
   // Höhe, Marker `scroll-header`): erfüllt die Erwartung; die Sichtfläche
   // beginnt dann am oberen Rand.
-  final bool scrollsAlong = probeKeyedRects(prefix: 'scroll-header').isNotEmpty;
+  // Der Spielplan lässt die Tafel mitscrollen und hält nur die Spaltenköpfe
+  // fest (`pinned-head`): ist die Tafel weggescrollt, steht kein Kopf im Baum.
+  final bool scrollsAlong =
+      probeKeyedRects(prefix: 'scroll-header').isNotEmpty ||
+      probeKeyedRects(prefix: 'pinned-head').isNotEmpty;
   if (header == null && !scrollsAlong) {
     return scenario.expectsHeader
         ? const <Finding>[
@@ -1427,13 +1485,14 @@ List<Finding> checkProbeNotEmpty(WidgetTester tester, TextProbe probe) {
   ];
 }
 
-/// Mindestkontrast eines Textes (WCAG 2.x, Brief v3 3.1): 4,5:1, großer Text
-/// (ab 18 sp oder ab 14 sp ab Gewicht 700) und Symbole 3:1. Gemessen wird mit
-/// der **unskalierten** Schriftgröße (strenger als die gezeigte Größe).
+/// Mindestkontrast eines Textes (WCAG 2.x, Brief v3 3.1, UI-V3-2): 4,5:1;
+/// „großer Text“ nach WCAG 1.4.3 (ab 24 sp, ab 18,66 sp mit Gewicht 700) und
+/// Symbole 3:1. Gemessen wird mit der **unskalierten** Schriftgröße (strenger
+/// als die gezeigte Größe).
 double requiredContrast(ProbedText t) {
   // Inaktive Bedienelemente nimmt WCAG 1.4.3 aus; verlangt werden 3:1.
   if (t.isIcon || t.inactive) return 3;
-  final bool large = t.sizeSp >= 18 || (t.sizeSp >= 14 && t.weight >= 700);
+  final bool large = t.sizeSp >= 24 || (t.sizeSp >= 18.66 && t.weight >= 700);
   return large ? 3 : 4.5;
 }
 
@@ -1445,32 +1504,57 @@ double requiredContrast(ProbedText t) {
 /// Kantenpixel als Farbe und meldet für Paare über 18:1 fälschlich 1,5:1 bis
 /// 2,3:1; das ersetzt diese Prüfung (Messfehler der Leitlinie, V3-3 bis V3-6).
 ///
+/// Halbtransparente Schrift (Farb-Alpha oder `Opacity`-Vorfahren) wird über den
+/// Untergrund komponiert und dann gemessen (MINOR-3); mehrfarbige `TextSpan`s
+/// misst die Sonde je Farbe. Zusätzlich gemessen werden **Symbole** (`CuraIcon`)
+/// und **Bedienränder** (Rahmen in `control`) mit 3:1 (MINOR-1, UI-V3-7).
+///
 /// Inaktive Bedienelemente („Speichern“ vor der ersten Änderung: `CuraPressable`
-/// ohne `onPressed`) nimmt WCAG 1.4.3 aus; für sie gelten 3:1 statt 4,5:1
-/// (dunkles Thema: `text3` auf `raised` 4,2:1).
-/// Ausgenommen sind Texte, die kein Mangel sein können: Texte mit
-/// halbtransparenter Schrift (z. B. „Disabled“ 38 %), Texte unter einer
-/// anderen Route oder außerhalb des Bildschirms, und Texte direkt auf einem
-/// Bild oder Himmel ([TextGround.image], Eisberg-Szene): deren Paare sichern die
-/// Token-Tests (`test/path/iceberg_contrast_test.dart`) und die Pixelmessung
-/// von `shoot.mjs` im Browser.
+/// ohne `onPressed`) nimmt WCAG 1.4.3 aus; für sie gelten 3:1 statt 4,5:1.
+/// Ausgenommen sind Texte unter einer anderen Route oder außerhalb des
+/// Bildschirms, Texte ohne bekannte Farbe (vollständig transparent) und Texte
+/// direkt auf einem Bild oder Himmel ([TextGround.image], Eisberg-Szene): deren
+/// Paare sichern die Token-Tests (`test/path/iceberg_contrast_test.dart`) und die
+/// Pixelmessung von `shoot.mjs` im Browser.
 List<Finding> checkTextContrast(TextProbe probe) {
   final List<Finding> out = <Finding>[];
   String hex(Color c) =>
       '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+  // Farbe mit Alpha und Vorfahren-Opacity über den Untergrund legen.
+  Color shown(Color c, double opacity, Color ground) =>
+      compose(c.withValues(alpha: c.a * opacity), ground);
   for (final ProbedText t in probe.texts) {
     if (!t.onScreen || t.ground != TextGround.opaque) continue;
-    if (t.color.a < 0.999) continue;
+    // Deckkraft 0: unsichtbar (z. B. Platzhalter, solange das Feld Text hat).
+    if (t.color.a <= 0 || t.opacity <= 0) continue;
     final Color ground = t.groundColor!;
-    final double ratio = contrastRatio(t.color, ground);
+    final Color fg = shown(t.color, t.opacity, ground);
+    final double ratio = contrastRatio(fg, ground);
     final double min = requiredContrast(t);
     if (ratio < min) {
       out.add(
         Finding(
           'Kontrast Text/Untergrund',
           '${t.isIcon ? 'Symbol' : '"${t.text}"'} ${ratio.toStringAsFixed(2)}:1 '
-              '< $min:1 (${hex(t.color)} auf ${hex(ground)}, '
+              '< $min:1 (${hex(fg)} auf ${hex(ground)}, '
               '${t.sizeSp} sp/${t.weight})',
+        ),
+      );
+    }
+  }
+  for (final ProbedMark m in probe.marks) {
+    if (!m.onScreen || m.ground != TextGround.opaque) continue;
+    if (m.color.a <= 0 || m.opacity <= 0) continue;
+    final Color ground = m.groundColor!;
+    final Color fg = shown(m.color, m.opacity, ground);
+    final double ratio = contrastRatio(fg, ground);
+    if (ratio < 3) {
+      out.add(
+        Finding(
+          'Kontrast Symbol/Rand',
+          '${m.kind == MarkKind.icon ? 'Symbol' : 'Rand'} '
+              '${ratio.toStringAsFixed(2)}:1 < 3:1 (${hex(fg)} auf '
+              '${hex(ground)}) bei ${m.rect}',
         ),
       );
     }

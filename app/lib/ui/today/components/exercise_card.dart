@@ -87,19 +87,15 @@ class ExerciseCard extends StatelessWidget {
     final bool compact =
         mq.size.width < CuraTodayDim.cardCompactBelowWidth ||
         scale >= CuraTodayDim.buttonAlongFromScale;
-    final double mannyW = compact
-        ? CuraTodayDim.cardMannyCompactWidth
-        : CuraTodayDim.cardMannyWidth;
-    final double mannyH =
-        mannyW * CuraSize.mannyBodyHeight / CuraSize.mannyBodyWidth;
-    final Widget manny = Semantics(
+    final bool stackMeta = scale >= CuraTodayDim.buttonAlongFromScale;
+    Widget mannyOf(double width) => Semantics(
       button: true,
       label: S.mannyOpensChat,
       onTap: onMannyTap,
       excludeSemantics: true,
       child: MannyIllustration(
         key: const ValueKey<String>('today-manny'),
-        height: mannyH,
+        height: width * CuraSize.mannyBodyHeight / CuraSize.mannyBodyWidth,
         pose: finished ? MannyPose.feiernd : MannyPose.neutral,
         onTap: onMannyTap,
         excludeSemantics: true,
@@ -111,6 +107,8 @@ class ExerciseCard extends StatelessWidget {
             label: startLabel!,
             onPressed: onStart,
             focusNode: startFocusNode,
+            start: true,
+            inlineStart: true,
           );
 
     final Widget text = CuraPressable(
@@ -120,23 +118,49 @@ class ExerciseCard extends StatelessWidget {
       builder: (BuildContext context, bool pressed) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              if (symbol != null) ...<Widget>[
-                CuraIcon(iconOf(symbol!), color: c.onLead),
-                const SizedBox(width: CuraSpace.s2),
+          if (stackMeta) ...<Widget>[
+            // Ab 130 % Schrift untereinander: zuerst Einheit und Übung, dann
+            // die Dauer (m12).
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                if (symbol != null) ...<Widget>[
+                  CuraIcon(iconOf(symbol!), color: c.onLead),
+                  const SizedBox(width: CuraSpace.s2),
+                ],
+                Expanded(
+                  child: Text(
+                    kicker,
+                    style: t.secondary.copyWith(color: c.onLead2),
+                  ),
+                ),
               ],
-              Expanded(
-                child: Text(
-                  kicker,
+            ),
+            Text(
+              S.noBreak(duration),
+              style: t.secondary.copyWith(color: c.onLead2),
+            ),
+          ] else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                if (symbol != null) ...<Widget>[
+                  CuraIcon(iconOf(symbol!), color: c.onLead),
+                  const SizedBox(width: CuraSpace.s2),
+                ],
+                Expanded(
+                  child: Text(
+                    kicker,
+                    style: t.secondary.copyWith(color: c.onLead2),
+                  ),
+                ),
+                const SizedBox(width: CuraSpace.s2),
+                Text(
+                  S.noBreak(duration),
                   style: t.secondary.copyWith(color: c.onLead2),
                 ),
-              ),
-              const SizedBox(width: CuraSpace.s2),
-              Text(duration, style: t.secondary.copyWith(color: c.onLead2)),
-            ],
-          ),
+              ],
+            ),
           const SizedBox(height: CuraSpace.s2),
           MediaQuery(
             data: mq.copyWith(
@@ -150,40 +174,73 @@ class ExerciseCard extends StatelessWidget {
       ),
     );
 
-    final Widget bottom;
-    if (button == null) {
-      bottom = Align(alignment: Alignment.centerRight, child: manny);
-    } else if (compact) {
-      bottom = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Align(alignment: Alignment.centerRight, child: manny),
-          const SizedBox(height: CuraSpace.s2),
-          button,
-        ],
-      );
-    } else {
-      final double inside = mannyH - CuraTodayDim.cardMannyOverlap;
-      bottom = SizedBox(
-        height: inside,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: <Widget>[
-            Positioned(
-              left: 0,
-              bottom: 0,
-              right: mannyW + CuraSpace.s4 + CuraSpace.s2,
-              child: button,
+    // Einzeilig neben Manny, solange die Breite bis zur Manny-Zone reicht
+    // (Karte minus Manny minus 8 dp); sonst über die volle Kartenbreite unter
+    // Manny. Das gilt auch unter 360 dp und ab 130 % Schrift (R-M4).
+    final Widget bottom = LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) {
+        if (button == null) {
+          return Align(
+            alignment: Alignment.centerRight,
+            child: mannyOf(
+              compact
+                  ? CuraTodayDim.cardMannyCompactWidth
+                  : CuraTodayDim.cardMannyWidth,
             ),
-            Positioned(
-              right: 0,
-              bottom: -CuraTodayDim.cardMannyOverlap,
-              child: manny,
-            ),
-          ],
-        ),
-      );
-    }
+          );
+        }
+        // Die tippbare Fläche Mannys ist 8 dp breiter als die Figur (links und
+        // rechts); bis dahin bleiben 8 dp Abstand.
+        const double mannyZone =
+            CuraTodayDim.cardMannyWidth +
+            2 * CuraSize.mannyHitMargin +
+            CuraSpace.s2;
+        final double room = box.maxWidth - mannyZone;
+        final TextPainter p = TextPainter(
+          text: TextSpan(text: startLabel, style: t.button),
+          textDirection: Directionality.of(context),
+          textScaler: mq.textScaler,
+        )..layout();
+        final double need =
+            2 * CuraSpace.s3 +
+            CuraDim.inlineStartIcon +
+            CuraSpace.s2 +
+            p.width +
+            1;
+        p.dispose();
+        if (compact || need > room) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Align(
+                alignment: Alignment.centerRight,
+                child: mannyOf(CuraTodayDim.cardMannyCompactWidth),
+              ),
+              const SizedBox(height: CuraSpace.s2),
+              button,
+            ],
+          );
+        }
+        final double mannyW = CuraTodayDim.cardMannyWidth;
+        final double inside =
+            mannyW * CuraSize.mannyBodyHeight / CuraSize.mannyBodyWidth -
+            CuraTodayDim.cardMannyOverlap;
+        return SizedBox(
+          height: inside,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Positioned(left: 0, bottom: 0, right: mannyZone, child: button),
+              Positioned(
+                right: 0,
+                bottom: -CuraTodayDim.cardMannyOverlap,
+                child: mannyOf(mannyW),
+              ),
+            ],
+          ),
+        );
+      },
+    );
 
     final Widget card = DecoratedBox(
       decoration: BoxDecoration(

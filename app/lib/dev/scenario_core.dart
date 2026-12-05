@@ -69,6 +69,7 @@ class AppSeed {
     this.now,
     this.pathMode = PathSeedMode.ready,
     this.todayMode = TodaySeedMode.ready,
+    this.todayBubble = false,
     this.daysAfterTaps = 0,
     this.deleteMode = DeleteSeedMode.normal,
   });
@@ -96,6 +97,11 @@ class AppSeed {
 
   /// Ladezustand des Tabs Heute.
   final TodaySeedMode todayMode;
+
+  /// Zeigt der Tab Heute den Tagessatz (Sprechblase, E-V3-6)? Standard aus,
+  /// damit nur Szenarien, die ihn zeigen sollen, ihn haben; die echte App
+  /// zeigt ihn einmal am Tag.
+  final bool todayBubble;
 
   /// Nach den Tipps springt die Szenario-Uhr um so viele Kalendertage weiter
   /// und die Shell prüft den Tageswechsel wie nach einem Fortsetzen der App

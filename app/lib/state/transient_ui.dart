@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../logic/clock.dart' show LocalDay;
 import '../logic/manny_occasions.dart';
 import '../logic/undo.dart';
 import '../theme/tokens.dart';
@@ -37,6 +38,8 @@ class TransientUi extends ChangeNotifier {
   UndoEntry? _undo;
   Timer? _timer;
   BubbleDecision? _bubble;
+  bool _todayBubbleOpen = false;
+  LocalDay? _todayBubbleDay;
   String? _hintUnitId;
   bool _disposed = false;
 
@@ -87,6 +90,29 @@ class TransientUi extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Tagessatz auf Heute (Heute A, E-V3-6): eine Blase pro Tag, nur im
+  /// Arbeitsspeicher. Sie ist unabhängig von den Pfad-Blasen: sie verbraucht
+  /// weder `lastShown` noch Feier oder Fälligkeiten.
+  bool get todayBubbleVisible => _todayBubbleOpen;
+
+  /// Tag, an dem der Tagessatz zuletzt gezeigt wurde.
+  LocalDay? get todayBubbleDay => _todayBubbleDay;
+
+  /// Nur Vorschau-Szenarien: kein Tagessatz (außer das Szenario will ihn).
+  bool todayBubbleSuppressed = false;
+
+  void showTodayBubble(LocalDay day) {
+    _todayBubbleDay = day;
+    _todayBubbleOpen = true;
+    notifyListeners();
+  }
+
+  void dismissTodayBubble() {
+    if (!_todayBubbleOpen) return;
+    _todayBubbleOpen = false;
+    notifyListeners();
+  }
+
   /// Unit, an der gerade ein `NodeHint` steht.
   String? get hintUnitId => _hintUnitId;
 
@@ -107,6 +133,8 @@ class TransientUi extends ChangeNotifier {
     _timer = null;
     _undo = null;
     _bubble = null;
+    _todayBubbleOpen = false;
+    _todayBubbleDay = null;
     _hintUnitId = null;
     notifyListeners();
   }

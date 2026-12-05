@@ -9,6 +9,12 @@ abstract final class CuraDim {
   static const double startBox = 40;
   static const double buttonPaddingH = 16;
   static const double buttonGap = 12;
+
+  // Wert in der Einstellungszeile: höchstens die halbe Zeilenbreite.
+  static const double settingsValueMaxShare = 0.5;
+
+  // Start-Dreieck ohne Feld im Knopf der Übungskarte (Heute D).
+  static const double inlineStartIcon = 20;
   // Ladeansicht (Brief 8): Platzhalter in Form der Inhalte; Zeile 64 dp,
   // Karte 160 dp.
   static const double loadingRowHeight = 64;
@@ -35,6 +41,11 @@ abstract final class CuraDim {
 
   // Segmented: sichtbare Segmenthöhe 40 dp (Hit 48).
   static const double segmentVisible = 40;
+
+  // Segmented senkrecht (Radio-Zeilen) ab dieser Textskalierung oder wenn ein
+  // Label nicht in sein Segment passt (nie mitten im Wort umbrechen).
+  static const double segmentedVerticalFromScale = 1.3;
+  static const double segmentedRowVisible = 48;
 
   // Leiste: Balken 32 × 3 dp, Symbol 24, Zähler-Feld mindestens 18 dp.
   static const double navBarWidth = 32;
@@ -117,6 +128,9 @@ abstract final class CuraDim {
   /// Ab dieser Textskalierung steht der Status unter dem Wochenlabel und die
   /// Tafel läuft mit der Liste (Brief 9).
   static const double scheduleStackFromScale = 1.5;
+
+  /// Unter dieser Bildschirmhöhe (dp) scrollt die Tafel des Spielplans mit.
+  static const double scheduleBoardAlongBelowHeight = 640;
 
   /// Die Spaltenköpfe wachsen höchstens bis 130 %: Ausrichtung über den
   /// Säulen (Brief 3.2, UI-V3-34).

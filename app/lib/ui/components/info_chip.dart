@@ -13,8 +13,9 @@ import '../../theme/cura_typography.dart';
 import 'cura_pressable.dart';
 
 /// Neutral (Fläche `raised`), auf der Tafel (Fläche der Tafel getönt) oder
-/// Warnung (Rand `error`, Symbol und Text in `error`).
-enum InfoChipTone { neutral, board, warn }
+/// wartend („Wartet auf Verbindung“: neutral, `text2` mit Pausensymbol und Rand
+/// `control`, kein Fehlerrot; E-V3-6).
+enum InfoChipTone { neutral, board, waiting }
 
 class InfoChip extends StatelessWidget {
   const InfoChip({
@@ -47,9 +48,10 @@ class InfoChip extends StatelessWidget {
             ? c.raised
             : c.onLead.withValues(alpha: CuraDim.boardDividerAlpha),
         c.isDark ? c.text1 : c.onLead,
-        null,
+        // HC: Rand in `onLead`, nicht `control` (dunkel auf Moos: 1,94:1).
+        c.highContrast && !c.isDark ? c.onLead : null,
       ),
-      InfoChipTone.warn => (c.card, c.error, c.error),
+      InfoChipTone.waiting => (c.card, c.text2, c.control),
     };
     final Widget chip = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: CuraDim.chipHeight),

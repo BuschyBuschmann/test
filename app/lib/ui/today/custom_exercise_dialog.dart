@@ -4,7 +4,7 @@
 // (vorbefüllt „5“). Ein geleertes Feld fällt beim Hinzufügen auf die Vorgabe
 // zurück (der Controller wendet das an), damit jede Karte Name, Wiederholungen
 // und Dauer zeigt (UI-27). Knöpfe gestapelt (v3): „Hinzufügen“ (`PrimaryButton`,
-// deaktiviert bei leerem Namen) und „Abbrechen“ (`SecondaryButton`). Der Dialog
+// deaktiviert bei leerem Namen) und „Abbrechen“ (`CuraTextButton`). Der Dialog
 // ist kein Warnkontext.
 //
 // Ergebnis der Route: [CustomExerciseInput] oder `null` (Abbrechen, Scrim,
@@ -121,7 +121,7 @@ class _CustomExerciseDialogState extends State<CustomExerciseDialog> {
           label: S.customAddButton,
           onPressed: _canAdd ? _add : null,
         ),
-        SecondaryButton(
+        CuraTextButton(
           label: S.cancel,
           onPressed: () => Navigator.of(context).pop(),
         ),

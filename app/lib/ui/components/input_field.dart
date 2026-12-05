@@ -1,11 +1,7 @@
-// `InputField` und `DateField` (Design-Brief v3 3.1, 3.3, 4): Eingaben auf
-// `card` mit Rand 2 dp `control` (gewählt bzw. im Fokus 3 dp `text1`), Radius
-// 10, mindestens 56 dp hoch, Label darüber (`secondary`, `text2`). Eine
-// Implementierung für Onboarding und „Deine Daten“. Die Tastatur öffnet sich
-// erst beim Antippen. `DateField` ist die Zeile, die die Datumsauswahl öffnet
+// `InputField` und `DateField` (Design-Brief v3 3.1, 3.3, 4): `InputField` ist
+// der Aufruf von `CuraTextField` für Onboarding und „Deine Daten“ (eine
+// Optik, E-V3-6). `DateField` ist die Zeile, die die Datumsauswahl öffnet
 // (Kalender-Symbol, Wert oder Platzhalter).
-import 'package:flutter/material.dart'
-    show TextField, InputDecoration, InputBorder;
 import 'package:flutter/services.dart' show TextCapitalization, TextInputAction;
 import 'package:flutter/widgets.dart';
 
@@ -16,8 +12,9 @@ import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
 import 'cura_pressable.dart';
+import 'cura_text_field.dart';
 
-class InputField extends StatefulWidget {
+class InputField extends StatelessWidget {
   const InputField({
     super.key,
     required this.label,
@@ -41,105 +38,16 @@ class InputField extends StatefulWidget {
   final Iterable<String>? autofillHints;
 
   @override
-  State<InputField> createState() => _InputFieldState();
-}
-
-class _InputFieldState extends State<InputField> {
-  FocusNode? _ownNode;
-  bool _focused = false;
-
-  FocusNode get _node => widget.focusNode ?? (_ownNode ??= FocusNode());
-
-  @override
-  void initState() {
-    super.initState();
-    _node.addListener(_onFocus);
-    _focused = _node.hasFocus;
-  }
-
-  @override
-  void didUpdateWidget(InputField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.focusNode != widget.focusNode) {
-      (oldWidget.focusNode ?? _ownNode)?.removeListener(_onFocus);
-      _node.addListener(_onFocus);
-      _focused = _node.hasFocus;
-    }
-  }
-
-  @override
-  void dispose() {
-    _node.removeListener(_onFocus);
-    _ownNode?.dispose();
-    super.dispose();
-  }
-
-  void _onFocus() {
-    if (_focused != _node.hasFocus && mounted) {
-      setState(() => _focused = _node.hasFocus);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final CuraColors c = CuraColors.of(context);
-    final CuraTypography t = CuraTypography.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        ExcludeSemantics(
-          child: Text(
-            widget.label,
-            style: t.secondary.copyWith(color: c.text2),
-          ),
-        ),
-        const SizedBox(height: CuraSpace.s2),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: c.card,
-            borderRadius: BorderRadius.circular(CuraRadius.control),
-            border: Border.all(
-              color: _focused ? c.text1 : c.control,
-              width: _focused
-                  ? CuraDim.choiceBorderSelected
-                  : CuraDim.choiceBorder,
-            ),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: CuraSize.textFieldHeight,
-            ),
-            child: Semantics(
-              label: widget.label,
-              textField: true,
-              child: TextField(
-                controller: widget.controller,
-                focusNode: _node,
-                onChanged: widget.onChanged,
-                onSubmitted: widget.onSubmitted,
-                textInputAction: widget.textInputAction,
-                textCapitalization: widget.textCapitalization,
-                autofillHints: widget.autofillHints,
-                style: t.body.copyWith(color: c.text1),
-                cursorColor: c.text1,
-                decoration: const InputDecoration(
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  disabledBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: CuraSpace.s4,
-                    vertical: CuraSpace.s4,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => CuraTextField(
+    label: label,
+    controller: controller,
+    focusNode: focusNode,
+    onChanged: onChanged,
+    onSubmitted: onSubmitted,
+    textInputAction: textInputAction,
+    textCapitalization: textCapitalization,
+    autofillHints: autofillHints,
+  );
 }
 
 class DateField extends StatelessWidget {

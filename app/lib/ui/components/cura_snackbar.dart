@@ -359,36 +359,41 @@ class _SnackbarHostState extends State<SnackbarHost> {
           : S.snackbarWithAction(message.text, action),
       child: bar,
     );
+    // Escape über `onKeyEvent` statt `CallbackShortcuts` (dessen `Focus`
+    // erzeugt einen eigenen Semantik-Knoten, UI-V3-69).
     content = Focus(
       canRequestFocus: false,
       skipTraversal: true,
+      includeSemantics: false,
+      onKeyEvent: (FocusNode _, KeyEvent event) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.escape) {
+          _c.close(SnackbarCloseReason.dismissed);
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
       onFocusChange: (bool focused) {
         _focus = focused;
         _syncTimer();
       },
-      child: CallbackShortcuts(
-        bindings: <ShortcutActivator, VoidCallback>{
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              _c.close(SnackbarCloseReason.dismissed),
+      child: MouseRegion(
+        onEnter: (_) {
+          _hover = true;
+          _syncTimer();
         },
-        child: MouseRegion(
-          onEnter: (_) {
-            _hover = true;
-            _syncTimer();
+        onExit: (_) {
+          _hover = false;
+          _syncTimer();
+        },
+        child: GestureDetector(
+          excludeFromSemantics: true,
+          onPanEnd: (DragEndDetails d) {
+            if (d.velocity.pixelsPerSecond.distance >= kMinFlingVelocity) {
+              _c.close(SnackbarCloseReason.dismissed);
+            }
           },
-          onExit: (_) {
-            _hover = false;
-            _syncTimer();
-          },
-          child: GestureDetector(
-            excludeFromSemantics: true,
-            onPanEnd: (DragEndDetails d) {
-              if (d.velocity.pixelsPerSecond.distance >= kMinFlingVelocity) {
-                _c.close(SnackbarCloseReason.dismissed);
-              }
-            },
-            child: content,
-          ),
+          child: content,
         ),
       ),
     );

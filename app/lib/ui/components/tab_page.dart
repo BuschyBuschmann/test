@@ -27,7 +27,7 @@ class TabPage extends StatefulWidget {
     this.extraReserve = 0,
   });
 
-  /// Der Kopf (`PageHeader`; Chats bis V3-4 noch `HeaderCard`).
+  /// Der Kopf (`PageHeader`).
   final Widget header;
 
   /// Inhalt unter der Kopf-Karte (Karten, Listen), gestapelt mit 12 dp Abstand.

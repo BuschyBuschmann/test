@@ -200,6 +200,45 @@ void main() {
       expect(tester.getSize(find.byType(Segmented<String>)).height, 48);
     });
 
+    testWidgets('Segmented: ab 130 % senkrechte Radio-Zeilen, kein Wortbruch '
+        '(R-M2)', (WidgetTester tester) async {
+      String value = 'a';
+      await pumpV3(
+        tester,
+        StatefulBuilder(
+          builder: (BuildContext c, StateSetter set) => Segmented<String>(
+            options: const <SegmentedOption<String>>[
+              SegmentedOption<String>(value: 'a', label: 'System'),
+              SegmentedOption<String>(value: 'b', label: 'Hell'),
+              SegmentedOption<String>(value: 'c', label: 'Dunkel'),
+            ],
+            value: value,
+            onChanged: (String v) => set(() => value = v),
+          ),
+        ),
+        scale: 2,
+      );
+      final Rect a = tester.getRect(find.text('System'));
+      final Rect b = tester.getRect(find.text('Hell'));
+      expect(b.top, greaterThan(a.bottom), reason: 'untereinander');
+      expect(
+        tester.getSize(find.text('System')).height,
+        lessThan(tester.getSize(find.text('System')).width),
+        reason: 'ein Wort bleibt einzeilig',
+      );
+      expect(
+        tester.getSize(find.byType(Segmented<String>)).height,
+        greaterThanOrEqualTo(3 * 48),
+      );
+      expect(
+        find.bySemanticsLabel('System, ausgewählt, 1 von 3'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Dunkel'));
+      await tester.pump();
+      expect(value, 'c');
+    });
+
     testWidgets('ChoiceCard: Rand 3 dp, Haken, „Ausgewählt“, Semantik', (
       WidgetTester tester,
     ) async {
@@ -398,6 +437,73 @@ void main() {
         greaterThanOrEqualTo(48),
       );
       expect(find.text('Physio · Beispiel'), findsOneWidget);
+    });
+
+    testWidgets('SettingsRow: Werte und Chevrons stehen rechtsbündig in einer '
+        'Spalte (R-M3)', (WidgetTester tester) async {
+      await pumpV3(
+        tester,
+        Column(
+          children: <Widget>[
+            SettingsRow(
+              title: 'Himmel',
+              value: 'Automatisch',
+              onPressed: () {},
+            ),
+            SettingsRow(
+              title: 'Eine sehr lange Zeilenüberschrift im Profil',
+              value: 'Kurz',
+              onPressed: () {},
+            ),
+          ],
+        ),
+      );
+      final List<Rect> chevrons = <Rect>[
+        for (final Element e in find.byType(SettingsRow).evaluate())
+          tester.getRect(
+            find.descendant(
+              of: find.byWidget(e.widget),
+              matching: find.byType(CuraIcon),
+            ),
+          ),
+      ];
+      expect(chevrons[0].right, closeTo(chevrons[1].right, 0.01));
+      final Rect v1 = tester.getRect(find.text('Automatisch'));
+      final Rect v2 = tester.getRect(find.text('Kurz'));
+      expect(v1.right, closeTo(v2.right, 0.01), reason: 'Werte rechtsbündig');
+    });
+
+    testWidgets('CuraTextButton: Chevron, 48 dp, „nicht verfügbar“ am Rand '
+        '(Entscheidung C)', (WidgetTester tester) async {
+      int taps = 0;
+      await pumpV3(
+        tester,
+        Column(
+          children: <Widget>[
+            CuraTextButton(
+              label: 'Vorige',
+              icon: CuraIcons.chevronLeft,
+              onPressed: () => taps++,
+            ),
+            CuraTextButton(
+              label: 'Nächste',
+              icon: CuraIcons.chevronRight,
+              iconAtEnd: true,
+              onPressed: null,
+            ),
+          ],
+        ),
+      );
+      expect(
+        tester.getSize(find.byType(CuraTextButton).first).height,
+        greaterThanOrEqualTo(48),
+      );
+      await tester.tap(find.text('Vorige'));
+      await tester.tap(find.text('Nächste'));
+      expect(taps, 1);
+      final CuraColors c = CuraColors.light;
+      final Text off = tester.widget<Text>(find.text('Nächste'));
+      expect(off.style?.color, c.text3);
     });
 
     testWidgets('Karte: Haarlinie, im Hohen Kontrast 1,5 dp, ohne Blur', (

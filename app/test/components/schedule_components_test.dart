@@ -190,7 +190,7 @@ void main() {
         s == UnitState.today ? findsOneWidget : findsNothing,
       );
       expect(
-        find.text(S.bossDone),
+        find.text(S.doneTitle),
         s == UnitState.done ? findsOneWidget : findsNothing,
       );
       expect(

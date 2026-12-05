@@ -210,7 +210,7 @@ abstract final class CuraSize {
   /// Ab dieser Textskalierung (F-4) scrollt der ganze Dialog samt Buttons
   /// (`compact`), der Titel skaliert höchstens mit [headerTitleMaxTextScale],
   /// Dialog-Buttons zeigen kein Symbol mehr und der Seitenrand der
-  /// `PillButton`s sinkt von `s6` auf `s4`.
+  /// Knöpfe sinkt von `s6` auf `s4`.
   static const double textScaleDialogCompact = 1.5;
   static const double dialogMaxWidth = 400;
   static const double sheetMaxHeightFraction = 0.90;

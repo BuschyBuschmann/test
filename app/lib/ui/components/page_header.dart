@@ -29,6 +29,7 @@ class PageHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Semantics(
+          container: true,
           header: true,
           child: Text(title, style: t.titleXL.copyWith(color: c.text1)),
         ),

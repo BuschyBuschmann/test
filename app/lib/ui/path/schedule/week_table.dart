@@ -100,8 +100,6 @@ class WeekTable extends StatelessWidget {
         // hinter dem Wochenlabel; die Spaltenköpfe folgen derselben Lage.
         final bool twoLine = bigText || compact;
         final double indent = twoLine ? 0 : CuraDim.scheduleLabelWidth;
-        const double pitch = CuraDim.scheduleColumn;
-
         final List<Widget> rows = <Widget>[];
         void divider() {
           if (rows.isNotEmpty) {
@@ -137,48 +135,7 @@ class WeekTable extends StatelessWidget {
         }
 
         final Widget head = showHeader
-            ? Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  CuraDim.scheduleInset + CuraSize.hairline,
-                  0,
-                  CuraDim.scheduleInset,
-                  CuraSpace.s2,
-                ),
-                child: MediaQuery(
-                  data: MediaQuery.of(context).copyWith(
-                    textScaler: MediaQuery.textScalerOf(context)
-                        .clamp(maxScaleFactor: CuraDim.columnHeadMaxScale),
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      if (!twoLine)
-                        SizedBox(
-                          width: indent,
-                          child: Text(
-                            S.tableWeek,
-                            style: t.meta.copyWith(color: c.text2),
-                          ),
-                        ),
-                      for (final String h in <String>[
-                        S.tableDay(1),
-                        S.tableDay(2),
-                        S.tableDay(3),
-                        S.tableGoal,
-                      ])
-                        SizedBox(
-                          width: pitch,
-                          child: Center(
-                            child: Text(
-                              h,
-                              textAlign: TextAlign.center,
-                              style: t.meta.copyWith(color: c.text2),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              )
+            ? WeekTableHead(twoLine: twoLine)
             : const SizedBox.shrink();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -347,5 +304,86 @@ class WeekTable extends StatelessWidget {
           )
         : content;
     return KeyedSubtree(key: current ? currentKey : null, child: row);
+  }
+}
+
+/// Spaltenköpfe „Woche · Tag 1 · Tag 2 · Tag 3 · Ziel“ der Wochentabelle. Der
+/// Spielplan hält sie als feste Zeile über der Liste (m4); die Tabelle zeigt
+/// sie sonst selbst (`showHeader`). Wachsen nur bis 130 % Schrift mit (E-V3-5).
+class WeekTableHead extends StatelessWidget {
+  const WeekTableHead({super.key, required this.twoLine});
+
+  /// Zweizeilige Wochenzeilen (schmal oder große Schrift): kein Wochenlabel
+  /// links, die Köpfe stehen über den Kästchen am linken Rand.
+  final bool twoLine;
+
+  /// Zweizeilig bei Tabellenbreite unter [CuraDim.scheduleCompactBelowWidth]
+  /// oder ab [CuraDim.scheduleStackFromScale] Schrift (wie [WeekTable]).
+  static bool twoLineFor(double tableWidth, double scale) =>
+      scale >= CuraDim.scheduleStackFromScale ||
+      tableWidth < CuraDim.scheduleCompactBelowWidth;
+
+  /// Höhe der Zeile bei der Schrift [scaler] (für feste Köpfe in Slivern).
+  static double heightFor(BuildContext context) {
+    final CuraTypography t = CuraTypography.of(context);
+    final TextPainter p = TextPainter(
+      text: TextSpan(text: S.tableWeek, style: t.meta),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context)
+          .clamp(maxScaleFactor: CuraDim.columnHeadMaxScale),
+    )..layout();
+    final double h = p.height + CuraSpace.s2;
+    p.dispose();
+    return h;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final CuraColors c = CuraColors.of(context);
+    final CuraTypography t = CuraTypography.of(context);
+    const double pitch = CuraDim.scheduleColumn;
+    final double indent = twoLine ? 0 : CuraDim.scheduleLabelWidth;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        CuraDim.scheduleInset + CuraSize.hairline,
+        0,
+        CuraDim.scheduleInset,
+        CuraSpace.s2,
+      ),
+      child: MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: MediaQuery.textScalerOf(context)
+              .clamp(maxScaleFactor: CuraDim.columnHeadMaxScale),
+        ),
+        child: Row(
+          children: <Widget>[
+            if (!twoLine)
+              SizedBox(
+                width: indent,
+                child: Text(
+                  S.tableWeek,
+                  style: t.meta.copyWith(color: c.text2),
+                ),
+              ),
+            for (final String h in <String>[
+              S.tableDay(1),
+              S.tableDay(2),
+              S.tableDay(3),
+              S.tableGoal,
+            ])
+              SizedBox(
+                width: pitch,
+                child: Center(
+                  child: Text(
+                    h,
+                    textAlign: TextAlign.center,
+                    style: t.meta.copyWith(color: c.text2),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }

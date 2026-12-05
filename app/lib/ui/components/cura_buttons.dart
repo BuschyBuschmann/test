@@ -23,6 +23,7 @@ class PrimaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.start = false,
+    this.inlineStart = false,
     this.meta,
     this.semanticLabel,
     this.expand = true,
@@ -47,6 +48,10 @@ class PrimaryButton extends StatelessWidget {
   final bool busy;
   final String busyStatus;
   final bool start;
+
+  /// Mit [start]: nur das Start-Dreieck (ohne Feld) links vom Text; für den
+  /// Knopf auf der Übungskarte (Heute D), wo wenig Breite bleibt.
+  final bool inlineStart;
   final String? meta;
   final String? semanticLabel;
 
@@ -98,7 +103,9 @@ class PrimaryButton extends StatelessWidget {
               ),
               child: Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: start ? CuraSpace.s2 : CuraDim.buttonPaddingH,
+                  horizontal: inlineStart
+                      ? CuraSpace.s3
+                      : (start ? CuraSpace.s2 : CuraDim.buttonPaddingH),
                   vertical: CuraSpace.s2,
                 ),
                 child: Row(
@@ -114,6 +121,14 @@ class PrimaryButton extends StatelessWidget {
                           strokeWidth: CuraDim.progressStroke,
                           color: ink,
                         ),
+                      ),
+                      const SizedBox(width: CuraSpace.s2),
+                    ] else if (start && inlineStart) ...<Widget>[
+                      CuraIcon(
+                        CuraIcons.play,
+                        color: ink,
+                        size: CuraDim.inlineStartIcon,
+                        filled: true,
                       ),
                       const SizedBox(width: CuraSpace.s2),
                     ] else if (start) ...<Widget>[
@@ -138,14 +153,18 @@ class PrimaryButton extends StatelessWidget {
                       const SizedBox(width: CuraDim.buttonGap),
                     ],
                     Flexible(
-                      fit: start ? FlexFit.tight : FlexFit.loose,
+                      fit: start && !inlineStart
+                          ? FlexFit.tight
+                          : FlexFit.loose,
                       // Mit Meta bekommt der Name mehr Platz (3 : 2), damit
                       // „Training eintragen“ neben „4 Übungen offen“ nicht
                       // schon bei 390 dp umbricht.
                       flex: start && meta != null ? 3 : 1,
                       child: Text(
                         label,
-                        textAlign: start ? TextAlign.start : TextAlign.center,
+                        textAlign: start && !inlineStart
+                            ? TextAlign.start
+                            : TextAlign.center,
                         style: t.button.copyWith(color: ink),
                       ),
                     ),
@@ -258,18 +277,35 @@ class CuraTextButton extends StatelessWidget {
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
+    this.icon,
+    this.iconAtEnd = false,
   });
 
   final String label;
+
+  /// `null` = nicht verfügbar (Text `text3`, für den Screenreader deaktiviert).
   final VoidCallback? onPressed;
   final String? semanticLabel;
   final FocusNode? focusNode;
   final bool autofocus;
 
+  /// Pfeil vor dem Text („‹ Vorige“) bzw. mit [iconAtEnd] dahinter
+  /// („Nächste ›“).
+  final CuraIconData? icon;
+  final bool iconAtEnd;
+
   @override
   Widget build(BuildContext context) {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
+    final Color ink = onPressed == null ? c.text3 : c.text2;
+    final Widget text = Flexible(
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        style: t.bodyStrong.copyWith(color: ink),
+      ),
+    );
     return CuraPressable(
       onPressed: onPressed,
       focusNode: focusNode,
@@ -290,11 +326,26 @@ class CuraTextButton extends StatelessWidget {
             ),
             child: Center(
               widthFactor: 1,
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: t.bodyStrong.copyWith(color: c.text2),
-              ),
+              child: icon == null
+                  ? Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: t.bodyStrong.copyWith(color: ink),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (!iconAtEnd) ...<Widget>[
+                          CuraIcon(icon!, color: ink),
+                          const SizedBox(width: CuraSpace.s1),
+                        ],
+                        text,
+                        if (iconAtEnd) ...<Widget>[
+                          const SizedBox(width: CuraSpace.s1),
+                          CuraIcon(icon!, color: ink),
+                        ],
+                      ],
+                    ),
             ),
           ),
         ),

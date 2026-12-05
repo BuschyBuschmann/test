@@ -96,6 +96,7 @@ class ChoiceCard extends StatelessWidget {
               minHeight: CuraSize.choiceCardMinHeight,
             ),
             child: Stack(
+              fit: StackFit.passthrough,
               children: <Widget>[
                 DecoratedBox(
                   decoration: BoxDecoration(
@@ -112,7 +113,8 @@ class ChoiceCard extends StatelessWidget {
                     padding: const EdgeInsets.all(CuraSpace.s3),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.max,
                       children: <Widget>[
                         if (preview != null) ...<Widget>[
                           preview!,

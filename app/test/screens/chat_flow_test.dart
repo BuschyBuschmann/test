@@ -306,7 +306,7 @@ void main() {
       );
       expect(find.text('Schreib Manny'), findsOneWidget);
       expect(
-        find.text('Manny ersetzt keine medizinische Beratung.'),
+        find.text('Manny ersetzt keine medizinische Beratung'),
         findsOneWidget,
       );
       // UI-78: kein Mikrofon, kein „Neuer Chat“, kein Menü, keine Chips.

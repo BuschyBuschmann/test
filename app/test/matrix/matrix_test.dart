@@ -47,6 +47,10 @@ void main() {
               ...takeLayoutExceptions(tester),
               ...await checkTapTargetSize(tester),
               ...await checkTapTargetGaps(tester),
+              // Bei 200 % sind große einzelne Knöpfe legitim (die Zeile „Return
+              // to Sport“ füllt dann den Bildschirm); der Fehler war unabhängig
+              // von der Schrift.
+              if (scale <= 1) ...checkNoCollectorNode(tester),
               ...checkProbeNotEmpty(tester, probe(tester)),
               ...checkTextStyles(probe(tester)),
               ...checkPrimary(tester, s, scale: scale),

@@ -469,54 +469,57 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       onPopInvokedWithResult: (bool didPop, Object? result) {
         if (!didPop) _back();
       },
-      child: CallbackShortcuts(
-        bindings: <ShortcutActivator, VoidCallback>{
-          const SingleActivator(LogicalKeyboardKey.escape): _closeBubble,
+      // Escape über `Focus.onKeyEvent` statt `CallbackShortcuts`: dessen
+      // internes `Focus` hätte einen bildschirmgroßen Semantik-Knoten
+      // (UI-V3-69). Ohne eigenen Semantik-Knoten verschmilzt `Focus` die
+      // Texte der Seite sonst zu einem Knoten.
+      child: Focus(
+        focusNode: _pageFocus,
+        autofocus: true,
+        includeSemantics: false,
+        onKeyEvent: (FocusNode _, KeyEvent event) {
+          if (event is KeyDownEvent &&
+              event.logicalKey == LogicalKeyboardKey.escape) {
+            _closeBubble();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
         },
-        child: Focus(
-          focusNode: _pageFocus,
-          autofocus: true,
-          // Ohne eigenen Semantik-Knoten: sonst verschmilzt `Focus` die
-          // Texte der ganzen Seite zu einem einzigen Knoten.
-          includeSemantics: false,
-          child: ScreenFrame(
-            overlays: <Widget>[
-              Positioned.fill(
-                child: SnackbarHost(
-                  controller: _snackbar,
-                  bottomOffset: _bottomHeight + CuraSpace.snackbarGap,
-                ),
+        child: ScreenFrame(
+          overlays: <Widget>[
+            Positioned.fill(
+              child: SnackbarHost(
+                controller: _snackbar,
+                bottomOffset: _bottomHeight + CuraSpace.snackbarGap,
               ),
-            ],
-            child: SafeArea(
-              bottom: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  headerScrolls
-                      ? const SizedBox.shrink()
-                      : _header(_step, fixed: true),
-                  Expanded(
-                    key: const ValueKey<String>('onboarding-scroll-area'),
-                    child: KeyedSubtree(
-                      key: ProbeKeys.scroll,
-                      child: _StepPager(
-                        step: _step,
-                        direction: _direction,
-                        builder: (int step, bool current) => _stepPage(
-                          step,
-                          current,
-                          _snackbarReserve,
-                          headerScrolls: headerScrolls,
-                        ),
+            ),
+          ],
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                headerScrolls
+                    ? const SizedBox.shrink()
+                    : _header(_step, fixed: true),
+                Expanded(
+                  key: const ValueKey<String>('onboarding-scroll-area'),
+                  child: KeyedSubtree(
+                    key: ProbeKeys.scroll,
+                    child: _StepPager(
+                      step: _step,
+                      direction: _direction,
+                      builder: (int step, bool current) => _stepPage(
+                        step,
+                        current,
+                        _snackbarReserve,
+                        headerScrolls: headerScrolls,
                       ),
                     ),
                   ),
-                  Builder(
-                    builder: (BuildContext context) => _bottom(context, c),
-                  ),
-                ],
-              ),
+                ),
+                Builder(builder: (BuildContext context) => _bottom(context, c)),
+              ],
             ),
           ),
         ),

@@ -591,6 +591,36 @@ void main() {
       sem.dispose();
     });
 
+    testWidgets('Ein alter Zeigerpunkt lenkt eine spätere Aktivierung per '
+        'Screenreader nicht um (MINOR-4)', (WidgetTester tester) async {
+      final SemanticsHandle sem = tester.ensureSemantics();
+      final PathViewModel m = const IcebergPhaseDemo(
+        weeks: <int>[12, 4],
+        current: 1,
+      ).model(_today);
+      final _Calls calls = await _pump(tester, m);
+      Offset center(int week) => tester.getCenter(
+        find.bySemanticsLabel(S.nodeLabel(week, S.statusLocked)),
+      );
+      final Offset b = center(11);
+      // Zeiger auf Knoten 11, aber ohne Tipp (Abbruch bzw. Wischen): der
+      // Zeigerpunkt darf danach nicht mehr gelten.
+      final TestGesture g = await tester.startGesture(b);
+      await g.cancel();
+      await tester.pump();
+      await tester.dragFrom(b, const Offset(0, -80));
+      await tester.pump();
+      final int before = calls.hints.length;
+      // Screenreader aktiviert Knoten 10: es muss Knoten 10 sein.
+      tester.semantics.tap(
+        find.semantics.byLabel(S.nodeLabel(10, S.statusLocked)),
+      );
+      await tester.pump();
+      expect(calls.hints.length, before + 1);
+      expect(calls.hints.last, m.phases[0].weeks[9].days.first.id);
+      sem.dispose();
+    });
+
     testWidgets('Knoten: heutige Woche → Heute, sonst Hinweis; Fahne erklärt '
         'sich; Reihenfolge nach Woche', (WidgetTester tester) async {
       final SemanticsHandle sem = tester.ensureSemantics();

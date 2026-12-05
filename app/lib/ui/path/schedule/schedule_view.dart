@@ -258,7 +258,12 @@ class _ScheduleViewState extends State<ScheduleView> {
     final PathHost host = widget.host;
     final double scale = MediaQuery.textScalerOf(context)
         .scale(CuraSize.textScaleUnit);
-    final bool along = scale >= CuraDim.scheduleStackFromScale;
+    // Die Tafel scrollt mit bei großer Schrift und auf niedrigen Bildschirmen
+    // (sonst bliebe zu wenig Platz für die Liste, m4).
+    final bool along =
+        scale >= CuraDim.scheduleStackFromScale ||
+        MediaQuery.sizeOf(context).height <
+            CuraDim.scheduleBoardAlongBelowHeight;
     final UnitView? today = m.today;
     final int lastWeek = m.weeks.isEmpty ? 1 : m.weeks.last.week;
     final String? mannyUnit = today?.id;
@@ -273,10 +278,30 @@ class _ScheduleViewState extends State<ScheduleView> {
     final UnitView? boss = m.boss;
     final Widget manny = _manny();
 
+    // Die Spaltenköpfe stehen als feste Zeile über der Liste (m4); die Tafel
+    // scrollt auf kleinen Bildschirmen mit.
+    final double tableWidth =
+        MediaQuery.sizeOf(context).width - 2 * CuraSpace.pageMargin;
+    final Widget head = ColoredBox(
+      color: c.page,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          CuraSpace.pageMargin,
+          CuraSpace.s3,
+          CuraSpace.pageMargin,
+          0,
+        ),
+        child: WeekTableHead(
+          twoLine: WeekTableHead.twoLineFor(tableWidth, scale),
+        ),
+      ),
+    );
+    final double headHeight = CuraSpace.s3 + WeekTableHead.heightFor(context);
+
     final Widget list = Padding(
       padding: EdgeInsets.fromLTRB(
         CuraSpace.pageMargin,
-        CuraSpace.s3,
+        0,
         CuraSpace.pageMargin,
         reserve,
       ),
@@ -288,6 +313,7 @@ class _ScheduleViewState extends State<ScheduleView> {
             activeWeek: today?.week,
             firstWeek: math.max(1, (today?.week ?? lastWeek) - 1),
             onUnitTap: _unitTap,
+            showHeader: false,
             manny: onTable ? manny : null,
             mannyUnitId: mannyUnit,
             currentKey: _currentKey,
@@ -361,16 +387,20 @@ class _ScheduleViewState extends State<ScheduleView> {
       },
       child: KeyedSubtree(
         key: ProbeKeys.scroll,
-        child: SingleChildScrollView(
+        child: CustomScrollView(
           key: _scrollKey,
           controller: _scroll,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              if (along) _board(context, along: true),
-              scrollable,
-            ],
-          ),
+          slivers: <Widget>[
+            if (along) SliverToBoxAdapter(child: _board(context, along: true)),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _PinnedHeadDelegate(
+                height: headHeight,
+                child: KeyedSubtree(key: ProbeKeys.pinnedHead, child: head),
+              ),
+            ),
+            SliverToBoxAdapter(child: scrollable),
+          ],
         ),
       ),
     );
@@ -397,4 +427,29 @@ class _ScheduleViewState extends State<ScheduleView> {
       },
     );
   }
+}
+
+/// Feste Zeile (Spaltenköpfe) am oberen Rand der Liste.
+class _PinnedHeadDelegate extends SliverPersistentHeaderDelegate {
+  const _PinnedHeadDelegate({required this.height, required this.child});
+
+  final double height;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) => SizedBox(height: height, child: child);
+
+  @override
+  bool shouldRebuild(_PinnedHeadDelegate old) =>
+      old.height != height || old.child != child;
 }

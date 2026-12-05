@@ -304,6 +304,10 @@ class HomeShellState extends State<HomeShell> {
     // Wer den Pfad verlässt, hat die Blase gesehen: sie zählt als gezeigt und
     // steht beim Zurückkehren nicht mehr da.
     if (_tab == HomeTab.path && index != HomeTab.path) _closeBubble(c);
+    // Der Tagessatz auf Heute schließt beim Verlassen und gilt als gezeigt.
+    if (_tab == HomeTab.today && index != HomeTab.today) {
+      c.transient.dismissTodayBubble();
+    }
     snackbar.close();
     if (index != _tab) setState(() => _tab = index);
     if (change.changed) dayChanged();
@@ -360,8 +364,12 @@ class HomeShellState extends State<HomeShell> {
   /// Schließt eine sichtbare Manny-Blase; weggetippt zählt als gezeigt.
   /// `true`, wenn eine Blase geschlossen wurde.
   bool _closeBubble(AppController c) {
+    // Der Tagessatz auf Heute (nur im Arbeitsspeicher) schließt mit; er hat
+    // keinen Anlass und verbraucht nichts.
+    final bool today = c.transient.todayBubbleVisible;
+    if (today) c.transient.dismissTodayBubble();
     final BubbleDecision? bubble = c.transient.visibleBubble;
-    if (bubble == null) return false;
+    if (bubble == null) return today;
     c.markBubbleShown(bubble.occasion);
     c.transient.dismissBubble();
     return true;
@@ -447,11 +455,20 @@ class HomeShellState extends State<HomeShell> {
         // Escape schließt Blase und Hinweis (Plan 4.3); der Fokus der Seite
         // fängt die Taste auch ohne fokussiertes Element ab. Ohne eigenen
         // Semantik-Knoten, sonst verschmilzt `Focus` die Seite zu einem Knoten.
-        child: CallbackShortcuts(
-          bindings: <ShortcutActivator, VoidCallback>{
-            const SingleActivator(LogicalKeyboardKey.escape): () {
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          includeSemantics: false,
+          onKeyEvent: (FocusNode _, KeyEvent event) {
+            if (event is KeyDownEvent &&
+                event.logicalKey == LogicalKeyboardKey.escape) {
               if (_tab == HomeTab.path) dismissPathOverlayStep();
-            },
+              if (_tab == HomeTab.today) {
+                _controller.transient.dismissTodayBubble();
+              }
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
           },
           child: Focus(
             focusNode: _pageFocus,

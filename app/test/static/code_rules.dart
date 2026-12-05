@@ -446,13 +446,41 @@ final RegExp _r8Named = RegExp(
 final RegExp _r8TextSpan = RegExp(r'\bTextSpan\s*\(');
 final RegExp _r8Announce = RegExp(r'\bSemanticsService\s*\.\s*\w+\s*\(');
 
+/// Namen von String-Konstanten, deren Wert Satztext ist (Buchstaben und
+/// ein Leerzeichen, ohne Interpolation). `null`, wenn es keine gibt.
+RegExp? _hiddenTextNames(String code) {
+  final List<String> names = <String>[];
+  final RegExp decl = RegExp(
+    r'\b(?:const|final)\s+(?:String\s+)?(\w+)\s*=\s*(?=[rR]?[\x27"])',
+  );
+  for (final RegExpMatch m in decl.allMatches(code)) {
+    final String expr = code.substring(m.end, expressionEnd(code, m.end));
+    for (final (String lit, int _) in extractStringLiterals(expr)) {
+      if (!lit.contains(r'$') &&
+          RegExp(r'\p{L}+\s+\p{L}+', unicode: true).hasMatch(lit)) {
+        names.add(m.group(1)!);
+        break;
+      }
+    }
+  }
+  if (names.isEmpty) return null;
+  return RegExp('\\b(?:${names.join('|')})\\b');
+}
+
 List<Violation> checkRule8(Map<String, String> files) {
   final List<Violation> out = <Violation>[];
   _stripped(files).forEach((String path, String code) {
     if (path == kStringsFile) return;
+    // Lücke 1 (MINOR-6): Konstanten mit Satztext außerhalb von
+    // strings_de.dart, die als Text benutzt werden (`const _t = 'Zwei Wörter';
+    // Text(_t)`), gelten wie ein Literal an der Stelle der Verwendung.
+    final RegExp? hiddenUse = _hiddenTextNames(code);
+    bool bad(String expr) =>
+        hasStringLiteral(expr) ||
+        (hiddenUse != null && hiddenUse.hasMatch(expr));
     for (final Call c in findCalls(code, _r8Text)) {
       final Arg? a = c.firstPositional;
-      if (a != null && hasStringLiteral(a.value)) {
+      if (a != null && bad(a.value)) {
         out.add(
           Violation(
             8,
@@ -466,7 +494,7 @@ List<Violation> checkRule8(Map<String, String> files) {
     for (final Call c in findCalls(code, _r8Semantics)) {
       for (final String name in <String>['label', 'hint', 'value']) {
         final Arg? a = c.named(name);
-        if (a != null && hasStringLiteral(a.value)) {
+        if (a != null && bad(a.value)) {
           out.add(
             Violation(
               8,
@@ -480,7 +508,7 @@ List<Violation> checkRule8(Map<String, String> files) {
     }
     for (final Call c in findCalls(code, _r8TextSpan)) {
       final Arg? a = c.named('text') ?? c.firstPositional;
-      if (a != null && hasStringLiteral(a.value)) {
+      if (a != null && bad(a.value)) {
         out.add(
           Violation(
             8,
@@ -493,7 +521,7 @@ List<Violation> checkRule8(Map<String, String> files) {
     }
     for (final Call c in findCalls(code, _r8Announce)) {
       final Arg? a = c.firstPositional;
-      if (a != null && hasStringLiteral(a.value)) {
+      if (a != null && bad(a.value)) {
         out.add(
           Violation(
             8,
@@ -506,7 +534,7 @@ List<Violation> checkRule8(Map<String, String> files) {
     }
     for (final Call c in findCalls(code, _r8Tooltip)) {
       final Arg? a = c.named('message');
-      if (a != null && hasStringLiteral(a.value)) {
+      if (a != null && bad(a.value)) {
         out.add(
           Violation(
             8,
@@ -519,7 +547,7 @@ List<Violation> checkRule8(Map<String, String> files) {
     }
     for (final RegExpMatch m in _r8Named.allMatches(code)) {
       final String expr = code.substring(m.end, expressionEnd(code, m.end));
-      if (hasStringLiteral(expr)) {
+      if (bad(expr)) {
         out.add(
           Violation(
             8,
@@ -655,6 +683,13 @@ final RegExp _r11FittedBox = RegExp(r'\bFittedBox\s*\(');
 final RegExp _r11TextInside = RegExp(r'\b(?:Text|RichText|CuraLabel)\b\s*[.(]');
 final RegExp _r11MaxLines = RegExp(r'\bmaxLines\s*:');
 
+/// Lücke 2 (MINOR-6): Text verkleinern statt umbrechen. `TextScaler.linear`
+/// mit einem Literal unter 1 und `Transform.scale` um Text (wie `FittedBox`).
+final RegExp _r11Scaler = RegExp(
+  r'\bTextScaler\s*\.\s*linear\s*\(\s*(\d*\.?\d+)',
+);
+final RegExp _r11Transform = RegExp(r'\bTransform\s*\.\s*scale\s*\(');
+
 List<Violation> checkRule11(Map<String, String> files) {
   final List<Violation> out = <Violation>[];
   _stripped(files).forEach((String path, String code) {
@@ -670,6 +705,31 @@ List<Violation> checkRule11(Map<String, String> files) {
       if (_r11TextInside.hasMatch(code.substring(c.open, c.close))) {
         out.add(
           Violation(11, path, lineOf(code, c.start), 'FittedBox um Text (B-9)'),
+        );
+      }
+    }
+    for (final RegExpMatch m in _r11Scaler.allMatches(code)) {
+      final double v = double.tryParse(m.group(1)!) ?? 1;
+      if (v < 1) {
+        out.add(
+          Violation(
+            11,
+            path,
+            lineOf(code, m.start),
+            'TextScaler.linear($v): Text wird verkleinert (B-9)',
+          ),
+        );
+      }
+    }
+    for (final Call c in findCalls(code, _r11Transform)) {
+      if (_r11TextInside.hasMatch(code.substring(c.open, c.close))) {
+        out.add(
+          Violation(
+            11,
+            path,
+            lineOf(code, c.start),
+            'Transform.scale um Text (B-9)',
+          ),
         );
       }
     }

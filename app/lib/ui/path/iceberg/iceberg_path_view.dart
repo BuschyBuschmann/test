@@ -370,6 +370,59 @@ class _IcebergPathViewState extends State<IcebergPathView>
     final int count = m.tabs.length;
     final int shown = count == 0 ? 0 : _selected.clamp(0, count - 1);
     final double view = MediaQuery.sizeOf(context).height;
+    // Niedriger Bildschirm bei normaler Schrift: der Kopf bleibt stehen (m3,
+    // sonst scrollt beim Öffnen der Titel weg, damit Manny über der Leiste
+    // steht); ab 150 % Schrift scrollt er mit (zu wenig Platz).
+    final bool pinHeader =
+        MediaQuery.textScalerOf(context).scale(CuraSize.textScaleUnit) <
+        CuraDim.scheduleStackFromScale;
+    final Widget header = KeyedSubtree(
+      key: pinHeader ? ProbeKeys.header : ProbeKeys.scrollHeader,
+      child: SizeReporter(
+        onSize: (Size s) =>
+            _report((double v) => _headerHeight = v, s.height, _headerHeight),
+        child: _header(context, sky),
+      ),
+    );
+    final List<Widget> body = <Widget>[
+      if (count > 0) ...<Widget>[
+        _pageFor(
+          context,
+          shown,
+          0,
+          embeddedHeight: math.max(
+            CuraSize.touchTarget,
+            view - _headerHeight - nav,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            CuraSpace.pageMargin,
+            CuraSpace.s3,
+            CuraSpace.pageMargin,
+            0,
+          ),
+          child: IcebergCard(
+            content: IcebergCardContent.of(m, shown),
+            onStart: widget.host.onOpenToday,
+            onToCurrent: () => _select(m.startTabIndex),
+          ),
+        ),
+      ],
+      SizedBox(
+        height: nav + CuraSpace.pageMargin + sceneExtra(context, widget.host),
+      ),
+    ];
+    final Widget scroller = KeyedSubtree(
+      key: ProbeKeys.scroll,
+      child: SingleChildScrollView(
+        controller: _alongScroll,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[if (!pinHeader) header, ...body],
+        ),
+      ),
+    );
     return NotificationListener<ScrollNotification>(
       onNotification: (ScrollNotification n) {
         if (n is UserScrollNotification &&
@@ -378,58 +431,15 @@ class _IcebergPathViewState extends State<IcebergPathView>
         }
         return false;
       },
-      child: KeyedSubtree(
-        key: ProbeKeys.scroll,
-        child: SingleChildScrollView(
-          controller: _alongScroll,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              KeyedSubtree(
-                key: ProbeKeys.scrollHeader,
-                child: SizeReporter(
-                  onSize: (Size s) => _report(
-                    (double v) => _headerHeight = v,
-                    s.height,
-                    _headerHeight,
-                  ),
-                  child: _header(context, sky),
-                ),
-              ),
-              if (count > 0) ...<Widget>[
-                _pageFor(
-                  context,
-                  shown,
-                  0,
-                  embeddedHeight: math.max(
-                    CuraSize.touchTarget,
-                    view - _headerHeight - nav,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    CuraSpace.pageMargin,
-                    CuraSpace.s3,
-                    CuraSpace.pageMargin,
-                    0,
-                  ),
-                  child: IcebergCard(
-                    content: IcebergCardContent.of(m, shown),
-                    onStart: widget.host.onOpenToday,
-                    onToCurrent: () => _select(m.startTabIndex),
-                  ),
-                ),
+      child: pinHeader
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                header,
+                Expanded(child: scroller),
               ],
-              SizedBox(
-                height:
-                    nav +
-                    CuraSpace.pageMargin +
-                    sceneExtra(context, widget.host),
-              ),
-            ],
-          ),
-        ),
-      ),
+            )
+          : scroller,
     );
   }
 
@@ -638,7 +648,7 @@ class _TooLongPage extends StatelessWidget {
         CuraSpace.pageMargin,
         embedded
             ? CuraSpace.s3
-            : reserve + CuraSpace.s2 + sceneExtra(context, host),
+            : reserve + CuraSpace.s4 + sceneExtra(context, host),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

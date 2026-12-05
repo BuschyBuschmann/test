@@ -610,6 +610,13 @@ class _IcebergSceneState extends State<IcebergScene> {
           child: Listener(
             behavior: HitTestBehavior.translucent,
             onPointerDown: (PointerDownEvent e) => _down = e.localPosition,
+            // Der Zeigerpunkt gilt nur für den Tipp dieses Zeigers: Nach dem
+            // Loslassen (der Tipp feuert erst nach diesem Ereignis) und beim
+            // Abbruch ist er weg, damit eine spätere Aktivierung per Tastatur
+            // oder Screenreader nicht über einen alten Punkt umgeleitet wird.
+            onPointerUp: (PointerUpEvent _) =>
+                scheduleMicrotask(() => _down = null),
+            onPointerCancel: (PointerCancelEvent _) => _down = null,
             child: Stack(
               clipBehavior: Clip.hardEdge,
               children: <Widget>[

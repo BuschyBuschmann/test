@@ -138,7 +138,9 @@ AppSeed _shellToday(ScenarioEnv env) => AppSeed(state: completedState(env));
 const List<String> _openData = <String>[S.navProfile, S.dataSheetOpen];
 
 /// Ein anderer Typ als der gespeicherte (ACL) ist gewählt: Entwurf geändert.
-final String _otherTypeCard = S.choiceLabel(S.injuryMuscle, false);
+/// Die Skript-Suche findet Wahlkarten über ihren Titel (nicht über das
+/// Screenreader-Label); mit dem Label lief sie ins Leere und scrollte nur.
+const String _otherTypeCard = S.injuryMuscle;
 AppSeed _dataSheet(ScenarioEnv env) =>
     AppSeed(state: completedState(env), taps: _openData);
 

@@ -29,6 +29,10 @@ abstract final class ProbeKeys {
     'scroll-header',
   );
   static const ValueKey<String> scroll = ValueKey<String>('scroll');
+
+  /// Feste Zeile am oberen Rand einer Scrollfläche (Spaltenköpfe des
+  /// Spielplans): Inhalt, der darunter wegscrollt, wird dort abgeschnitten.
+  static const ValueKey<String> pinnedHead = ValueKey<String>('pinned-head');
   static const ValueKey<String> primary = ValueKey<String>('primary');
   static const ValueKey<String> probeBackground = ValueKey<String>('probe:bg');
   static const ValueKey<String> probePrimary = ValueKey<String>(

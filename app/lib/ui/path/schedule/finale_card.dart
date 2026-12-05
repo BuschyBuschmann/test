@@ -83,7 +83,7 @@ class FinaleCard extends StatelessWidget {
     final String subtitle =
         this.subtitle ??
         (done
-            ? S.bossDone
+            ? S.doneTitle
             : today
             ? S.rtsLastTraining
             : S.hintBossGoal);

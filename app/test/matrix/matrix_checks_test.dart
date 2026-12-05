@@ -7,6 +7,7 @@ import 'package:curaone/theme/contrast.dart' show contrastRatio;
 import 'package:curaone/ui/components/cura_card.dart';
 import 'package:curaone/ui/components/manny_bubble.dart';
 import 'package:curaone/theme/cura_colors.dart';
+import 'package:curaone/theme/cura_icons.dart';
 import 'package:curaone/ui/components/content_frame.dart';
 import 'package:curaone/ui/routes/cura_sheet_route.dart';
 
@@ -58,6 +59,7 @@ ProbedText _text(
   double size = 16,
   int weight = 400,
   bool icon = false,
+  double opacity = 1,
 }) => ProbedText(
   text: text,
   rect: const Rect.fromLTWH(0, 0, 10, 10),
@@ -70,6 +72,7 @@ ProbedText _text(
       : null,
   onScreen: true,
   isIcon: icon,
+  opacity: opacity,
 );
 
 void main() {
@@ -448,7 +451,8 @@ void main() {
         ),
         isEmpty,
       );
-      // 3:1-Grau auf Weiß: Text 16 sp fällt durch, 18 sp (groß) und Symbol nicht
+      // 3:1-Grau auf Weiß: Text 16 sp und 18 sp fallen durch (WCAG: groß ab
+      // 24 sp bzw. 18,66 sp mit Gewicht 700), 24 sp, 19 sp/700 und Symbol nicht
       const Color grey3 = Color(0xFF949494);
       expect(contrastRatio(grey3, Colors.white), closeTo(3.0, 0.1));
       expect(
@@ -457,6 +461,16 @@ void main() {
       );
       expect(
         checkTextContrast(p(<ProbedText>[_text('a', color: grey3, size: 18)])),
+        hasLength(1),
+      );
+      expect(
+        checkTextContrast(p(<ProbedText>[_text('a', color: grey3, size: 24)])),
+        isEmpty,
+      );
+      expect(
+        checkTextContrast(
+          p(<ProbedText>[_text('a', color: grey3, size: 19, weight: 700)]),
+        ),
         isEmpty,
       );
       expect(
@@ -475,11 +489,34 @@ void main() {
     });
 
     test(
-      'Ausnahmen: halbtransparente Schrift, Bild-Untergrund, nicht sichtbar',
+      'Ausnahmen: unsichtbare Schrift, Bild-Untergrund, nicht sichtbar; '
+      'Gegenprobe: halbtransparente Schrift wird komponiert und gemessen',
       () {
+        // Alpha und Opacity-Vorfahren werden über den Untergrund gelegt
+        // (MINOR-3): Schwarz 30 % auf Weiß ist blass und fällt durch ...
         expect(
           checkTextContrast(
-            p(<ProbedText>[_text('a', color: blass.withValues(alpha: 0.38))]),
+            p(<ProbedText>[
+              _text('a', color: Colors.black.withValues(alpha: 0.3)),
+            ]),
+          ),
+          hasLength(1),
+        );
+        expect(
+          checkTextContrast(
+            p(<ProbedText>[_text('a', color: Colors.black, opacity: 0.3)]),
+          ),
+          hasLength(1),
+        );
+        // ... Schwarz 90 % besteht, Deckkraft 0 (Platzhalter) und Alpha 0 sind
+        // unsichtbar und zählen nicht.
+        expect(
+          checkTextContrast(
+            p(<ProbedText>[
+              _text('a', color: Colors.black.withValues(alpha: 0.9)),
+              _text('b', color: Colors.black, opacity: 0),
+              _text('c', color: Colors.black.withValues(alpha: 0)),
+            ]),
           ),
           isEmpty,
         );
@@ -540,6 +577,48 @@ void main() {
         expect(checkTextContrast(pr), isEmpty);
       },
     );
+
+    testWidgets('Sonde misst Symbole und Bedienränder (MINOR-1); Gegenproben: '
+        'control auf #E6E6E6 und Moos-Schrift auf Moos werden rot', (
+      WidgetTester tester,
+    ) async {
+      Future<List<Finding>> run(Widget w) async {
+        await pump(tester, w);
+        return checkTextContrast(probe(tester));
+      }
+
+      Widget iconOn(Color ground, Color color) => ColoredBox(
+        color: ground,
+        child: CuraIcon(CuraIcons.check, color: color),
+      );
+      Widget borderOn(Color ground) => ColoredBox(
+        color: ground,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(color: c.control, width: 2),
+          ),
+          child: const SizedBox(width: 40, height: 40),
+        ),
+      );
+      const Color grau = Color(0xFFE6E6E6);
+      // Symbol: Gegenprobe rot, Normalfall grün.
+      final List<Finding> bad = await run(iconOn(grau, c.control));
+      expect(bad.map((Finding f) => f.check), contains('Kontrast Symbol/Rand'));
+      expect(await run(iconOn(Colors.white, c.control)), isEmpty);
+      // Rand (control) auf dem Untergrund außerhalb.
+      final List<Finding> badBorder = await run(borderOn(grau));
+      expect(
+        badBorder.map((Finding f) => f.check),
+        contains('Kontrast Symbol/Rand'),
+      );
+      expect(await run(borderOn(Colors.white)), isEmpty);
+      // Moos-Schrift (leadText) auf einer Moosfläche wie lead: 1:1.
+      expect(
+        (await run(iconOn(c.lead, c.leadText))).map((Finding f) => f.check),
+        contains('Kontrast Symbol/Rand'),
+      );
+      expect(await run(iconOn(c.lead, c.onLead)), isEmpty);
+    });
 
     testWidgets('Sonde: halbtransparente Füllung wird über dem Untergrund '
         'komponiert', (WidgetTester tester) async {
@@ -639,8 +718,10 @@ void main() {
       'Text bleibt ein Befund; zu blasse Schrift im inaktiven Knopf auch',
       (WidgetTester tester) async {
         final CuraColors d = CuraColors.dark;
-        // Dunkles Thema: Text text3 auf raised ist 4,2:1.
-        expect(contrastRatio(d.text3, d.raised), closeTo(4.22, 0.05));
+        // Dunkles Thema: text3 auf raised ist 4,56:1 (F: text3 angehoben);
+        // `control` auf raised (3,2:1) ist das Paar zwischen 3:1 und 4,5:1.
+        expect(contrastRatio(d.text3, d.raised), closeTo(4.56, 0.05));
+        expect(contrastRatio(d.control, d.raised), closeTo(3.2, 0.1));
         await pumpScenario(tester, scenarioById('cmp-buttons')!, dark: true);
         final TextProbe pd = probe(tester);
         final ProbedText off = pd.texts.firstWhere(
@@ -656,7 +737,7 @@ void main() {
               ProbedText(
                 text: 'gewöhnlich',
                 rect: off.rect,
-                color: off.color,
+                color: d.control,
                 sizeSp: 16,
                 weight: 400,
                 ground: TextGround.opaque,

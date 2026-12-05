@@ -3,7 +3,7 @@
 // Gestaltungsfrage der Design-Abnahme und bleibt unverändert.
 import 'package:curaone/theme/contrast.dart';
 import 'package:curaone/theme/cura_colors.dart';
-import 'package:curaone/theme/cura_metrics.dart';
+import 'package:curaone/theme/cura_component_metrics.dart';
 import 'package:curaone/ui/components/cura_text_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -58,8 +58,8 @@ void main() {
       }
     });
 
-    testWidgets('Label oberhalb, 56 dp, Rand control, Fokus leadText 3 dp, '
-        'Eingabe bodyStrong', (WidgetTester tester) async {
+    testWidgets('Label oberhalb, 56 dp, Rand control, Fokus text1 3 dp, '
+        'Eingabe body (Regular 400, E-V3-6)', (WidgetTester tester) async {
       final TextEditingController ctrl = TextEditingController();
       addTearDown(ctrl.dispose);
       await pumpApp(
@@ -81,7 +81,7 @@ void main() {
       expect(tester.getSize(field).height, 56);
       expect(
         _borderBox(tester, field).border,
-        Border.all(color: c.control, width: CuraSize.controlBorder),
+        Border.all(color: c.control, width: CuraDim.choiceBorder),
       );
       // Tastatur öffnet sich erst beim Antippen.
       expect(tester.testTextInput.isVisible, isFalse);
@@ -90,13 +90,19 @@ void main() {
       expect(tester.testTextInput.isVisible, isTrue);
       expect(
         _borderBox(tester, box).border,
-        Border.all(color: c.leadText, width: 2),
+        Border.all(color: c.text1, width: CuraDim.choiceBorderSelected),
       );
       await tester.enterText(find.byType(TextField), 'Jakob');
       expect(ctrl.text, 'Jakob');
       final TextField tf = tester.widget(find.byType(TextField));
       expect(tf.style!.fontSize, 16);
       expect(tf.style!.color, c.text1);
+      expect(tf.style!.fontWeight, FontWeight.w400);
+      // 16 dp Innenabstand oben und unten (A).
+      expect(
+        tf.decoration!.contentPadding,
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      );
     });
 
     testWidgets('Hinweistext text-2, Hoher Kontrast opak mit Rand -hc', (
@@ -114,7 +120,7 @@ void main() {
       expect(tester.widget<Text>(find.text('Optional')).style!.color, c.text2);
       expect(
         _borderBox(tester, find.byType(DecoratedBox).first).border,
-        Border.all(color: c.control, width: CuraSize.controlBorder),
+        Border.all(color: c.control, width: CuraDim.choiceBorder),
       );
     });
 

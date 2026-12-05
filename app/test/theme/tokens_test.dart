@@ -62,7 +62,7 @@ void main() {
     alphaOf('hair', dark.hair, 0.09, 0xF2F0EA);
     expectRgb('text1', dark.text1, 0xF2F0EA);
     expectRgb('text2', dark.text2, 0xB4B1A8);
-    expectRgb('text3', dark.text3, 0x8B887F);
+    expectRgb('text3', dark.text3, 0x918E85);
     expectRgb('control', dark.control, 0x787469);
     expectRgb('lead', dark.lead, 0x4B5A1C);
     expectRgb('onLead', dark.onLead, 0xFFFFFF);

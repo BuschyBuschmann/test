@@ -46,30 +46,38 @@ class SettingsRow extends StatelessWidget {
           horizontal: CuraSpace.s4,
           vertical: CuraSpace.s2,
         ),
-        child: Row(
-          children: <Widget>[
-            if (icon != null) ...<Widget>[
-              CuraIcon(icon!, color: c.text1, size: CuraDim.rowIcon),
-              const SizedBox(width: CuraSpace.s3),
-            ],
-            Expanded(
-              child: Text(title, style: t.body.copyWith(color: c.text1)),
-            ),
-            if (value != null) ...<Widget>[
-              const SizedBox(width: CuraSpace.s3),
-              Flexible(
-                child: Text(
-                  value!,
-                  textAlign: TextAlign.end,
-                  style: t.secondary.copyWith(color: c.text2),
-                ),
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) => Row(
+            children: <Widget>[
+              if (icon != null) ...<Widget>[
+                CuraIcon(icon!, color: c.text1, size: CuraDim.rowIcon),
+                const SizedBox(width: CuraSpace.s3),
+              ],
+              // Der Titel nimmt den Rest; der Wert steht rechtsbündig direkt
+              // vor dem Pfeil (höchstens die halbe Zeile), alle Pfeile stehen
+              // so in einer Spalte.
+              Expanded(
+                child: Text(title, style: t.body.copyWith(color: c.text1)),
               ),
+              if (value != null) ...<Widget>[
+                const SizedBox(width: CuraSpace.s3),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: box.maxWidth * CuraDim.settingsValueMaxShare,
+                  ),
+                  child: Text(
+                    value!,
+                    textAlign: TextAlign.end,
+                    style: t.secondary.copyWith(color: c.text2),
+                  ),
+                ),
+              ],
+              if (onPressed != null) ...<Widget>[
+                const SizedBox(width: CuraSpace.s2),
+                CuraIcon(CuraIcons.chevronRight, color: c.text2),
+              ],
             ],
-            if (onPressed != null) ...<Widget>[
-              const SizedBox(width: CuraSpace.s2),
-              CuraIcon(CuraIcons.chevronRight, color: c.text2),
-            ],
-          ],
+          ),
         ),
       ),
     );

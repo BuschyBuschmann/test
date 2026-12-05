@@ -958,3 +958,13 @@ Konvention 2 ist bereits ersetzt durch „Kein `BackdropFilter` (kein Blur)“ u
 - Die aktuelle Woche ist zweizeilig: in Zeile 1 Label, Zusatz und Manny, in Zeile 2 die Kästchen.
 - Ab einer Tabellenbreite unter 328 dp (Bildschirm unter 360 dp) oder ab 150 % Schrift sind alle Wochenzeilen zweizeilig.
 - Spaltenköpfe wachsen nur bis 130 % Schrift mit.
+
+**Erratum E-V3-6 (2026-12-05): Korrekturrunde 1 nach Review und Design-Abnahme** (Nutzerentscheidungen A bis F)
+- **Heute A:** Die Sprechblase (UI-V3-20) ist nachgerüstet: `MannyBubble` mit Tagessatz (höchstens zwei Sätze, Schließen-Knopf 48 dp, einmal am Tag, nicht modal). Ist sie zu oder gibt es keinen Anlass, rückt die Zeile „Übungen · ca. 20 Min“ neben Manny hoch. Sie verbraucht keine Pfad-Blase.
+- **Vorige/Nächste:** Die beiden Knöpfe bleiben sichtbar (Abweichung vom Brief, der sie entfernt hatte), als `CuraTextButton` mit Chevron („‹ Vorige“, „Nächste ›“), 48 dp, direkt unter der Karte. Am Rand sind sie deaktiviert (`text3`, für den Screenreader „nicht verfügbar“).
+- **Eingabetext:** Eingabefelder zeigen Regular 400 mit 16 dp vertikalem Innenabstand und Fokusrand 3 dp `text1`; `CuraTextField` und `InputField` teilen eine Optik.
+- **`text3` dunkel:** `#918E85` (4,56:1 auf `raised`, 5,2:1 auf `card`); in hell unverändert.
+- **Darstellung** bleibt ein Sheet (D, keine Änderung).
+- **Tafel-Untertitel:** Einheiten mit geschütztem Leerzeichen („7. Oktober“, „Woche 5“, „Trainingstag 3“, „Übung 1 von 4“); umbrochen wird nur an „ · “. Unter 360 dp oder ab 130 % Schrift steht die Einheit in einer eigenen Zeile.
+- **Segmentleisten** (`Segmented`) wechseln ab 130 % Schrift oder wenn ein Label nicht einzeilig passt zu senkrechten Radio-Zeilen (56 dp).
+- **Messung:** Die Matrix misst Symbole und Bedienränder mit 3:1 und Text mit 4,5:1 (Großschrift ab 24 sp bzw. 18,66 sp bei Gewicht 700 nur 3:1), Deckkraft und mehrfarbige Spans eingerechnet.

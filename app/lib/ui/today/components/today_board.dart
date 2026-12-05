@@ -54,12 +54,18 @@ class TodayBoard extends StatelessWidget {
     required this.day,
     required this.onMannyTap,
     this.mannyPose = MannyPose.neutral,
+    this.zone,
   });
 
   final TodayData data;
   final LocalDay day;
   final VoidCallback onMannyTap;
   final MannyPose mannyPose;
+
+  /// Inhalt rechts neben Manny unter der Tafel: die Sprechblase oder, wenn
+  /// keine offen ist, die Zeile „Übungen · ca. 20 Min“ (kein leeres Band,
+  /// UI-V3-20). Die Zone ist mindestens 48 dp hoch und wächst mit dem Inhalt.
+  final Widget? zone;
 
   static const double _mannyHeight =
       CuraTodayDim.boardMannyWidth *
@@ -185,11 +191,11 @@ class TodayBoard extends StatelessWidget {
       ),
     );
 
-    return Stack(
-      clipBehavior: Clip.none,
+    final double mannyLeft = CuraSpace.pageMargin;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        Stack(
           children: <Widget>[
             Scoreboard(
               title: S.todayTitle,
@@ -197,16 +203,56 @@ class TodayBoard extends StatelessWidget {
                 formatDateLong(day),
                 data.week,
                 data.unitName,
+                unitOwnLine:
+                    width < CuraTodayDim.cardCompactBelowWidth ||
+                    MediaQuery.textScalerOf(context)
+                            .scale(CuraSize.textScaleUnit) >=
+                        CuraTodayDim.buttonAlongFromScale,
               ),
               chips: chips,
               cells: <Widget>[streak, goal, rts],
               semanticLabel: semantics(data),
               extraBottom: _mannyHeight - CuraTodayDim.boardMannyOverlap,
             ),
-            const SizedBox(height: CuraTodayDim.boardMannyOverlap),
+            // Der obere Teil Mannys liegt über der Tafel und damit außerhalb
+            // der Zone darunter: seine Trefferfläche steht hier.
+            Positioned(
+              left: mannyLeft,
+              bottom: 0,
+              width: CuraTodayDim.boardMannyWidth,
+              height: _mannyHeight - CuraTodayDim.boardMannyOverlap,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                onTap: onMannyTap,
+              ),
+            ),
           ],
         ),
-        Positioned(left: CuraSpace.pageMargin, bottom: 0, child: manny),
+        // Manny steht mit den Füßen 48 dp unter der Kante der Tafel; die Zone
+        // rechts daneben trägt Blase bzw. Übungskopf.
+        Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: CuraTodayDim.boardMannyOverlap,
+              ),
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: mannyLeft + CuraTodayDim.boardMannyWidth + CuraSpace.s2,
+                  right: CuraSpace.pageMargin,
+                ),
+                child: Align(alignment: Alignment.centerLeft, child: zone),
+              ),
+            ),
+            Positioned(
+              left: mannyLeft,
+              top: CuraTodayDim.boardMannyOverlap - _mannyHeight,
+              child: manny,
+            ),
+          ],
+        ),
       ],
     );
   }

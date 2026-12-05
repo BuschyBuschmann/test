@@ -415,6 +415,28 @@ void main() {
       // erlaubt
       expect(checkRule8(f('Text(S.hello, key: Key(\'k\'))')), isEmpty);
       expect(checkRule8(f('Semantics(label: S.back, child: x)')), isEmpty);
+      // Lücke 1 (MINOR-6): Satztext in einer Konstante, als Text benutzt.
+      expect(
+        checkRule8(
+          f("const String _hidden = 'Versteckter Text';\nText(_hidden)"),
+        ),
+        hasLength(1),
+      );
+      expect(
+        checkRule8(
+          f("static const _t = 'Zwei Wörter';\nSemantics(label: _t, child: x)"),
+        ),
+        hasLength(1),
+      );
+      // Einzelwörter (Schlüssel, Namen) und nicht verwendete Konstanten sind
+      // kein Text.
+      expect(checkRule8(f("const String _key = 'abc';\nText(_key)")), isEmpty);
+      expect(
+        checkRule8(
+          f("const String _hidden = 'Versteckter Text';\nfoo(_hidden)"),
+        ),
+        isEmpty,
+      );
       expect(checkRule8(f('Tooltip(message: S.info, child: x)')), isEmpty);
       expect(checkRule8(f("Semantics(identifier: 'x', child: x)")), isEmpty);
       expect(checkRule8(f("SelectableText('x')")), isEmpty);
@@ -577,6 +599,27 @@ void main() {
       expect(checkRule11(f('FittedBox(child: Text(x))')), hasLength(1));
       expect(checkRule11(f('FittedBox(child: Icon(Icons.add))')), isEmpty);
       expect(checkRule11(f('Text(x, maxLines: 2)')), hasLength(1));
+      // Lücke 2 (MINOR-6): Text verkleinern.
+      expect(
+        checkRule11(
+          f('MediaQuery(data: d.copyWith(textScaler: TextScaler.linear(0.8)))'),
+        ),
+        hasLength(1),
+      );
+      expect(
+        checkRule11(
+          f('MediaQuery(data: d.copyWith(textScaler: TextScaler.linear(1.3)))'),
+        ),
+        isEmpty,
+      );
+      expect(
+        checkRule11(f('Transform.scale(scale: 0.5, child: Text(S.a))')),
+        hasLength(1),
+      );
+      expect(
+        checkRule11(f('Transform.scale(scale: 0.5, child: icon)')),
+        isEmpty,
+      );
       expect(
         checkRule11(f('Text(x, overflow: TextOverflow.visible)')),
         isEmpty,
