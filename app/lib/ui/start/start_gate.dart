@@ -7,7 +7,7 @@
 // - Plattformfehler oder Programmierfehler beim Lesen: Fehleransicht
 //   (`StartErrorView`: `NoticeCard error` mit „Nochmal versuchen“), die Daten
 //   bleiben erhalten (A-6).
-// - Backend-Modus (Sitzung im [SessionScope], F2-4a1): `session.start()` statt
+// - Backend-Modus (Sitzung im [SessionScope], F2-4a1; F2-4a2: Code-Start): `session.start()` statt
 //   `controller.load()`; eine nicht abgeschlossene Löschung zeigt die Fehler-
 //   ansicht (Daten des Geräts bleiben verborgen). Danach: nicht gebunden →
 //   Code-Start, gebunden → Plan laden. Nie Onboarding oder Beispielpfad.
@@ -87,7 +87,10 @@ class _StartGateState extends State<StartGate> {
     final Route<void> next;
     if (SessionScope.read(context) != null) {
       // Backend-Modus: nie Onboarding, nie Beispielpfad.
-      next = controller.state.account == null
+      // Gebunden ohne vermerkte Einwilligung: der Code-Start setzt bei der
+      // Einwilligung fort (Ergänzung 2 A1).
+      next =
+          controller.state.account == null || controller.state.consent == null
           ? AppRoutes.codeStart(context)
           : AppRoutes.boundStart(context);
     } else {

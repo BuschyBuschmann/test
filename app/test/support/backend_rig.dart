@@ -74,6 +74,8 @@ class Rig {
     expect(await session.start(), SessionStart.ready);
     final BindOutcome out = await session.redeem('ABCDE-FGHJK');
     expect(out.isBound, isTrue);
+    // Ohne vermerkte Einwilligung zeigt der Start die Einwilligung (F2-4a2).
+    await session.acceptConsent();
     await session.ensureFramework();
     await session.sender.drain();
   }

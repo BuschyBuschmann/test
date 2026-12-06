@@ -8,10 +8,12 @@ import '../../l10n/strings_de.dart';
 import '../components/notice_card.dart';
 
 class DeleteErrorNotice extends StatelessWidget {
-  const DeleteErrorNotice({super.key});
+  const DeleteErrorNotice({super.key, this.message = S.deleteError});
+
+  final String message;
 
   @override
   Widget build(BuildContext context) {
-    return const NoticeCard(kind: NoticeKind.error, message: S.deleteError);
+    return NoticeCard(kind: NoticeKind.error, message: message);
   }
 }

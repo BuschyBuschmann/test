@@ -12,6 +12,7 @@ import 'dart:io';
 
 import 'package:curaone/dev/scenarios.dart';
 import 'package:curaone/dev/scenarios_app.dart';
+import 'package:curaone/dev/scenarios_code_start.dart';
 import 'package:curaone/dev/scenarios_components.dart';
 import 'package:curaone/dev/scenarios_iceberg.dart';
 import 'package:curaone/dev/scenarios_path.dart';
@@ -70,6 +71,7 @@ void main() {
     final List<List<Scenario>> areas = <List<Scenario>>[
       kComponentScenarios,
       kOnboardingScenarios,
+      kCodeStartScenarios,
       kPathScenarios,
       kTodayScenarios,
       kShellScenarios,

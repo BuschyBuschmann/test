@@ -47,6 +47,17 @@ enum SessionStart {
   deletionPending,
 }
 
+/// Warum die Bindung gelöst wurde (Hinweis vor dem Code-Start, Ergänzung 2 A4).
+enum BindingLostNotice {
+  none,
+
+  /// Auf einem anderen Gerät neu angemeldet (Konto nicht mehr gültig).
+  otherDevice,
+
+  /// Zugang beendet (`access_deleted`).
+  accessEnded,
+}
+
 enum FrameworkStatus {
   /// Nicht gebunden oder noch nicht angefordert.
   none,
@@ -102,6 +113,19 @@ class BackendSession extends ChangeNotifier {
   Future<void>? _frameworkFuture;
   Timer? _retryTimer;
   Future<void>? _bindingLost;
+
+  BindingLostNotice _lostNotice = BindingLostNotice.none;
+
+  /// Der Hinweis „Du bist auf einem anderen Gerät angemeldet“ bzw. „Dein
+  /// Zugang wurde beendet“ steht aus, bis der Code-Start ihn gezeigt hat
+  /// ([clearLostNotice]). Nur im Arbeitsspeicher.
+  BindingLostNotice get lostNotice => _lostNotice;
+
+  void clearLostNotice() {
+    if (_lostNotice == BindingLostNotice.none) return;
+    _lostNotice = BindingLostNotice.none;
+    _notify();
+  }
 
   /// Zählt jede Entwertung laufender Framework-Ladevorgänge (Aufräumen,
   /// Löschen, Neubindung). Ein Laden mit älterer Generation übernimmt nichts
@@ -292,8 +316,10 @@ class BackendSession extends ChangeNotifier {
       _loadedAt = load.loadedAt;
       _status = FrameworkStatus.ready;
       _notify();
-    } on BindingLostException {
-      if (current() && !_redeeming) await handleBindingLost();
+    } on BindingLostException catch (e) {
+      if (current() && !_redeeming) {
+        await handleBindingLost(reason: e.reason);
+      }
       rethrow;
     } on FrameworkLoadException {
       if (!silent && current()) {
@@ -448,13 +474,30 @@ class BackendSession extends ChangeNotifier {
     }
   }
 
+  /// Einwilligung `physio_sharing-2` (Plan 7.2, 8.1): `accept_consent`, danach
+  /// lokal vermerkt. Wirft [BackendFailure] (Netz, Server; die Wiederholung
+  /// ist gefahrlos, `accept_consent` ist idempotent) bzw. löst bei gelöster
+  /// Bindung das Aufräumen aus und wirft [BindingLostException].
+  Future<void> acceptConsent() async {
+    try {
+      await accounts.acceptConsent(kConsentKind, kConsentVersion);
+    } on BindingLostException catch (e) {
+      await handleBindingLost(reason: e.reason);
+      rethrow;
+    }
+    controller.acceptConsent(version: kConsentVersion);
+  }
+
   /// Die Bindung besteht nicht mehr (Plan 8.2): Warteschlange und lokale
   /// Daten löschen, abmelden, Controller auf den Ausgangszustand. Die
   /// Oberfläche zeigt danach den Startbildschirm. Ein zweiter Aufruf während
   /// des Aufräumens erhält denselben Vorgang.
-  Future<void> handleBindingLost() {
+  Future<void> handleBindingLost({String reason = ''}) {
     final Future<void>? running = _bindingLost;
     if (running != null) return running;
+    _lostNotice = reason.contains('delet')
+        ? BindingLostNotice.accessEnded
+        : BindingLostNotice.otherDevice;
     final Future<void> run = _runBindingLost();
     _bindingLost = run;
     return run.whenComplete(() {

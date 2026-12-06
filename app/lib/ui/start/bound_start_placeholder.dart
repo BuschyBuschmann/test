@@ -50,7 +50,16 @@ class _BoundStartPlaceholderState extends State<BoundStartPlaceholder> {
       if (!_leaving) {
         _leaving = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) AppRoutes.restartToCodeStart(Navigator.of(context));
+          if (!mounted) return;
+          final NavigatorState navigator = Navigator.of(context);
+          // Konto gelöscht, Aufräumen offen (`dataGone`): nie in den
+          // Code-Start (er würde Eingaben nicht speichern), sondern zur
+          // Startsperre.
+          if (AppScope.of(context).isDataGone) {
+            AppRoutes.restartToStartGate(navigator);
+          } else {
+            AppRoutes.restartToCodeStart(navigator);
+          }
         });
       }
       return const ScreenFrame(child: StartLoadingScreen());

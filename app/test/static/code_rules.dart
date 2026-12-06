@@ -16,6 +16,7 @@ import 'code_scan.dart';
 /// Handlungsfarbe).
 const Set<String> kStatusTokenAllowlist = <String>{
   'lib/ui/components/notice_card.dart', // Fehlerkarte
+  'lib/ui/components/code_field.dart', // Rand bei Codefehler (Text im Fehlerblock)
   'lib/ui/components/info_chip.dart', // Warn-Chip
   'lib/ui/components/bottom_nav.dart', // Zähler der Chats
   'lib/ui/components/appointment_row.dart', // Frist
@@ -1061,7 +1062,8 @@ const List<String> kRemovedNames = <String>[
   'InfoNote',
   'DashedAction',
   'CuraChip',
-  'StatusChip',
+  // `StatusChip` ist seit F2-4a2 wieder eine v3-Komponente (Brief v3 4,
+  // Ergänzung 2, 1.4: Symbol und Wort); der v2-Baustein gleichen Namens war Glas.
   'CuraLabel',
   'HeaderIconButton',
   // Chat-Bausteine von v2

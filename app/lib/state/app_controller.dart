@@ -162,6 +162,12 @@ class AppController extends ChangeNotifier {
   /// Läuft gerade „Alles löschen“ (Schreiben gesperrt, Dialog `busy`).
   bool get isDeleting => _deleting;
 
+  /// Das Konto ist gelöscht, das lokale Aufräumen steht aus: der Zustand ist
+  /// leer, das Schreiben gesperrt. Die Oberfläche führt dann nie in den
+  /// Code-Start oder in den normalen Betrieb, sondern zur Startsperre
+  /// (`StartGate`), die das Aufräumen abschließt.
+  bool get isDataGone => _dataGone;
+
   LocalDay get today => LocalDay.from(_clock());
 
   MannyContext get mannyContext => MannyContext.from(_state, today);
@@ -298,12 +304,13 @@ class AppController extends ChangeNotifier {
 
   /// Speichert die Einwilligung (UTC-Zeitstempel, Version `prototype-0`);
   /// erneutes Bestätigen überschreibt den Zeitstempel (A-2).
-  void acceptConsent() => _mutate(
+  ///
+  /// Im Backend-Modus gilt [version] des Einwilligungstextes
+  /// (`physio_sharing-2`); der lokale Eintrag zeigt dort, dass `accept_consent`
+  /// gelang (ein Neustart setzt sonst bei der Einwilligung fort).
+  void acceptConsent({String version = ConsentState.kVersion}) => _mutate(
     (AppState s) => s.copyWith(
-      consent: ConsentState(
-        acceptedAt: _clock().toUtc(),
-        version: ConsentState.kVersion,
-      ),
+      consent: ConsentState(acceptedAt: _clock().toUtc(), version: version),
     ),
   );
 

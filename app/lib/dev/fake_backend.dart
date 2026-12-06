@@ -61,6 +61,7 @@ class FakePatientBackend implements PatientBackend {
   Object? fetchFrameworkError;
   Object? fetchLookError;
   Object? deleteError;
+  Object? consentError;
   DeleteResult deleteResult = DeleteResult.ok;
   SessionRefresh refreshResult = SessionRefresh.refreshed;
   bool deleted = false;
@@ -107,6 +108,7 @@ class FakePatientBackend implements PatientBackend {
   @override
   Future<void> acceptConsent(String kind, String version) async {
     calls.add('acceptConsent');
+    if (consentError != null) throw consentError!;
     consents.add('$kind:$version');
   }
 

@@ -135,6 +135,16 @@ abstract final class CuraSize {
   static const double chipHeight = 48; // Chip/Segment
   static const double textFieldHeight = 56;
 
+  /// `CodeField` (Ergänzung 2, 1.3): Höhe 68 dp; die Schrift skaliert nur bis
+  /// 130 % (wie die Zähler-Zahl).
+  static const double codeFieldHeight = 68;
+  static const double codeFieldMaxTextScale = 1.3;
+  static const double codeFieldLetterSpacing = 2;
+
+  /// Bis zu dieser Schriftskalierung steht der Primärknopf des Code-Starts fest
+  /// unten, darüber am Ende des Scrollinhalts (Brief v3 7.1, V2-87).
+  static const double fixedActionsMaxTextScale = 1.3;
+
   static const double unitBoss = 92;
 
   static const double outlookDash = 6;

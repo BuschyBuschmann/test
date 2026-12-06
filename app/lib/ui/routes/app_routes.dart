@@ -12,7 +12,8 @@ import '../messages/example_contacts.dart';
 import '../onboarding/onboarding_flow.dart';
 import '../onboarding/privacy_placeholder_page.dart';
 import '../start/bound_start_placeholder.dart';
-import '../start/code_start_placeholder.dart';
+import '../start/code_start_flow.dart';
+import '../start/start_gate.dart';
 import 'cura_page_route.dart';
 
 abstract final class AppRoutes {
@@ -32,10 +33,10 @@ abstract final class AppRoutes {
   static Route<void> home(BuildContext context) =>
       curaPageRoute<void>(context, (BuildContext context) => const HomeShell());
 
-  /// Backend-Modus, nicht gebunden: Code-Start (Platzhalter bis F2-4a2).
+  /// Backend-Modus, nicht gebunden (oder gebunden ohne Einwilligung): Code-Start.
   static Route<void> codeStart(BuildContext context) => curaPageRoute<void>(
     context,
-    (BuildContext context) => const CodeStartPlaceholder(),
+    (BuildContext context) => const CodeStartFlow(),
   );
 
   /// Backend-Modus, gebunden: Plan laden (Platzhalter bis F2-4b1/F2-4b2).
@@ -50,6 +51,21 @@ abstract final class AppRoutes {
     unawaited(
       navigator.pushAndRemoveUntil<void>(
         codeStart(navigator.context),
+        (Route<dynamic> r) => false,
+      ),
+    );
+  }
+
+  /// Ersetzt den Navigationsstapel durch den `StartGate` (er lädt neu und
+  /// zeigt bei unvollständiger Löschung die Startsperre „Löschen noch nicht
+  /// abgeschlossen“).
+  static void restartToStartGate(NavigatorState navigator) {
+    unawaited(
+      navigator.pushAndRemoveUntil<void>(
+        curaPageRoute<void>(
+          navigator.context,
+          (BuildContext context) => const StartGate(),
+        ),
         (Route<dynamic> r) => false,
       ),
     );

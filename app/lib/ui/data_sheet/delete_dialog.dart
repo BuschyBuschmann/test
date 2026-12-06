@@ -24,6 +24,9 @@ import 'package:flutter/material.dart';
 import '../../l10n/strings_de.dart';
 import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
+import '../../state/backend_session.dart';
+import '../../state/session_scope.dart';
+import '../../data/account_deleter.dart' show DeletionOutcome;
 import '../../theme/cura_motion.dart';
 import '../components/cura_dialog.dart';
 import '../components/cura_buttons.dart';
@@ -53,6 +56,9 @@ class _DeleteDialogState extends State<DeleteDialog> {
   bool _busyVisible = false;
   bool _failed = false;
 
+  /// Ausgang des letzten Versuchs im Backend-Modus (nur bei Fehler).
+  DeletionOutcome? _outcome;
+
   /// Nach einem Fehler heißt der Button „Nochmal versuchen“, auch während des
   /// nächsten Versuchs.
   bool _everFailed = false;
@@ -70,6 +76,7 @@ class _DeleteDialogState extends State<DeleteDialog> {
     final AppController controller = context
         .getInheritedWidgetOfExactType<AppScope>()!
         .notifier!;
+    final bool backend = SessionScope.read(context) != null;
     setState(() {
       _pending = true;
       _failed = false;
@@ -88,6 +95,8 @@ class _DeleteDialogState extends State<DeleteDialog> {
         _busyVisible = false;
         _failed = true;
         _everFailed = true;
+        // Im Backend-Modus nennt der Ausgang, was geschah (A11, V2-100).
+        _outcome = e is DeletionIncompleteException ? e.outcome : null;
       });
       return;
     }
@@ -95,22 +104,56 @@ class _DeleteDialogState extends State<DeleteDialog> {
     // Der Stapel wird ersetzt; was danach noch auf diesem Dialog steht, geht
     // mit der Route unter. Fehlt der Navigator, gibt es nichts zu ersetzen.
     if (!navigator.mounted) return;
-    AppRoutes.restartOnboarding(navigator);
+    // Backend-Modus: der Code-Start beginnt bei Schritt 1 (er hebt die
+    // Schreibsperre und zeigt „Alle Daten sind gelöscht“); Demo: Onboarding.
+    if (backend) {
+      AppRoutes.restartToCodeStart(navigator);
+    } else {
+      AppRoutes.restartOnboarding(navigator);
+    }
   }
+
+  /// Das Konto ist gelöscht, das lokale Aufräumen steht aus
+  /// ([DeletionOutcome.localFailure]): der Controller sperrt das Schreiben. Es
+  /// gibt keinen Weg zurück in den normalen Betrieb: „Schließen“ führt zur
+  /// Startsperre (`StartGate`: „Löschen noch nicht abgeschlossen“), die das
+  /// Aufräumen abschließt.
+  bool get _dataGone => _failed && _outcome == DeletionOutcome.localFailure;
 
   void _cancel() {
     if (_pending) return;
-    Navigator.of(context).pop();
+    final NavigatorState navigator = Navigator.of(context);
+    if (_dataGone) {
+      AppRoutes.restartToStartGate(navigator);
+      return;
+    }
+    navigator.pop();
   }
+
+  String _errorText() => switch (_outcome) {
+    DeletionOutcome.unclear => S.deleteErrorUnclear,
+    DeletionOutcome.localFailure => S.deleteErrorLocal,
+    DeletionOutcome.notDeleted => S.deleteErrorOffline,
+    _ => S.deleteError,
+  };
 
   @override
   Widget build(BuildContext context) {
+    final bool backend = SessionScope.maybeOf(context) != null;
+    final bool closeOnly =
+        _failed &&
+        (_outcome == DeletionOutcome.unclear ||
+            _outcome == DeletionOutcome.localFailure);
     return PopScope(
-      canPop: !_pending,
+      // Nach `dataGone` führt Zurück wie „Schließen“ zur Startsperre.
+      canPop: !_pending && !_dataGone,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (!didPop && _dataGone) _cancel();
+      },
       child: CuraDialog(
         title: S.deleteTitle,
-        message: S.deleteText,
-        extra: _failed ? const DeleteErrorNotice() : null,
+        message: backend ? S.deleteTextBackend : S.deleteText,
+        extra: _failed ? DeleteErrorNotice(message: _errorText()) : null,
         actions: <Widget>[
           PrimaryButton(
             label: _everFailed ? S.retry : S.deleteConfirm,
@@ -119,7 +162,7 @@ class _DeleteDialogState extends State<DeleteDialog> {
             onPressed: _delete,
           ),
           CuraTextButton(
-            label: S.cancel,
+            label: closeOnly ? S.deleteClose : S.cancel,
             autofocus: true,
             // Vor dem sichtbaren Fortschrittskreis bleibt die Fläche unverändert
             // (kein Flackern); die Handler ignorieren den Tipp während des

@@ -452,9 +452,131 @@ abstract final class S {
       : '$count Einträge konnten noch nicht gesendet werden und werden '
             'gehalten.';
 
-  /// Platzhalter, bis die Code-Start-Oberfläche steht (F2-4a2).
-  static const String codeStartPlaceholder =
-      'Hier gibst du bald den Code deines Physios ein.';
+  // -------------------------------------------------------------------------
+  // Code-Start (F2-4a2; Ergänzung 2, Teil A, in der Optik von Brief v3 7.1)
+  // -------------------------------------------------------------------------
+  static const String csTitleAccess = 'Zugang über deinen Physio';
+  static const String csTitleConsent = 'Was dein Physio sieht';
+  static const String csBubble = 'Moin, den Code bekommst du von deinem Physio';
+  static const String csCodeLabel = 'Dein Code';
+  static const String csExplain =
+      'Dein Physio legt dich an und gibt dir einen Code oder QR-Code. Ohne '
+      'Code geht es nicht weiter.';
+  static const String csChecking = 'Wird geprüft';
+  static const String csNeedCode = 'Weiter, gib zuerst deinen Code ein';
+  static const String csNext = 'Weiter';
+
+  /// Fehlerblock unter dem Feld (A2).
+  static const String csErrInvalid =
+      'Dieser Code passt nicht. Prüfe ihn noch einmal oder frag deinen Physio.';
+  static const String csErrAlreadyUsed =
+      'Dieser Code wurde schon benutzt. Bitte deinen Physio um einen neuen '
+      'Code.';
+  static const String csErrExpired =
+      'Dieser Code ist abgelaufen. Bitte deinen Physio um einen neuen Code.';
+  static const String csErrTooMany =
+      'Zu viele Versuche. Warte etwa 15 Minuten und versuche es dann noch '
+      'einmal.';
+  static const String csErrNotAllowed =
+      'Das geht auf diesem Gerät gerade nicht. Starte die App neu und '
+      'versuche es noch einmal.';
+  static const String csErrNetwork =
+      'Keine Verbindung oder der Server antwortet nicht. Prüfe dein Internet '
+      'und versuche es noch einmal.';
+
+  /// Neuanmeldung, neues Gerät (A4).
+  static const String csReboundTitle = 'Du bist neu angemeldet';
+  static const String csReboundLine1 =
+      'Dein Plan, dein Verlauf und deine Check-ups sind noch da.';
+  static const String csReboundLine2 =
+      'Dein Chat mit Manny bleibt auf dem alten Gerät und wird dort gelöscht.';
+  static String csReboundLook(String look) =>
+      'Manny sieht so aus wie bei dir zuvor: $look. Du kannst das im Profil '
+      'ändern.';
+  static const String csUnderstood = 'Verstanden';
+
+  /// Neuanmeldung, altes Gerät (A4).
+  static const String csLostOtherTitle =
+      'Du bist auf einem anderen Gerät angemeldet';
+  static const String csLostOtherText =
+      'Die Daten auf diesem Gerät wurden gelöscht, auch dein Chat mit Manny. '
+      'Um hier weiterzumachen, brauchst du einen neuen Code von deinem Physio.';
+  static const String csLostEndedTitle = 'Dein Zugang wurde beendet';
+  static const String csLostEndedText =
+      'Die Daten auf diesem Gerät wurden gelöscht. Brauchst du wieder Zugang, '
+      'frag deinen Physio nach einem neuen Code.';
+
+  /// Einwilligung `physio_sharing-2` (A3, Wortlaut vom Nutzer freigegeben,
+  /// O-3).
+  static const String csConsentSees =
+      'Damit dein Physio dich begleiten kann, sieht er:';
+  static const String csConsent1Head = 'Deinen Verlauf:';
+  static const String csConsent1 =
+      'erledigte und übersprungene Übungen, bei übersprungenen mit Grund';
+  static const String csConsent2Head = 'Deine Check-ups:';
+  static const String csConsent2 =
+      'Schmerz, Schwellung, Einschränkungen, Wohlbefinden, Motivation und '
+      'Stimmung';
+  static const String csConsent3Head = 'Deine Fragen';
+  static const String csConsent3 = 'an deinen Physio';
+  static const String csConsent4Head = 'Warnzeichen,';
+  static const String csConsent4 =
+      'zum Beispiel bei hohem Schmerz oder starker Schwellung. Auch '
+      'Warnzeichen aus deinem Chat mit Manny, bis hin zu Hinweisen auf eine '
+      'Krise. Dazu sieht er nur Stufe und Zeitpunkt, keinen Text aus dem Chat.';
+  static const String csConsent5Head = 'Eine Meldung zur Stimmung:';
+  static const String csConsent5 =
+      'War sie an 5 Tagen mit Check-up hintereinander sehr schlecht (die zwei '
+      'schlechtesten Smileys), bekommt er eine Meldung, an jedem weiteren Tag '
+      'wieder. Details sieht er nicht. Ein Tag ohne Check-up beendet die '
+      'Zählung; bei einer neuen Verletzung beginnt sie neu. Die App zeigt dir '
+      'diese Meldung nicht an.';
+  static const String csConsentNeverHead = 'Das sieht er nie';
+  static const String csConsentNever =
+      'Deinen Chat mit Manny. Er bleibt privat.';
+  static const String csConsentRightHead = 'Dein Recht auf Löschung';
+  static const String csConsentRight =
+      'Du kannst alles jederzeit löschen (Profil, Deine Daten). Dann nimmst '
+      'du auch deine Einwilligung zurück.';
+  static const String csConsentAgree = 'Ich bin einverstanden';
+  static const String csConsentDecline = 'Nicht einverstanden';
+  static const String csConsentSending = 'Wird gesendet';
+  static const String csConsentError =
+      'Das hat nicht geklappt. Versuch es noch einmal.';
+  static const String csConsentOffline =
+      'Ohne Verbindung geht das nicht. Verbinde dich und versuche es noch '
+      'einmal.';
+  static const String csDeclineTitle = 'Ohne Einwilligung geht es nicht weiter';
+  static const String csDeclineText =
+      'Ohne deine Einwilligung kann die App nicht genutzt werden. Du kannst '
+      'deinen Zugang löschen oder zur Einwilligung zurückgehen.';
+  static const String csDeclineDelete = 'Zugang löschen';
+  static const String csDeclineBack = 'Zurück';
+
+  /// Löschen mit Backend (A11, V2-99, V2-100).
+  static const String deleteTextBackend =
+      'Dein Konto, dein Verlauf, deine Check-ups, deine Fragen und deine '
+      'eigenen Termine werden gelöscht, auf diesem Gerät und bei deinem '
+      'Physio-Zugang. Was dein Physio selbst eingetragen hat (Plan, Akte, '
+      'Notizen), bleibt in der Praxis, ohne Verbindung zu dir. Das lässt sich '
+      'nicht rückgängig machen. Danach startest du neu.';
+  static const String deleteErrorUnclear =
+      'Wir konnten nicht bestätigen, ob alles gelöscht wurde. Prüfe deine '
+      'Verbindung und versuche es noch einmal.';
+  static const String deleteErrorLocal =
+      'Auf dem Server ist alles gelöscht. Auf diesem Gerät konnte nicht alles '
+      'entfernt werden. Versuch es nochmal.';
+  static const String deleteErrorOffline =
+      'Ohne Verbindung kannst du nichts löschen. Verbinde dich und versuche '
+      'es noch einmal.';
+  static const String deleteClose = 'Schließen';
+
+  /// Status-Chips (Ergänzung 2, 1.4): immer Symbol und Wort.
+  static const String statusSending = 'Wird gesendet';
+  static const String statusWaiting = 'Wartet auf Verbindung';
+  static const String statusSent = 'Gesendet';
+  static const String statusOpen = 'offen';
+  static const String statusDiscussed = 'besprochen';
 
   /// Platzhalter für den gebundenen Start, bis Pfad und Heute aus dem Plan
   /// gebaut sind (F2-4b1, F2-4b2).

@@ -49,7 +49,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await pump(tester);
-    expect(find.text(S.codeStartPlaceholder), findsOneWidget);
+    expect(find.text(S.onboardingTitleLook), findsOneWidget);
     expectNoDemo();
     expect(r.backend.calls, isNot(contains('fetchFramework')));
     await disposeApp(tester);
@@ -171,7 +171,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text(S.startDeletionPending), findsNothing);
-    expect(find.text(S.codeStartPlaceholder), findsOneWidget);
+    expect(find.text(S.onboardingTitleLook), findsOneWidget);
     await disposeApp(tester);
   });
 
@@ -187,7 +187,11 @@ void main() {
       } on Object catch (_) {}
     });
     await tester.pumpAndSettle();
-    expect(find.text(S.codeStartPlaceholder), findsOneWidget);
+    // Altes Gerät (A4): erst der Hinweis, dann der Code-Start bei Schritt 1.
+    expect(find.text(S.csLostOtherTitle), findsOneWidget);
+    await tester.tap(find.text(S.csNext));
+    await tester.pumpAndSettle();
+    expect(find.text(S.onboardingTitleLook), findsOneWidget);
     expect(find.text(S.planLoadedPlaceholder), findsNothing);
     expect(r.controller.state.account, isNull);
     await disposeApp(tester);

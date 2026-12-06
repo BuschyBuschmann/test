@@ -39,6 +39,11 @@ enum RedeemResult {
   bool get isBound => this == ok || this == okRebound;
 }
 
+/// Einwilligung des Code-Starts (`physio_sharing-2`, Plan 7.2): Art und Version
+/// für `accept_consent(kind, version)`.
+const String kConsentKind = 'physio_sharing';
+const String kConsentVersion = 'physio_sharing-2';
+
 /// Ergebnis von `delete_my_data()`: beide Texte gelten als Erfolg (idempotent).
 enum DeleteResult {
   ok,

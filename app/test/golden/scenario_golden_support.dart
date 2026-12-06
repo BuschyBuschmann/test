@@ -21,18 +21,25 @@ const String kGoldensRemovedV3 =
     'Goldens entfallen mit V3-1 (Plan 5.1: v2-Optik); Neuerzeugung als '
     'Kandidaten in V3-3 bis V3-7, Freigabe nach V3-K';
 
-/// Ein Szenario-Golden: [name] ist die Bilddatei ohne Endung.
+/// Ein Szenario-Golden: [name] ist die Bilddatei ohne Endung. [loops]: das
+/// Szenario enthält eine dauerhafte Animation (`Scenario.loops`).
 void scenarioGolden(
   String name,
   PreviewConfig config, {
   Size size = Viewports.phone,
+  bool loops = false,
 }) {
   testWidgets('scenario_$name', (WidgetTester tester) async {
     setViewport(tester, size);
     await tester.pumpWidget(PreviewApp(config: config));
-    await tester.pumpAndSettle();
+    if (loops) {
+      // Laufende Fortschrittsanzeige: nur einige Frames, kein Settle.
+      await tester.pump(const Duration(milliseconds: 500));
+    } else {
+      await tester.pumpAndSettle();
+    }
     // Manny-Bilder laden, bevor das Bild entsteht.
-    await precacheImages(tester);
+    await precacheImages(tester, loops: loops);
     await expectLater(
       find.byType(PreviewApp),
       matchesGoldenFile('goldens/scenario_$name.png'),
