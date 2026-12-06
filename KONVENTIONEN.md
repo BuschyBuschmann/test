@@ -27,3 +27,11 @@ Vom Nutzer am 2026-10-07 freigegeben. Gilt für alle Agenten und Sessions. Herku
 ## Design
 
 8. **Kein KI-Look:** Gestaltung folgt dem Skill `unslop` (`.claude/skills/unslop/`) und hat Vorrang vor älteren Briefs. Das bisherige Design (Design-Brief v2 mit Ergänzungen) wird vollständig neu entwickelt (Nutzerentscheidung 2026-11-30); bis zur Freigabe eines neuen Briefs bleibt die gebaute App unverändert.
+9. **Verläufe nur in `sky_tokens` und `iceberg_painter`.** Sonst keine Gradients (Nutzerentscheidung 2026-12-06).
+10. **Emoji nur in Kommentaren,** nie in Oberflächentexten oder Strings (Nutzerentscheidung 2026-12-06).
+
+## Tests und Messung (vom Nutzer am 2026-12-06 bestätigt)
+
+11. **Ziele in Tests** werden nur über die Navigationsleiste oder `AppSeed.viaPath` erreicht.
+12. **Matrix-Ausnahmen** gibt es nur mit Gegenprobe, die den Mangel ohne die Ausnahme belegt.
+13. **Messregel Deckkraft:** Deckkraft 0 gilt als unsichtbar; übrige Alpha- und Opacity-Werte werden über den Untergrund komponiert. Der Marker `pinned-head` gilt nur bei Scroll > 0.
