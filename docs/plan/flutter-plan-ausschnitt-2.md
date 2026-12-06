@@ -1,6 +1,6 @@
 # Flutter-Plan Ausschnitt 2 „Fundament“: Patienten-Framework, Training, Check-ups und Physio-Bereich (ohne KI)
 
-Status: **FREIGEGEBEN (2026-10-14, mit Auflagen N-17)** · v2.2 (v1.2 FREIGEGEBEN 2026-10-12 → v2.0 nach den freigegebenen Produkt- und Design-Ergebnissen vom 2026-10-14 → v2.1 nach Review S3-3, Nutzerentscheidungen N-14 und Manny-Entscheidung N-15 → v2.2 nach Re-Review S3-RR und Nutzerentscheidungen N-16) · Pakete S3-1, S3-K1, S3-K2 · Autor: `flutter-developer` · Stand 2026-10-14
+Status: **v2.3 ZUR FREIGABE (2026-12-06, Paket P-v2.3; Änderungsliste v2.2 → v2.3 in Abschnitt 20)**. v2.2 war FREIGEGEBEN (2026-10-14, mit Auflagen N-17); was v2.3 nicht ändert, bleibt freigegeben. Änderungen im Text tragen die Marke „(v2.3)“. · v2.2 (v1.2 FREIGEGEBEN 2026-10-12 → v2.0 nach den freigegebenen Produkt- und Design-Ergebnissen vom 2026-10-14 → v2.1 nach Review S3-3, Nutzerentscheidungen N-14 und Manny-Entscheidung N-15 → v2.2 nach Re-Review S3-RR und Nutzerentscheidungen N-16) · Pakete S3-1, S3-K1, S3-K2 · Autor: `flutter-developer` · Stand 2026-10-14
 
 ## Änderungsprotokoll v2.1 → v2.2 (Paket S3-K2, Re-Review S3-RR und Nutzerentscheidungen N-16)
 
@@ -19,7 +19,7 @@ Status: **FREIGEGEBEN (2026-10-14, mit Auflagen N-17)** · v2.2 (v1.2 FREIGEGEBE
 | N-16 eine Benachrichtigung je Eingang | Trigger setzt `trigger_checkup_id`; Physio-Liste und Kachel 2 fassen Stimmungs-Warnzeichen eines Eingangs zu einer Meldung zusammen (je Tag bleibt ein Warnzeichen); DB-T84 | 6.2, 6.9, 6.12, 9, DB-T84 |
 | N-16 Bestätigungen | nachträgliche Warnzeichen (R2-24) und gelockerte Übungs-/Storage-Policy für vorbereitete Positionen vom Nutzer bestätigt | 0, 6.7 Nr. 2, 6.9, 16 |
 
-Ältere Änderungsprotokolle (v2.0 → v2.1, v1.2 → v2.0, v1 → v1.1 → v1.2) stehen in Abschnitt 19.
+Ältere Änderungsprotokolle (v2.0 → v2.1, v1.2 → v2.0, v1 → v1.1 → v1.2) stehen in Abschnitt 19. **Die Änderungsliste v2.2 → v2.3 steht am Dokumentende (Abschnitt 20).**
 
 ---
 
@@ -32,8 +32,9 @@ Verbindliche Grundlagen:
 - `docs/design/design-brief-v2-ergaenzung-1.md` (FREIGEGEBEN 2026-10-14; Manny mit finalen Grafiken und Look-Wahl; ersetzt Brief-Abschnitt 6 und V2-56, ergänzt Onboarding-Schritt 6a, Profil-Zeile 6b, V2-65–V2-75 und die Migrationsliste 10) und die Bilder unter `docs/design/manny/{brille,ohne}/` (normal, freudig, traurig, kopf; 1x, `2.0x/`, `3.0x/`). Dieser Plan nennt Funktion, Speicherung, Lieferung und Prüfung; Gestaltung, Maße und Posen-Zuordnung gelten im Wortlaut der Ergänzung.
 - Nutzerentscheidungen 2026-10-12 und 2026-10-14 (Abschnitt 0, einschließlich N-16).
 - `KONVENTIONEN.md` (Regeln 1–5), `docs/plan/flutter-plan-v1.md` v1.3 (Architektur, Prüf-Infrastruktur 12), KI-Plan v2.5 (Löschkonzept, Chat-Bindung, Kürzungsregel 4.2.3).
+- **(v2.3)** `docs/design/design-brief-v3.md` (FREIGEGEBEN 2026-11-30, Errata E-V3-1 bis E-V3-6, UI-V3-1 bis UI-V3-84) **ersetzt Brief v2 in der Optik**; Brief v2 und seine Ergänzungen 1 und 2 gelten nur noch für Verhalten und Texte (Brief v3, 0.1). `docs/plan/flutter-plan-redesign-v3.md` (FREIGEGEBEN 2026-12-01), `docs/UEBERGABE.md` (Stand 2026-12-06), `KONVENTIONEN.md` Nr. 1–13 (Nr. 2: kein `BackdropFilter`; Nr. 9: Verläufe nur in `sky_tokens` und `iceberg_painter`; Nr. 10: Emoji nur in Kommentaren; Nr. 11–13: Messregeln).
 
-Kontext (gelesen, nicht zur Anforderung umgedeutet): `docs/UEBERGABE.md`, `docs/plan/checkliste-naechste-sitzung.md`, Code unter `app/lib` und `app/test` (nur lesend; Stand HEAD `39d8a8d`). Ausschnitt 2 ist noch nicht gebaut: Es gibt kein `supabase/`-Verzeichnis, also auch keine Migrationen, die geändert werden müssten.
+Kontext (gelesen, nicht zur Anforderung umgedeutet): `docs/UEBERGABE.md`, `docs/plan/checkliste-naechste-sitzung.md`, Code unter `app/lib` und `app/test` (nur lesend; Stand HEAD `39d8a8d`). Ausschnitt 2 ist noch nicht gebaut: Es gibt kein `supabase/`-Verzeichnis, also auch keine Migrationen, die geändert werden müssten. *(Stand v2.2, überholt. Stand v2.3, geprüft am Code bei HEAD `2e0aa4a`: L1 ist durch das Redesign v3 ersetzt, L2 ist gebaut (`supabase/`, sieben Migrationen, Seed), von L3 steht die Datenschicht, aber keine Oberfläche und keine Verdrahtung. Einzelheiten in 2.4.)*
 
 Kennzeichnung: **L-n** = Lieferung, **F2-…** = Arbeitspaket, **B-n** = Annahme, **O-n** = offene Frage (O-1–O-7 Spec, O-8–O-16 Plan v1.2, O-17 ff. neu), **R2-n** = Risiko, **X2-n** = externer Schritt, **DB-Tn** = benannter Datenbanktest (12.2), **TR-/CU-/RF-** = Schritte der Abläufe (13.2), **[entschieden]** = vom Nutzer bestätigt, **[Vorschlag]** = noch nicht bestätigter Wert, **[blockiert L-n]** = muss vor Lieferung n entschieden sein, **(Produkt-Annahme)** = Annahme aus einem freigegebenen Produktdokument. Gestaltung kommt vom `ui-designer`; dieser Plan nennt Funktionen, Zustände, Daten und Prüfungen.
 
@@ -83,12 +84,17 @@ Kennzeichnung: **L-n** = Lieferung, **F2-…** = Arbeitspaket, **B-n** = Annahme
   - **Auflage NIT-1 (in L2):** Kein Leserecht des Physios auf `patients.manny_look`.
   - **E-30 entschieden:** Der Physio kann je Planposition optional eine **leichtere Variante** hinterlegen (`plan_items.easier_variant_of`, gleiche Phase, Prüfung in `save_plan`); „Schmerz melden“ in der Session bietet sie an, sonst nur Abbruch. Schema in L2, Plan-Editor in L6, Session in L4.
   - **Auflage NIT-2 (in L3):** Dauerhaft ungültige zurückgestellte Warteschlangen-Einträge werden dem Patienten dezent angezeigt („Ein Eintrag konnte nicht gesendet werden“).
+- **N-18 Entscheidungen zum Redesign und zu L3 (v2.3; Quelle: Redesign-Plan v3 und Auftrag P-v2.3):**
+  - **Wochenziel (RF-B2 a, Erratum E-V3-2, 2026-11-30; Zählregel präzisiert 2026-12-01):** Eine Woche hat **vier Trainings**: Trainingstag 1 bis 3 (`trainingDay`) und das Ziel-Training (`weekGoal`). Das Wochenziel zählt **nur diese vier**, und ein Training erst **nach dem Abschluss** (Session beendet oder „Fertig für heute“). Anzeige „N von 4“, nie „5 von 4“. Phasen-Abschluss (`phaseEnd`) und Return to Sport (`boss`) sind **Extra-Trainings** mit eigener Belohnung (Pokal) und zählen nicht zum Wochenziel (8.3, B-23 neu).
+  - **Return to Sport ist startbar (V3-L0, 2026-12-01):** Der Boss wird die heutige Einheit, sobald alles davor erledigt ist; Regel in 8.3 (RTS-Regel).
+  - **Eine übersprungene Phase gilt NICHT als geschafft (2026-12-06, entschieden zur offenen Frage „RF-N4/F2-4b“ aus `UEBERGABE.md`):** Als „geschafft“ gelten nur Phasen, deren Einheiten der Patient selbst absolviert hat. Eine Phase, die der Physio vorschaltet, ohne dass sie erledigt wurde, ist „ausgelassen“ (nie schuldzuweisend, A6), auch wenn der Pfad weiterläuft. Folgen: 8.3 (Übersprungene Phase), 2.4.
 
 **Blockierende offene Punkte (Stand v2.2; vollständig in Abschnitt 14):**
 
 | Punkt | blockiert |
 |---|---|
-| Brief-Ergänzung F2-D2 (Screens, die Brief v2 nicht gestaltet, und Brief-Folgen aus N-14, 3.7) | L3, L5, L6, L7 (jeweils der passende Teil) |
+| Brief-Ergänzung F2-D2 (Screens, die Brief v2 nicht gestaltet, und Brief-Folgen aus N-14, 3.7) | Teil A: **erledigt** (`design-brief-v2-ergaenzung-2.md`, FREIGEGEBEN; Optik nach Brief v3); Teil B vor L5, Teil C vor L6, Teil D vor L7 (jeweils der passende Teil, auf v3-Basis, Redesign-Plan 3.2) |
+| **(v2.3)** Brief-Erratum **F2-D3** „ausgelassene Phase“ (RF-N4 und Nutzerentscheidung N-18 zur übersprungenen Phase; 2.4, O-49) | **F2-4b1** (Pfad aus Phasen). F2-3R, F2-3b, F2-4a1 und F2-4a2 laufen ohne F2-D3 |
 | E-7, E-15, E-27, E-31 | nur Ausschnitt 3 (KI-Plan) |
 | E-30 leichtere Variante | **entschieden (N-17):** ja, Schema in L2 |
 | O-44 Manny-Look bei Neubindung auf neuem Gerät | **entschieden (N-17):** Konto-Wert gewinnt |
@@ -99,7 +105,7 @@ O-17, O-18, O-19, O-2 (inkl. O-2a, O-2b) und E-28 blockieren nichts mehr (N-14);
 
 ## 1. Kurzfassung
 
-| Thema | Plan v2.2 |
+| Thema | Plan v2.3 |
 |---|---|
 | Lieferungen | **L1 Redesign** → L2 Backend-Kern → L3 Patienten-App am Backend → L4 Training (Session, Check-up nach der Einheit) → L5 Tages-Check-up, Stimmungs-Nachricht, Kürzung, Frage an den Physio → L6 Physio-Grundgerüst (Liste, neuer Patient, Plan, Akte) → L7 Physio-Patientenübersicht (Kacheln, Notizen, Fragen, Historie) → L8 Übungs-Baukasten mit Bildern → L9 Ende-zu-Ende, Kriterienbericht, Gesamtreview |
 | Backend | Supabase EU: Postgres mit RLS, Supabase Auth, **Storage nur für Übungsbilder** (neu, L8). **Keine Edge Functions in Ausschnitt 2** |
@@ -108,6 +114,8 @@ O-17, O-18, O-19, O-2 (inkl. O-2a, O-2b) und E-28 blockieren nichts mehr (N-14);
 | Auth | Physio E-Mail + Passwort, keine Selbstregistrierung; Patient anonyme Sitzung ohne Rechte bis `redeem_invitation` (unverändert) |
 | Neuer Patient | Vorname + Verletzung oder Vorlage → ein RPC-Aufruf → sofort QR, Link, „Teilen“ (6.6) |
 | Patienten-App | Start mit Code → Einwilligung → Pfad aus Phasen → Heute (Check-up-Karte, Liste mit Bild/Material/Ort, Abhaken, „Training starten“) → Session → Check-up nach der Einheit; Chats (Manny angeheftet), Profil (Darstellung, Frage an meinen Physio, Deine Daten) |
+| **Zählung und Pfad (v2.3)** | Wochenziel „N von 4“ = Trainingstag 1–3 plus Ziel-Training, gezählt nach dem **Abschluss**; Phasen-Abschluss und Return to Sport sind Extra-Trainings. Streak ab der ersten erledigten Übung. Return to Sport startbar. Eine übersprungene Phase ist „ausgelassen“, nie „geschafft“ (8.3, 2.4) |
+| **L3 (v2.3)** | Datenschicht gebaut, Redesign gebaut, Verdrahtung und Oberfläche offen; 9 Pakete plus bedingtes F2-3K in fester Reihenfolge (2.4), davon ein Brief-Erratum (F2-D3) und ein Review der Datenschicht (F2-3R) vorab |
 | Physio | Patienten (Reiter Meine/Praxis, Suche, Warnmarker) · Übungen (Baukasten) · Chats (Platzhalter) · Konto; Handy und Rechner |
 | Offline | Lesen aus Zwischenspeicher, Schreiben über persistente Warteschlange; Session läuft offline vollständig |
 | Verifikation | Standard-Prüfung, Goldens (nach Nutzerfreigabe), Matrix, `shoot.mjs`/`nav_checks.mjs` (Patient und Physio), DB-Tests gegen lokales Postgres 16 mit Supabase-Rollen-Nachbildung, Storage-/E2E-Tests erst mit lokalem Supabase-Stack (X2-8) |
@@ -130,7 +138,7 @@ O-17, O-18, O-19, O-2 (inkl. O-2a, O-2b) und E-28 blockieren nichts mehr (N-14);
 |---|---|---|---|---|---|
 | **L1 Redesign-Migration** | Ausschnitt-1-App vollständig im Look von Brief v2: Welt, Thema Hell/Dunkel, Glas, neue Leiste mit 4 Zielen, Manny-Knopf, **Manny mit finalen Grafiken in beiden Varianten (mit/ohne Brille), Look-Schritt im Onboarding (5 Schritte), Profil-Zeile „Manny-Look“** (N-15, Brief-Ergänzung 1), Profil mit „Darstellung“, Chats mit Manny angeheftet; alle Goldens neu | F2-R1, F2-R2, F2-R3, F2-R4, F2-L1R | – | 3.6 | – |
 | **L2 Backend-Kern** | Migrationen für Rollen, Praxen, Physios, Patienten, Verletzungen, Einladung, Übungen (inkl. Baukasten-Felder), Vorlagen, Pläne, Akte, Einwilligung, Training (`training_sessions` mit allen Spalten inkl. `mode`, `exercise_results`), `create_patient`, `regenerate_invitation`, Spalte `patients.manny_look` mit `set_manny_look` (O-41); gemeinsame Fixtures `local_day`; Seed; DB-Tests | F2-1, F2-1R, F2-2 | F2-1/F2-1R: – (parallel zu L1, schreiben nur unter `supabase/` und `.gitignore`); **F2-2: nach L1** (schreibt `app/tool/seed/`, `app/pubspec.yaml`, `app/pubspec.lock`) | DB-Tests (12.2), Seed lokal (X2-8) | – (O-17 entschieden) |
-| **L3 Patienten-App am Backend** | Start mit Code, Einwilligung, Neubindung, Pfad aus Phasen, Heute aus dem Plan mit Abhaken (Ablauf 3 ohne Check-up), Übungsdetail, Tauschen, Akte, „Alles löschen“ mit Backend, Warteschlange, Manny-Look im Konto (Übertragung bei Bindung, Synchronisation, O-41), Demo-Modus | F2-3, F2-4a, F2-4b, F2-L3R | L1, L2, F2-D2 Teil A | U/W/C, Goldens, Matrix, `nav_checks` | F2-D2 Teil A |
+| **L3 Patienten-App am Backend** | Start mit Code, Einwilligung, Neubindung, Pfad aus Phasen, Heute aus dem Plan mit Abhaken (Ablauf 3 ohne Check-up), Übungsdetail, Tauschen, Akte, „Alles löschen“ mit Backend, Warteschlange, Manny-Look im Konto (Übertragung bei Bindung, Synchronisation, O-41), Demo-Modus | **(v2.3, Einzelheiten 2.4)** F2-3 **gebaut**; F2-D3, F2-3R, (F2-3K), F2-3b, F2-4a1, F2-4a2, F2-4b1, F2-4b2, F2-4b3, F2-L3R | L1 (durch Redesign v3 ersetzt, gebaut), L2 (gebaut), F2-D2 Teil A (freigegeben) | U/W/C, Goldens (Kandidaten, Sammelfreigabe), Matrix, `nav_checks`, `web_checks` | F2-D3 (nur F2-4b1) |
 | **L4 Training** | „Training starten“: Packliste, geführte Session mit Zähler, Halte-/Dauer-/Pausen-Timer, Gesamtzeit, Pause, Überspringen, Beenden, Schmerz melden, Zusammenfassung; Check-up nach der Einheit (auch nach „Fertig für heute“) | F2-5a (Migration), F2-5b, F2-5c, F2-L4R | L3 | DB-Tests, U (Timer/Session mit fester Uhr), W, Goldens, Matrix, `nav_checks` | (E-30 nur für die Variante) |
 | **L5 Check-ups und Frage an den Physio** | Tages-Check-up-Karte, Warnzeichen-Trigger inkl. Stimmungs-Nachricht (5 Tage), Kürzung bei Schmerz (E-36), „Frage an meinen Physio“ mit Status | F2-6a (Migration), F2-6b, F2-6c, F2-L5R | L4, F2-D2 Teil B | DB-Tests, U, W, Goldens, Matrix | F2-D2 Teil B (inkl. Brief-Folgen aus O-18/O-19, 3.7) |
 | **L6 Physio-Grundgerüst** | `main_physio.dart` responsiv (Leiste/Seitenleiste), Anmeldung, Konto, Chats-Platzhalter, Patientenliste mit Reitern, Suche, Hauptphysio, Warnmarker; Neuer Patient in 30 s mit QR/Link/Teilen/Vorlage; Plan-Editor; Akte-Pflege | F2-7a (Migration), F2-7b, F2-7c, F2-7d, F2-L6R | L2, L5 (Warnmarker), F2-D2 Teil C | DB-Tests, W, Goldens, Matrix Handy + Rechner, `nav_checks` Physio, Ablaufprüfung < 30 s | F2-D2 Teil C |
@@ -155,9 +163,12 @@ Querpaket **F2-0 Entscheidungen** (Nutzer/Orchestrator): O-17, O-2/O-2a/O-2b, E-
 | F2-1 | Migrationen 01–07 (Kern, inkl. `create_patient`, `regenerate_invitation`, `training_sessions` vollständig, `patients.manny_look` und `set_manny_look`), Nachbildung, gemeinsame Fixtures `supabase/tests/fixtures/local_day/` (6.7 Nr. 5, MINOR-E), DB-Tests der Lieferung L2 (12.2), `.gitignore`-Einträge (5) | `flutter-developer` | – (O-17 entschieden) | `supabase/tests/run_local_pg.sh` |
 | F2-1R | Sicherheitsreview Rollen, RLS, Definer, Einladung, Neubindung, Löschen, neue Kern-Tabellen | `reviewer` | F2-1 | Befundliste |
 | F2-2 | Seed + Testdaten (10); Dev-Abhängigkeit `supabase` in `app/pubspec.yaml` | `flutter-developer` | F2-1R **und** F2-L1R (L1 abgeschlossen; gemeinsame Dateien `app/pubspec.yaml`/`.lock`, MAJOR-1) | DB-T40 (Stack), lokaler Lauf gegen Postgres soweit ohne Auth-Admin möglich |
-| F2-3 | Datenschicht App: Repositories, Zwischenspeicher, Warteschlange, Zustandsmigration, `AccountDeleter`, reine Logik (`plan_today`, `path_from_phases`, `exercise_duration`, `invite_code`, `outbox` inkl. `manny_look_set` und zurückgestellter Einträge); Dart-Tests lesen die Fixtures aus `supabase/tests/fixtures/local_day/` (nur lesend) | `flutter-developer` | L1, F2-1R | U, C |
-| F2-4a | Start mit Code (Look-Schritt vor dem Code-Feld, O-43), Einwilligung, Neubindung (beide Geräte), Manny-Look bei Bindung übertragen bzw. übernehmen (8.1), Löschen mit Backend, Demo-Modus | `flutter-developer` | F2-3, F2-D2 A | W, Goldens, Matrix, `nav_checks` |
-| F2-4b | Pfad aus Phasen (inkl. „ausgelassen“, Leerzustand), Heute aus dem Plan mit Abhaken, Übungsdetail, Tauschen, Akte („Mein Plan und meine Verletzung“) | `flutter-developer` | F2-4a | U, W, Goldens, Matrix, `nav_checks` |
+| F2-3 **(v2.3: gebaut, Commit `88e2d31`, 2026-10-16)** | Datenschicht App: Repositories, Zwischenspeicher, Warteschlange, Zustandsmigration, `AccountDeleter`, reine Logik (`plan_today`, `path_from_phases`, `exercise_duration`, `invite_code`, `outbox` inkl. `manny_look_set` und zurückgestellter Einträge); Dart-Tests lesen die Fixtures aus `supabase/tests/fixtures/local_day/` (nur lesend). Stand und Lücken: 2.4.1 | `flutter-developer` | L1, F2-1R | U, C |
+| **F2-D3 (v2.3)** | Brief-Erratum „ausgelassene Phase“ (Reiter, Fahne, Knoten, Karte, Spielplan, Ziel-Reiter) und Lage von „Fertig für heute“; 2.4.3 | `ui-designer` | – (parallel zu F2-3R, F2-3b) | Nutzerfreigabe |
+| **F2-3R, F2-3K (v2.3)** | Review der Datenschicht (nie reviewt, 2.4.1), danach Korrekturen nur bei Befunden | `reviewer`, `flutter-developer` | F2-3 | Befundliste, Tests |
+| **F2-3b (v2.3)** | reine Logik für Zählung, Abschluss und ausgelassene Phase (8.3), Abschluss-Schreibweg, Quellen-Ableitung für Heute und Profil; 2.4.3 | `flutter-developer` | F2-3R/K | U |
+| F2-4a **(v2.3 geteilt)** | **F2-4a1** Verdrahtung (Sitzungsschicht, `main.dart`, `StartGate`-Zweige, Warteschlange, Framework laden, Neustart-Fortsetzung des Löschens) · **F2-4a2** Code-Start-Oberfläche (Look-Schritt vor dem Code-Feld, O-43; Code, Einwilligung, Neubindung beider Geräte, Manny-Look bei Bindung übertragen bzw. übernehmen, Löschen mit Backend, Hinweis NIT-2, Demo-Modus bleibt) | `flutter-developer` | F2-3b; F2-4a2 nach F2-4a1 (F2-D2 A freigegeben) | W, Goldens (Kandidaten), Matrix, `nav_checks` |
+| F2-4b **(v2.3 geteilt)** | **F2-4b1** Pfad und Profilkopf aus Phasen (beide Ansichten, „ausgelassen“, Leerzustand, Quellen-Abstraktion) · **F2-4b2** Heute aus dem Plan (Abhaken, Abschluss, Rückgängig, Übungsdetail, Tauschen, Abschluss-Grundform) · **F2-4b3** Akte „Mein Plan und meine Verletzung“, eigene Termine, „Nicht aktuell“ | `flutter-developer` | F2-4a2; F2-4b1 zusätzlich F2-D3 | U, W, Goldens (Kandidaten), Matrix, `nav_checks` |
 | F2-5a | Migration Check-up nach der Einheit (`session_checkups`, `session_checkup_items`, `submit_session_checkup`), DB-Tests; `training_sessions` ist seit L2 vollständig (MINOR-3) | `flutter-developer` | L3 | DB-Tests |
 | F2-5b | Session: Packliste, Übungsbildschirm, `RepCounter`, Timer, Pause/Überspringen/Beenden/Schmerz melden, Hintergrund und Sperre, Mitternacht, Ton/Vibration | `flutter-developer` | F2-5a | U (Session-Zustandsautomat, Timer mit fester Uhr), W, Goldens, Matrix |
 | F2-5c | Zusammenfassung, Check-up nach der Einheit (Session und „Fertig für heute“), `RatingScale` | `flutter-developer` | F2-5b | W, Goldens, Matrix, `nav_checks` |
@@ -174,11 +185,58 @@ Querpaket **F2-0 Entscheidungen** (Nutzer/Orchestrator): O-17, O-2/O-2a/O-2b, E-
 | F2-9a | Migration Storage-Bucket und -Policies, `exercise_images`, `assign_exercise`; DB-Tests (Policies auf `storage.objects` nur gegen Stack) | `flutter-developer` | L6, O-24 | DB-Tests, Stack-Tests (X2-8) |
 | F2-9b | Ziel „Übungen“ (Liste Katalog + Praxis), Baukasten-Formular mit allen Feldern, „Damit anfangen“, Zuweisung | `flutter-developer` | F2-9a | W, Goldens, Matrix |
 | F2-9c | Bilder: Auswahl/Upload im Baukasten, Anzeige beim Patienten (Liste, Detail, Session) mit Illustration als Rückfall | `flutter-developer` | F2-9b | W, Goldens, Stack-Test Upload/Download |
-| F2-L3R … F2-L8R | Review ∥ Design-Abnahme je Lieferung; bei Migrationen vorab Sicherheitsreview der Migrationen (Teil des jeweiligen R-Pakets, vor dem App-Paket) | `reviewer` ∥ `ui-designer` | jeweils letzte Pakete | Befundliste |
+| F2-L3R … F2-L8R | Review ∥ Design-Abnahme je Lieferung; bei Migrationen vorab Sicherheitsreview der Migrationen (Teil des jeweiligen R-Pakets, vor dem App-Paket). **(v2.3)** L3 hat keine Migration; F2-L3R prüft gegen Brief v3 (UI-V3), 2.4.5 und dieses Dokument | `reviewer` ∥ `ui-designer` | jeweils letzte Pakete | Befundliste |
 | F2-10 | E2E gegen lokalen Supabase-Stack, Stack-Wiederholung (12.2), Kriterienbericht v2 | `flutter-developer` | L1–L8, X2-8 | E2E, Bericht |
 | F2-R | Gesamtreview + Design-Abnahme | `reviewer` ∥ `ui-designer` | F2-10 | Befundliste |
 
 Reihenfolge: (F2-D2 ∥ L1 ∥ F2-1 → F2-1R) → F2-2 → L3 → L4 → L5 → L6 → L7 → L8 → L9. **Parallel** laufen nur L1 (schreibt unter `app/`) und F2-1/F2-1R (schreiben unter `supabase/` einschließlich der gemeinsamen Fixtures `supabase/tests/fixtures/local_day/` und die Stamm-`.gitignore`); diese Bereiche sind getrennt, auch für Formatter und Generatoren (`dart format` läuft nur über `app/lib`, `app/test`). F2-2 (Seed) schreibt unter `app/` (`tool/seed/`, `pubspec.yaml`, `pubspec.lock`) und läuft deshalb **erst nach L1** (MAJOR-1). Ab F2-2 nacheinander.
+
+### 2.4 L3 nach dem Redesign v3 (v2.3)
+
+**2.4.1 Stand am Code (geprüft am 2026-12-06, Commit-Stand wie `docs/UEBERGABE.md`).**
+- **Datenschicht gebaut (`88e2d31`):** `RecordRepository` (`markDone`, `undoDone`, Termine), `Outbox` (FIFO, `OutboxKind` inkl. `trainingSessionUpsert`, `manny_look_set`, zurückgestellter `invalid_local_day`), `OutboxSender`, `PatientBackend` mit `SupabasePatientBackend` und `FakePatientBackend`, `AccountDeleter`, `FrameworkRepository` mit Zwischenspeicher, `LookSyncDecision`, `AppState` Schema 3 mit `account`. `buildPathFromPhases`, `plan_today`, `exercise_duration`, `invite_code` liegen in `lib/logic/`.
+- **Nicht verdrahtet:** `lib/main.dart` kennt kein Backend; `supabase_bootstrap.dart` trägt den Vermerk „Verdrahtung: F2-4a“. Heute und Pfad hängen am Demo-`AppState` (`path_screen.dart` um Zeile 396–402, `today_data.dart`). `ExerciseRow` hat kein Abhak-Feld.
+- **Nie reviewt:** F2-3 wurde mit Opus 5.5 gebaut; ein Review der Datenschicht fand nicht statt. Das bleibt ein Risiko vor jeder Verdrahtung (F2-3R).
+- **Komponenten fehlen:** `CodeField` und `StatusChip` (Brief-Ergänzung 2, Teil A) sind nicht gebaut.
+- **Ausgelassen:** `PathTabState` kennt kein `skipped`; `PathViewModel` setzt Reiter früherer Phasen auf `done` (`i < active`); `iceberg_scene` und `iceberg_card` behandeln „Reiter done“ als „alles erledigt“ („Phase N geschafft“). Der Test „ausgelassene Tage früherer Phasen“ in `test/logic/path_view_model_test.dart` (um Zeile 539–565) bestätigt dieses Verhalten und muss mit F2-4b1 geändert werden.
+- **Nicht ausgeführt:** DB-Tests (kein Postgres-Server in der Umgebung); sie sind weiter unverifiziert.
+
+**2.4.2 Überholte Annahmen aus v2.2.**
+| v2.2-Annahme | Stand nach Redesign v3 | Folge |
+|---|---|---|
+| Referenz auf Brief v2 und V2-xx | Brief v3 (UI-V3-xx) gilt; Brief-Ergänzung 2 Teil A ist freigegeben und übernimmt die Code-Start-Oberfläche | F2-4a2 prüft gegen UI-V3 und Ergänzung 2 A |
+| Komponenten `GlassCard`, `OrbNode`, `FloatingNav` | entfernt (Blur und Welt abgeschafft); Spielplan, Eisberg, Tafel, Kartenstapel | Beschreibung der Oberflächen in 8.4 und 12.3 an Brief v3 ausrichten |
+| Heute und Pfad aus Beispielpfad | `PathViewModel` (V3-L), `fromProgress` (Demo) und `fromPhasePath` (Plan); Quellen-Nähte `PathSource`/`TodaySource` mit `prepare()` | F2-4b1 und F2-4b2 nutzen die Nähte, keine Neuerfindung |
+| Wochenziel „5 von 4“ nicht ausgeschlossen (B-23) | Code zählt bereits nur `trainingDay` und `weekGoal` (`kWeekGoalTotal = 4`) | B-23 wird präzisiert (8.3), der Code bleibt bei der Zählung |
+| Übersprungene Phase offen (UEBERGABE: „Entscheidung vor F2-4b“) | entschieden (N-18): nicht „geschafft“ | 8.3, 12.3, Erratum F2-D3 |
+| RTS und Abschluss ohne Regel | RTS startbar (V3-L0), beides Extra-Training | 8.3 |
+| „Ausschnitt 2 noch nicht gebaut“ | Datenschicht gebaut | siehe 2.4.1 |
+
+**2.4.3 Pakete (Reihenfolge, Abhängigkeit, Verifikation, Modell).**
+| Paket | Inhalt | Abhängigkeit | Verifikation | Modell |
+|---|---|---|---|---|
+| F2-D3 | Brief-Erratum (`ui-designer`): Reiter, Fahne, Knoten, Karte, Spielplan und Ziel-Reiter für „ausgelassene Phase“; Lage von „Fertig für heute“ | – | Nutzerfreigabe | sonnet |
+| F2-3R | Review der Datenschicht (Sicherheit der Sender-Pfade, Schreibwege, Migration, Zwischenspeicher) | F2-3 | Befundliste; Reviewer sollte nicht Opus 5.5 sein | opus (unabhängig vom Umsetzer) |
+| F2-3K | bedingt, nur bei Befunden | F2-3R | Standard-Prüfung | sonnet, bei Numerik oder Zustand opus |
+| F2-3b | reine Logik: Zählung (8.3), Abschlussregel, `skipped` je Phase, Quellen-Ableitung für Heute und Profil, Abschluss-Schreibweg | F2-3R/K | `test/logic`, `test/data`, `test/backend` | sonnet |
+| F2-4a1 | Verdrahtung: Sitzungsschicht, `main.dart`, `StartGate`-Zweige, Warteschlange, Framework laden, Löschen fortsetzen | F2-3b | Unit- und Widget-Tests mit `FakePatientBackend`, Standard-Prüfung | sonnet |
+| F2-4a2 | Code-Start-Oberfläche (`CodeField`, `StatusChip`, A1–A5, A7, A9–A11), Neubindung, Manny-Look bei Bindung | F2-4a1 | W, Goldens (Kandidaten), Matrix, `nav_checks` | sonnet |
+| F2-4b1 | Pfad und Profilkopf aus Phasen, `PathTabState.skipped`, „ausgelassen“ (A6), Leerzustand | F2-4a2, F2-D3 | U, W, Goldens, Matrix | sonnet, Eisberg-Anteil ggf. opus |
+| F2-4b2 | Heute aus dem Plan, Abhaken, Abschluss, Rückgängig, Übungsdetail, Tauschen | F2-4a2 (nicht F2-D3 außer Lage „Fertig für heute“) | U, W, Goldens, Matrix | sonnet |
+| F2-4b3 | Akte, eigene Termine, „Nicht aktuell“ | F2-4b2 | W, Goldens, Matrix | sonnet |
+| F2-L3R | Review ∥ Design-Abnahme gegen Brief v3 | F2-4b3 | Befundliste | opus ∥ sonnet |
+
+**2.4.4 Reihenfolge.** F2-D3 ∥ F2-3R → (F2-3K) → F2-3b → F2-4a1 → F2-4a2 → F2-4b1/b2 nacheinander (gemeinsame Dateien) → F2-4b3 → F2-L3R. Es schreibt immer nur ein Agent.
+
+**2.4.5 Zusätzliche Akzeptanzkriterien L3.**
+- L3-Z1: Wochenziel zeigt nie mehr als „4 von 4“; Abschluss und RTS ändern die Anzeige nicht.
+- L3-Z2: Eine übersprungene Phase erscheint nie als „geschafft“; Reiter, Fahne, Karte und Ziel-Reiter zeigen „ausgelassen“ entsprechend F2-D3.
+- L3-Z3: RTS ist startbar, sobald die letzte Phase vollständig erledigt ist (V3-L0).
+- L3-Z4: Ohne Backend (Demo-Modus) bleibt das bisherige Verhalten unverändert.
+
+**2.4.6 Auswirkungen auf spätere Lieferungen.** F2-5 (Session) und F2-6 (Check-up) nutzen die Zählung aus F2-3b; ein Training aus der Session zählt nach denselben Regeln (Extra-Training zählt nicht zum Wochenziel). Die Anzeige „ausgelassen“ wirkt auf F2-7d (Plan-Editor): Freischalten oder Vorschalten einer Phase macht frühere Einheiten zu „ausgelassen“; der Editor weist darauf hin (Text in `strings_de.dart`).
+
+**2.4.7 Externe Schritte.** L3 führt keine neuen externen Schritte ein. Offen bleiben: Supabase-Projekt (EU), Einladungs-Pepper, Domain und App-Links (X2-7). Die Pakete verwenden nur die Platzhalter `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `INVITE_LINK_BASE`. Das Paket `app_links` ist in `pubspec.yaml` nicht vorhanden; Einladungslink-Öffnen (F2-4a2) braucht es mit Begründung oder entfällt bis X2-7 (Frage O-48).
 
 ---
 
@@ -568,13 +626,19 @@ Ablauf unverändert aus v1.2 5.2 (Startbildschirm mit Code, anonyme Anmeldung, `
 
 ### 8.1 Zustandsdokument und Migration (L3)
 Schema 1 → 2 entsteht schon in **L1** (Manny-Look, Onboarding 5 Schritte, 3.5). L3 ergänzt **Schema 3**: Abschnitt `account {patientId, boundAt}`; Schlüssel `curaone.framework.v1`, `curaone.outbox.v1`, `curaone.deletion.v1`, **neu** `curaone.display.v1` (L1), `curaone.session.v1` (L4), `curaone.checkup.v1` (L5, Wegklicken je Tag) in `kAllStorageKeys`. Migration 2 → 3: ohne `account` → Startbildschirm (außer Demo-Modus); `mannyLook` bleibt erhalten. Nach dem Einlösen startet der lokale Fortschritt neu (B-9), **der lokale Manny-Look bleibt**. Der Code-Start enthält den Look-Schritt aus L1 **vor dem Code-Feld** (O-43 entschieden; Einbettung F2-D2 Teil A); wer schon aus L1 einen Look gewählt hat, wird nicht erneut gefragt. Fixtures `state_v2.json`, `state_v3.json`.
-**Manny-Look und Konto (O-41, N-16):** Lokal bleibt die Quelle für die Anzeige. Vor der Bindung wird nichts gesendet. Nach `ok` (erste Bindung) stellt die App `manny_look_set` mit dem lokalen Wert in die Warteschlange. Nach `ok_rebound` (Neubindung auf einem anderen Gerät) gilt bis zur Klärung von O-44 Annahme B-36: Hat das Konto schon einen Wert, übernimmt das neue Gerät diesen lokal (Zweck von O-41: Look bleibt beim Gerätewechsel erhalten); ist er `null`, wird der lokale Wert übertragen. Jede spätere Änderung im Profil: lokal sofort, dann `manny_look_set`. Spätere Ladevorgänge überschreiben den lokalen Wert nicht.
+**Manny-Look und Konto (O-41, N-16):** Lokal bleibt die Quelle für die Anzeige. Vor der Bindung wird nichts gesendet. Nach `ok` (erste Bindung) stellt die App `manny_look_set` mit dem lokalen Wert in die Warteschlange. Nach `ok_rebound` (Neubindung auf einem anderen Gerät) gilt (O-44 entschieden, N-17; B-36 ist Entscheidung): Hat das Konto schon einen Wert, übernimmt das neue Gerät diesen lokal (Zweck von O-41: Look bleibt beim Gerätewechsel erhalten); ist er `null`, wird der lokale Wert übertragen. Jede spätere Änderung im Profil: lokal sofort, dann `manny_look_set`. Spätere Ladevorgänge überschreiben den lokalen Wert nicht.
 
 ### 8.2 Laden und Zwischenspeicher (L3)
 Unverändert: Laden bei Start, Fortsetzen und Öffnen von „Heute“ (P-3 AK 3); Fehler/offline → Zwischenspeicher mit „nicht aktuell“; ohne Zwischenspeicher Fehlerzustand mit „Nochmal versuchen“; `access_deleted`/gelöste Bindung → lokale Daten löschen, Startbildschirm. Das Framework enthält jetzt auch: Verletzung, Freischalt-Felder, Material, Ort, Pause, Bilder-Metadaten (ab L8), offene Fragen (ab L5), **Schmerzschwelle für die Kürzung** (E-28 = 6, ab L5; 8.7).
 
 ### 8.3 Pfad aus Physio-Phasen (O-4; L3)
-Regeln 1–11 aus v1.2 6.3 unverändert (Aufbau, IDs, Erledigt nur über `completedUnitIds`, aktuelle Unit, „ausgelassen“, „gesperrt“, Planänderung, Kopfzeile aus `injuries.reference_date`, Leerzustand). **Neu:** Eine Unit gilt als erledigt, sobald der Tag für den Streak zählt (erste erledigte Übung, T-5); nimmt der Patient am selben Tag alle Häkchen zurück, wird auch die Unit wieder offen (Annahme B-23). Darstellung als `OrbNode` (L1).
+Regeln 1–11 aus v1.2 6.3 unverändert (Aufbau, IDs, Erledigt nur über `completedUnitIds`, aktuelle Unit, „ausgelassen“, „gesperrt“, Planänderung, Kopfzeile aus `injuries.reference_date`, Leerzustand). **Neu (v2.3, N-18):**
+- **Erledigung:** Eine Unit gilt als erledigt, sobald der Tag für den Streak zählt (erste erledigte Übung, T-5); nimmt der Patient am selben Tag alle Häkchen zurück, wird auch die Unit wieder offen (B-23). Pro lokalem Tag wird höchstens eine Unit erledigt.
+- **Wochenziel-Zählung:** „N von 4“ zählt nur erledigte Einheiten der Arten `trainingDay` und `weekGoal` der Woche (`kWeekGoalTotal = 4`); der Wert wird nie über 4 angezeigt („5 von 4“ gibt es nicht). Phasen-Abschluss (`phaseEnd`) und RTS (`boss`) sind Extra-Trainings: sie tragen eine Wochennummer, zählen aber nicht zum Wochenziel (RF-B2). Der Code (`PathViewModel`, `WeekView.doneCount`) entspricht dem bereits; geändert wird nur die Beschreibung und ein Test, der „Abschluss erledigt, Wochenziel unverändert“ belegt.
+- **Abschluss-Schreibweg:** Phasen-Abschluss und RTS werden wie jede Unit über `markDone` und die Warteschlange erledigt (F2-3b); beim Abschluss wird die Einheit der Art `phaseEnd` erledigt, nicht eine Woche.
+- **RTS-Regel (Nutzerentscheidung N-18):** RTS ist startbar, sobald die letzte Phase die aktuelle und vollständig erledigt ist (V3-L0, `buildPathFromPhases` Regel 5/8). Vorher ist sie gesperrt. RTS ändert weder das Wochenziel noch den Streak-Tag-Zähler, sie ist ein eigenes Training.
+- **Übersprungene Phase (Nutzerentscheidung N-18):** Eine Phase gilt nur dann als „geschafft“, wenn alle ihre Einheiten erledigt sind. Hat der Physio eine spätere Phase aktiviert, bleiben nicht erledigte Einheiten früherer Phasen „ausgelassen“ (Status `skipped`); die Phase selbst ist „ausgelassen“ oder „teilweise“, nie „geschafft“. Folgen: (a) `PathViewModel`: `PathTabState` bekommt `skipped` (Reiter früherer Phasen ohne vollständige Erledigung); (b) Eisberg (`iceberg_scene`, `iceberg_card`): „Phase N geschafft“ und `allPhasesDone` nur bei vollständiger Erledigung, sonst „ausgelassen“; (c) `milestone_row` zeigt ausgelassene Abschlüsse weiter als „kommt in Woche N“ nur für gesperrte, für ausgelassene eigenen Text; (d) RF-N4 (Fortschritt über Phasen) zählt nur erledigte Phasen; (e) Unit-Erledigung der Abschlüsse früherer, übersprungener Phasen ist nicht möglich (Regel 6: nicht antippbar). Texte in `strings_de.dart`, Gestaltung per Erratum F2-D3.
+- Darstellung: Spielplan und Eisberg nach Brief v3 (nicht `OrbNode`, entfernt).
 
 ### 8.4 Heute aus dem Plan (O-10, A-2, Ablauf 1 und 3; L3)
 - **Dauer je Position** (`estimateMinutes` in `lib/logic/exercise_duration.dart`, N-7 angepasst nach O-17 [entschieden, N-14]); P = `pause_sec` des Physios, ohne Angabe 60 s; S = `max(sets, 1)`; erste zutreffende Zeile:
@@ -582,7 +646,7 @@ Regeln 1–11 aus v1.2 6.3 unverändert (Aufbau, IDs, Erledigt nur über `comple
   - sonst `sets` und `reps` gesetzt → `max(1, aufrunden((sets × reps × 4 s + (sets − 1) × P) / 60))`;
   - sonst nur `sets` → `sets × 1 Minute`; sonst 5 Minuten.
   Gleiche Regel im Physio-Web (Anzeige „ca. N Min“), in der Kürzung (8.7) und im KI-Plan (S8b Regel 6); gemeinsame Fixtures (alle Zweige, P gesetzt/leer).
-- **Liste:** nur **freigegebene** Positionen (6.7, mit `local_day` des Geräts) der aktuellen Phase der Reihe nach bis zur Zeitwahl 10/20/30 (mindestens eine). Je Zeile Bild (oder Illustration), Name, Umfang, Material, Ort-Chips, Abhak-Kreis (V2-42).
+- **Liste:** nur **freigegebene** Positionen (6.7, mit `local_day` des Geräts) der aktuellen Phase der Reihe nach bis zur Zeitwahl 10/20/30 (mindestens eine). Je Zeile Bild (oder Illustration), Name, Umfang, Material, Ort-Chips, Abhak-Kreis (V2-42). **(v2.3)** `ExerciseRow` hat noch kein Abhak-Feld; es entsteht in F2-4b2 nach Brief v3 (Tafel und Kartenstapel).
 - **Übungsdetail:** Bilder Start/Ende (oder Illustration), Beschreibung, Grenzen (Sätze, Wdh., Dauer, Gewicht, Pause, Belastungshinweis), Material, Ort; Tauschen/Entfernen mit Rückgängig; Timer bzw. Zähler für genau diese Übung (TR-3.1, L4).
 - **Tauschen:** übrige freigegebene Positionen der aktuellen Phase, die heute nicht in der Liste stehen.
 - **Abhaken (Ablauf 3):** Häkchen → `exercise_results` (`done`, `training_session` der Art `checklist` für den Tag, Geräte-ID je Tag) über die Warteschlange; erste Übung zählt für den Streak (T-5); Rückgängig am selben Tag (löscht das Ergebnis). Nach der letzten Übung oder „Fertig für heute“: Zusammenfassung (L3), danach Check-up nach der Einheit (ab L4).
@@ -789,6 +853,7 @@ Gegen lokales Postgres 16 mit Nachbildung (hier ausführbar, `/usr/lib/postgresq
 | C | Regeln 1–16 + Grenze Patient/Physio, `supabase_flutter` nur `lib/backend/**`, keine Schlüsselmuster, keine Chat-Begriffe in `lib/physio/**`, Text-nicht-auf-Welt, Mandarine nie als Text, Blur nur in drei Bausteinen |
 | M | Matrix für alle Szenarien (Patient und Physio), Physio zusätzlich 1024×768 und 1280×800 („ohne Scrollen“ für Kacheln) |
 | G | Goldens nach Nutzerfreigabe (Umfang O-32) |
+| **v2.3** | Für F2-3b: Tests Wochenziel (nie über 4, Abschluss und RTS ohne Einfluss), RTS startbar, ausgelassene Phase nicht „geschafft“ (ändert den Test „ausgelassene Tage früherer Phasen“); Hinweis: Ziele in Tests nur über Navigationsleiste oder `AppSeed.viaPath` (KONVENTIONEN 11) |
 | S, N | `shoot.mjs` (Welten, Patient und Physio), `nav_checks.mjs` mit Abläufen 1–4, PB-A–PB-G (Fake-Repositories), Ablaufprüfung < 30 s |
 | E2E | gegen lokalen Supabase-Stack (L9, X2-8) |
 
@@ -837,6 +902,8 @@ Prüfkürzel: U Unit, W Widget, C statisch, M Matrix, G Golden, S Screenshots, N
 | TR-3.1 | Abhaken; Timer/Zähler im Detail | T-1 | 3 (Timer 4) | 8.4 | W |
 | TR-3.2 | erste abgehakte Übung zählt für den Streak | T-5 | 3 | 8.3, 8.4 | U streak/path, W |
 | TR-3.3 | letzte Übung/„Fertig für heute“ → Zusammenfassung → Check-up | – | 3 (Check-up 4) | 8.4, 8.6 | W, N |
+| TR-3.4 **(v2.3)** | Wochenziel „N von 4“ nie über 4; Abschluss und RTS zählen nicht | RF-B2, N-18 | 3 | 8.3 | U `path_view_model` |
+| TR-3.5 **(v2.3)** | übersprungene Phase ist nie „geschafft“, RTS startbar | N-18 | 3 | 8.3, 2.4 | U, W, Goldens nach F2-D3 |
 | TR-3.4 | Rückgängig am selben Tag | – | 3 | 8.4 | U, W, DB-T59 |
 | CU-a.1 | Pflicht „Wie lief’s?“ mit 5 Smileys | C-1 | 4 | 8.6 | W, G |
 | CU-a.2 | optional je Übung leicht/passend/schwer/Schmerz, „Gewicht erhöht“ | C-1 | 4 | 8.6, 6.9 | W, DB-T60 |
@@ -923,7 +990,7 @@ Prüfkürzel: U Unit, W Widget, C statisch, M Matrix, G Golden, S Screenshots, N
 | V2-63 | Neuer Patient in 30 s | L6 | W, N, G | – |
 | V2-64 | Texte Deutsch, „du“, Beispieldaten gekennzeichnet | L1 | C, Review | alle |
 
-### 13.5 Nutzerentscheidungen N-14, N-15 und N-16
+### 13.5 Nutzerentscheidungen N-14, N-15, N-16 und N-18
 
 | Entscheidung | Umsetzung | L | Prüfung |
 |---|---|---|---|
@@ -945,6 +1012,9 @@ Prüfkürzel: U Unit, W Widget, C statisch, M Matrix, G Golden, S Screenshots, N
 | N-16 Vorschau vorbereiteter Übungen (Policy bestätigt) | 6.7 Nr. 2, 6.11 | 2/8 | DB-T68, DB-T68a |
 | N-16 Zählweise je Verletzung | 6.9, 7.2 | 5 | DB-T57, DB-T77 |
 | N-16 eine gemeinsame Meldung je Eingang | 6.9, 6.12, 9 | 5/6/7 | DB-T84, W (Liste, Kachel 2) |
+| N-18 Wochenziel zählt nur Trainingstage und Ziel-Training | 8.3, B-23 | 3 | U `path_view_model` |
+| N-18 RTS startbar | 8.3, B-37 | 3 | U `path_from_phases` |
+| N-18 übersprungene Phase nicht „geschafft“ | 8.3, 2.4, B-38, R2-26 | 3 | U, W, Goldens, F2-D3 |
 
 ---
 
@@ -959,7 +1029,7 @@ Spalte „blockiert“: welche Lieferung ohne Entscheidung nicht abgeschlossen w
 | E-7 | Limits/Budgets KI | nur KI | Ausschnitt 3 | – |
 | E-15 | Rückfallmodell | nur KI | Ausschnitt 3 | – |
 | E-27 | Physio-Grenzen als Obergrenzen | nur KI | Ausschnitt 3 | – |
-| E-30 | leichtere Variante (`easier_variant_of`) | Schmerz melden in der Session (8.5), Kürzung (8.7), Schema `plan_items` | – (vor L2 empfohlen) | ohne Variante nur Abbruch |
+| E-30 | leichtere Variante (`easier_variant_of`) | Schmerz melden in der Session (8.5), Kürzung (8.7), Schema `plan_items` | – (entschieden, N-17, Schema in L2) | ohne Variante nur Abbruch |
 | E-31 | KI-Einwilligung getrennt | nur KI | Ausschnitt 3 | – |
 | E-24 | Löschen offline nur lokal? | Löschen | – | nein, klare Fehlermeldung |
 | O-20 | Sollen Tages-Check-up-Werte (außer Stimmung) im Patienten-Pfad oder Profil sichtbar sein? | Patientenansicht | – | nein (nicht spezifiziert) |
@@ -984,7 +1054,12 @@ Spalte „blockiert“: welche Lieferung ohne Entscheidung nicht abgeschlossen w
 | O-38b | Bilder vor dem Upload neu kodieren (Metadaten wie Standort entfernen)? | Datenschutz Bilder (nur Testdaten) | – | nein im Prototyp; Risiko R2-19 |
 | O-39 | „direkt in seinem Plan“ (PB-E AK 2) – Einwilligung bleibt davor? | Ablauf nach Einlösen | – | ja, Einwilligung bleibt Pflicht (A-1 AK 3) |
 | O-40 | Auftrag nennt „FORCE RLS“; freigegeben ist RLS ohne `FORCE` (M-1) | Sicherheitsmodell | – | freigegebene Entscheidung bleibt |
-| O-44 **neu** | Manny-Look bei Neubindung auf einem neuen Gerät: gilt der Wert aus dem Konto oder der im Code-Start (vor dem Code-Feld) neu gewählte? | sichtbares Verhalten nach Gerätewechsel; O-41 („bei Bindung wird der lokale Wert übertragen“) und der Zweck „bleibt beim Gerätewechsel erhalten“ widersprechen sich in diesem Fall | L3 | Konto-Wert gewinnt, wenn vorhanden (B-36) |
+| O-44 **neu (v2.3: entschieden, N-17)** | Manny-Look bei Neubindung auf einem neuen Gerät: gilt der Wert aus dem Konto oder der im Code-Start (vor dem Code-Feld) neu gewählte? | sichtbares Verhalten nach Gerätewechsel; O-41 („bei Bindung wird der lokale Wert übertragen“) und der Zweck „bleibt beim Gerätewechsel erhalten“ widersprechen sich in diesem Fall | L3 | Konto-Wert gewinnt, wenn vorhanden (B-36) |
+| O-45 **neu (v2.3)** | Wortlaut „Wochenziel … sind Extra-Trainings“ im Auftrag P-v2.3 widerspricht E-V3-2 (das Ziel-Training zählt zu den vier). Annahme: Abschluss und RTS sind die Extra-Trainings | Anzeige „N von 4“ | – | E-V3-2 gilt |
+| O-46 **neu (v2.3)** | Gilt „Training zählt erst nach dem Abschluss“ auch für den Abhak-Weg (Checkliste ohne Session)? | Zeitpunkt der Erledigung (B-23) | – | Abhaken = Abschluss, erste erledigte Übung (T-5) |
+| O-47 **neu (v2.3)** | Rücknahme am Folgetag oder nach Abschluss: der Server kann `ended_at` nicht zurücksetzen | Rückgängig | – | nur am selben Tag, lokal; Server bleibt unverändert |
+| O-48 **neu (v2.3)** | Einladungslink öffnen: Paket `app_links` (nicht in `pubspec.yaml`) und Domain (X2-7) | F2-4a2 | – | Code von Hand eingeben, Link später |
+| O-49 **neu (v2.3)** | Brief-Erratum F2-D3 (Gestaltung „ausgelassen“ in Reiter, Fahne, Knoten, Karte, Spielplan, Ziel-Reiter) | F2-4b1 | **F2-4b1** | keine; ohne Erratum wird nicht gebaut |
 | O-1, O-3, O-5–O-8, O-11, O-12, O-14–O-16 | wie v1.2 | – | – | Annahmen wie v1.2 (O-3 durch C-2 für Schmerz 0–10 und Stimmung 1–5 bestätigt) |
 
 ---
@@ -1040,6 +1115,8 @@ Befehle vor Ausführung gegen die aktuelle Supabase-Doku prüfen.
 | R2-22 **neu** | Streak beim Physio weicht vom Gerät ab (Gerät offline, Neubindung) | Anzeige „zuletzt gemeldet am …“ (Gestaltung F2-D2 D), O-31 |
 | R2-23 **neu** | Kalendertage zwischen Gerät, Server (UTC) und Physio verschieden | Datumsbasis 6.7: Tage nur vom Gerät mit Plausibilitätsprüfung, Sicherheitsregeln ohne Datum, gemeinsame Fixtures Mitternacht/Zeitzone; DB-T68a, DB-T80 |
 | R2-24 **neu** | Nachträgliche Warnzeichen durch verspätete Check-ups | gewollt (vom Nutzer bestätigt, N-16) und reihenfolgeunabhängig (6.9), FIFO je Gerät, eine gemeinsame Meldung je Eingang; verspätete Einträge nie verworfen (6.7 Nr. 3, 8.11); DB-T82, DB-T83, DB-T84 |
+| R2-26 **neu (v2.3)** | Fortschritt (`completedUnitIds`) ist nur lokal; mit „übersprungen ist nicht geschafft“ zeigt ein Gerätewechsel oder Neubindung frühere, real erledigte Phasen als „ausgelassen“ | Annahme B-41; Option (b): Erledigt-Stand serverseitig aus `training_sessions` ableiten (Migration, eigene Entscheidung, nicht in L3) |
+| R2-27 **neu (v2.3)** | Datenschicht F2-3 nie reviewt und unverdrahtet; Server kann `ended_at` nicht zurücknehmen (UPDATE-Recht nur auf Endspalten) | F2-3R vor F2-3b; Rückgängig am selben Tag lokal und über Upsert ohne Endspalten, Server-Rücknahme offen (O-47) |
 | R2-25 **neu** | Manny-Grafiken vergrößern App und Goldens (24 Dateien, ca. 1,7 MB) | alle 24 Dateien (4 Posen × 2 Varianten × 3 Dichten) im Repo, weil V2-73 die Dichte-Auswahl 1/2/3 verlangt; Goldens je Variante nur für Manny-Komponenten und Look-Schritt |
 
 ---
@@ -1072,7 +1149,7 @@ Befehle vor Ausführung gegen die aktuelle Supabase-Doku prüfen.
 | B-20 | Demo-Modus behält Onboarding und Beispielpfad aus Ausschnitt 1 im neuen Look | Plan |
 | B-21 | „Alles löschen“ entfernt auch Darstellungs- und Session-Zustand | Plan |
 | B-22 | Wegklicken der Tages-Check-up-Karte nur lokal | Plan |
-| B-23 | Unit erledigt mit der ersten erledigten Übung des Tages; zurückgenommen, wenn am selben Tag alle Häkchen entfernt werden | Plan (aus T-5) |
+| B-23 **(v2.3 neu gefasst)** | Unit erledigt mit der ersten erledigten Übung des Tages; zurückgenommen, wenn am selben Tag alle Häkchen entfernt werden. Wochenziel „N von 4“ zählt nur `trainingDay` und `weekGoal`, nie über 4; Phasen-Abschluss und RTS sind Extra-Trainings | Plan (aus T-5, RF-B2, N-18) |
 | B-24 | Rückgängig „am selben Tag“ prüft die App; der Server erlaubt das Löschen eigener Ergebnisse, solange der Patient aktiv ist | Plan |
 | B-25 | Streak beim Physio = vom Gerät mit jeder Session gemeldeter Wert | Plan (O-31) |
 | B-26 | Neue Verletzung: Streak und Freezes bleiben, Pfad startet neu | Plan |
@@ -1085,7 +1162,12 @@ Befehle vor Ausführung gegen die aktuelle Supabase-Doku prüfen.
 | B-33 | Tagesangaben aus Physio-Aktionen (`closed_on`, Standard-`reference_date`) = lokaler Tag des Physio-Geräts | Plan (MAJOR-2, 6.7) |
 | B-34 | entfällt: „nächstes Ziel“ = Titel der nächsten Phase ist entschieden (N-16, O-42); nur der Text für die letzte Phase bleibt [Vorschlag] (6.12) | – |
 | B-35 | Plausibilitätsgrenze für Warteschlangen-Einträge (`submit_daily_checkup`): Bindungstag − 1 bis UTC-Datum + 1, ohne Höchstalter; `invalid_local_day` stellt den Eintrag zurück statt ihn zu verwerfen | Plan (MAJOR-B, 6.7 Nr. 3, 8.11) |
-| B-36 | Neubindung auf neuem Gerät: Hat das Konto einen Manny-Look, übernimmt das neue Gerät ihn; sonst wird der lokale Wert übertragen | Plan (O-41, Rückfrage O-44) |
+| B-36 | Neubindung auf neuem Gerät: Hat das Konto einen Manny-Look, übernimmt das neue Gerät ihn; sonst wird der lokale Wert übertragen | Entscheidung N-17 (O-44) |
+| B-37 **(v2.3)** | RTS ist startbar, wenn die letzte Phase vollständig erledigt ist | Nutzerentscheidung N-18 |
+| B-38 **(v2.3)** | Eine übersprungene Phase ist nie „geschafft“; nur vollständig erledigte Phasen zählen | Nutzerentscheidung N-18 |
+| B-39 **(v2.3)** | `PathTabState.skipped` wird zusammen mit der Oberfläche in F2-4b1 eingeführt (nicht früher, wegen erschöpfender `switch`-Ausdrücke) | Plan |
+| B-40 **(v2.3)** | Die Demo-Pfade (`fromProgress`, Beispielpfad) bleiben unverändert; die neue Regel gilt für `fromPhasePath` | Plan |
+| B-41 **(v2.3)** | Der Fortschritt bleibt lokal (B-9, B-14); auf einem neuen Gerät zeigen frühere Phasen deshalb „ausgelassen“ (R2-26) | Plan |
 
 (B-6 aus v1 ist durch 6.5 ersetzt.)
 
@@ -1177,3 +1259,26 @@ Befehle vor Ausführung gegen die aktuelle Supabase-Doku prüfen.
 | NITPICKs, N-6, N-7, N-8 | 4.3, 4.5, 6.3, 12 |
 
 Die Abschnittsnummern in diesen Tabellen beziehen sich auf v1.1/v1.2; in v2.0 entsprechen 4.x → 6.x, 5.x → 7.x, 6.x → 8.x, 7 → 9, 8 → 10, 9 → 11, 10 → 12, 11 → 13, 12 → 14, 13 → 2, 14 → 15, 15 → 16, 16 → 17.
+
+---
+
+## 20. Änderungsliste v2.2 → v2.3
+
+Geändert wurde nur, was Paket P-v2.3 verlangt; neue Stellen sind mit „(v2.3)“ gekennzeichnet.
+
+| Stelle | Änderung |
+|---|---|
+| Kopf, Abschnitt 1, 2.2 | Status v2.3, L3 als „9 Pakete plus bedingtes F2-3K“ |
+| 0 | N-18: Wochenziel, RTS startbar, übersprungene Phase nicht „geschafft“; blockierende Tabelle: F2-D2 A erledigt, F2-D3 neu |
+| 2.3 | F2-3 gebaut; neu F2-D3, F2-3R/3K, F2-3b; F2-4a und F2-4b geteilt (a1/a2, b1/b2/b3); F2-L3R gegen Brief v3 |
+| 2.4 (neu) | Stand am Code, überholte Annahmen, Pakete mit Modellempfehlung, Reihenfolge, AK L3-Z1 bis Z4, Auswirkungen, externe Schritte |
+| 8.1 | O-44 entschieden (B-36 ist Entscheidung) |
+| 8.3 | Zählung des Wochenziels, Abschluss-Schreibweg, RTS-Regel, übersprungene Phase mit Folgen für RF-N4 und F2-4b |
+| 8.4 | Hinweis: `ExerciseRow` ohne Abhak-Feld |
+| 12.3 | Tests für Zählung, RTS, ausgelassene Phase; Konvention 11 |
+| 13.2, 13.5 | TR-3.4, TR-3.5; Zeilen zu N-18 |
+| 14 | O-44 und E-30 als entschieden (Hygiene, N-17); neu O-45 bis O-49 |
+| 16, 17 | R2-26, R2-27; B-23 neu gefasst, B-36 Entscheidung, B-37 bis B-41 |
+| 20 | diese Liste |
+
+Nicht geändert: Backend-Schema, Migrationen, Briefe, Code.
