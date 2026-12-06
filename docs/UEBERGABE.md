@@ -34,7 +34,7 @@ Projekt: Reha-Begleiter-App **CuraOne** (Physio, erster Typ Kreuzband/ACL), Flut
 
 ## Offene Punkte
 
-- **Golden-Freigabe:** Der Nutzer gibt die neuen Goldens (ca. 140, davon 84 in V3-K, 10 in V3-K2, 20 in V3-K3 geändert) gesammelt frei. Er hat „nach dem Pitch“ gewählt. Noch offen.
+- **Golden-Freigabe erteilt (2026-12-06):** Der Nutzer hat die 91 seit der Design-Abnahme geänderten Goldens (Stand `df31504`) freigegeben.
 - **Bekannte Lücken im Redesign:** m2 (Manny schwebt im Eisberg Woche 12, Layout-Logik), n2 (Unterwasser-Polygon Code-Eisberg), `today-snackbar-removed` und `today-snackbar-cluster` erreichen in `shoot.mjs` keinen ruhigen Zustand (Ursache unbekannt), das `path-active`-Bild meldete beim Pitch-Shooting ebenfalls „nicht zur Ruhe gekommen“.
 - **Re-Review K3, MINOR (ungeklärt, vom Nutzer nicht beauftragt):** offene Segmente auf dunklem `lead` nur 1,87:1; Schalter „an“ dunkel wird in der Matrix bei 390×844 nicht auf dem Bildschirm gemessen; Flächen ohne Rand werden nicht gemessen; eine lange Kommentarzeile in `today_contrast_test.dart:9`. Alternative zur globalen `lead`-Änderung: eigener Schalter-Token.
 - **Entscheidung vor F2-4b (mit RF-N4):** gilt eine übersprungene Phase als „geschafft“?
@@ -48,4 +48,4 @@ Projekt: Reha-Begleiter-App **CuraOne** (Physio, erster Typ Kreuzband/ACL), Flut
 
 1. Folgepaket „Plan Ausschnitt 2 v2.3“: Zählung des Wochenziels (8.3/B-23) und RTS-Regel.
 2. L3 fortsetzen (F2-4a, F2-4b), dann L4 bis L9. Vorher die Frage zur übersprungenen Phase klären.
-3. Golden-Freigabe einholen, danach ggf. ein volles `shoot.mjs` und `main_smoke.mjs`.
+3. Ggf. ein volles `shoot.mjs` und `main_smoke.mjs`.
