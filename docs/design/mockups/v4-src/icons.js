@@ -14,6 +14,7 @@ const P={
  chat:'<path d="M5 18.5l-1 3 4-1.5A8.5 8.5 0 1 0 5 18.5z"/>',
  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
  trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7"/>',
+ skip:'<path d="M20.5 6.5V12H15"/><path d="M3.5 18a9 9 0 0 1 9-9 9 9 0 0 1 6.4 2.7l1.6 1.3"/>',
  heart:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
 };
 function ic(n,c=''){return `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`}
