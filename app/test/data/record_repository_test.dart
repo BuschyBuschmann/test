@@ -206,6 +206,7 @@ void main() {
       );
       final List<String> allIds = <String>[
         for (final UnitView v in derivePath(
+          demo: false,
           framework: fw,
           injuryDate: null,
           completedUnitIds: const <String>[],
@@ -215,6 +216,7 @@ void main() {
       ];
       final Rig r = Rig(fw: fw);
       final DerivedPath path = derivePath(
+        demo: false,
         framework: r.framework,
         injuryDate: null,
         completedUnitIds: allIds.take(allIds.indexOf(e.key)).toList(),

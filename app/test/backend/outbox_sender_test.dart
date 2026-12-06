@@ -355,6 +355,44 @@ void main() {
       expect(r.sender.outbox.isEmpty, isTrue);
     });
 
+    test('„Alles löschen“ hebt die Pause auf: der Sender läuft bei einer '
+        'Neubindung im selben Prozess weiter (F2-3R MINOR)', () async {
+      final Rig r = Rig();
+      expect(await r.sender.pauseAndDrain(), isTrue);
+      expect(r.sender.isPaused, isTrue);
+      await r.sender.enqueue(look('a'));
+      expect((await r.sender.drain()).stop, DrainStop.paused);
+      await r.sender.discardAll();
+      expect(r.sender.isPaused, isFalse);
+      await r.sender.enqueue(look('b'));
+      final DrainReport rep = await r.sender.drain();
+      expect(rep.sent, 1);
+      expect(r.backend.sent.single.id, 'b');
+    });
+
+    test(
+      'vorübergehender Fehler meldet die Wartezeit über den Rückruf',
+      () async {
+        final List<Duration> waits = <Duration>[];
+        final Rig r = Rig();
+        final OutboxSender sender = OutboxSender(
+          store: r.store,
+          backend: r.backend,
+          onRetryLater: waits.add,
+        );
+        await sender.enqueue(look('a'));
+        r.backend.scriptedFailures.add(
+          const BackendFailure(FailureKind.unreachable),
+        );
+        final DrainReport rep = await sender.drain();
+        expect(rep.stop, DrainStop.retryLater);
+        expect(waits, <Duration>[rep.retryAfter!]);
+        // Erfolg meldet nichts.
+        await sender.drain();
+        expect(waits, hasLength(1));
+      },
+    );
+
     test('„Alles löschen“ entfernt zurückgestellte Einträge', () async {
       final Rig r = Rig(
         backend: FakePatientBackend(boundAt: boundAt, serverNow: () => sentAt),

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/data_eraser.dart';
 import '../data/state_store.dart';
+import '../logic/account.dart' as account_logic;
 import '../logic/app_state.dart';
 import '../logic/clock.dart';
 import '../logic/day_program.dart' as program;
@@ -110,6 +111,7 @@ class AppController extends ChangeNotifier {
     required this._mannyText,
     required List<DataEraser> erasers,
     TransientUi? transient,
+    this._backendDeletion,
   }) : _erasers = List<DataEraser>.unmodifiable(erasers),
        _ownsTransient = transient == null,
        _transient = transient ?? TransientUi() {
@@ -120,6 +122,12 @@ class AppController extends ChangeNotifier {
   final StateStore _store;
   final MannyTextSource _mannyText;
   final List<DataEraser> _erasers;
+
+  /// „Alles löschen“ mit Backend (Plan 8.10): ersetzt die Löscher-Liste
+  /// ([_eraseAll]) in [deleteAll]; die Sitzungsschicht führt Backend und alle
+  /// lokalen Löscher aus und wirft, wenn die Löschung nicht vollständig war.
+  /// `null` im Demo-Modus.
+  final Future<void> Function()? _backendDeletion;
   final TransientUi _transient;
   final bool _ownsTransient;
 
@@ -527,7 +535,8 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     try {
       await _writeChain;
-      await _eraseAll();
+      final Future<void> Function()? backend = _backendDeletion;
+      await (backend == null ? _eraseAll() : backend());
     } catch (_) {
       _deleting = false;
       _deleteFuture = null;
@@ -552,6 +561,51 @@ class AppController extends ChangeNotifier {
     _deleting = false;
     _deleteFuture = null;
     if (_state != _stateAfterDelete) _enqueueWrite();
+    _stateAfterDelete = null;
+    notifyListeners();
+  }
+
+  // -------------------------------------------------------------------------
+  // Konto (Plan 8.1, 8.2)
+  // -------------------------------------------------------------------------
+
+  /// Nach dem Einlösen eines Codes (Plan 8.1, B-9): der lokale Fortschritt
+  /// startet neu, der lokale Manny-Look bleibt bzw. wird bei [adoptedLook]
+  /// durch den Wert des Kontos ersetzt (Neubindung, O-44).
+  void applyBinding(AccountState account, {MannyLook? adoptedLook}) {
+    if (_deleting) return;
+    _transient.reset();
+    _commit(
+      account_logic.stateAfterBinding(
+        old: _state,
+        account: account,
+        today: today,
+        adoptedLook: adoptedLook,
+      ),
+      force: true,
+    );
+  }
+
+  /// Die Bindung besteht nicht mehr (`access_deleted`, Konto weg; Plan 8.2):
+  /// alle lokalen Daten löschen und auf den Ausgangszustand zurück (Startbild-
+  /// schirm). Wie [deleteAll] gesperrt gegen gleichzeitiges Schreiben. Schlägt
+  /// ein Löscher fehl, gilt die Bindung im Speicher trotzdem als gelöst
+  /// (die Daten bleiben auf dem Gerät, beim nächsten Start gilt dasselbe).
+  Future<void> resetAfterBindingLost() async {
+    if (_deleting) return;
+    _deleting = true;
+    notifyListeners();
+    try {
+      await _writeChain;
+      await _eraseAll();
+    } catch (e) {
+      debugPrint('Lokale Daten nach gelöster Bindung nicht gelöscht: $e');
+    }
+    _state = AppState.initial(today);
+    _transient.reset();
+    _startNotice = StartNotice.none;
+    _deleting = false;
+    _deleteFuture = null;
     _stateAfterDelete = null;
     notifyListeners();
   }

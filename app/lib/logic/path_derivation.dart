@@ -22,7 +22,21 @@ class DerivedPath {
     required this.phaseTitle,
     required this.unitToComplete,
     required this.fromPlan,
+    this.available = true,
   });
+
+  /// Gebundener Patient, dessen Framework (Plan) noch nicht da ist (lädt noch
+  /// oder nicht ladbar, kein Zwischenspeicher): **kein** Pfad und ausdrücklich
+  /// nicht der Beispielpfad (Review F2-3b-R MINOR-2). Die Oberfläche zeigt in
+  /// diesem Fall den Ladezustand bzw. den Fehlerzustand (Plan 8.2).
+  DerivedPath.unavailable()
+    : model = PathViewModel.empty,
+      week = 0,
+      phase = 0,
+      phaseTitle = null,
+      unitToComplete = null,
+      fromPlan = true,
+      available = false;
 
   /// Sicht auf den Pfad (Eisberg, Heute, Karten).
   final PathViewModel model;
@@ -46,23 +60,33 @@ class DerivedPath {
   /// `true`: aus den Phasen des Physios; `false`: Beispielpfad (Demo).
   final bool fromPlan;
 
-  bool get isEmpty => model.isEmpty;
+  /// `false`, solange der Plan eines gebundenen Patienten fehlt
+  /// ([DerivedPath.unavailable]).
+  final bool available;
+
+  /// Leerzustand „noch kein Plan“; nie bei [available] `false`.
+  bool get isEmpty => available && model.isEmpty;
 }
 
 /// Leitet den Pfad ab.
 ///
-/// - [framework] `null`: Beispielpfad (Demo-Modus) aus [injuryDate].
-/// - [framework] vorhanden: Phasenpfad aus `framework.plan`. Ohne Plan oder
-///   ohne Phasen ist der Pfad leer (Regel 10, Leerzustand). Das Bezugsdatum
-///   der Kopfzeile ist `injury.referenceDate`; fehlt die Verletzung, gilt
-///   [today] (Woche 1; Annahme).
+/// Die Quelle hängt am **Modus**, nie an einem `null`-Wert:
+/// - [demo] `true` (Schalter `CURAONE_DEMO`): Beispielpfad aus [injuryDate],
+///   [framework] bleibt unbeachtet.
+/// - [demo] `false`, [framework] vorhanden: Phasenpfad aus `framework.plan`.
+///   Ohne Plan oder ohne Phasen ist der Pfad leer (Regel 10, Leerzustand). Das
+///   Bezugsdatum der Kopfzeile ist `injury.referenceDate`; fehlt die
+///   Verletzung, gilt [today] (Woche 1; Annahme).
+/// - [demo] `false`, [framework] `null` (gebundener Patient, Plan lädt noch
+///   oder ist nicht ladbar): [DerivedPath.unavailable], nie der Beispielpfad.
 DerivedPath derivePath({
+  required bool demo,
   required Framework? framework,
   required LocalDay? injuryDate,
   required Iterable<String> completedUnitIds,
   required LocalDay today,
 }) {
-  if (framework == null) {
+  if (demo) {
     final PathProgress progress = computePathProgress(
       injuryDate: injuryDate,
       today: today,
@@ -77,6 +101,7 @@ DerivedPath derivePath({
       fromPlan: false,
     );
   }
+  if (framework == null) return DerivedPath.unavailable();
   final Plan? plan = framework.plan;
   if (plan == null || plan.phases.isEmpty) {
     return DerivedPath(

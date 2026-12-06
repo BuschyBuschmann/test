@@ -60,6 +60,7 @@ class OutboxSender {
     required this._backend,
     this.onBindingLost,
     this.onUnreadable,
+    this.onRetryLater,
   });
 
   final OutboxStore _store;
@@ -70,6 +71,12 @@ class OutboxSender {
 
   /// Wird beim Laden aufgerufen, wenn Einträge nicht lesbar waren.
   final void Function(int skipped)? onUnreadable;
+
+  /// Wird aufgerufen, wenn eine Runde wegen eines vorübergehenden Fehlers
+  /// endet; die aufrufende Stelle startet nach der Wartezeit eine neue Runde
+  /// (der Sender hält selbst keinen Timer). Gilt für jede Runde, auch die vom
+  /// `RecordRepository` angestoßenen.
+  final void Function(Duration retryAfter)? onRetryLater;
 
   final StreamController<Outbox> _changes =
       StreamController<Outbox>.broadcast();
@@ -153,8 +160,12 @@ class OutboxSender {
   void resume() => _paused = false;
 
   /// Verwirft die Warteschlange und löscht den Speicher (nach „Alles löschen“
-  /// oder Neubindung, B-11).
+  /// oder Neubindung, B-11). Hebt auch die Pause von [pauseAndDrain] auf: Wer
+  /// die Warteschlange verwirft, beginnt mit einer neuen Bindung im selben
+  /// Prozess von vorn (Review F2-3R MINOR); sonst bliebe der Sender nach
+  /// „Alles löschen“ und Neubindung stumm.
   Future<void> discardAll() async {
+    _paused = false;
     _outbox = Outbox();
     _changes.add(_outbox);
     await _persist();
@@ -292,6 +303,9 @@ class OutboxSender {
       _changes.add(_outbox);
       await _persist();
       if (stop == DrainStop.retryLater) break;
+    }
+    if (stop == DrainStop.retryLater && retryAfter != null) {
+      onRetryLater?.call(retryAfter);
     }
     return DrainReport(
       stop: stop,

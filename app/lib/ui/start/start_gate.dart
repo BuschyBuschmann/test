@@ -7,6 +7,10 @@
 // - Plattformfehler oder Programmierfehler beim Lesen: Fehleransicht
 //   (`StartErrorView`: `NoticeCard error` mit „Nochmal versuchen“), die Daten
 //   bleiben erhalten (A-6).
+// - Backend-Modus (Sitzung im [SessionScope], F2-4a1): `session.start()` statt
+//   `controller.load()`; eine nicht abgeschlossene Löschung zeigt die Fehler-
+//   ansicht (Daten des Geräts bleiben verborgen). Danach: nicht gebunden →
+//   Code-Start, gebunden → Plan laden. Nie Onboarding oder Beispielpfad.
 // - Ladeansicht: statische Platzhalter, nach 300 ms Fortschrittskreis (Brief 8).
 import 'package:flutter/material.dart';
 
@@ -14,6 +18,8 @@ import '../../l10n/strings_de.dart';
 import '../../logic/app_state.dart' show OnboardingState;
 import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
+import '../../state/backend_session.dart';
+import '../../state/session_scope.dart';
 import '../components/screen_frame.dart';
 import '../routes/app_routes.dart';
 import 'start_error_view.dart';
@@ -32,6 +38,7 @@ class StartGate extends StatefulWidget {
 class _StartGateState extends State<StartGate> {
   bool _started = false;
   bool _failed = false;
+  bool _deletionPending = false;
 
   @override
   void didChangeDependencies() {
@@ -49,7 +56,18 @@ class _StartGateState extends State<StartGate> {
   Future<void> _start(AppController controller) async {
     try {
       final Future<void> Function(AppController)? startup = widget.startup;
-      await (startup == null ? controller.load() : startup(controller));
+      final BackendSession? session = SessionScope.read(context);
+      if (startup != null) {
+        await startup(controller);
+      } else if (session != null) {
+        final SessionStart result = await session.start();
+        if (result == SessionStart.deletionPending) {
+          if (mounted) setState(() => _deletionPending = true);
+          return;
+        }
+      } else {
+        await controller.load();
+      }
     } catch (e, stack) {
       // `load` fängt alles selbst ab; das hier sichert eigene Startfunktionen.
       debugPrint('Start fehlgeschlagen: $e\n$stack');
@@ -66,20 +84,37 @@ class _StartGateState extends State<StartGate> {
       return;
     }
     final NavigatorState navigator = Navigator.of(context);
-    final OnboardingState onboarding = controller.state.onboarding;
-    final Route<void> next = onboarding.completed
-        ? AppRoutes.home(context)
-        : AppRoutes.onboarding(
-            context,
-            step: onboarding.step,
-            notice: controller.startNotice,
-          );
+    final Route<void> next;
+    if (SessionScope.read(context) != null) {
+      // Backend-Modus: nie Onboarding, nie Beispielpfad.
+      next = controller.state.account == null
+          ? AppRoutes.codeStart(context)
+          : AppRoutes.boundStart(context);
+    } else {
+      final OnboardingState onboarding = controller.state.onboarding;
+      next = onboarding.completed
+          ? AppRoutes.home(context)
+          : AppRoutes.onboarding(
+              context,
+              step: onboarding.step,
+              notice: controller.startNotice,
+            );
+    }
     navigator.pushReplacement<void, void>(next);
   }
 
   Future<void> _retry() async {
     final AppController controller = AppScope.of(context);
-    setState(() => _failed = false);
+    setState(() {
+      _failed = false;
+      _deletionPending = false;
+    });
+    if (SessionScope.read(context) != null) {
+      // Die Sitzung wiederholt die ganze Startfolge (Löschung fortsetzen,
+      // Zustand laden).
+      await _start(controller);
+      return;
+    }
     await controller.retryLoad();
     _proceed(controller);
   }
@@ -87,10 +122,17 @@ class _StartGateState extends State<StartGate> {
   @override
   Widget build(BuildContext context) {
     final bool error =
-        _failed || AppScope.of(context).loadStatus == LoadStatus.error;
+        _failed ||
+        _deletionPending ||
+        AppScope.of(context).loadStatus == LoadStatus.error;
     return ScreenFrame(
       child: error
-          ? StartErrorView(onRetry: _retry, message: S.startLoadError)
+          ? StartErrorView(
+              onRetry: _retry,
+              message: _deletionPending
+                  ? S.startDeletionPending
+                  : S.startLoadError,
+            )
           : const StartLoadingScreen(),
     );
   }

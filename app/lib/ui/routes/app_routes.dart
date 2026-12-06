@@ -11,6 +11,8 @@ import '../messages/example_chat_screen.dart';
 import '../messages/example_contacts.dart';
 import '../onboarding/onboarding_flow.dart';
 import '../onboarding/privacy_placeholder_page.dart';
+import '../start/bound_start_placeholder.dart';
+import '../start/code_start_placeholder.dart';
 import 'cura_page_route.dart';
 
 abstract final class AppRoutes {
@@ -29,6 +31,29 @@ abstract final class AppRoutes {
   /// (Brief v3 5.1).
   static Route<void> home(BuildContext context) =>
       curaPageRoute<void>(context, (BuildContext context) => const HomeShell());
+
+  /// Backend-Modus, nicht gebunden: Code-Start (Platzhalter bis F2-4a2).
+  static Route<void> codeStart(BuildContext context) => curaPageRoute<void>(
+    context,
+    (BuildContext context) => const CodeStartPlaceholder(),
+  );
+
+  /// Backend-Modus, gebunden: Plan laden (Platzhalter bis F2-4b1/F2-4b2).
+  static Route<void> boundStart(BuildContext context) => curaPageRoute<void>(
+    context,
+    (BuildContext context) => const BoundStartPlaceholder(),
+  );
+
+  /// Ersetzt den Navigationsstapel durch den Code-Start (gelöste Bindung,
+  /// Löschen im Backend-Modus).
+  static void restartToCodeStart(NavigatorState navigator) {
+    unawaited(
+      navigator.pushAndRemoveUntil<void>(
+        codeStart(navigator.context),
+        (Route<dynamic> r) => false,
+      ),
+    );
+  }
 
   /// Platzhalterseite „Datenschutzerklärung“ (aus Onboarding Schritt 2).
   static Route<void> privacy(BuildContext context) => curaPageRoute<void>(

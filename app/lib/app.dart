@@ -21,7 +21,9 @@ import 'state/app_controller.dart';
 import 'state/app_scope.dart';
 import 'state/chat_source_scope.dart';
 import 'state/display_controller.dart';
+import 'state/backend_session.dart';
 import 'state/display_scope.dart';
+import 'state/session_scope.dart';
 import 'theme/cura_theme.dart';
 import 'logic/display_settings.dart';
 import 'ui/path/path_source.dart';
@@ -71,9 +73,16 @@ class CuraApp extends StatelessWidget {
     this.chatSource = const ExampleMannyChatSource(),
     this.pathSource = const ImmediatePathSource(),
     this.todaySource = const ImmediateTodaySource(),
+    this.session,
   });
 
   final AppController controller;
+
+  /// Sitzungsschicht des Backend-Modus (F2-4a1); `null` im Demo-Modus. Der
+  /// [StartGate] wählt danach seine Zweige; [pathSource] und [todaySource]
+  /// gibt der Aufrufer aus der Sitzung mit (`SessionPathSource`,
+  /// `SessionTodaySource`).
+  final BackendSession? session;
 
   /// Darstellungs-Einstellungen (Thema, Ansichten, Himmel, Ton, Vibration).
   /// Ohne Angabe gelten die Standardwerte (Himmel Automatisch, Thema System).
@@ -99,7 +108,14 @@ class CuraApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Widget app = _buildApp();
+    Widget app = _buildApp();
+    final BackendSession? s = session;
+    if (s != null) {
+      app = SessionScope(
+        session: s,
+        child: SessionLifecycle(session: s, child: app),
+      );
+    }
     final DisplayController? d = display;
     return d == null ? app : DisplayScope(controller: d, child: app);
   }

@@ -13,6 +13,7 @@ import '../support/framework_builders.dart';
 const LocalDay today = LocalDay(2026, 10, 7);
 
 DerivedPath fromPlan(Framework? f, List<String> done) => derivePath(
+  demo: false,
   framework: f,
   injuryDate: const LocalDay(2026, 9, 7),
   completedUnitIds: done,
@@ -23,8 +24,16 @@ void main() {
   final Framework fw = sampleFramework(); // ph1 und ph2, je 2 Wochen
 
   group('derivePath', () {
-    test('ohne Framework: Beispielpfad (Demo), unverändert', () {
-      final DerivedPath d = fromPlan(null, const <String>[]);
+    DerivedPath demoPath(Framework? f) => derivePath(
+      demo: true,
+      framework: f,
+      injuryDate: const LocalDay(2026, 9, 7),
+      completedUnitIds: const <String>[],
+      today: today,
+    );
+
+    test('Demo-Schalter: Beispielpfad, unverändert', () {
+      final DerivedPath d = demoPath(null);
       expect(d.fromPlan, isFalse);
       expect(d.phaseTitle, isNull);
       // 7. Oktober ist 30 Tage nach dem 7. September: Woche 5.
@@ -32,6 +41,26 @@ void main() {
       expect(d.model.today!.id, 'w5-d1');
       expect(d.unitToComplete, 'w5-d1');
       expect(d.model.phases, hasLength(3));
+    });
+
+    test('Demo-Schalter gewinnt auch bei vorhandenem Framework', () {
+      final DerivedPath d = demoPath(fw);
+      expect(d.fromPlan, isFalse);
+      expect(d.week, 5);
+    });
+
+    test('gebunden ohne Framework (lädt noch, nicht ladbar, kein Zwischenspeicher): '
+        'nie der Beispielpfad (F2-3b-R MINOR-2)', () {
+      final DerivedPath d = fromPlan(null, const <String>[]);
+      expect(d.available, isFalse);
+      expect(d.fromPlan, isTrue);
+      expect(d.model.units, isEmpty);
+      expect(d.unitToComplete, isNull);
+      expect(d.week, 0);
+      // Kein Leerzustand „noch kein Plan“: der Plan fehlt nur noch.
+      expect(d.isEmpty, isFalse);
+      // Gegenprobe: Der Beispielpfad hätte Einheiten.
+      expect(demoPath(null).model.units, isNotEmpty);
     });
 
     test('mit Framework: Phasenpfad, Kopfzeile und Einheit des Tages', () {

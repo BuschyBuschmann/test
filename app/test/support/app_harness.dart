@@ -3,6 +3,7 @@ import 'package:curaone/l10n/strings_de.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/data/manny_chat_source.dart';
 import 'package:curaone/state/app_controller.dart';
+import 'package:curaone/state/backend_session.dart';
 import 'package:curaone/state/display_controller.dart';
 import 'package:curaone/ui/path/path_source.dart';
 import 'package:curaone/ui/today/today_source.dart';
@@ -34,6 +35,7 @@ Future<void> pumpCura(
   bool accessibleNavigation = false,
   bool highContrast = false,
   DisplayController? display,
+  BackendSession? session,
 }) async {
   setViewport(tester, size);
   if (keyboard > 0) {
@@ -45,6 +47,7 @@ Future<void> pumpCura(
     CuraApp(
       controller: controller,
       display: display,
+      session: session,
       navigatorKey: navigatorKey,
       startup: startup,
       chatSource: chatSource ?? const ExampleMannyChatSource(),

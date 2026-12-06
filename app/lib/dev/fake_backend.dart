@@ -54,6 +54,7 @@ class FakePatientBackend implements PatientBackend {
 
   RedeemResult redeemResult = RedeemResult.ok;
   Object? redeemError;
+  Object? fetchAccountError;
   Object? fetchFrameworkError;
   Object? fetchLookError;
   Object? deleteError;
@@ -80,6 +81,7 @@ class FakePatientBackend implements PatientBackend {
   @override
   Future<AccountInfo> fetchAccount() async {
     calls.add('fetchAccount');
+    if (fetchAccountError != null) throw fetchAccountError!;
     if (!bound || deleted) throw const BindingLostException('fake');
     return AccountInfo(patientId: patientId, boundAt: boundAt);
   }

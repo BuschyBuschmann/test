@@ -433,6 +433,34 @@ abstract final class S {
       'Deine Daten konnten nicht geladen werden.';
   static const String retry = 'Nochmal versuchen';
 
+  /// Start im Backend-Modus, solange eine Löschung nicht abgeschlossen ist
+  /// (Plan 8.10): Die Daten des Geräts werden nicht angezeigt.
+  static const String startDeletionPending =
+      'Das Löschen deiner Daten ist noch nicht abgeschlossen.';
+
+  /// Fehlerzustand, wenn der Plan nicht geladen werden kann und es keinen
+  /// Zwischenspeicher gibt (Plan 8.2).
+  static const String planLoadError = 'Dein Plan konnte nicht geladen werden.';
+
+  /// Hinweis, wenn der Plan aus dem Zwischenspeicher stammt (Plan 8.2).
+  static const String planStale =
+      'Nicht aktuell: Dein Plan stammt vom letzten erfolgreichen Laden.';
+
+  /// Hinweis auf gehaltene Einträge der Ausgangswarteschlange (Plan 8.11).
+  static String outboxBlocked(int count) => count == 1
+      ? 'Ein Eintrag konnte noch nicht gesendet werden und wird gehalten.'
+      : '$count Einträge konnten noch nicht gesendet werden und werden '
+            'gehalten.';
+
+  /// Platzhalter, bis die Code-Start-Oberfläche steht (F2-4a2).
+  static const String codeStartPlaceholder =
+      'Hier gibst du bald den Code deines Physios ein.';
+
+  /// Platzhalter für den gebundenen Start, bis Pfad und Heute aus dem Plan
+  /// gebaut sind (F2-4b1, F2-4b2).
+  static const String planLoadedPlaceholder =
+      'Dein Plan ist geladen. Die Ansicht folgt.';
+
   /// Hinweise nach dem Neustart des Onboardings (Snackbar, 4 s, A-34).
   static const String dataDeleted = 'Alle Daten sind gelöscht';
   static const String dataUnreadable =
