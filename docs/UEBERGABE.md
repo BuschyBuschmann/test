@@ -1,86 +1,51 @@
 # Übergabe an die nächste Sitzung
 
-Stand: 2026-11-30 · Branch: `claude/festive-gates-14nhzf` · Vorherige Arbeit: Branch `claude/wonderful-bell-beag0y` (PR #8, gemergt 2026-10-21)
+Stand: 2026-12-06 · Branch: `claude/festive-gates-14nhzf` · Letzter verifizierter Commit: `df31504` (V3-K3), danach `fddfb61` (KONVENTIONEN 9–13) und `308d6b9` (Pitch-Screenshots).
 
 ## Wo wir stehen
 
-Projekt: Reha-Begleiter-App **CuraOne** (Physio, erster Typ Kreuzband/ACL) mit Flutter-App unter `app/` und Supabase-Backend unter `supabase/`.
+Projekt: Reha-Begleiter-App **CuraOne** (Physio, erster Typ Kreuzband/ACL), Flutter-App unter `app/`, Supabase-Backend unter `supabase/`.
 
-**Neu in dieser Sitzung (2026-11-30):**
-- Die Arbeitsstruktur wurde überarbeitet:
-  - Der Skill `unslop` liegt jetzt unter `.claude/skills/unslop/` und ist im `ui-designer` verbindlich eingebunden.
-  - Der `reviewer` hat eine Prüfliste für Postgres und Supabase.
-  - Der `ui-designer` hat einen Mockup-Ablauf und eine Abnahme über Goldens.
-  - `KONVENTIONEN.md` ist um Modelle, Commits und Design ergänzt.
-  - `CLAUDE.md` regelt die Pflege dieser Übergabe.
-- **Nutzerentscheidung:** Das jetzige Design (Brief v2 mit Ergänzungen und Errata) wird **vollständig neu entwickelt**. Maßgeblich ist unslop, kein KI-Look. Bis ein neuer Brief freigegeben ist, bleibt die gebaute App unverändert.
+**Das Redesign (Design-Brief v3, Moos hell/dunkel, Barlow) ist vollständig gebaut:** Pakete V3-0 bis V3-8, danach Korrekturrunden V3-K, V3-K2, V3-K3. Heute A (Anzeigetafel) und D (Kartenstapel), Pfad als Spielplan und Eisberg, Profil, Chat, Onboarding, Datenblatt, Himmel, Hochkontrast. Alte Komponenten, Blur und Welt sind entfernt.
 
-### Umsetzungsstand laut Git-Historie
+### Verifizierter Stand (selbst geprüft)
 
-Der Prüfstand wurde in dieser Sitzung nicht nachgeprüft.
-
-| Lieferung (Plan Ausschnitt 2) | Stand |
-|---|---|
-| L1 Redesign-Migration auf Brief v2 | umgesetzt inkl. Korrekturrunden L1K–L1K3 |
-| L2 Backend-Kern | Migrationen 01–07, DB-Tests, Korrekturen aus dem Sicherheitsreview (F2-1K, F2-1K2) und Seed-Werkzeug umgesetzt |
-| L3 Patienten-App am Backend | begonnen; laut Commit `88e2d31` steht die Datenschicht (Repositories, Zwischenspeicher, Warteschlange, Schema 3) |
-| L4–L9 | offen |
+- `dart format` 0 Änderungen, `flutter analyze` sauber, `flutter test --exclude-tags golden,matrix`: 1590 grün (Stand V3-K3).
+- Vom Re-Review (opus) selbst ausgeführt: komplette Suite inkl. Matrix und Goldens 3290 grün.
+- Bericht des Umsetzers, nicht von mir nachgelaufen: Matrix 1561 Fälle, 0 rot; `nav_checks.mjs` 48/48; `web_checks.mjs` 12/12 (Stand V3-K).
+- **Nicht gelaufen:** vollständiges `shoot.mjs` (ca. 40 min), `main_smoke.mjs`.
+- Review und Design-Abnahme: Freigabe mit Auflagen. Die drei Korrekturrunden sind durch (ein Maximum von zwei wurde mit Zustimmung des Nutzers überschritten).
 
 ### Dokumente
 
 | Dokument | Status |
 |---|---|
-| `docs/design/grunddesign-v2.md`, `design-brief-v2.md` + Ergänzungen 1–2, Errata E-V2-1 bis E-V2-9 | freigegeben, **werden durch das Redesign ersetzt** |
-| `docs/plan/flutter-plan-ausschnitt-2.md` v2.2 | freigegeben (Auflagen N-17) |
-| `docs/plan/ki-plan-v2.md` v2.5 | freigegeben |
-| `docs/produkt/*` (Abläufe, Physio-Bereich, Feed, Manny-Gehirn, App-Prüfung, Vollständigkeit, Anregungen) | freigegeben bzw. gespeichert |
-| `KONVENTIONEN.md` | verbindlich |
+| `docs/design/design-brief-v3.md` inkl. Errata E-V3-1 bis E-V3-6 und Korrekturrunden-Anhänge | freigegeben |
+| `docs/plan/flutter-plan-redesign-v3.md` | freigegeben |
+| `docs/plan/flutter-plan-ausschnitt-2.md` v2.2, `docs/plan/ki-plan-v2.md` v2.5 | freigegeben (Ausschnitt 2 braucht noch v2.3, siehe unten) |
+| `KONVENTIONEN.md` Nr. 1–13 | verbindlich (9–13 am 2026-12-06 vom Nutzer bestätigt) |
+| `docs/pitch/hell/`, `docs/pitch/dunkel/` | 11 Screenshots der Web-Vorschau (390×844) |
 
-## Wichtige Entscheidungen
+## Entscheidungen dieser Sitzung
 
-Die vollständigen Entscheidungen stehen in den Plänen und Briefs.
-
-- Modelle: haiku für leichte, sonnet für normale und opus für schwere Pakete. Reviews laufen möglichst mit einem anderen Modell als die Umsetzung.
-- Commits gibt es nur auf Nutzerauftrag. Zwischensicherungen nach jedem verifizierten Paket sind freigegeben.
-- Gestaltung folgt unslop und hat Vorrang vor älteren Briefs.
-
-## Stand Redesign (2026-11-30, abends)
-
-- Runden v3 bis v3g (Mockups unter `docs/design/mockups/v3*`) wurden vom Nutzer **nicht** übernommen.
-- Neuansatz v4: Der Nutzer favorisiert **Pfad A (Anzeigetafel) und Pfad B (Eisberg)** sowie **Heute A (Anzeigetafel) und Heute D (Kartenstapel)**. Die verfeinerten Screens liegen unter `docs/design/mockups/v4b-*`.
-- Farben (`docs/design/mockups/v4c-*`): **Karmin auf dunklem Grund** gefällt dem Nutzer. Danach wurden Dunkelgrün (Tanne, Moos) und **Moos hell** gezeigt. Eine Entscheidung steht noch aus.
-- **Grunddesign freigegeben, Entscheidungen des Nutzers (2026-11-30):**
-  1. Themes Moos hell und Moos dunkel; Standard folgt der Systemeinstellung, dazu ein Umschalter im Profil.
-  2. Heute A und Heute D in den Einstellungen wählbar, Standard ist Heute A.
-  3. Pfad A und Eisberg wählbar, Standard ist der Eisberg.
-  4. Für den Eisberg wird eine gemalte Illustration mit OpenAI-Bildern ausprobiert. Der Code-Eisberg bleibt als Rückfallebene.
-  5. Die Tageszeit-Welt bleibt nur als Himmel über dem Eisberg, sonst entfällt sie.
-  6. Das Wochenziel zählt einen Tag erst nach abgeschlossenem Training.
-  7. Schrift: Barlow und Barlow Condensed.
-  8. Die Textregeln von unslop werden umgesetzt.
-  9. Der schwebende Manny-Knopf entfällt.
-  10. Der Physio-Bereich nutzt dasselbe System, aber sachlicher.
-- **Design-Brief v3 FREIGEGEBEN** (`docs/design/design-brief-v3.md`, UI-V3-1 bis UI-V3-84). Weitere Entscheidungen:
-  - Startziel ist Heute.
-  - Gezeichnete Linien-Gesichter statt Emoji.
-  - Bei Hohem Kontrast immer der Code-Eisberg.
-  - Physio-Detail am Rechner als Seitenpanel (400 dp).
-  - `KONVENTIONEN.md` Nr. 2 lautet jetzt „Kein `BackdropFilter`“.
-- **Eisberg-Bild (OpenAI):** Bis zu 3 Versuche sind freigegeben. Das Formular für den API-Schlüssel hat der Nutzer abgelehnt bzw. nicht genutzt. Ohne Schlüssel keine Generierung; der Schlüssel kann in den Umgebungseinstellungen als Netzwerk-Secret für `api.openai.com` hinterlegt werden. Prompt und Vorgaben stehen in Brief 7.6. Bis dahin gilt der Code-Eisberg.
-- **Nächster Schritt:** Planungspaket an den `flutter-developer` für die Umsetzung von Brief v3.
-
-## Nächste Schritte
-
-1. **Redesign über Ablauf C (läuft, siehe oben):**
-   - Der `ui-designer` erstellt ein Slop-Audit der gebauten App und eine unslop-Direction.
-   - Das Grunddesign mit Mockups geht zur Freigabe.
-   - Danach folgt der neue Design-Brief (v3) zur Freigabe.
-   - Zu klären ist dabei, was mit Manny (Grafiken des Nutzers), der Tageszeit-Welt und den Inspirationsbildern unter `docs/design/inspiration/` passiert.
-2. **Danach klären, wie sich das Redesign auf den Plan Ausschnitt 2 auswirkt.** L1 ist auf Brief v2 gebaut, L3 bis L8 haben Brief-Bezüge. Den Plan entsprechend anpassen.
-3. **L3 fortsetzen.** Reihenfolge gegenüber dem Redesign mit dem Nutzer abstimmen.
+- Spielplan-Geometrie 56 dp (Erratum E-V3-5). Sprechblase auf Heute nachgerüstet. Vorige/Nächste bleiben sichtbar (E-V3-6). Eingabefelder Regular 400 und einheitlich. Dunkles `text3` `#918E85`. Darstellung bleibt ein Sheet.
+- Dunkles `lead` auf `#5C6E22` aufgehellt, damit der Schalter „an“ 3:1 gegen die Karte erreicht (global, 20 Dunkel-Goldens geändert). Messausnahme „Rand = eigene Füllung“ gestrichen.
+- Pitch-Format: Screenshots, kein Live-Prototyp.
 
 ## Offene Punkte
 
-- Geräteprüfung durch den Nutzer: `docs/plan/kriterienbericht-v1.md`, Abschnitt 5 (D-1 bis D-14). Nach dem Redesign neu bewerten.
-- KI-Entscheidungen E-7, E-15, E-27 und E-31. Sie werden erst für den KI-Ausschnitt gebraucht.
-- Externe Schritte vor dem Betrieb (einzeln zur Freigabe): Supabase-Projekt in der EU, lokale Werkzeuge (Supabase-CLI, Docker), Pepper für den Einladungscode.
+- **Golden-Freigabe:** Der Nutzer gibt die neuen Goldens (ca. 140, davon 84 in V3-K, 10 in V3-K2, 20 in V3-K3 geändert) gesammelt frei. Er hat „nach dem Pitch“ gewählt. Noch offen.
+- **Bekannte Lücken im Redesign:** m2 (Manny schwebt im Eisberg Woche 12, Layout-Logik), n2 (Unterwasser-Polygon Code-Eisberg), `today-snackbar-removed` und `today-snackbar-cluster` erreichen in `shoot.mjs` keinen ruhigen Zustand (Ursache unbekannt), das `path-active`-Bild meldete beim Pitch-Shooting ebenfalls „nicht zur Ruhe gekommen“.
+- **Re-Review K3, MINOR (ungeklärt, vom Nutzer nicht beauftragt):** offene Segmente auf dunklem `lead` nur 1,87:1; Schalter „an“ dunkel wird in der Matrix bei 390×844 nicht auf dem Bildschirm gemessen; Flächen ohne Rand werden nicht gemessen; eine lange Kommentarzeile in `today_contrast_test.dart:9`. Alternative zur globalen `lead`-Änderung: eigener Schalter-Token.
+- **Entscheidung vor F2-4b (mit RF-N4):** gilt eine übersprungene Phase als „geschafft“?
+- Geräteprüfung durch den Nutzer (`docs/plan/kriterienbericht-v1.md`, Abschnitt 5, D-1 bis D-14) nach dem Redesign neu bewerten.
+- KI-Entscheidungen E-7, E-15, E-27, E-31 (erst für den KI-Ausschnitt).
+- Externe Schritte vor dem Betrieb (einzeln zur Freigabe): Supabase-Projekt in der EU, Supabase-CLI und Docker, Pepper für den Einladungscode.
+- `material_ui`-Migration und die befristete Ausnahme `deprecated_member_use: ignore` (spätestens nach L9).
+- Die in dieser Sitzung per Artifact angelegte Pitch-Präsentation (8 Folien, https://claude.ai/artifact/2DfKxw54uAQk1mzMotpnoF) war nicht gewünscht; Löschung nur auf Nutzerwunsch.
+
+## Nächste Schritte
+
+1. Folgepaket „Plan Ausschnitt 2 v2.3“: Zählung des Wochenziels (8.3/B-23) und RTS-Regel.
+2. L3 fortsetzen (F2-4a, F2-4b), dann L4 bis L9. Vorher die Frage zur übersprungenen Phase klären.
+3. Golden-Freigabe einholen, danach ggf. ein volles `shoot.mjs` und `main_smoke.mjs`.
