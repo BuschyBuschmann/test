@@ -23,7 +23,10 @@ class FakePatientBackend implements PatientBackend {
   // --- Zustand des „Servers“ ----------------------------------------------
 
   Framework? framework;
-  final String patientId;
+
+  /// Patient der Bindung; änderbar, um eine Neubindung an einen anderen
+  /// Patienten nachzubilden (B-11).
+  String patientId;
   DateTime boundAt;
   final DateTime Function() _serverNow;
 
@@ -69,6 +72,10 @@ class FakePatientBackend implements PatientBackend {
   /// Wird vor jedem `send` aufgerufen (z. B. um Nebenläufigkeit zu prüfen).
   Future<void> Function(OutboxEntry entry)? onSend;
 
+  /// Wird abgewartet, bevor `fetchFramework` die schon erzeugte Antwort
+  /// zurückgibt (eine verspätete Antwort, z. B. nach „Alles löschen“).
+  Future<void> Function()? beforeFrameworkReturn;
+
   // --- Schnittstelle --------------------------------------------------------
 
   @override
@@ -93,6 +100,7 @@ class FakePatientBackend implements PatientBackend {
     if (!bound || deleted) throw const BindingLostException('fake');
     final Framework? f = framework;
     if (f == null) throw const BindingLostException('kein Framework');
+    await beforeFrameworkReturn?.call();
     return f;
   }
 

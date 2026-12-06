@@ -104,6 +104,14 @@ class PathVisit {
   final DayChangeResult dayChange;
 }
 
+/// Fehler des Lösch-Hooks ([AppController.deleteAll] im Backend-Modus).
+abstract interface class DeletionHookFailure implements Exception {
+  /// `true`: die Daten gelten nicht mehr (Konto im Backend gelöscht, nur das
+  /// lokale Aufräumen fehlt). Der Controller zeigt den alten Zustand nicht
+  /// mehr und schreibt ihn nicht zurück (Plan 8.10).
+  bool get dataGone;
+}
+
 class AppController extends ChangeNotifier {
   AppController({
     required this._clock,
@@ -135,6 +143,11 @@ class AppController extends ChangeNotifier {
   LoadStatus _loadStatus = LoadStatus.loading;
   StartNotice _startNotice = StartNotice.none;
   bool _deleting = false;
+
+  /// Das Konto ist gelöscht, das lokale Aufräumen steht aus
+  /// ([DeletionHookFailure.dataGone]): Schreiben gesperrt, bis eine Löschung
+  /// abgeschlossen ist ([completeDeletion]) oder neu geladen wurde ([load]).
+  bool _dataGone = false;
   Future<void>? _deleteFuture;
   AppState? _stateAfterDelete;
   Future<void> _writeChain = Future<void>.value();
@@ -174,6 +187,7 @@ class AppController extends ChangeNotifier {
       final AppState? loaded = await _store.load();
       _state = loaded ?? AppState.initial(today);
       _startNotice = StartNotice.none;
+      _dataGone = false;
       // Tageswechsel beim App-Start: still anwenden.
       final bool changed = _applyRollover().changed;
       if (changed) _enqueueWrite();
@@ -248,10 +262,10 @@ class AppController extends ChangeNotifier {
   // -------------------------------------------------------------------------
 
   void _enqueueWrite() {
-    if (_deleting) return;
+    if (_deleting || _dataGone) return;
     final AppState snapshot = _state;
     _writeChain = _writeChain.then((_) async {
-      if (_deleting) return;
+      if (_deleting || _dataGone) return;
       try {
         await _store.save(snapshot);
       } catch (e) {
@@ -523,7 +537,11 @@ class AppController extends ChangeNotifier {
   /// bis die UI nach dem Neuaufbau des Onboardings [completeDeletion] ruft;
   /// (5) Fehler: Zustand unverändert, Schreiben wieder erlaubt, der Stand wird
   /// nachgeschrieben (während der Sperre verworfene Aufträge gehen nicht
-  /// verloren), Fehler wird weitergereicht.
+  /// verloren), Fehler wird weitergereicht. (6) Fehler mit
+  /// [DeletionHookFailure.dataGone] (Konto gelöscht, lokales Aufräumen
+  /// unvollständig): Zustand im Speicher auf den Ausgangszustand, nichts
+  /// zurückschreiben, Schreiben bleibt gesperrt; „Nochmal versuchen“ ruft
+  /// [deleteAll] erneut. Der Fehler wird weitergereicht.
   ///
   /// Ein zweiter Aufruf während des Löschens erhält denselben Vorgang (gleiches
   /// Future, auch denselben Fehler); nach Erfolg ist er wirkungslos, bis
@@ -537,10 +555,18 @@ class AppController extends ChangeNotifier {
       await _writeChain;
       final Future<void> Function()? backend = _backendDeletion;
       await (backend == null ? _eraseAll() : backend());
-    } catch (_) {
+    } catch (e) {
       _deleting = false;
       _deleteFuture = null;
-      _enqueueWrite(); // RAM und Speicher wieder angleichen
+      if (e is DeletionHookFailure && e.dataGone) {
+        // Rückkehr zum alten Zustand ist sinnlos: nichts anzeigen, nichts
+        // zurückschreiben (Review F2-4a1-R MAJOR-3).
+        _dataGone = true;
+        _state = AppState.initial(today);
+        _transient.reset();
+      } else {
+        _enqueueWrite(); // RAM und Speicher wieder angleichen
+      }
       notifyListeners();
       rethrow;
     }
@@ -559,6 +585,7 @@ class AppController extends ChangeNotifier {
   void completeDeletion() {
     if (!_deleting || _deleteFuture == null) return;
     _deleting = false;
+    _dataGone = false;
     _deleteFuture = null;
     if (_state != _stateAfterDelete) _enqueueWrite();
     _stateAfterDelete = null;
@@ -591,7 +618,20 @@ class AppController extends ChangeNotifier {
   /// schirm). Wie [deleteAll] gesperrt gegen gleichzeitiges Schreiben. Schlägt
   /// ein Löscher fehl, gilt die Bindung im Speicher trotzdem als gelöst
   /// (die Daten bleiben auf dem Gerät, beim nächsten Start gilt dasselbe).
+  ///
+  /// Läuft gerade „Alles löschen“, wird zuerst dessen Ende abgewartet: nach
+  /// Erfolg liegt der Ausgangszustand schon vor, nach einem Fehler wird hier
+  /// aufgeräumt (sonst bliebe die gelöste Bindung im Speicher stehen,
+  /// Review F2-4a1-R MINOR-1).
   Future<void> resetAfterBindingLost() async {
+    final Future<void>? running = _deleteFuture;
+    if (running != null) {
+      try {
+        await running;
+      } on Object catch (_) {
+        // Der Fehler gehört dem Aufrufer von [deleteAll].
+      }
+    }
     if (_deleting) return;
     _deleting = true;
     notifyListeners();

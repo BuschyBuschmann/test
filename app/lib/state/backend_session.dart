@@ -58,10 +58,15 @@ enum FrameworkStatus {
 }
 
 /// „Alles löschen“ war nicht vollständig ([DeletionOutcome] außer `done`).
-class DeletionIncompleteException implements Exception {
+class DeletionIncompleteException implements DeletionHookFailure {
   const DeletionIncompleteException(this.outcome);
 
   final DeletionOutcome outcome;
+
+  /// [DeletionOutcome.localFailure]: das Konto ist im Backend gelöscht; der
+  /// Controller zeigt und schreibt den alten Zustand nicht mehr.
+  @override
+  bool get dataGone => outcome == DeletionOutcome.localFailure;
 
   @override
   String toString() => 'DeletionIncompleteException($outcome)';
@@ -96,7 +101,16 @@ class BackendSession extends ChangeNotifier {
   FrameworkStatus _status = FrameworkStatus.none;
   Future<void>? _frameworkFuture;
   Timer? _retryTimer;
-  bool _bindingLostRunning = false;
+  Future<void>? _bindingLost;
+
+  /// Zählt jede Entwertung laufender Framework-Ladevorgänge (Aufräumen,
+  /// Löschen, Neubindung). Ein Laden mit älterer Generation übernimmt nichts
+  /// und schreibt den Zwischenspeicher nicht (Review F2-4a1-R MAJOR-2).
+  int _generation = 0;
+
+  /// [redeem] läuft: eine gelöste **alte** Bindung (Framework-Laden) räumt
+  /// nicht mehr auf, die Neubindung ersetzt sie.
+  bool _redeeming = false;
   RecordRepository? _records;
   bool _disposed = false;
   late final StreamSubscription<Outbox> _outboxChanges;
@@ -191,7 +205,7 @@ class BackendSession extends ChangeNotifier {
       if (!sender.outbox.isEmpty) await sender.discardAll();
       return SessionStart.ready;
     }
-    unawaited(drainNow(retryDeferred: true));
+    unawaited(_drainQuietly(retryDeferred: true));
     unawaited(_ensureFrameworkQuietly());
     return SessionStart.ready;
   }
@@ -229,6 +243,9 @@ class BackendSession extends ChangeNotifier {
     }
   }
 
+  /// Stilles Neuladen ohne Fehler an den Aufrufer (Öffnen von „Heute“).
+  void refreshInBackground() => unawaited(_ensureFrameworkQuietlyRefresh());
+
   Future<void> _ensureFrameworkQuietly() async {
     try {
       await ensureFramework();
@@ -238,11 +255,13 @@ class BackendSession extends ChangeNotifier {
   }
 
   Future<void> _loadFramework() async {
+    final int generation = _generation;
     try {
       await _fetchFramework(silent: false);
     } on Object {
-      // Fehlerzustand bzw. gelöste Bindung: das nächste Laden beginnt neu.
-      _frameworkFuture = null;
+      // Fehlerzustand bzw. gelöste Bindung: das nächste Laden beginnt neu
+      // (ein inzwischen begonnenes neueres Laden bleibt unberührt).
+      if (generation == _generation) _frameworkFuture = null;
       rethrow;
     }
   }
@@ -252,6 +271,11 @@ class BackendSession extends ChangeNotifier {
     if (account == null) {
       throw const BindingLostException('nicht gebunden');
     }
+    final int generation = _generation;
+    bool current() =>
+        !_disposed &&
+        generation == _generation &&
+        controller.state.account?.patientId == account.patientId;
     if (!silent) {
       _status = FrameworkStatus.loading;
       _notify();
@@ -259,22 +283,37 @@ class BackendSession extends ChangeNotifier {
     try {
       final FrameworkLoad load = await frameworks.load(
         expectedPatientId: account.patientId,
+        mayWriteCache: current,
       );
-      if (controller.state.account?.patientId != account.patientId) return;
+      // Inzwischen gelöscht, aufgeräumt oder neu gebunden: nichts übernehmen.
+      if (!current()) return;
       _framework = load.framework;
       _stale = load.stale;
       _loadedAt = load.loadedAt;
       _status = FrameworkStatus.ready;
       _notify();
     } on BindingLostException {
-      await handleBindingLost();
+      if (current() && !_redeeming) await handleBindingLost();
       rethrow;
     } on FrameworkLoadException {
-      if (!silent) {
+      if (!silent && current()) {
         _status = FrameworkStatus.error;
         _notify();
       }
       rethrow;
+    }
+  }
+
+  /// Entwertet laufende Ladevorgänge (sie übernehmen nichts und schreiben den
+  /// Zwischenspeicher nicht mehr). Ein angezeigter Plan bleibt.
+  void _invalidateLoads() {
+    _generation++;
+    _frameworkFuture = null;
+    if (_status == FrameworkStatus.loading) {
+      _status = _framework != null
+          ? FrameworkStatus.ready
+          : FrameworkStatus.none;
+      _notify();
     }
   }
 
@@ -290,20 +329,31 @@ class BackendSession extends ChangeNotifier {
     return sender.drain(retryDeferred: retryDeferred);
   }
 
+  /// [drainNow] ohne Fehler an den Aufrufer (für `unawaited`; ein Fehler
+  /// beim Speichern der Warteschlange landet sonst in
+  /// `PlatformDispatcher.onError`).
+  Future<void> _drainQuietly({bool retryDeferred = false}) async {
+    try {
+      await drainNow(retryDeferred: retryDeferred);
+    } on Object catch (e) {
+      debugPrint('Warteschlange nicht abgearbeitet: $e');
+    }
+  }
+
   /// Plant die nächste Runde nach [after] (ersetzt eine geplante).
   void armRetry(Duration after) {
     if (_disposed) return;
     _retryTimer?.cancel();
     _retryTimer = Timer(after, () {
       _retryTimer = null;
-      if (!_disposed && isBound) unawaited(drainNow());
+      if (!_disposed && isBound) unawaited(_drainQuietly());
     });
   }
 
   /// Die App kehrt in den Vordergrund zurück (Plan 8.11, 8.2).
   Future<void> onResume() async {
     if (!isBound) return;
-    unawaited(drainNow(retryDeferred: true));
+    unawaited(_drainQuietly(retryDeferred: true));
     await _ensureFrameworkQuietlyRefresh();
   }
 
@@ -330,58 +380,114 @@ class BackendSession extends ChangeNotifier {
   /// des Kontos wird übernommen (O-44), Warteschlange anstoßen, Framework
   /// laden. Eine bestehende Bindung an einen anderen Patienten verwirft die
   /// alte Warteschlange (B-11).
+  ///
+  /// Besteht schon eine Bindung, ist der Sender über das ganze Einlösen
+  /// pausiert (eine laufende Anfrage wird vorher abgewartet): kein Eintrag
+  /// des alten Kontos geht nach dem Einlösen hinaus, bevor feststeht, ob es
+  /// derselbe Patient ist (Review F2-4a1-R MAJOR-1). Ein anderer Patient:
+  /// alte Warteschlange verwerfen, erst danach den Look einreihen und senden.
+  /// Endet die laufende Anfrage nicht in der Wartezeit des Senders, wird
+  /// nichts eingelöst ([BackendFailure] `timeout`, Wiederholung gefahrlos).
   Future<BindOutcome> redeem(String rawCode) async {
-    final AccountState? previous = controller.state.account;
-    final BindOutcome outcome = await accounts.redeem(
-      rawCode: rawCode,
-      localLook: controller.state.mannyLook,
-    );
-    final AccountState? account = outcome.account;
-    if (account == null) return outcome;
-
-    LookSyncDecision? look = outcome.look;
-    if (previous != null && previous.patientId != account.patientId) {
-      // Einträge des alten Kontos dürfen nie unter dem neuen gesendet werden;
-      // der Look-Eintrag der neuen Bindung wird danach neu eingereiht.
-      await sender.discardAll();
-      look = await accounts.syncLookAfterBinding(
-        result: outcome.result,
+    _redeeming = true;
+    bool paused = false;
+    try {
+      // Eine laufende Bereinigung nach gelöster Bindung erst abschließen.
+      await _bindingLost;
+      if (isBound) {
+        paused = true;
+        final bool idle = await sender.pauseAndDrain();
+        // Die letzte Anfrage kann eine gelöste Bindung gemeldet haben.
+        await _bindingLost;
+        if (!idle) {
+          throw const BackendFailure(
+            FailureKind.timeout,
+            message: 'outbox_busy',
+          );
+        }
+      }
+      final AccountState? previous = controller.state.account;
+      final BindOutcome outcome = await accounts.redeem(
+        rawCode: rawCode,
         localLook: controller.state.mannyLook,
       );
+      final AccountState? account = outcome.account;
+      if (account == null) return outcome;
+
+      LookSyncDecision? look = outcome.look;
+      if (previous != null && previous.patientId != account.patientId) {
+        // Einträge des alten Kontos dürfen nie unter dem neuen gesendet
+        // werden; der Look-Eintrag der neuen Bindung wird danach neu
+        // eingereiht (der Sender bleibt bis zur Übernahme pausiert).
+        _invalidateLoads();
+        await sender.discardAll(resume: !paused);
+        look = await accounts.syncLookAfterBinding(
+          result: outcome.result,
+          localLook: controller.state.mannyLook,
+        );
+      }
+      _clearMemory();
+      controller.applyBinding(
+        account,
+        adoptedLook: look is AdoptAccountLook ? look.look : null,
+      );
+      if (paused) {
+        paused = false;
+        sender.resume();
+      }
+      unawaited(_drainQuietly(retryDeferred: true));
+      unawaited(_ensureFrameworkQuietly());
+      return outcome;
+    } finally {
+      _redeeming = false;
+      if (paused) {
+        sender.resume();
+        // Nicht gebunden worden: die alte Bindung sendet weiter.
+        if (isBound) unawaited(_drainQuietly());
+      }
     }
-    _clearMemory();
-    controller.applyBinding(
-      account,
-      adoptedLook: look is AdoptAccountLook ? look.look : null,
-    );
-    unawaited(drainNow(retryDeferred: true));
-    unawaited(_ensureFrameworkQuietly());
-    return outcome;
   }
 
   /// Die Bindung besteht nicht mehr (Plan 8.2): Warteschlange und lokale
   /// Daten löschen, abmelden, Controller auf den Ausgangszustand. Die
-  /// Oberfläche zeigt danach den Startbildschirm.
-  Future<void> handleBindingLost() async {
-    if (_bindingLostRunning) return;
-    _bindingLostRunning = true;
+  /// Oberfläche zeigt danach den Startbildschirm. Ein zweiter Aufruf während
+  /// des Aufräumens erhält denselben Vorgang.
+  Future<void> handleBindingLost() {
+    final Future<void>? running = _bindingLost;
+    if (running != null) return running;
+    final Future<void> run = _runBindingLost();
+    _bindingLost = run;
+    return run.whenComplete(() {
+      if (identical(_bindingLost, run)) _bindingLost = null;
+    });
+  }
+
+  Future<void> _runBindingLost() async {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    // Laufendes Framework-Laden darf den Zwischenspeicher nach dem Aufräumen
+    // nicht wieder füllen (Plan 8.10, Review F2-4a1-R MAJOR-2).
+    _invalidateLoads();
+    await _settleCacheWrites();
     try {
-      _retryTimer?.cancel();
-      _retryTimer = null;
-      try {
-        await backend.signOut();
-      } on Object catch (e) {
-        debugPrint('Abmelden fehlgeschlagen: $e');
-      }
-      try {
-        await sender.discardAll();
-      } on Object catch (e) {
-        debugPrint('Warteschlange nicht verworfen: $e');
-      }
-      _clearMemory();
-      await controller.resetAfterBindingLost();
-    } finally {
-      _bindingLostRunning = false;
+      await backend.signOut();
+    } on Object catch (e) {
+      debugPrint('Abmelden fehlgeschlagen: $e');
+    }
+    try {
+      await sender.discardAll();
+    } on Object catch (e) {
+      debugPrint('Warteschlange nicht verworfen: $e');
+    }
+    _clearMemory();
+    await controller.resetAfterBindingLost();
+  }
+
+  Future<void> _settleCacheWrites() async {
+    try {
+      await frameworks.settleCacheWrites();
+    } on Object catch (e) {
+      debugPrint('Zwischenspeicher: $e');
     }
   }
 
@@ -392,17 +498,35 @@ class BackendSession extends ChangeNotifier {
   /// Hook des Controllers für „Alles löschen“. Wirft
   /// [DeletionIncompleteException], wenn nicht alles gelöscht ist; die
   /// Oberfläche zeigt dann den Dialog mit „Nochmal versuchen“.
+  ///
+  /// Laufendes Framework-Laden wird vorher entwertet (es schreibt den
+  /// Zwischenspeicher nicht mehr). Bei [DeletionOutcome.localFailure] ist das
+  /// Konto gelöscht: Framework im Arbeitsspeicher verwerfen. Bei
+  /// `notDeleted`/`unclear` bleibt alles; fehlt der Plan (Laden entwertet),
+  /// wird er neu geladen (zeigt auch eine inzwischen gelöste Bindung).
   Future<void> deleteEverything() async {
     _retryTimer?.cancel();
     _retryTimer = null;
+    _invalidateLoads();
+    await _settleCacheWrites();
     final DeletionOutcome outcome = await deleter.run();
+    switch (outcome) {
+      case DeletionOutcome.done:
+      case DeletionOutcome.localFailure:
+        _clearMemory();
+      case DeletionOutcome.notDeleted:
+      case DeletionOutcome.unclear:
+        if (isBound && !isFrameworkReady) {
+          unawaited(_ensureFrameworkQuietly());
+        }
+    }
     if (outcome != DeletionOutcome.done) {
       throw DeletionIncompleteException(outcome);
     }
-    _clearMemory();
   }
 
   void _clearMemory() {
+    _generation++;
     _framework = null;
     _stale = false;
     _loadedAt = null;

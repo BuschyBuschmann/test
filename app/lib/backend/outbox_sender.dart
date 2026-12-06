@@ -164,8 +164,11 @@ class OutboxSender {
   /// die Warteschlange verwirft, beginnt mit einer neuen Bindung im selben
   /// Prozess von vorn (Review F2-3R MINOR); sonst bliebe der Sender nach
   /// „Alles löschen“ und Neubindung stumm.
-  Future<void> discardAll() async {
-    _paused = false;
+  ///
+  /// [resume] `false`: die Pause bleibt (Neubindung, B-11: erst nach dem
+  /// Übernehmen der neuen Bindung wird wieder gesendet, [resume]).
+  Future<void> discardAll({bool resume = true}) async {
+    if (resume) _paused = false;
     _outbox = Outbox();
     _changes.add(_outbox);
     await _persist();

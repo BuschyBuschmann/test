@@ -16,6 +16,28 @@ import 'framework_builders.dart';
 
 const BackendFailure netFail = BackendFailure(FailureKind.unreachable);
 
+/// Schlüssel-Wert-Speicher im Arbeitsspeicher, der für einzelne Schlüssel
+/// beim Entfernen bzw. Schreiben scheitern kann.
+class TestKeyValueStore extends MemoryKeyValueStore {
+  /// `remove` dieses Schlüssels wirft.
+  String? failRemoveKey;
+
+  /// `write` dieses Schlüssels wirft.
+  String? failWriteKey;
+
+  @override
+  Future<void> write(String key, String value) async {
+    if (key == failWriteKey) throw StateError('write $key');
+    return super.write(key, value);
+  }
+
+  @override
+  Future<void> remove(String key) async {
+    if (key == failRemoveKey) throw StateError('remove $key');
+    return super.remove(key);
+  }
+}
+
 /// Ein Gerät: Backend, Speicher und die echte Verdrahtung. [restart] baut die
 /// Verdrahtung über dieselben Speicher neu (App-Neustart).
 class Rig {
@@ -28,7 +50,7 @@ class Rig {
   }
 
   final Framework? fw;
-  final MemoryKeyValueStore kv = MemoryKeyValueStore();
+  final TestKeyValueStore kv = TestKeyValueStore();
   final FakeClock clock = FakeClock(DateTime(2026, 10, 7, 12));
   late final FakePatientBackend backend;
   late ProductionBackend app;

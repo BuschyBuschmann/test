@@ -32,7 +32,7 @@ class SessionTodaySource implements TodaySource {
   @override
   Future<void>? prepare() {
     if (session.isFrameworkReady) {
-      unawaited(session.refreshFramework());
+      session.refreshInBackground();
       return null;
     }
     return session.retryFramework();
