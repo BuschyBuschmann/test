@@ -47,11 +47,15 @@ class IcebergCardContent {
     if (index >= m.phases.length) {
       final int n = m.phases.length;
       return switch (m.goalState) {
+        // TODO(F2-4b1): `S.allPhasesDone(n)` ist falsch, wenn RTS nach einer
+        // ausgelassenen Phase kommt; stattdessen `PathViewModel.allPhasesDone`
+        // bzw. `phasesDoneCount` auswerten.
         GoalTabState.today => IcebergCardContent(
           title: S.unitBoss,
           line: S.allPhasesDone(n),
           start: true,
         ),
+        // TODO(F2-4b1): wie oben (`allPhasesDone`/`phasesDoneCount`).
         GoalTabState.done => IcebergCardContent(
           title: S.bossDone,
           line: S.allPhasesDone(n),

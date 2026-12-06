@@ -75,6 +75,27 @@ List<Phase> phasesOf(List<int> weeks) => <Phase>[
   for (int i = 0; i < weeks.length; i++) phase('p${i + 1}', i, weeks: weeks[i]),
 ];
 
+/// Invarianten der Reiter (B-38, E-V3-7, B-37).
+void _expectTabInvariants(PathViewModel v) {
+  expect(v.tabs.last.isGoal, isTrue);
+  expect(v.tabs.last.state, isNot(PathTabState.skipped));
+  for (final PhaseView p in v.phases) {
+    if (p.isComplete) {
+      expect(
+        p.tabState,
+        isNot(PathTabState.skipped),
+        reason: 'phase ${p.number}',
+      );
+    }
+    if (v.today != null && p.units.any((UnitView u) => u.id == v.today!.id)) {
+      expect(p.tabState, isNot(PathTabState.skipped), reason: 'heutige Phase');
+    }
+  }
+  final int start = v.startTabIndex;
+  expect(v.tabs[start].state, isNot(PathTabState.skipped));
+  expect(v.tabs[start].state, isNot(PathTabState.locked));
+}
+
 void main() {
   group('Beispielpfad: heutige und nächste Einheit', () {
     test(
@@ -645,6 +666,54 @@ void main() {
       ]);
       expect(v.allPhasesDone, isTrue);
       expect(v.phasesDoneCount, 2);
+    });
+
+    test('F2-3b-K: RTS erledigt, Physio schaltet zurück: Phase der heutigen '
+        'Einheit bleibt aktiv, nie skipped (E-V3-7, B-37)', () {
+      final List<Phase> ph = phasesOf(<int>[1, 1]);
+      final PathViewModel v = phased(
+        ph,
+        current: 'p1',
+        done: <String>[...phaseIdsOf(ph, 'p2'), 'boss'],
+      );
+      expect(v.today!.id, 'p1-w1-d1');
+      expect(v.goalState, GoalTabState.done);
+      expect(v.tabs.first.state, PathTabState.current);
+      expect(v.phases[0].tabState, PathTabState.current);
+      expect(v.startTabIndex, 0);
+      expect(v.tabs.last.state, PathTabState.done);
+      expect(v.weekGoalWeek, v.today!.week);
+      _expectTabInvariants(v);
+    });
+
+    test('F2-3b-K: Beispielpfad mit RTS erledigt, Kalenderwoche fällt zurück: '
+        'Phase der heutigen Einheit nicht skipped (B-40)', () {
+      final PathViewModel v = sample(done: <String>['boss']);
+      expect(v.today!.id, 'w1-d1');
+      expect(v.goalState, GoalTabState.done);
+      expect(v.tabs.first.state, PathTabState.current);
+      expect(v.startTabIndex, 0);
+      expect(v.tabs.last.state, PathTabState.done);
+      _expectTabInvariants(v);
+    });
+
+    test('F2-3b-K: Invarianten über viele Zustände (nie skipped bei '
+        'isComplete, Ziel-Reiter nie skipped, heutige Phase nie skipped)', () {
+      final List<Phase> ph = phasesOf(<int>[1, 2, 1]);
+      final List<String> all = phaseIds(ph);
+      int n = 0;
+      for (final String cur in <String?>['p1', 'p2', 'p3', 'x'].cast()) {
+        for (int mask = 0; mask < 64; mask++) {
+          // Deterministische Teilmengen: jede Einheit, deren Index-Bit passt.
+          final List<String> done = <String>[
+            for (int i = 0; i < all.length; i++)
+              if (((mask * 2654435761 + i * 40503) >> (i % 7)) & 1 == 1) all[i],
+          ];
+          _expectTabInvariants(phased(ph, current: cur, done: done));
+          n++;
+        }
+      }
+      expect(n, 256);
     });
 
     test('Abschluss erledigt, Wochenziel unverändert (B-23, RF-B2)', () {

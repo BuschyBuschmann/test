@@ -10,6 +10,7 @@ import 'package:curaone/logic/ids.dart';
 import 'package:curaone/logic/outbox.dart';
 import 'package:curaone/logic/path_derivation.dart';
 import 'package:curaone/logic/path_model.dart';
+import 'package:curaone/logic/path_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:curaone/logic/backend_failure.dart';
@@ -20,7 +21,7 @@ import '../support/framework_builders.dart';
 const LocalDay day = LocalDay(2026, 10, 7);
 
 class Rig {
-  Rig() {
+  Rig({Framework? fw}) : framework = fw ?? sampleFramework() {
     sender = OutboxSender(store: StoreOutboxStore(kv), backend: backend);
     repo = RecordRepository(
       sender: sender,
@@ -34,7 +35,7 @@ class Rig {
   final FakePatientBackend backend = FakePatientBackend();
   late final OutboxSender sender;
   late final RecordRepository repo;
-  final Framework framework = sampleFramework();
+  final Framework framework;
 
   Plan get plan => framework.plan!;
   PlanItem get a => plan.itemById('a')!;
@@ -188,37 +189,55 @@ void main() {
     ]);
   });
 
-  test('Abschluss (phaseEnd) und RTS: derselbe Schreibweg wie jede Einheit, '
-      'ohne Zeitstempel des Geräts', () async {
-    final Rig r = Rig();
-    // Phase 1 bis auf den Abschluss erledigt: heute ist `ph1-end`.
-    final DerivedPath path = derivePath(
-      framework: r.framework,
-      injuryDate: null,
-      completedUnitIds: <String>[
-        for (final String w in <String>['w1', 'w2'])
-          for (final String k in <String>['d1', 'd2', 'd3', 'goal'])
-            'ph1-$w-$k',
-      ],
-      today: day,
-    );
-    expect(path.unitToComplete, 'ph1-end');
-    expect(path.model.today!.kind, UnitKind.phaseEnd);
-    final String resultId = await r.done(r.a);
-    await settle();
-    await r.sender.drain();
-    // Session und Ergebnis, wie bei einem Trainingstag; die Einheit selbst
-    // steht nicht auf dem Server (Fortschritt bleibt lokal, B-9/B-14).
-    expect(r.backend.sent.map((OutboxEntry e) => e.kind), <OutboxKind>[
-      OutboxKind.trainingSessionUpsert,
-      OutboxKind.exerciseResultInsert,
-    ]);
-    final OutboxEntry result = r.backend.sent.last;
-    expect(result.payload['id'], resultId);
-    expect(result.payload.containsKey('unit_id'), isFalse);
-    // `logged_at` setzt der Server (Nutzerentscheidung 2026-12-06).
-    expect(result.payload.containsKey('logged_at'), isFalse);
-    expect(r.backend.sent.first.payload.containsKey('logged_at'), isFalse);
+  test('Abschluss (phaseEnd) und RTS (boss): derselbe Schreibweg wie jede '
+      'Einheit, ohne Zeitstempel des Geräts', () async {
+    // Phase 1 bis auf den Abschluss erledigt (heute: `ph1-end`), bzw. alle
+    // Einheiten erledigt bei aktueller Phase 2 (heute: `boss`).
+    final Map<String, UnitKind> expected = <String, UnitKind>{
+      'ph1-end': UnitKind.phaseEnd,
+      'boss': UnitKind.boss,
+    };
+    for (final MapEntry<String, UnitKind> e in expected.entries) {
+      final Framework fw = sampleFramework(
+        plan0: plan(
+          items: sampleFramework().plan!.items,
+          currentPhaseId: e.key == 'boss' ? 'ph2' : 'ph1',
+        ),
+      );
+      final List<String> allIds = <String>[
+        for (final UnitView v in derivePath(
+          framework: fw,
+          injuryDate: null,
+          completedUnitIds: const <String>[],
+          today: day,
+        ).model.units)
+          v.unit.id,
+      ];
+      final Rig r = Rig(fw: fw);
+      final DerivedPath path = derivePath(
+        framework: r.framework,
+        injuryDate: null,
+        completedUnitIds: allIds.take(allIds.indexOf(e.key)).toList(),
+        today: day,
+      );
+      expect(path.unitToComplete, e.key);
+      expect(path.model.today!.kind, e.value);
+      final String resultId = await r.done(r.a);
+      await settle();
+      await r.sender.drain();
+      // Session und Ergebnis, wie bei einem Trainingstag; die Einheit selbst
+      // steht nicht auf dem Server (Fortschritt bleibt lokal, B-9/B-14).
+      expect(r.backend.sent.map((OutboxEntry x) => x.kind), <OutboxKind>[
+        OutboxKind.trainingSessionUpsert,
+        OutboxKind.exerciseResultInsert,
+      ], reason: e.key);
+      final OutboxEntry result = r.backend.sent.last;
+      expect(result.payload['id'], resultId);
+      expect(result.payload.containsKey('unit_id'), isFalse);
+      // `logged_at` setzt der Server (Nutzerentscheidung 2026-12-06).
+      expect(result.payload.containsKey('logged_at'), isFalse);
+      expect(r.backend.sent.first.payload.containsKey('logged_at'), isFalse);
+    }
   });
 
   test('Termine: anlegen, ändern, löschen', () async {

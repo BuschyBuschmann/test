@@ -150,6 +150,15 @@ class PhaseView {
 
   final PathTabState tabState;
 
+  /// Dieselbe Phase mit anderem Reiterzustand.
+  PhaseView withTabState(PathTabState state) => PhaseView(
+    number: number,
+    firstWeek: firstWeek,
+    weeks: weeks,
+    end: end,
+    tabState: state,
+  );
+
   /// Wochenzahl W der Phase (kann 0 sein).
   int get weekCount => weeks.length;
 
@@ -456,12 +465,18 @@ class PathViewModel {
             _ => GoalTabState.locked,
           };
 
-    // Aktiver Reiter (0-basiert, phaseCount = „Ziel“).
+    // Aktiver Reiter (0-basiert, phaseCount = „Ziel“). Die Phase der heutigen
+    // Einheit bleibt aktiv, auch wenn RTS schon erledigt ist (Physio schaltet
+    // zurück, Kalenderwoche fällt im Beispielpfad zurück): „ausgelassen“ gibt
+    // es nur vor der aktiven Phase (E-V3-7). „Ziel“ ist aktiv, wenn RTS heute
+    // ist oder nichts mehr offen ist und RTS erledigt ist.
     final int active;
-    if (goalState != GoalTabState.locked) {
+    if (current != null) {
+      active = current.kind == UnitKind.boss
+          ? phaseCount
+          : (current.unit.phase - 1).clamp(0, phaseCount - 1);
+    } else if (goalState != GoalTabState.locked) {
       active = phaseCount;
-    } else if (current != null) {
-      active = (current.unit.phase - 1).clamp(0, phaseCount - 1);
     } else {
       active = ((fallbackPhase ?? 1) - 1).clamp(0, phaseCount - 1);
     }
@@ -489,18 +504,17 @@ class PathViewModel {
       // sonst „ausgelassen“ bzw. „teilweise“ (Plan 8.3, B-38). Der Beispielpfad
       // (Demo) hat vor der aktuellen Einheit nur erledigte Einheiten und bleibt
       // damit unverändert (B-40).
-      final bool complete = <UnitView>[
-        for (final WeekView w in weeks) ...w.trainings,
-        end,
-      ].every((UnitView u) => u.state == UnitState.done);
+      final PhaseView phase = PhaseView(
+        number: number,
+        firstWeek: weeksBefore + 1,
+        weeks: List<WeekView>.unmodifiable(weeks),
+        end: end,
+        tabState: PathTabState.locked,
+      );
       phases.add(
-        PhaseView(
-          number: number,
-          firstWeek: weeksBefore + 1,
-          weeks: List<WeekView>.unmodifiable(weeks),
-          end: end,
-          tabState: i < active
-              ? (complete ? PathTabState.done : PathTabState.skipped)
+        phase.withTabState(
+          i < active
+              ? (phase.isComplete ? PathTabState.done : PathTabState.skipped)
               : i == active
               ? PathTabState.current
               : PathTabState.locked,
