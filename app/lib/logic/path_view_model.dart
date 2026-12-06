@@ -14,8 +14,15 @@ import 'path_model.dart';
 /// „Ausgelassen“ gibt es nur im Phasenpfad (Regel 6).
 enum UnitState { open, today, done, skipped }
 
-/// Zustand eines Reiters im Eisberg (E-V3-4): geschafft, aktuell, gesperrt.
-enum PathTabState { done, current, locked }
+/// Zustand eines Reiters im Eisberg (E-V3-4, Erratum E-V3-7, Plan 8.3, B-38):
+/// geschafft, aktuell, gesperrt oder ausgelassen.
+///
+/// `skipped` steht für „ausgelassen“ **und** „teilweise erledigt“: eine Phase
+/// vor der aktiven, deren Einheiten nicht alle erledigt sind. Das Aussehen ist
+/// gleich, nur das Wort unterscheidet sich; [PhaseView.partlyDone] trennt die
+/// beiden. „Geschafft“ (`done`) gibt es nur bei vollständiger Erledigung.
+/// Der Reiter „Ziel“ ist nie `skipped`.
+enum PathTabState { done, current, locked, skipped }
 
 /// Zustand des Reiters „Ziel“ (Return to Sport): gesperrt, heute, geschafft.
 enum GoalTabState { locked, today, done }
@@ -158,6 +165,24 @@ class PhaseView {
 
   /// Phase geschafft im Sinn der Gipfelfahne: Phasen-Abschluss erledigt.
   bool get endDone => end.state == UnitState.done;
+
+  /// Alle Einheiten der Phase (Trainingstage, Ziel-Trainings, Abschluss).
+  Iterable<UnitView> get units => <UnitView>[
+    for (final WeekView w in weeks) ...w.trainings,
+    end,
+  ];
+
+  /// Vollständig erledigt (B-38): jede Einheit erledigt, auch der Abschluss.
+  /// Nur dann gilt die Phase als „geschafft“ („Phase N geschafft“, Fahne,
+  /// `S.phaseDoneWeeks`).
+  bool get isComplete => units.every((UnitView u) => u.state == UnitState.done);
+
+  /// „Teilweise erledigt“ statt „ausgelassen“ (E-V3-7): nur bei
+  /// `tabState == skipped`; mindestens eine, aber nicht alle Einheiten sind
+  /// erledigt. Bei „ausgelassen“ ist keine Einheit erledigt.
+  bool get partlyDone =>
+      tabState == PathTabState.skipped &&
+      units.any((UnitView u) => u.state == UnitState.done);
 }
 
 /// Ein Reiter der Eisberg-Ansicht: Phase 1…n, dann „Ziel“.
@@ -322,6 +347,17 @@ class PathViewModel {
 
   bool get isEmpty => units.isEmpty;
 
+  /// Alle Phasen vollständig erledigt (B-38). Eine übersprungene Phase zählt
+  /// nicht; gilt auch, wenn Return to Sport schon dran ist (die letzte Phase
+  /// ist dann vollständig, frühere können ausgelassen sein). Grundlage für
+  /// „Alle N Phasen geschafft“.
+  bool get allPhasesDone =>
+      phases.isNotEmpty && phases.every((PhaseView p) => p.isComplete);
+
+  /// Zahl der vollständig erledigten Phasen („N von M Phasen geschafft“,
+  /// E-V3-7, RF-N4); ausgelassene und teilweise erledigte zählen nicht.
+  int get phasesDoneCount => phases.where((PhaseView p) => p.isComplete).length;
+
   /// Gesamtzahl der Trainings des Wochenziels (immer 4).
   int get weekGoalTotal => kWeekGoalTotal;
 
@@ -448,14 +484,23 @@ class PathViewModel {
             goal: goals[w]!,
           ),
       ];
+      final UnitView end = endByPhase[number]!;
+      // Vor der aktiven Phase: nur bei vollständiger Erledigung „geschafft“,
+      // sonst „ausgelassen“ bzw. „teilweise“ (Plan 8.3, B-38). Der Beispielpfad
+      // (Demo) hat vor der aktuellen Einheit nur erledigte Einheiten und bleibt
+      // damit unverändert (B-40).
+      final bool complete = <UnitView>[
+        for (final WeekView w in weeks) ...w.trainings,
+        end,
+      ].every((UnitView u) => u.state == UnitState.done);
       phases.add(
         PhaseView(
           number: number,
           firstWeek: weeksBefore + 1,
           weeks: List<WeekView>.unmodifiable(weeks),
-          end: endByPhase[number]!,
+          end: end,
           tabState: i < active
-              ? PathTabState.done
+              ? (complete ? PathTabState.done : PathTabState.skipped)
               : i == active
               ? PathTabState.current
               : PathTabState.locked,

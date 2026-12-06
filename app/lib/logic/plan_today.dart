@@ -41,6 +41,25 @@ List<PlanItem> releasedItemsOfCurrentPhase(Plan plan, LocalDay localDay) {
   ];
 }
 
+/// Eine leichtere Variante (E-30, `easierVariantOf` gesetzt) ist nie Teil der
+/// Heute-Liste und nie Tausch-Kandidat; sie wird nur als Alternative bei
+/// „Schmerz melden“ angeboten ([releasedEasierVariantOf]).
+bool isEasierVariant(PlanItem item) => item.easierVariantOf != null;
+
+/// Freigegebene leichtere Variante der Position [itemId] in der aktuellen
+/// Phase (E-30, „Schmerz melden“); `null`, wenn es keine gibt. Gibt es mehrere,
+/// gilt die erste in Physio-Reihenfolge.
+PlanItem? releasedEasierVariantOf({
+  required Plan plan,
+  required LocalDay localDay,
+  required String itemId,
+}) {
+  for (final PlanItem i in releasedItemsOfCurrentPhase(plan, localDay)) {
+    if (i.easierVariantOf == itemId) return i;
+  }
+  return null;
+}
+
 /// Die Liste für „Heute“.
 class TodayPlan {
   const TodayPlan({required this.items, required this.totalMinutes});
@@ -68,7 +87,10 @@ TodayPlan buildTodayPlan({
   required LocalDay localDay,
   required int timeChoice,
 }) {
-  final List<PlanItem> candidates = releasedItemsOfCurrentPhase(plan, localDay);
+  final List<PlanItem> candidates = <PlanItem>[
+    for (final PlanItem i in releasedItemsOfCurrentPhase(plan, localDay))
+      if (!isEasierVariant(i)) i,
+  ];
   final List<PlanItem> picked = <PlanItem>[];
   int total = 0;
   for (final PlanItem item in candidates) {
@@ -94,7 +116,7 @@ List<PlanItem> swapCandidates({
   final Set<String> listed = listedItemIds.toSet();
   return <PlanItem>[
     for (final PlanItem i in releasedItemsOfCurrentPhase(plan, localDay))
-      if (!listed.contains(i.id)) i,
+      if (!listed.contains(i.id) && !isEasierVariant(i)) i,
   ];
 }
 

@@ -286,7 +286,7 @@ void main() {
       );
       expect(i.payload['status'], 'done');
       expect(i.payload['training_session_id'], 's');
-      expect(i.payload['logged_at'], isNotNull);
+      expect(i.payload.containsKey('logged_at'), isFalse);
       final OutboxEntry d = exerciseResultDeleteEntry(
         entryId: 'e2',
         now: _now,

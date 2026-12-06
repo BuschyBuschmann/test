@@ -324,8 +324,11 @@ final Listenable _noImage = ValueNotifier<int>(0);
 
 /// Darstellung eines Knotens nach Reiterzustand (E-V3-4: vergangene Phasen
 /// alles erledigt, kommende alles offen).
+// TODO(F2-4b1): Zwischenlösung (F2-3b). `PathTabState.skipped` („ausgelassen“
+// bzw. „teilweise erledigt“, Erratum E-V3-7) zeigt vorerst das bisherige
+// Aussehen von `done`; die eigene Darstellung kommt mit F2-4b1.
 NodeLook nodeLookOf(PathTabState tab, WeekView w) => switch (tab) {
-  PathTabState.done => NodeLook.done,
+  PathTabState.done || PathTabState.skipped => NodeLook.done,
   PathTabState.locked => NodeLook.open,
   PathTabState.current => switch (w.nodeState) {
     UnitState.done => NodeLook.done,
@@ -334,8 +337,9 @@ NodeLook nodeLookOf(PathTabState tab, WeekView w) => switch (tab) {
   },
 };
 
+// TODO(F2-4b1): Zwischenlösung (F2-3b), siehe [nodeLookOf].
 FlagLook flagLookOf(PathTabState tab, PhaseView p) => switch (tab) {
-  PathTabState.done => FlagLook.done,
+  PathTabState.done || PathTabState.skipped => FlagLook.done,
   PathTabState.locked => FlagLook.open,
   PathTabState.current => switch (p.end.state) {
     UnitState.done => FlagLook.done,

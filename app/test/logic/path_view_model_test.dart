@@ -50,6 +50,12 @@ List<String> phaseThrough(List<Phase> phases, String id) {
   return all.take(all.indexOf(id) + 1).toList();
 }
 
+/// Alle IDs der Einheiten der Phase [phaseId] (Pfadreihenfolge, ohne Boss).
+List<String> phaseIdsOf(List<Phase> phases, String phaseId) => <String>[
+  for (final String id in phaseIds(phases))
+    if (id.startsWith('$phaseId-')) id,
+];
+
 PathViewModel phased(
   List<Phase> phases, {
   String? current,
@@ -536,7 +542,7 @@ void main() {
       expect(v.tabs.last.state, PathTabState.locked);
     });
 
-    test('ausgelassene Tage früherer Phasen', () {
+    test('ausgelassene Tage früherer Phasen (UI-V3-85, B-38)', () {
       final List<Phase> ph = phasesOf(<int>[2, 2, 2]);
       // Phase 1: nur Tag 1 und 2 der ersten Woche erledigt; Physio schaltet
       // Phase 2 vor.
@@ -557,12 +563,134 @@ void main() {
       expect(w1.nodeState, UnitState.skipped);
       expect(w1.doneCount, 2);
       expect(v.phases[0].end.state, UnitState.skipped);
-      expect(v.phases[0].tabState, PathTabState.done);
+      // Nicht vollständig erledigt: nie „geschafft“, sondern `skipped`,
+      // teilweise erledigt.
+      expect(v.phases[0].tabState, PathTabState.skipped);
+      expect(v.phases[0].partlyDone, isTrue);
+      expect(v.phases[0].isComplete, isFalse);
       expect(v.phases[1].tabState, PathTabState.current);
+      expect(v.phases[1].partlyDone, isFalse);
       expect(v.phases[2].tabState, PathTabState.locked);
+      expect(v.tabs.map((PathTab t) => t.state), <PathTabState>[
+        PathTabState.skipped,
+        PathTabState.current,
+        PathTabState.locked,
+        PathTabState.locked,
+      ]);
+      expect(v.allPhasesDone, isFalse);
+      expect(v.phasesDoneCount, 0);
       // Wochenziel bezieht sich auf die heutige Woche, nicht auf Ausgelassenes.
       expect(v.weekGoalWeek, 3);
       expect(v.weekGoalDone, 0);
+    });
+
+    test('vor der aktiven Phase: ausgelassen, teilweise, geschafft', () {
+      final List<Phase> ph = phasesOf(<int>[1, 1, 1, 1]);
+      // Phase 1 nichts, Phase 2 teilweise, Phase 3 vollständig; Phase 4 aktiv.
+      final PathViewModel v = phased(
+        ph,
+        current: 'p4',
+        done: <String>['p2-w1-d1', ...phaseIdsOf(ph, 'p3')],
+      );
+      expect(v.tabs.map((PathTab t) => t.state), <PathTabState>[
+        PathTabState.skipped,
+        PathTabState.skipped,
+        PathTabState.done,
+        PathTabState.current,
+        PathTabState.locked,
+      ]);
+      expect(v.phases[0].partlyDone, isFalse); // ausgelassen
+      expect(v.phases[1].partlyDone, isTrue); // teilweise
+      expect(v.phases[2].partlyDone, isFalse); // geschafft
+      expect(v.phases[2].isComplete, isTrue);
+      expect(v.phasesDoneCount, 1);
+      expect(v.allPhasesDone, isFalse);
+      // Der Reiter „Ziel“ ist nie `skipped`.
+      expect(v.tabs.last.isGoal, isTrue);
+      expect(v.tabs.last.state, PathTabState.locked);
+      expect(v.goalState, GoalTabState.locked);
+    });
+
+    test('Ziel-Reiter nie skipped; RTS startbar trotz ausgelassener Phase', () {
+      final List<Phase> ph = phasesOf(<int>[1, 1]);
+      // Phase 2 aktuell und vollständig erledigt, Phase 1 übersprungen.
+      PathViewModel v = phased(ph, current: 'p2', done: phaseIdsOf(ph, 'p2'));
+      expect(v.today!.id, 'boss');
+      expect(v.goalState, GoalTabState.today);
+      expect(v.tabs.last.state, PathTabState.current);
+      expect(v.tabs.first.state, PathTabState.skipped);
+      expect(v.allPhasesDone, isFalse);
+      expect(v.phasesDoneCount, 1);
+
+      // Nach RTS: Ziel geschafft, aber nicht „alle Phasen geschafft“.
+      v = phased(
+        ph,
+        current: 'p2',
+        done: <String>[...phaseIdsOf(ph, 'p2'), 'boss'],
+      );
+      expect(v.tabs.last.state, PathTabState.done);
+      expect(v.tabs.first.state, PathTabState.skipped);
+      expect(v.allPhasesDone, isFalse);
+
+      // Alles erledigt: alle Phasen geschafft.
+      v = phased(
+        ph,
+        current: 'p2',
+        done: <String>[...phaseIdsOf(ph, 'p1'), ...phaseIdsOf(ph, 'p2')],
+      );
+      expect(v.tabs.map((PathTab t) => t.state), <PathTabState>[
+        PathTabState.done,
+        PathTabState.done,
+        PathTabState.current,
+      ]);
+      expect(v.allPhasesDone, isTrue);
+      expect(v.phasesDoneCount, 2);
+    });
+
+    test('Abschluss erledigt, Wochenziel unverändert (B-23, RF-B2)', () {
+      final List<Phase> ph = phasesOf(<int>[2, 2]);
+      final List<String> beforeEnd = phaseThrough(ph, 'p2-w2-goal');
+      final PathViewModel a = phased(ph, current: 'p2', done: beforeEnd);
+      expect(a.today!.id, 'p2-end');
+      expect(a.weekGoalDone, 4);
+      expect(a.weekGoalReached, isTrue);
+
+      final PathViewModel b = phased(
+        ph,
+        current: 'p2',
+        done: <String>[...beforeEnd, 'p2-end'],
+      );
+      expect(b.today!.id, 'boss');
+      expect(b.phases[1].end.state, UnitState.done);
+      // Der Abschluss trägt die Woche 4, zählt aber nicht mit.
+      expect(b.weekGoalDone, 4);
+      expect(b.weekGoalDone, a.weekGoalDone);
+      expect(b.phases[1].weeks.last.doneCount, 4);
+      expect(b.rewardFor('p2-end')!.weekDone, 4);
+      expect(b.rewardFor('p2-end')!.kind, RewardKind.trophy);
+
+      // RTS ändert die Zählung ebenfalls nicht; nie über 4.
+      final PathViewModel c = phased(
+        ph,
+        current: 'p2',
+        done: <String>[...beforeEnd, 'p2-end', 'boss'],
+      );
+      expect(c.weekGoalDone, 4);
+      for (final WeekView w in c.weeks) {
+        expect(w.doneCount, lessThanOrEqualTo(kWeekGoalTotal));
+      }
+      expect(c.weekGoalDone, lessThanOrEqualTo(c.weekGoalTotal));
+      expect(c.rewardFor('boss')!.weekDone, 4);
+
+      // Abschluss einer Phase mitten im Pfad: Wochenziel der nächsten Woche
+      // bleibt 0 von 4.
+      final PathViewModel d = phased(
+        ph,
+        current: 'p2',
+        done: phaseThrough(ph, 'p1-end'),
+      );
+      expect(d.today!.id, 'p2-w1-d1');
+      expect(d.weekGoalDone, 0);
     });
 
     test('5 und mehr Phasen: Reiter und Startreiter', () {
@@ -571,10 +699,11 @@ void main() {
       expect(v.phases, hasLength(6));
       expect(v.tabs, hasLength(7));
       expect(v.startTabIndex, 3);
+      // Nichts erledigt und Phase 4 aktiv: Phasen 1 bis 3 sind ausgelassen.
       expect(v.tabs.map((PathTab t) => t.state), <PathTabState>[
-        PathTabState.done,
-        PathTabState.done,
-        PathTabState.done,
+        PathTabState.skipped,
+        PathTabState.skipped,
+        PathTabState.skipped,
         PathTabState.current,
         PathTabState.locked,
         PathTabState.locked,

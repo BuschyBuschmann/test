@@ -65,7 +65,12 @@ class IcebergCardContent {
     }
     final PhaseView p = m.phases[index];
     switch (p.tabState) {
+      // TODO(F2-4b1): Zwischenlösung (F2-3b). `skipped` („ausgelassen“ bzw.
+      // „teilweise erledigt“, E-V3-7) zeigt vorerst das bisherige Aussehen von
+      // `done`; „Phase N geschafft“ und `S.allPhasesDone` gelten fachlich nur
+      // bei `PhaseView.isComplete` bzw. `PathViewModel.allPhasesDone`.
       case PathTabState.done:
+      case PathTabState.skipped:
         return IcebergCardContent(
           title: S.phaseDoneWeeks(p.number, p.weekCount),
           toCurrent: true,

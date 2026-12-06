@@ -49,8 +49,10 @@ String phaseTabTitle(PathTab tab) =>
     tab.isGoal ? S.icebergGoalTab : S.icebergPhaseTab(tab.phase!);
 
 /// Zustandswort: geschafft, aktuell, gesperrt.
+// TODO(F2-4b1): Zwischenlösung (F2-3b). `skipped` zeigt vorerst Wort und
+// Zeichen von `done`; „ausgelassen“ bzw. „teilweise“ kommt mit F2-4b1 (E-V3-7).
 String phaseTabStatus(PathTabState s) => switch (s) {
-  PathTabState.done => S.phaseTabDone,
+  PathTabState.done || PathTabState.skipped => S.phaseTabDone,
   PathTabState.current => S.statusCurrent,
   PathTabState.locked => S.statusLocked,
 };
@@ -337,7 +339,8 @@ class _Tab extends StatelessWidget {
     final bool sel = selected;
     final Color ink = sel ? c.onInk : c.text2;
     final CuraIconData? icon = switch (tab.state) {
-      PathTabState.done => CuraIcons.check,
+      // TODO(F2-4b1): Zwischenlösung (F2-3b), siehe [phaseTabStatus].
+      PathTabState.done || PathTabState.skipped => CuraIcons.check,
       PathTabState.locked => CuraIcons.lock,
       PathTabState.current => null,
     };

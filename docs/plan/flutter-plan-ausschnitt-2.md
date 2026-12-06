@@ -691,6 +691,13 @@ Reihenfolge unverändert (Sperre, `OutboxSender.pauseAndDrain()`, Merkzeichen, `
 ### 8.11 Ausgangswarteschlange (m-4)
 **Reihenfolge:** je Gerät strikt in Einfügereihenfolge (FIFO); ein Eintrag mit dauerhaftem Fehler wird verworfen und blockiert die folgenden nicht (MINOR-5, 6.9). Arten: `training_session_upsert` (Start/Ende einer Session, mit `plan_id`), `exercise_result_insert`, `exercise_result_delete`, `session_checkup_submit`, `daily_checkup_submit`, `question_submit`, `appointment_upsert`, `appointment_delete`, **neu** `manny_look_set` (L3, O-41). Fehlerklassen unverändert (Netz/5xx später; 401 erst Sitzung erneuern; `23505` Erfolg; `42501` dauerhaft; andere 4xx dauerhaft; **neu:** `already_submitted` beim Tages-Check-up = Erfolg). **Neu (MAJOR-B):** `invalid_local_day` ist **nicht** dauerhaft: Der Eintrag wird zurückgestellt (bleibt in `curaone.outbox.v1`, blockiert die folgenden nicht, neuer Versuch bei jedem Start und jeder neuen Verbindung) und erst bei Erfolg oder durch „Alles löschen“ entfernt. Ein Check-up geht so nie still verloren (Annahme B-35).
 
+**Abgelehnte Session und gehaltene Einträge (v2.3, Nutzerfreigabe 2026-12-06; gebaut in F2-3K):**
+- Wird eine Session (`training_session_upsert`) vom Server dauerhaft abgelehnt, wird sie **nicht verworfen, sondern gehalten**. Ebenso werden Ergebnisse (`exercise_result_insert`, `exercise_result_delete`) und Session-Check-ups (`session_checkup_submit`) gehalten, deren Session fehlt (Fremdschlüssel `23503` oder `foreign_training_session`). Gehaltene Einträge bleiben in `curaone.outbox.v1`, werden nicht gesendet und blockieren unabhängige Einträge nicht. Entfernt werden sie nur durch Erfolg oder „Alles löschen“.
+- **Neuaufbau:** Beim **nächsten Häkchen desselben Tages** baut die App die Session für dieselbe Session-ID mit dem aktuellen Plan und der aktuellen Phase neu auf; die neue Fassung ersetzt die gehaltene. Gelingt sie, folgen die gehaltenen Ergebnisse und Check-ups in ihrer ursprünglichen Reihenfolge. Eine veraltete Phase (`23503` bei `phase_id`) wird schon vorher einmal ohne Phase erneut gesendet.
+- **Wiederholbar statt verworfen:** `408`, `429`, `425`, 5xx und **unbekannte 4xx** (alles außer 400, 403, 404, 405, 406, 409, 410, 411, 413, 414, 415, 416, 422) sowie unbekannte SQLSTATE-Klassen; ebenso `40001` und `40P01`. Dauerhaft (verworfen, außer bei den gehaltenen Arten oben) sind nur bekannte Ablehnungen; die Fehlerklassen-Liste oben („andere 4xx dauerhaft“) gilt damit nur für diese bekannten Statuscodes und SQLSTATE-Klassen 22, 23, 42, P0 und 55.
+- **Anzeige:** Wie viele Einträge gehalten werden (`Outbox.blocked`, `OutboxSender.blockedCount`), zeigt die App später bei der Verdrahtung (F2-4a1); der Wortlaut kommt aus `strings_de.dart`. Bis dahin gibt es keine Oberfläche dafür.
+- **Ergebnis ohne Session am Server:** `logged_at` der Ergebnisse setzt der Server (Spalten-Default `now()`); das Gerät sendet den Wert nicht (Nutzerentscheidung 2026-12-06, wie bei Sessions).
+
 ### 8.12 Demo-Modus (O-14) und Manny ohne KI
 Nur Prüfumgebung und `--dart-define=CURAONE_DEMO=true`: Onboarding und Beispielpfad aus Ausschnitt 1 im neuen Look (B-20). Manny-Texte ohne KI bleiben (feste Texte); Manny in der gewählten Variante (3.5); `MannyContext` aus dem Framework; Manny reagiert nicht auf Stimmung (V2-57), nur auf Schmerz melden (Trösten = Pose `traurig`, Ergänzung 1, 6.3).
 
@@ -1279,6 +1286,7 @@ Geändert wurde nur, was Paket P-v2.3 verlangt; neue Stellen sind mit „(v2.3)�
 | 13.2, 13.5 | TR-3.4, TR-3.5; Zeilen zu N-18 |
 | 14 | O-44 und E-30 als entschieden (Hygiene, N-17); neu O-45 bis O-49 |
 | 16, 17 | R2-26, R2-27; B-23 neu gefasst, B-36 Entscheidung, B-37 bis B-41 |
+| 8.11 **(Paket F2-3b)** | Abschnitt „Abgelehnte Session und gehaltene Einträge“: Halten statt Verwerfen, Neuaufbau beim nächsten Häkchen desselben Tages, wiederholbare Statuscodes (408, 429, unbekannte 4xx), spätere Anzeige, `logged_at` vom Server |
 | 20 | diese Liste |
 
 Nicht geändert: Backend-Schema, Migrationen, Briefe, Code.

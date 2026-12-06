@@ -239,6 +239,79 @@ void main() {
     });
   });
 
+  group('Leichtere Varianten (E-30)', () {
+    Plan withVariant() => plan(
+      items: <PlanItem>[
+        item('a', position: 0, sets: 3, reps: 10),
+        item('a-leicht', position: 1, sets: 2, reps: 5, easierVariantOf: 'a'),
+        item('b', position: 2, sets: 2, reps: 10),
+        item(
+          'b-leicht',
+          position: 3,
+          sets: 1,
+          reps: 5,
+          easierVariantOf: 'b',
+          release: Release.prepared,
+          releaseOn: const LocalDay(2026, 10, 8),
+        ),
+      ],
+    );
+
+    test('stehen nicht in der Heute-Liste, auch bei großer Zeitwahl', () {
+      final TodayPlan t = buildTodayPlan(
+        plan: withVariant(),
+        localDay: today,
+        timeChoice: 30,
+      );
+      expect(t.items.map((PlanItem i) => i.id), <String>['a', 'b']);
+    });
+
+    test('sind keine Tausch-Kandidaten', () {
+      final List<PlanItem> c = swapCandidates(
+        plan: withVariant(),
+        localDay: today,
+        listedItemIds: const <String>['a', 'b'],
+      );
+      expect(c, isEmpty);
+    });
+
+    test('Alternative bei Schmerz melden: nur freigegebene Variante', () {
+      expect(
+        releasedEasierVariantOf(
+          plan: withVariant(),
+          localDay: today,
+          itemId: 'a',
+        )?.id,
+        'a-leicht',
+      );
+      // b-leicht ist erst ab morgen freigegeben.
+      expect(
+        releasedEasierVariantOf(
+          plan: withVariant(),
+          localDay: today,
+          itemId: 'b',
+        ),
+        isNull,
+      );
+      expect(
+        releasedEasierVariantOf(
+          plan: withVariant(),
+          localDay: today.addDays(1),
+          itemId: 'b',
+        )?.id,
+        'b-leicht',
+      );
+      expect(
+        releasedEasierVariantOf(
+          plan: withVariant(),
+          localDay: today,
+          itemId: 'unbekannt',
+        ),
+        isNull,
+      );
+    });
+  });
+
   group('Tauschen', () {
     final Plan p = plan(
       items: <PlanItem>[

@@ -534,7 +534,8 @@ OutboxEntry exerciseResultInsertEntry({
   'status': status,
   'sets_done': setsDone,
   'reps_done': repsDone,
-  'logged_at': now.toUtc().toIso8601String(),
+  // `logged_at` setzt der Server (Spalten-Default `now()`, wie bei den
+  // Sessions); der Zeitpunkt des Geräts wird nicht gesendet.
 }, now);
 
 /// Rückgängig am selben Tag (B-24).

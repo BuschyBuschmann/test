@@ -21,6 +21,7 @@ PlanItem item(
   Release release = Release.active,
   LocalDay? releaseOn,
   String? releaseWithPhaseId,
+  String? easierVariantOf,
 }) => PlanItem(
   id: id,
   phaseId: phaseId,
@@ -33,6 +34,7 @@ PlanItem item(
   release: release,
   releaseOn: releaseOn,
   releaseWithPhaseId: releaseWithPhaseId,
+  easierVariantOf: easierVariantOf,
 );
 
 Plan plan({

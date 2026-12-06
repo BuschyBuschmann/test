@@ -8,6 +8,8 @@ import 'package:curaone/logic/clock.dart';
 import 'package:curaone/logic/framework.dart';
 import 'package:curaone/logic/ids.dart';
 import 'package:curaone/logic/outbox.dart';
+import 'package:curaone/logic/path_derivation.dart';
+import 'package:curaone/logic/path_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:curaone/logic/backend_failure.dart';
@@ -184,6 +186,39 @@ void main() {
       OutboxKind.exerciseResultInsert,
       OutboxKind.exerciseResultInsert,
     ]);
+  });
+
+  test('Abschluss (phaseEnd) und RTS: derselbe Schreibweg wie jede Einheit, '
+      'ohne Zeitstempel des Geräts', () async {
+    final Rig r = Rig();
+    // Phase 1 bis auf den Abschluss erledigt: heute ist `ph1-end`.
+    final DerivedPath path = derivePath(
+      framework: r.framework,
+      injuryDate: null,
+      completedUnitIds: <String>[
+        for (final String w in <String>['w1', 'w2'])
+          for (final String k in <String>['d1', 'd2', 'd3', 'goal'])
+            'ph1-$w-$k',
+      ],
+      today: day,
+    );
+    expect(path.unitToComplete, 'ph1-end');
+    expect(path.model.today!.kind, UnitKind.phaseEnd);
+    final String resultId = await r.done(r.a);
+    await settle();
+    await r.sender.drain();
+    // Session und Ergebnis, wie bei einem Trainingstag; die Einheit selbst
+    // steht nicht auf dem Server (Fortschritt bleibt lokal, B-9/B-14).
+    expect(r.backend.sent.map((OutboxEntry e) => e.kind), <OutboxKind>[
+      OutboxKind.trainingSessionUpsert,
+      OutboxKind.exerciseResultInsert,
+    ]);
+    final OutboxEntry result = r.backend.sent.last;
+    expect(result.payload['id'], resultId);
+    expect(result.payload.containsKey('unit_id'), isFalse);
+    // `logged_at` setzt der Server (Nutzerentscheidung 2026-12-06).
+    expect(result.payload.containsKey('logged_at'), isFalse);
+    expect(r.backend.sent.first.payload.containsKey('logged_at'), isFalse);
   });
 
   test('Termine: anlegen, ändern, löschen', () async {
