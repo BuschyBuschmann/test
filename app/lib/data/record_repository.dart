@@ -24,6 +24,8 @@ class RecordRepository {
   final String Function() _newId;
 
   /// Sessions, deren Einfüge-Eintrag in dieser Sitzung schon eingereiht wurde.
+  /// Gilt nicht mehr, sobald die Warteschlange die Session als abgelehnt hält
+  /// ([Outbox.sessionNeedsRebuild], F2-3K): dann wird sie neu aufgebaut.
   final Set<String> _sessionsQueued = <String>{};
 
   /// Gleichbleibende ID der Checklisten-Session eines Tages (Plan 8.4: „Geräte-ID
@@ -98,11 +100,16 @@ class RecordRepository {
     required List<PlanItem> todayItems,
     required Framework framework,
   }) async {
+    // Abgelehnte Session (gehalten, F2-3K): Merker zurücksetzen und mit dem
+    // aktuellen Plan und der aktuellen Phase neu einreihen. Die neue Fassung
+    // ersetzt die gehaltene; gelingt sie, gehen die gehaltenen Ergebnisse in
+    // ihrer Reihenfolge hinterher.
+    if (sender.outbox.sessionNeedsRebuild(sessionId)) {
+      _sessionsQueued.remove(sessionId);
+    }
     if (_sessionsQueued.contains(sessionId)) return;
     final bool pending = sender.outbox.entries.any(
-      (OutboxEntry e) =>
-          e.kind == OutboxKind.trainingSessionUpsert &&
-          e.payload['id'] == sessionId,
+      (OutboxEntry e) => !e.isBlocked && e.upsertSessionId == sessionId,
     );
     _sessionsQueued.add(sessionId);
     if (pending) return;

@@ -6,6 +6,32 @@
 // dauerhaftem Fehler wird verworfen und blockiert die folgenden nicht; ein
 // vorübergehender Fehler beendet die Runde, damit abhängige Einträge (ein
 // Ergebnis gehört zu einer Session) nie vor ihrem Vorgänger gesendet werden.
+//
+// Abgelehnte Session (Korrektur F2-3K, Review F2-3R BLOCKER):
+// Ergebnisse (`exercise_result_insert`), deren Rückgängig
+// (`exercise_result_delete`) und Session-Check-ups (`session_checkup_submit`)
+// hängen an ihrer Session; ohne Session-Zeile lehnt der Server sie ab
+// (Trigger `set_injury_id` → `foreign_training_session`, 42501). Würde man die
+// Session verwerfen, gingen alle Ergebnisse des Tages still verloren. Deshalb:
+// 1. Behebbar: `23503` bei einer Session mit `phase_id` heißt „Phase gibt es
+//    nicht mehr“ (veralteter Framework-Stand). Der Eintrag wird ohne Phase
+//    sofort erneut gesendet ([repairRejected]); das entspricht dem, was der
+//    Server beim Löschen einer Phase selbst tut (`ON DELETE SET NULL`).
+// 2. Sonst wird die Session nicht verworfen, sondern gehalten
+//    ([OutboxVerdict.hold], `blockedBy` = Session-ID): Sie und alle von ihr
+//    abhängigen Einträge bleiben gespeichert, werden nicht gesendet und sind
+//    über [Outbox.blocked] sichtbar. Neu eingereihte abhängige Einträge werden
+//    sofort blockiert, solange keine neue Session-Fassung wartet.
+// 3. Klärung durch Neuaufbau: Reiht die App für dieselbe Session-ID eine neue
+//    Fassung ein (aktueller Plan/Phase, z. B. beim nächsten Häkchen, siehe
+//    `RecordRepository`), ersetzt sie die gehaltene. Gelingt eine Fassung,
+//    werden alle blockierten Einträge der Session in ihrer ursprünglichen
+//    Reihenfolge freigegeben. Eine veraltete Plan-ID (`foreign_plan`) ist so
+//    behebbar; der Sender selbst kennt den aktuellen Plan nicht.
+// 4. Scheitert ein Ergebnis/Check-up an fehlender Session (`23503` oder
+//    `foreign_training_session`), wird es ebenso gehalten statt verworfen.
+// Endgültig entfernt werden gehaltene Einträge nur durch Erfolg oder „Alles
+// löschen“ (wie zurückgestellte).
 import 'backend_failure.dart';
 import 'json_support.dart';
 
@@ -45,6 +71,7 @@ class OutboxEntry {
     this.attempts = 0,
     this.deferred = false,
     this.lastError,
+    this.blockedBy,
   });
 
   /// Unlesbare Einträge wirft [UnreadableDataException]; der Speicher
@@ -66,6 +93,7 @@ class OutboxEntry {
       ),
       deferred: optBool(j, 'deferred', false),
       lastError: optStringOrNull(j, 'lastError'),
+      blockedBy: optStringOrNull(j, 'blockedBy'),
     );
   }
 
@@ -83,16 +111,42 @@ class OutboxEntry {
   final bool deferred;
   final String? lastError;
 
-  OutboxEntry copyWith({int? attempts, bool? deferred, String? lastError}) =>
-      OutboxEntry(
-        id: id,
-        kind: kind,
-        payload: payload,
-        createdAt: createdAt,
-        attempts: attempts ?? this.attempts,
-        deferred: deferred ?? this.deferred,
-        lastError: lastError ?? this.lastError,
-      );
+  /// Gehalten, weil die Session mit dieser ID abgelehnt wurde (F2-3K): wird
+  /// nicht gesendet, bis eine Fassung der Session gelingt. Bei der Session
+  /// selbst ist es die eigene ID.
+  final String? blockedBy;
+
+  bool get isBlocked => blockedBy != null;
+
+  /// Session-ID, wenn dies ein `training_session_upsert` ist.
+  String? get upsertSessionId => kind == OutboxKind.trainingSessionUpsert
+      ? payload['id'] as String?
+      : null;
+
+  /// Session-ID, an der dieser Eintrag direkt hängt (Ergebnis, Check-up).
+  String? get dependsOnSessionId =>
+      kind == OutboxKind.exerciseResultInsert ||
+          kind == OutboxKind.sessionCheckupSubmit
+      ? payload['training_session_id'] as String?
+      : null;
+
+  OutboxEntry copyWith({
+    int? attempts,
+    bool? deferred,
+    String? lastError,
+    Json? payload,
+    String? blockedBy,
+    bool clearBlocked = false,
+  }) => OutboxEntry(
+    id: id,
+    kind: kind,
+    payload: payload ?? this.payload,
+    createdAt: createdAt,
+    attempts: attempts ?? this.attempts,
+    deferred: deferred ?? this.deferred,
+    lastError: lastError ?? this.lastError,
+    blockedBy: clearBlocked ? null : (blockedBy ?? this.blockedBy),
+  );
 
   Json toJson() => <String, Object?>{
     'id': id,
@@ -102,6 +156,7 @@ class OutboxEntry {
     'attempts': attempts,
     'deferred': deferred,
     'lastError': lastError,
+    'blockedBy': blockedBy,
   };
 }
 
@@ -121,9 +176,132 @@ class Outbox {
       if (e.deferred) e,
   ];
 
-  int get pendingCount => entries.length - deferred.length;
+  /// Gehaltene Einträge einer abgelehnten Session (F2-3K): dem Patienten
+  /// sichtbar machen, nie still verwerfen.
+  List<OutboxEntry> get blocked => <OutboxEntry>[
+    for (final OutboxEntry e in entries)
+      if (e.isBlocked) e,
+  ];
 
-  Outbox enqueue(OutboxEntry entry) => Outbox(<OutboxEntry>[...entries, entry]);
+  /// Einträge, die beim nächsten Durchlauf gesendet werden.
+  int get pendingCount =>
+      entries.where((OutboxEntry e) => !e.deferred && !e.isBlocked).length;
+
+  /// Eine nicht gehaltene Fassung der Session [sessionId] wartet.
+  bool _hasOpenUpsert(String sessionId) => entries.any(
+    (OutboxEntry e) => !e.isBlocked && e.upsertSessionId == sessionId,
+  );
+
+  /// `true`, wenn für [sessionId] Einträge gehalten werden und keine neue
+  /// Fassung der Session wartet: die App soll die Session neu einreihen.
+  bool sessionNeedsRebuild(String sessionId) =>
+      entries.any((OutboxEntry e) => e.blockedBy == sessionId) &&
+      !_hasOpenUpsert(sessionId);
+
+  /// Session, an der [e] hängt; beim Rückgängig über das (noch wartende)
+  /// Ergebnis in dieser Warteschlange.
+  String? _dependency(OutboxEntry e) {
+    final String? direct = e.dependsOnSessionId;
+    if (direct != null) return direct;
+    if (e.kind != OutboxKind.exerciseResultDelete) return null;
+    for (final OutboxEntry other in entries) {
+      if (other.kind == OutboxKind.exerciseResultInsert &&
+          other.payload['id'] == e.payload['id']) {
+        return other.dependsOnSessionId;
+      }
+    }
+    return null;
+  }
+
+  /// Hängt einen Eintrag hinten an. Eine neue Session-Fassung ersetzt eine
+  /// gehaltene derselben ID; ein abhängiger Eintrag einer gehaltenen Session
+  /// wird gleich blockiert (F2-3K). Ein Rückgängig, dessen Ergebnis gehalten
+  /// wird, bleibt immer mit ihm blockiert, damit es nicht vor ihm ankommt.
+  Outbox enqueue(OutboxEntry entry) {
+    final String? upsert = entry.upsertSessionId;
+    if (upsert != null) {
+      return Outbox(<OutboxEntry>[
+        for (final OutboxEntry e in entries)
+          if (!(e.isBlocked && e.upsertSessionId == upsert)) e,
+        entry,
+      ]);
+    }
+    OutboxEntry added = entry;
+    if (entry.kind == OutboxKind.exerciseResultDelete) {
+      for (final OutboxEntry e in entries) {
+        if (e.kind == OutboxKind.exerciseResultInsert &&
+            e.isBlocked &&
+            e.payload['id'] == entry.payload['id']) {
+          added = entry.copyWith(blockedBy: e.blockedBy);
+        }
+      }
+    } else {
+      final String? session = entry.dependsOnSessionId;
+      if (session != null && sessionNeedsRebuild(session)) {
+        added = entry.copyWith(blockedBy: session);
+      }
+    }
+    return Outbox(<OutboxEntry>[...entries, added]);
+  }
+
+  /// Hält den Eintrag [entryId] (Urteil [OutboxVerdict.hold]) und blockiert
+  /// die abhängigen Einträge seiner Session, die vor der nächsten wartenden
+  /// Session-Fassung stehen. Eine ältere gehaltene Fassung derselben Session
+  /// entfällt (die neuere ersetzt sie).
+  Outbox hold(String entryId, {String? lastError}) {
+    final OutboxEntry? target = byId(entryId);
+    if (target == null) return this;
+    final String? session = target.upsertSessionId ?? _dependency(target);
+    if (session == null) return this;
+    final OutboxEntry held = target.copyWith(
+      attempts: target.attempts + 1,
+      lastError: lastError,
+      blockedBy: session,
+    );
+    final List<OutboxEntry> list = <OutboxEntry>[
+      for (final OutboxEntry e in entries)
+        if (e.id == entryId)
+          held
+        else if (!(target.upsertSessionId != null &&
+            e.isBlocked &&
+            e.upsertSessionId == session))
+          e,
+    ];
+    // Abhängige vor der nächsten offenen Fassung blockieren.
+    final Set<Object?> heldResults = <Object?>{};
+    bool beforeOpenUpsert = true;
+    for (int i = 0; i < list.length; i++) {
+      final OutboxEntry e = list[i];
+      if (!e.isBlocked && e.upsertSessionId == session) {
+        beforeOpenUpsert = false;
+      }
+      if (e.dependsOnSessionId == session && !e.isBlocked && beforeOpenUpsert) {
+        list[i] = e.copyWith(blockedBy: session);
+      }
+      final OutboxEntry now = list[i];
+      if (now.kind == OutboxKind.exerciseResultInsert &&
+          now.blockedBy == session) {
+        heldResults.add(now.payload['id']);
+      }
+      if (now.kind == OutboxKind.exerciseResultDelete &&
+          !now.isBlocked &&
+          heldResults.contains(now.payload['id'])) {
+        list[i] = now.copyWith(blockedBy: session);
+      }
+    }
+    return Outbox(list);
+  }
+
+  /// Eine Fassung der Session [sessionId] ist angekommen: gehaltene ältere
+  /// Fassungen entfallen, alle übrigen gehaltenen Einträge der Session werden
+  /// in ihrer Reihenfolge freigegeben.
+  Outbox releaseSession(String sessionId) => Outbox(<OutboxEntry>[
+    for (final OutboxEntry e in entries)
+      if (e.blockedBy != sessionId)
+        e
+      else if (e.upsertSessionId != sessionId)
+        e.copyWith(clearBlocked: true),
+  ]);
 
   Outbox remove(String entryId) => Outbox(<OutboxEntry>[
     for (final OutboxEntry e in entries)
@@ -141,14 +319,16 @@ class Outbox {
     return null;
   }
 
-  /// Nächster Eintrag in Einfügereihenfolge, der nicht in [skip] steht und
-  /// (bei [includeDeferred] `false`) nicht zurückgestellt ist.
+  /// Nächster Eintrag in Einfügereihenfolge, der nicht in [skip] steht, nicht
+  /// gehalten wird und (bei [includeDeferred] `false`) nicht zurückgestellt
+  /// ist.
   OutboxEntry? next({
     Set<String> skip = const <String>{},
     bool includeDeferred = false,
   }) {
     for (final OutboxEntry e in entries) {
       if (skip.contains(e.id)) continue;
+      if (e.isBlocked) continue;
       if (e.deferred && !includeDeferred) continue;
       return e;
     }
@@ -202,6 +382,11 @@ enum OutboxVerdict {
 
   /// Dauerhaft (`42501`, andere 4xx): verwerfen; blockiert die folgenden nicht.
   discard,
+
+  /// Session dauerhaft abgelehnt bzw. Ergebnis ohne Session (F2-3K): nicht
+  /// verwerfen, sondern mit den abhängigen Einträgen halten, bis die Session
+  /// neu aufgebaut ist ([Outbox.hold]). Blockiert unabhängige Einträge nicht.
+  hold,
 }
 
 /// SQLSTATEs, bei denen die Datenbank selbst zum Wiederholen rät: Serialisierungs-
@@ -230,8 +415,29 @@ OutboxVerdict classifyFailure(OutboxKind kind, BackendFailure failure) {
     case FailureKind.server:
       return OutboxVerdict.retryLater;
     case FailureKind.rejected:
+      if (kind == OutboxKind.trainingSessionUpsert) return OutboxVerdict.hold;
+      if ((kind == OutboxKind.exerciseResultInsert ||
+              kind == OutboxKind.sessionCheckupSubmit) &&
+          (failure.sqlState == '23503' ||
+              failure.hasMessage('foreign_training_session'))) {
+        return OutboxVerdict.hold;
+      }
       return OutboxVerdict.discard;
   }
+}
+
+/// Behebbare Ablehnung (F2-3K): eine Session mit `phase_id`, die am
+/// Fremdschlüssel scheitert (`23503`, Phase inzwischen gelöscht), wird ohne
+/// Phase erneut gesendet. Liefert die korrigierte Fassung oder `null`.
+OutboxEntry? repairRejected(OutboxEntry entry, BackendFailure failure) {
+  if (entry.kind != OutboxKind.trainingSessionUpsert) return null;
+  if (failure.kind != FailureKind.rejected || failure.sqlState != '23503') {
+    return null;
+  }
+  if (entry.payload['phase_id'] == null) return null;
+  return entry.copyWith(
+    payload: <String, Object?>{...entry.payload, 'phase_id': null},
+  );
 }
 
 /// Wartezeit nach dem [attempts]-ten gescheiterten Versuch: 2, 4, 8 … Sekunden,

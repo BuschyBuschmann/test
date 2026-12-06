@@ -154,6 +154,38 @@ void main() {
     },
   );
 
+  test('F2-3K: abgelehnte Session wird beim nächsten Häkchen neu aufgebaut, kein Ergebnis geht verloren', () async {
+    final Rig r = Rig();
+    r.backend.scriptedFailures.add(
+      const BackendFailure(
+        FailureKind.rejected,
+        sqlState: '42501',
+        message: 'foreign_plan',
+      ),
+    );
+    final String first = await r.done(r.a);
+    await settle();
+    await r.sender.drain();
+    // Session und Ergebnis gehalten, nichts verworfen.
+    expect(r.sender.outbox.length, 2);
+    expect(r.sender.blockedCount, 2);
+    final String sessionId = r.repo.checklistSessionId(day);
+    expect(r.sender.outbox.sessionNeedsRebuild(sessionId), isTrue);
+
+    // Vor der Korrektur: kein neuer Session-Eintrag, Ergebnisse verworfen.
+    final String second = await r.done(r.b);
+    await settle();
+    await r.sender.drain();
+    expect(r.backend.sessionIds, <String>{sessionId});
+    expect(r.backend.resultIds, <String>{first, second});
+    expect(r.sender.outbox.isEmpty, isTrue);
+    expect(r.backend.sent.map((OutboxEntry e) => e.kind), <OutboxKind>[
+      OutboxKind.trainingSessionUpsert,
+      OutboxKind.exerciseResultInsert,
+      OutboxKind.exerciseResultInsert,
+    ]);
+  });
+
   test('Termine: anlegen, ändern, löschen', () async {
     final Rig r = Rig();
     final String id = await r.repo.saveAppointment(

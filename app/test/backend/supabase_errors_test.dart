@@ -67,6 +67,21 @@ void main() {
       expect(pg('404').kind, FailureKind.rejected);
     });
 
+    test('F2-3K: 429, 408, 425 und unbekannte 4xx sind wiederholbar', () {
+      expect(pg('429', 'Too Many Requests').kind, FailureKind.server);
+      expect(verdict(pg('429')), OutboxVerdict.retryLater);
+      expect(pg('408').kind, FailureKind.timeout);
+      expect(verdict(pg('408')), OutboxVerdict.retryLater);
+      for (final String c in <String>['425', '418', '499']) {
+        expect(verdict(pg(c)), OutboxVerdict.retryLater, reason: c);
+      }
+      // Bekannte Ablehnungen bleiben dauerhaft.
+      for (final String c in <String>['400', '403', '404', '409', '422']) {
+        expect(verdict(pg(c)), OutboxVerdict.discard, reason: c);
+      }
+      expect(verdict(pg('401')), OutboxVerdict.refreshSession);
+    });
+
     test(
       'Datenbank nicht erreichbar (PGRST000, 08xxx, 53xxx, 57xxx) → später',
       () {
@@ -144,6 +159,13 @@ void main() {
       expect(
         failureFromAuth(const AuthException('x')).kind,
         FailureKind.timeout,
+      );
+    });
+
+    test('F2-3K: 429 bei der Anmeldung ist wiederholbar', () {
+      expect(
+        failureFromAuth(const AuthException('x', statusCode: '429')).kind,
+        FailureKind.server,
       );
     });
   });

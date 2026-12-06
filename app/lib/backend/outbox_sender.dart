@@ -35,6 +35,7 @@ class DrainReport {
     this.sent = 0,
     this.discarded = 0,
     this.deferred = 0,
+    this.blocked = 0,
     this.retryAfter,
   });
 
@@ -44,6 +45,10 @@ class DrainReport {
 
   /// In dieser Runde zurückgestellt.
   final int deferred;
+
+  /// In dieser Runde neu gehaltene Einträge (abgelehnte Session und ihre
+  /// abhängigen Einträge, F2-3K); stehen danach in [Outbox.blocked].
+  final int blocked;
 
   /// Wartezeit bis zum nächsten Versuch bei [DrainStop.retryLater].
   final Duration? retryAfter;
@@ -79,6 +84,9 @@ class OutboxSender {
 
   /// Zurückgestellte Einträge (NIT-2).
   int get deferredCount => _outbox.deferred.length;
+
+  /// Gehaltene Einträge einer abgelehnten Session (F2-3K).
+  int get blockedCount => _outbox.blocked.length;
 
   bool get isPaused => _paused;
 
@@ -157,16 +165,22 @@ class OutboxSender {
     await _changes.close();
   }
 
+  /// Speichert den aktuellen Stand nach allen vorherigen Schreibvorgängen.
+  /// Ein Fehler geht an den Aufrufer dieses Schreibvorgangs; die Kette selbst
+  /// bleibt intakt, damit spätere Aufträge (mit dem dann vollständigen Stand)
+  /// wieder speichern (F2-3K, Review F2-3R MAJOR).
   Future<void> _persist() {
     final Outbox snapshot = _outbox;
-    _writeChain = _writeChain.then((_) => _store.save(snapshot));
-    return _writeChain;
+    final Future<void> write = _writeChain.then((_) => _store.save(snapshot));
+    _writeChain = write.then<void>((_) {}, onError: (Object _) {});
+    return write;
   }
 
   Future<DrainReport> _runLoop(bool retryDeferred) async {
     int sent = 0;
     int discarded = 0;
     int deferred = 0;
+    int blocked = 0;
     final bool includeDeferred = retryDeferred;
     DrainStop stop = DrainStop.idle;
     Duration? retryAfter;
@@ -190,6 +204,19 @@ class OutboxSender {
         await _backend.send(entry);
         verdict = OutboxVerdict.success;
       } on BackendFailure catch (failure) {
+        final OutboxEntry? repaired = repairRejected(entry, failure);
+        if (repaired != null) {
+          // Behebbar (veraltete Phase): sofort ohne Phase erneut.
+          _outbox = _outbox.replace(
+            repaired.copyWith(
+              attempts: entry.attempts + 1,
+              lastError: failure.toString(),
+            ),
+          );
+          _changes.add(_outbox);
+          await _persist();
+          continue;
+        }
         verdict = classifyFailure(entry.kind, failure);
         error = failure.toString();
       } on BindingLostException {
@@ -223,6 +250,22 @@ class OutboxSender {
         case OutboxVerdict.success:
           sent++;
           _outbox = _outbox.remove(entry.id);
+          final String? session = entry.upsertSessionId;
+          if (session != null) _outbox = _outbox.releaseSession(session);
+        case OutboxVerdict.hold:
+          final Set<String> before = <String>{
+            for (final OutboxEntry e in _outbox.blocked) e.id,
+          };
+          _outbox = _outbox.hold(entry.id, lastError: error);
+          if (_outbox.byId(entry.id)?.isBlocked != true) {
+            // Keine Session erkennbar: wie dauerhaft behandeln.
+            discarded++;
+            _outbox = _outbox.remove(entry.id);
+          } else {
+            blocked += _outbox.blocked
+                .where((OutboxEntry e) => !before.contains(e.id))
+                .length;
+          }
         case OutboxVerdict.discard:
           discarded++;
           _outbox = _outbox.remove(entry.id);
@@ -255,6 +298,7 @@ class OutboxSender {
       sent: sent,
       discarded: discarded,
       deferred: deferred,
+      blocked: blocked,
       retryAfter: retryAfter,
     );
   }

@@ -358,4 +358,135 @@ void main() {
       expect(e.createdAt.isUtc, isTrue);
     });
   });
+
+  group('F2-3K: abgelehnte Session', () {
+    const BackendFailure fk = BackendFailure(
+      FailureKind.rejected,
+      sqlState: '23503',
+    );
+    OutboxEntry session(String id, {String? phaseId}) => trainingSessionEntry(
+      entryId: id,
+      now: _now,
+      sessionId: 's1',
+      patientId: 'p',
+      planId: 'pl',
+      localDay: '2026-10-07',
+      mode: 'checklist',
+      phaseId: phaseId,
+    );
+    OutboxEntry result(String id) => exerciseResultInsertEntry(
+      entryId: id,
+      now: _now,
+      resultId: 'r-$id',
+      patientId: 'p',
+      trainingSessionId: 's1',
+      localDay: '2026-10-07',
+      status: 'done',
+    );
+
+    test('Session abgelehnt → halten; Ergebnis ohne Session → halten', () {
+      expect(
+        classifyFailure(OutboxKind.trainingSessionUpsert, fk),
+        OutboxVerdict.hold,
+      );
+      expect(
+        classifyFailure(
+          OutboxKind.trainingSessionUpsert,
+          const BackendFailure(
+            FailureKind.rejected,
+            sqlState: '42501',
+            message: 'foreign_plan',
+          ),
+        ),
+        OutboxVerdict.hold,
+      );
+      expect(
+        classifyFailure(OutboxKind.exerciseResultInsert, fk),
+        OutboxVerdict.hold,
+      );
+      expect(
+        classifyFailure(
+          OutboxKind.sessionCheckupSubmit,
+          const BackendFailure(
+            FailureKind.rejected,
+            sqlState: '42501',
+            message: 'foreign_training_session',
+          ),
+        ),
+        OutboxVerdict.hold,
+      );
+      // Andere Ablehnungen eines Ergebnisses bleiben dauerhaft.
+      expect(
+        classifyFailure(
+          OutboxKind.exerciseResultInsert,
+          const BackendFailure(
+            FailureKind.rejected,
+            sqlState: '42501',
+            message: 'not_allowed',
+          ),
+        ),
+        OutboxVerdict.discard,
+      );
+    });
+
+    test('veraltete Phase (23503) ist behebbar, nur einmal', () {
+      final OutboxEntry fixed = repairRejected(
+        session('u', phaseId: 'ph-alt'),
+        fk,
+      )!;
+      expect(fixed.payload['phase_id'], isNull);
+      expect(fixed.payload['plan_id'], 'pl');
+      expect(repairRejected(fixed, fk), isNull);
+      expect(repairRejected(result('e'), fk), isNull);
+      expect(
+        repairRejected(
+          session('u', phaseId: 'ph'),
+          const BackendFailure(FailureKind.rejected, sqlState: '42501'),
+        ),
+        isNull,
+      );
+    });
+
+    test('halten, blockieren, neu aufbauen, freigeben', () {
+      Outbox o = Outbox()
+          .enqueue(session('u1'))
+          .enqueue(result('e1'))
+          .enqueue(entry('x'));
+      o = o.hold('u1', lastError: 'foreign_plan');
+      expect(o.blocked.map((OutboxEntry e) => e.id), <String>['u1', 'e1']);
+      expect(o.next()!.id, 'x');
+      expect(o.pendingCount, 1);
+      expect(o.sessionNeedsRebuild('s1'), isTrue);
+      expect(o.byId('u1')!.attempts, 1);
+      // Neu eingereihtes Ergebnis wird blockiert.
+      o = o.enqueue(result('e2'));
+      expect(o.byId('e2')!.blockedBy, 's1');
+      // Neue Fassung ersetzt die gehaltene.
+      o = o.enqueue(session('u2'));
+      expect(o.byId('u1'), isNull);
+      expect(o.sessionNeedsRebuild('s1'), isFalse);
+      // Ergebnis hinter der neuen Fassung wird nicht blockiert.
+      o = o.enqueue(result('e3'));
+      expect(o.byId('e3')!.isBlocked, isFalse);
+      o = o.remove('u2').releaseSession('s1');
+      expect(o.blocked, isEmpty);
+      expect(o.entries.map((OutboxEntry e) => e.id), <String>[
+        'e1',
+        'x',
+        'e2',
+        'e3',
+      ]);
+    });
+
+    test('blockedBy übersteht Speichern und Laden', () {
+      final Outbox o = Outbox().enqueue(session('u1')).hold('u1');
+      final ({Outbox outbox, int skipped}) back = decodeOutbox(
+        jsonDecode(jsonEncode(o.toJson())),
+      );
+      expect(back.outbox.entries.single.blockedBy, 's1');
+      // Alte Dokumente ohne Feld bleiben lesbar.
+      final Json old = entry('a').toJson()..remove('blockedBy');
+      expect(OutboxEntry.fromJson(old).isBlocked, isFalse);
+    });
+  });
 }

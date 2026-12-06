@@ -80,6 +80,8 @@ class Rig {
 }
 
 void main() {
+  _regressionF23K();
+
   test(
     'sendet in Einfügereihenfolge und entfernt gesendete Einträge',
     () async {
@@ -527,4 +529,202 @@ void main() {
       expect(r.sender.outbox.entries.single.id, 'a');
     },
   );
+}
+
+// ---------------------------------------------------------------------------
+// Korrektur F2-3K (Review F2-3R): abgelehnte Session, Speicherkette
+// ---------------------------------------------------------------------------
+
+const BackendFailure staleFk = BackendFailure(
+  FailureKind.rejected,
+  sqlState: '23503',
+  message: 'violates foreign key constraint "training_sessions_phase_id_fkey"',
+);
+const BackendFailure foreignPlan = BackendFailure(
+  FailureKind.rejected,
+  sqlState: '42501',
+  message: 'foreign_plan',
+);
+
+OutboxEntry session(String id, {String sessionId = 's1', String? phaseId}) =>
+    trainingSessionEntry(
+      entryId: id,
+      now: _now,
+      sessionId: sessionId,
+      patientId: 'p',
+      planId: 'pl',
+      localDay: '2026-07-13',
+      mode: 'checklist',
+      phaseId: phaseId,
+    );
+
+OutboxEntry result(String id, {String sessionId = 's1', String? resultId}) =>
+    exerciseResultInsertEntry(
+      entryId: id,
+      now: _now,
+      resultId: resultId ?? 'r-$id',
+      patientId: 'p',
+      trainingSessionId: sessionId,
+      localDay: '2026-07-13',
+      status: 'done',
+    );
+
+/// Schlüsselspeicher, dessen nächster Schreibvorgang einmal scheitert.
+class FlakyKeyValueStore extends MemoryKeyValueStore {
+  int failNextWrites = 0;
+
+  @override
+  Future<void> write(String key, String value) async {
+    if (failNextWrites > 0) {
+      failNextWrites--;
+      throw StateError('Speicher voll');
+    }
+    await super.write(key, value);
+  }
+}
+
+void _regressionF23K() {
+  group('F2-3K: abgelehnte Session verliert keine Ergebnisse', () {
+    test('Review-Reproduktion: veraltete Phase (23503) → ohne Phase erneut, Ergebnisse folgen', () async {
+      final Rig r = Rig();
+      await r.sender.enqueue(session('u1', phaseId: 'ph-alt'));
+      await r.sender.enqueue(result('e1'));
+      await r.sender.enqueue(result('e2'));
+      r.backend.scriptedFailures.add(staleFk);
+      final DrainReport rep = await r.sender.drain();
+      // Vor der Korrektur: sent=0 discarded=3 remaining=0.
+      expect(rep.discarded, 0);
+      expect(rep.sent, 3);
+      expect(r.sender.outbox.isEmpty, isTrue);
+      expect(r.backend.sessionIds, contains('s1'));
+      expect(r.backend.resultIds, <String>{'r-e1', 'r-e2'});
+      // Die Session ging ohne die veraltete Phase durch (wie ON DELETE SET NULL).
+      expect(r.backend.sent.first.payload['phase_id'], isNull);
+      expect(r.backend.sent.first.payload['plan_id'], 'pl');
+    });
+
+    test('dauerhaft abgelehnte Session: gehalten, Ergebnisse blockiert statt verworfen', () async {
+      final Rig r = Rig();
+      await r.sender.enqueue(session('u1'));
+      await r.sender.enqueue(result('e1'));
+      await r.sender.enqueue(result('e2'));
+      await r.sender.enqueue(look('x'));
+      r.backend.scriptedFailures.add(foreignPlan);
+      final DrainReport rep = await r.sender.drain();
+      expect(rep.discarded, 0);
+      expect(rep.blocked, 3);
+      // Unabhängige Einträge laufen weiter.
+      expect(rep.sent, 1);
+      expect(r.backend.sent.single.id, 'x');
+      // Die Ergebnisse wurden gar nicht erst gesendet.
+      expect(
+        r.backend.calls.where((String c) => c.startsWith('send')).toList(),
+        <String>['send:training_session_upsert', 'send:manny_look_set'],
+      );
+      expect(r.sender.outbox.entries.map((OutboxEntry e) => e.id), <String>[
+        'u1',
+        'e1',
+        'e2',
+      ]);
+      expect(r.sender.blockedCount, 3);
+      expect(r.sender.outbox.pendingCount, 0);
+      expect(r.sender.outbox.sessionNeedsRebuild('s1'), isTrue);
+
+      // Weitere Runde: nichts Neues wird versucht.
+      final DrainReport idle = await r.sender.drain(retryDeferred: true);
+      expect(idle.sent, 0);
+      expect(
+        r.backend.calls.where((String c) => c.startsWith('send')).length,
+        2,
+      );
+
+      // Neuaufbau der Session (aktueller Plan): ersetzt die gehaltene,
+      // danach gehen die Ergebnisse in Reihenfolge durch.
+      await r.sender.enqueue(session('u2'));
+      expect(r.sender.outbox.byId('u1'), isNull);
+      expect(r.sender.outbox.sessionNeedsRebuild('s1'), isFalse);
+      final DrainReport after = await r.sender.drain();
+      expect(after.sent, 3);
+      expect(after.discarded, 0);
+      expect(r.backend.sent.skip(1).map((OutboxEntry e) => e.id), <String>[
+        'u2',
+        'e1',
+        'e2',
+      ]);
+      expect(r.sender.outbox.isEmpty, isTrue);
+    });
+
+    test('gehaltene Session und Blockade überleben den Neustart', () async {
+      final Rig r = Rig();
+      await r.sender.enqueue(session('u1'));
+      await r.sender.enqueue(result('e1'));
+      r.backend.scriptedFailures.add(foreignPlan);
+      await r.sender.drain();
+      final Rig again = Rig(kv: r.kv, backend: r.backend);
+      await again.sender.load();
+      expect(again.sender.blockedCount, 2);
+      await again.sender.drain(retryDeferred: true);
+      expect(
+        r.backend.calls.where((String c) => c.startsWith('send')).length,
+        1,
+      );
+      expect(again.sender.outbox.length, 2);
+    });
+
+    test('nachträglich eingereihte Einträge zur gehaltenen Session werden blockiert, Rückgängig bleibt hinter dem Ergebnis', () async {
+      final Rig r = Rig();
+      await r.sender.enqueue(session('u1'));
+      await r.sender.enqueue(result('e1', resultId: 'r1'));
+      r.backend.scriptedFailures.add(foreignPlan);
+      await r.sender.drain();
+      await r.sender.enqueue(result('e2', resultId: 'r2'));
+      await r.sender.enqueue(
+        exerciseResultDeleteEntry(entryId: 'd1', now: _now, resultId: 'r1'),
+      );
+      final DrainReport rep = await r.sender.drain();
+      expect(rep.sent, 0);
+      expect(r.sender.blockedCount, 4);
+      await r.sender.enqueue(session('u2'));
+      await r.sender.drain();
+      expect(r.backend.sent.map((OutboxEntry e) => e.id), <String>[
+        'u2',
+        'e1',
+        'e2',
+        'd1',
+      ]);
+      expect(r.backend.resultIds, <String>{'r2'});
+      expect(r.sender.outbox.isEmpty, isTrue);
+    });
+
+    test('Ergebnis ohne Session (foreign_training_session) wird gehalten, nicht verworfen', () async {
+      final Rig r = Rig();
+      await r.sender.enqueue(result('e1'));
+      r.backend.scriptedFailures.add(
+        const BackendFailure(
+          FailureKind.rejected,
+          sqlState: '42501',
+          message: 'foreign_training_session',
+        ),
+      );
+      final DrainReport rep = await r.sender.drain();
+      expect(rep.discarded, 0);
+      expect(rep.blocked, 1);
+      expect(r.sender.outbox.sessionNeedsRebuild('s1'), isTrue);
+    });
+  });
+
+  group('F2-3K: Speicherkette nach einem Schreibfehler', () {
+    test('ein gescheitertes Speichern lähmt die folgenden nicht', () async {
+      final FlakyKeyValueStore kv = FlakyKeyValueStore();
+      final Rig r = Rig(kv: kv);
+      kv.failNextWrites = 1;
+      await expectLater(r.sender.enqueue(look('a')), throwsStateError);
+      await r.sender.enqueue(look('b'));
+      expect(kv.values[kOutboxStorageKey], contains('"id":"b"'));
+      expect(kv.values[kOutboxStorageKey], contains('"id":"a"'));
+      final DrainReport rep = await r.sender.drain();
+      expect(rep.sent, 2);
+      expect(kv.values.containsKey(kOutboxStorageKey), isFalse);
+    });
+  });
 }

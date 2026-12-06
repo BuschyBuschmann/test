@@ -15,6 +15,35 @@ final RegExp _httpStatus = RegExp(r'^[1-5][0-9]{2}$');
 String? _sqlStateOf(String code) =>
     _sqlState.hasMatch(code) && !code.startsWith('PGRST') ? code : null;
 
+/// HTTP-Status, die eine fachliche Ablehnung bedeuten (Anfrage falsch, Recht
+/// fehlt, Ziel fehlt, Konflikt, ungültiger Inhalt). Nur diese werden
+/// verworfen (F2-3K, Review F2-3R MAJOR).
+const Set<int> kRejectedHttpStatuses = <int>{
+  400,
+  403,
+  404,
+  405,
+  406,
+  409,
+  410,
+  411,
+  413,
+  414,
+  415,
+  416,
+  422,
+};
+
+/// Fehlerklasse nach HTTP-Status ohne SQLSTATE: 401 erneuern; bekannte
+/// Ablehnungen ([kRejectedHttpStatuses]) dauerhaft; 408 Zeitüberschreitung;
+/// alles Übrige (429, 425, 5xx, unbekannte 4xx) vorübergehend.
+FailureKind _kindOfHttp(int http) {
+  if (http == 401) return FailureKind.auth;
+  if (http == 408) return FailureKind.timeout;
+  if (kRejectedHttpStatuses.contains(http)) return FailureKind.rejected;
+  return FailureKind.server;
+}
+
 /// Fehlerklasse nach SQLSTATE bzw. `PGRST`-Code; unbekannte Codes gelten als
 /// vorübergehend ([FailureKind.server]), damit nie Daten verworfen werden, nur
 /// weil ein Code unbekannt ist. Verworfen wird nur, was als Ablehnung bekannt
@@ -23,10 +52,7 @@ FailureKind _kindOfCode(String code, int? http) {
   if (code == 'PGRST301' || code == 'PGRST302' || code == 'PGRST303') {
     return FailureKind.auth; // JWT fehlt/abgelaufen/ungültig
   }
-  if (http == 401) return FailureKind.auth;
-  if (http != null) {
-    return http >= 500 ? FailureKind.server : FailureKind.rejected;
-  }
+  if (http != null) return _kindOfHttp(http);
   if (code.startsWith('PGRST')) {
     // PGRST000–003: Verbindung zur Datenbank; übrige: fehlerhafte Anfrage.
     return code.startsWith('PGRST00')
@@ -69,10 +95,8 @@ BackendFailure failureFromAuth(AuthException e) {
     kind = FailureKind.unreachable;
   } else if (e is AuthSessionMissingException || e is AuthInvalidJwtException) {
     kind = FailureKind.auth;
-  } else if (http == 401) {
-    kind = FailureKind.auth;
   } else if (http != null) {
-    kind = http >= 500 ? FailureKind.server : FailureKind.rejected;
+    kind = _kindOfHttp(http);
   } else {
     kind = FailureKind.timeout;
   }
