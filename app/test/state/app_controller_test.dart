@@ -1,6 +1,7 @@
 import 'package:curaone/logic/app_state.dart';
 import 'package:curaone/logic/clock.dart';
 import 'package:curaone/logic/day_program.dart';
+import 'package:curaone/logic/framework.dart';
 import 'package:curaone/logic/injury_type.dart';
 import 'package:curaone/logic/manny_look.dart';
 import 'package:curaone/logic/profile.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/builders.dart';
 import '../support/controller_harness.dart';
+import '../support/framework_builders.dart';
 import '../support/stores.dart';
 
 /// Liest zuerst nicht (Plattformfehler), danach normal.
@@ -935,6 +937,47 @@ void main() {
               .applied,
           isFalse,
         );
+        // B2-6: Tauschen, Entfernen, Rückgängig aus dem Plan.
+        final Plan p = plan(
+          items: <PlanItem>[item('a', sets: 1), item('e', sets: 30)],
+        );
+        expect(
+          h.controller
+              .swapPlanItem(plan: p, forDay: kToday, itemId: 'a')
+              .applied,
+          isFalse,
+        );
+        expect(
+          h.controller
+              .removePlanItem(plan: p, forDay: kToday, itemId: 'a')
+              .token,
+          isNull,
+        );
+        expect(
+          h.controller
+              .undoRemovePlanItem(
+                const RemovalToken(day: kToday, exerciseId: 'a'),
+              )
+              .applied,
+          isFalse,
+        );
+        expect(h.state, before);
+        expect(h.transient.undoWindowOpen, isFalse);
+        h.dispose();
+      });
+
+      test('undoRemove (Demo-Rückgängig): gebunden wirkungslos', () async {
+        final Harness h = await Harness.onboarded(
+          tweak: (AppState s) => s.copyWith(
+            account: account,
+            day: s.day.copyWith(removed: const <String>['ex-bruecke']),
+          ),
+        );
+        final AppState before = h.state;
+        final UndoResult r = h.controller.undoRemove(
+          RemovalToken(day: h.state.day.dayKey, exerciseId: 'ex-bruecke'),
+        );
+        expect(r.applied, isFalse);
         expect(h.state, before);
         h.dispose();
       });

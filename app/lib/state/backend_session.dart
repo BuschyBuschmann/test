@@ -19,6 +19,9 @@
 //   auf den Ausgangszustand, Startbildschirm.
 // - [checkItem]/[uncheckItem]/[finishToday] (F2-4b2): Abhaken auf dem
 //   Plan-Pfad hinter dem Schreibtor [canWrite].
+// - [swapItem]/[removeItem]/[undoRemoveItem] (F2-4b2 B2-6): Tauschen und
+//   Entfernen im Tagesprogramm hinter demselben Tor; nur lokal, nichts zum
+//   Server.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -101,6 +104,29 @@ enum PlanWrite {
 
   /// Kein Plan geladen: nichts geändert.
   unavailable,
+}
+
+/// Ergebnis von Tauschen und Entfernen der Sitzung ([BackendSession.swapItem],
+/// [BackendSession.removeItem], [BackendSession.undoRemoveItem]).
+class PlanEdit {
+  const PlanEdit(
+    this.write, {
+    this.dayChanged = false,
+    this.itemId,
+    this.token,
+  });
+
+  final PlanWrite write;
+
+  /// Der Schritt hat einen Tageswechsel ausgelöst (die Oberfläche übernimmt
+  /// die Folgen).
+  final bool dayChanged;
+
+  /// Tauschen: die danach gezeigte Position.
+  final String? itemId;
+
+  /// Entfernen: Token für „Rückgängig“ (nicht nach einem Tageswechsel).
+  final RemovalToken? token;
 }
 
 class BackendSession extends ChangeNotifier {
@@ -353,6 +379,86 @@ class BackendSession extends ChangeNotifier {
       listedItemIds: ctx.listedIds,
     );
     return step.applied ? PlanWrite.applied : PlanWrite.unchanged;
+  }
+
+  // -------------------------------------------------------------------------
+  // Tauschen und Entfernen (B2-6, B2-A17)
+  // -------------------------------------------------------------------------
+
+  /// Tausch-Ziel der gezeigten Position [itemId] am angezeigten Tag
+  /// (`planSwapTarget`); `null`: Tauschen wird nicht angeboten (kein
+  /// Kandidat, abgehakt, kein Plan).
+  PlanItem? swapTargetFor(String itemId) {
+    final _PlanDay? ctx = _planDay();
+    if (ctx == null) return null;
+    final AppState s = controller.state;
+    return planSwapTarget(
+      plan: ctx.plan,
+      day: s.day,
+      timeChoice: s.prefs.timeChoice,
+      itemId: itemId,
+    );
+  }
+
+  /// Tauscht die gezeigte Position [itemId] am angezeigten Tag gegen
+  /// [swapTargetFor]. Reihenfolge: (1) Schreibtor [canWrite], (2) Controller
+  /// (`AppController.swapPlanItem`), ohne `await` dazwischen. Nur
+  /// Tagesprogramm (`day.swapped`), nichts zum Server; Haken und Streak
+  /// bleiben. [forDay] wie bei [checkItem].
+  PlanEdit swapItem(String itemId, {LocalDay? forDay}) {
+    if (!canWrite) return const PlanEdit(PlanWrite.blocked);
+    final _PlanDay? ctx = _planDay();
+    if (ctx == null) return const PlanEdit(PlanWrite.unavailable);
+    if (forDay != null && forDay != ctx.day) {
+      return const PlanEdit(PlanWrite.unchanged);
+    }
+    final PlanStepResult step = controller.swapPlanItem(
+      plan: ctx.plan,
+      forDay: ctx.day,
+      itemId: itemId,
+    );
+    return PlanEdit(
+      step.applied ? PlanWrite.applied : PlanWrite.unchanged,
+      dayChanged: step.dayChanged,
+      itemId: step.itemId,
+    );
+  }
+
+  /// Entfernt die gezeigte Position [itemId] am angezeigten Tag
+  /// (`AppController.removePlanItem`; Tor und Reihenfolge wie [swapItem]).
+  /// Mit [PlanEdit.token] ist ein Rückgängig-Fenster offen.
+  PlanEdit removeItem(String itemId, {LocalDay? forDay}) {
+    if (!canWrite) return const PlanEdit(PlanWrite.blocked);
+    final _PlanDay? ctx = _planDay();
+    if (ctx == null) return const PlanEdit(PlanWrite.unavailable);
+    if (forDay != null && forDay != ctx.day) {
+      return const PlanEdit(PlanWrite.unchanged);
+    }
+    final RemoveResult result = controller.removePlanItem(
+      plan: ctx.plan,
+      forDay: ctx.day,
+      itemId: itemId,
+    );
+    final RemovalToken? token = result.token;
+    return PlanEdit(
+      // Über Mitternacht verfällt das Entfernen mit dem alten Tag.
+      token != null ? PlanWrite.applied : PlanWrite.unchanged,
+      dayChanged: result.dayChanged,
+      itemId: token == null ? null : itemId,
+      token: token,
+    );
+  }
+
+  /// „Rückgängig“ nach [removeItem]: Tor, dann
+  /// `AppController.undoRemovePlanItem` (nach einem Tageswechsel abgelehnt).
+  PlanEdit undoRemoveItem(RemovalToken token) {
+    if (!canWrite) return const PlanEdit(PlanWrite.blocked);
+    final UndoResult r = controller.undoRemovePlanItem(token);
+    return PlanEdit(
+      r.applied ? PlanWrite.applied : PlanWrite.unchanged,
+      dayChanged: r.dayChanged,
+      itemId: r.applied ? token.exerciseId : null,
+    );
   }
 
   /// Liste und Einheit des angezeigten Tages aus dem geladenen Plan.

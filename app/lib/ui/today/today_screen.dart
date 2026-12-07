@@ -39,8 +39,11 @@
 // Sekundärknopf am Listenende, wenn mindestens eine, aber nicht alle
 // abgehakt sind. Beide rufen `BackendSession.finishToday` und öffnen dieselbe
 // Zusammenfassung (`FinishSummarySheet`); danach steht „Heute erledigt“, ein
-// entfernter Haken öffnet den Tag wieder (N2). Übungsdetail, Tauschen und
-// Entfernen folgen mit B2-6. Unter dem Kopf stehen der Hinweis „Nicht aktuell“
+// entfernter Haken öffnet den Tag wieder (N2). Tipp auf eine Zeile bzw. die
+// Karte öffnet das Übungsdetail aus dem Plan (`PlanExerciseDetailSheet`, B2-6):
+// Tauschen über `BackendSession.swapItem`, Entfernen über `removeItem` mit
+// „Entfernt“ und „Rückgängig“ (`undoRemoveItem`); beides nur für offene
+// Übungen, Haken und Streak bleiben. Unter dem Kopf stehen der Hinweis „Nicht aktuell“
 // (A8) und die Karte „Eintrag nicht gesendet“ (A10); Plan ohne Phasen (A5)
 // zeigt `PlanPendingCard`, Plan ohne Heute-Inhalt „Heute noch nichts
 // geplant.“.
@@ -312,21 +315,73 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 
   List<DisplayedExercise> _currentExercises() {
+    if (SessionScope.read(context) != null) {
+      // Backend-Modus: dieselbe Liste wie die Anzeige (`planItemsForDay`).
+      return resolveTodayData(context).exercises;
+    }
     final AppState state = _controller.state;
     return deriveExercises(state.day, state.prefs.timeChoice);
   }
 
+  /// Tauschen im Backend-Modus (aus dem Übungsdetail): Tor und Tausch über
+  /// die Sitzung am angezeigten Tag; liefert die danach gezeigte Position.
+  String? _swapPlan(String itemId) {
+    final BackendSession? session = SessionScope.read(context);
+    if (session == null) return null;
+    final LocalDay shown = _controller.state.day.dayKey;
+    final PlanEdit edit = session.swapItem(itemId, forDay: shown);
+    if (edit.dayChanged) unawaited(_shell.dayChanged());
+    return edit.write == PlanWrite.applied ? edit.itemId : null;
+  }
+
+  /// Entfernen im Backend-Modus: Tor und Schritt über die Sitzung, dann
+  /// „Entfernt“ mit „Rückgängig“ (gleiches Fenster wie im Demo-Modus).
+  void _removePlan(String itemId) {
+    final BackendSession? session = SessionScope.read(context);
+    if (session == null) return;
+    final HomeShellState shell = _shell;
+    final AppController c = _controller;
+    final List<DisplayedExercise> before = _currentExercises();
+    final int index = before.indexWhere(
+      (DisplayedExercise e) => e.id == itemId,
+    );
+    final PlanEdit edit = session.removeItem(
+      itemId,
+      forDay: c.state.day.dayKey,
+    );
+    if (edit.dayChanged) {
+      unawaited(shell.dayChanged());
+      c.transient.endUndoWindow();
+      return;
+    }
+    final RemovalToken? token = edit.token;
+    if (token == null) return;
+    _focusAfterRemove(index);
+    _showUndo(
+      text: S.removedSnackbar,
+      actionSemantics: S.undoRemovedLabel,
+      owns: (UndoEntry? e) => e is RemovalUndo && identical(e.token, token),
+      onUndo: () {
+        final PlanEdit r = session.undoRemoveItem(token);
+        if (r.dayChanged) unawaited(shell.dayChanged());
+      },
+    );
+  }
+
   /// Fokus nach „Entfernen“ (F-7): Die Zeile, die an die Stelle der entfernten
   /// rückt, übernimmt ihn; fehlt sie, geht er auf „Eigene Übung“. Der entfernte
-  /// Auslöser ist weg, der Fokus fiele sonst an den Anfang der Seite.
+  /// Auslöser ist weg, der Fokus fiele sonst an den Anfang der Seite. Im
+  /// Backend-Modus (ohne „Eigene Übung“) geht er sonst auf die letzte Zeile.
   void _focusAfterRemove(int index) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final List<DisplayedExercise> now = _currentExercises();
       if (index >= 0 && index < now.length) {
         _rowNode(now[index].id).requestFocus();
-      } else {
+      } else if (SessionScope.read(context) == null) {
         _customFocus.requestFocus();
+      } else if (now.isNotEmpty) {
+        _rowNode(now.last.id).requestFocus();
       }
     });
   }
@@ -452,6 +507,40 @@ class _TodayScreenState extends State<TodayScreen> {
           trigger: trigger,
         );
     if (result == ExerciseDetailResult.remove && mounted) _remove(e);
+  }
+
+  /// Übungsdetail aus dem Plan (Backend-Modus, B2-6). Nach einem Tausch geht
+  /// der Fokus auf die Zeile der eingetauschten Übung (die alte Zeile ist
+  /// weg); „Entfernen“ wirkt nach dem Schließen.
+  Future<void> _openPlanDetail(DisplayedExercise e) async {
+    final HomeShellState shell = _shell;
+    String shown = e.id;
+    final Route<ExerciseDetailResult?> route = PlanExerciseDetailSheet.route(
+      context,
+      itemId: e.id,
+      name: e.name,
+      onSwap: (String itemId) {
+        final String? next = _swapPlan(itemId);
+        if (next != null) shown = next;
+        return next;
+      },
+    );
+    shell.todayRoutes.register(route);
+    final ExerciseDetailResult? result =
+        await pushReturningFocus<ExerciseDetailResult?>(
+          Navigator.of(context),
+          route,
+          trigger: _rowNode(e.id),
+        );
+    if (!mounted) return;
+    if (result == ExerciseDetailResult.remove) {
+      _removePlan(shown);
+      return;
+    }
+    if (shown != e.id) {
+      final FocusNode node = _rowNode(shown);
+      if (node.context?.mounted ?? false) node.requestFocus();
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -782,9 +871,8 @@ class _TodayScreenState extends State<TodayScreen> {
                   ex[i],
                   i,
                   d,
-                  // Backend-Modus: das Detail aus dem Plan folgt mit B2-6.
                   onTap: d.bound
-                      ? null
+                      ? () => _openPlanDetail(ex[i])
                       : () => _openDetail(ex[i], _rowNode(ex[i].id)),
                 ),
             ],
@@ -1000,7 +1088,9 @@ class _TodayScreenState extends State<TodayScreen> {
             startLabel: d.dayDone || d.bound ? null : S.trainingLog,
             onStart: _startTraining,
             startFocusNode: _startFocus,
-            onOpenDetail: d.bound ? null : () => _openDetail(e, _rowNode(e.id)),
+            onOpenDetail: d.bound
+                ? () => _openPlanDetail(e)
+                : () => _openDetail(e, _rowNode(e.id)),
             onMannyTap: () => shell.openChat(),
             onSwipe: swipe,
           ),

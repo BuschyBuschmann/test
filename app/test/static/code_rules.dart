@@ -858,9 +858,17 @@ const List<String> kMutatingControllerMethods = <String>[
   'checkPlanItem',
   'uncheckPlanItem',
   'finishToday',
+  // Tauschen und Entfernen im Backend-Modus (F2-4b2 B2-6).
+  'swapPlanItem',
+  'removePlanItem',
+  'undoRemovePlanItem',
   // Abhak-Schritte der Sitzung (BackendSession, F2-4b2).
   'checkItem',
   'uncheckItem',
+  // Tauschen und Entfernen der Sitzung (BackendSession, B2-6).
+  'swapItem',
+  'removeItem',
+  'undoRemoveItem',
 ];
 final RegExp _r15Storage = RegExp(
   r'\b(?:StateStore|PrefsStateStore|SharedPreferences\w*|DataEraser)\b',

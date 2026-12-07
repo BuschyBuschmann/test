@@ -11,6 +11,7 @@ import '../logic/app_state.dart';
 import '../logic/clock.dart';
 import '../logic/day_program.dart' as program;
 import '../logic/day_rollover.dart' as rollover_logic;
+import '../logic/framework.dart' show Plan;
 import '../logic/injury_type.dart';
 import '../logic/json_support.dart' show UnreadableDataException;
 import '../logic/manny_context.dart';
@@ -101,7 +102,11 @@ class ProfileUpdateResult {
 /// Ergebnis eines Abhak-Schritts im Backend-Modus ([AppController.checkPlanItem],
 /// [AppController.uncheckPlanItem], [AppController.finishToday]).
 class PlanStepResult {
-  const PlanStepResult({required this.applied, required this.dayChanged});
+  const PlanStepResult({
+    required this.applied,
+    required this.dayChanged,
+    this.itemId,
+  });
 
   static const PlanStepResult none = PlanStepResult(
     applied: false,
@@ -112,6 +117,9 @@ class PlanStepResult {
   /// Schreibweg der Sitzung); `false` bei Wirkungslosigkeit.
   final bool applied;
   final bool dayChanged;
+
+  /// Tauschen: die danach gezeigte Position ([AppController.swapPlanItem]).
+  final String? itemId;
 }
 
 class PathVisit {
@@ -421,7 +429,9 @@ class AppController extends ChangeNotifier {
   }
 
   /// Nimmt „Entfernt“ zurück; nach einem Tageswechsel abgelehnt.
+  /// Demo-Weg: bei gebundenem Konto wirkungslos (dort [undoRemovePlanItem]).
   UndoResult undoRemove(undo_logic.RemovalToken token) {
+    if (_bound) return const UndoResult(applied: false, dayChanged: false);
     bool applied = false;
     final DayChangeResult dc = _mutate((AppState s) {
       if (token.day != s.day.dayKey) return s;
@@ -581,6 +591,66 @@ class AppController extends ChangeNotifier {
     ),
   );
 
+  /// Tauscht die gezeigte Plan-Position [itemId] am angezeigten Tag [forDay]
+  /// (`plan_training.applySwap`, B2-6); Reihenfolge wie [checkPlanItem].
+  /// [PlanStepResult.itemId] ist danach die gezeigte Position. Haken und
+  /// Streak bleiben unberührt. Ohne Konto (Demo) wirkungslos.
+  PlanStepResult swapPlanItem({
+    required Plan plan,
+    required LocalDay forDay,
+    required String itemId,
+  }) => _planStep(
+    (AppState s) =>
+        plan_training.applySwap(s, plan: plan, forDay: forDay, itemId: itemId),
+  );
+
+  /// Entfernt die gezeigte Plan-Position [itemId] am angezeigten Tag
+  /// [forDay] (`plan_training.applyRemove`, B2-6); Reihenfolge wie
+  /// [checkPlanItem]. Mit Token ist ein Rückgängig-Fenster offen (nicht nach
+  /// einem Tageswechsel). Ohne Konto (Demo) wirkungslos.
+  RemoveResult removePlanItem({
+    required Plan plan,
+    required LocalDay forDay,
+    required String itemId,
+  }) {
+    final PlanStepResult step = _planStep(
+      (AppState s) => plan_training.applyRemove(
+        s,
+        plan: plan,
+        forDay: forDay,
+        itemId: itemId,
+      ),
+    );
+    if (!step.applied || step.dayChanged) {
+      return RemoveResult(token: null, dayChanged: step.dayChanged);
+    }
+    final undo_logic.RemovalToken token = undo_logic.RemovalToken(
+      day: forDay,
+      exerciseId: itemId,
+    );
+    _transient.startUndoWindow(RemovalUndo(token));
+    return RemoveResult(token: token, dayChanged: false);
+  }
+
+  /// Nimmt [removePlanItem] zurück; nach einem Tageswechsel abgelehnt (wie
+  /// [undoRemove]: erst Tageswechsel, dann der Schritt). Ohne Konto (Demo)
+  /// wirkungslos.
+  UndoResult undoRemovePlanItem(undo_logic.RemovalToken token) {
+    if (!_bound) return const UndoResult(applied: false, dayChanged: false);
+    bool applied = false;
+    final DayChangeResult dc = _mutate((AppState s) {
+      final plan_training.PlanTrainingStep step = plan_training.applyUndoRemove(
+        s,
+        forDay: token.day,
+        itemId: token.exerciseId,
+      );
+      applied = step.applied;
+      return step.state;
+    });
+    _transient.endUndoWindow();
+    return UndoResult(applied: applied, dayChanged: dc.changed);
+  }
+
   /// Schritt am angezeigten Tag, danach Tageswechsel (Muster von
   /// [logTraining] über Mitternacht; [_mutate] wechselt den Tag dagegen
   /// zuerst und passt hier nicht).
@@ -595,7 +665,11 @@ class AppController extends ChangeNotifier {
     );
     if (r.changed) _transient.endUndoWindow();
     _commit(r.state, force: r.changed);
-    return PlanStepResult(applied: applied.applied, dayChanged: r.changed);
+    return PlanStepResult(
+      applied: applied.applied,
+      dayChanged: r.changed,
+      itemId: applied.applied ? applied.itemId : null,
+    );
   }
 
   // -------------------------------------------------------------------------

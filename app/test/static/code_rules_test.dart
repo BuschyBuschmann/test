@@ -1046,6 +1046,13 @@ void main() {
       expect(r(15, 'c.clearStartNotice();', p), isNotEmpty);
       expect(r(15, 'await c.load();', p), isNotEmpty);
       expect(r(15, 'c..setName(x)', p), isNotEmpty);
+      // B2-6: Tauschen und Entfernen (Controller und Sitzung).
+      expect(r(15, 'c.swapPlanItem(plan: p)', p), isNotEmpty);
+      expect(r(15, 'c.removePlanItem(plan: p)', p), isNotEmpty);
+      expect(r(15, 'c.undoRemovePlanItem(t)', p), isNotEmpty);
+      expect(r(15, 'session.swapItem(id)', p), isNotEmpty);
+      expect(r(15, 'session.removeItem(id)', p), isNotEmpty);
+      expect(r(15, 'session.undoRemoveItem(t)', p), isNotEmpty);
       expect(r(15, 'final n = c.state.onboarding.name;', p), isEmpty);
     });
 

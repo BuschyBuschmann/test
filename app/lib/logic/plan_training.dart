@@ -15,6 +15,9 @@
 // abgehakter, inzwischen nicht mehr gelisteter Eintrag bleibt in `checked`
 // und hält den Tag gezählt (er wird in Streak und Einheit nicht
 // zurückgenommen). Alle Funktionen sind idempotent (Doppeltipp).
+//
+// Tauschen und Entfernen (B2-6, unten): nur Tagesprogramm (`day.swapped`,
+// `day.removed`), nie für abgehakte Positionen; Haken und Streak bleiben.
 import 'app_state.dart';
 import 'clock.dart';
 import 'day_program.dart';
@@ -30,6 +33,7 @@ class PlanTrainingStep {
     required this.state,
     required this.applied,
     this.countedForStreak = false,
+    this.itemId,
   });
 
   final AppState state;
@@ -38,6 +42,10 @@ class PlanTrainingStep {
   /// Nur beim ersten Haken: `true`, wenn er für den Streak zählt (nicht bei
   /// zurückgestellter Uhr, S25).
   final bool countedForStreak;
+
+  /// Tauschen/Entfernen: die betroffene gezeigte Position (nach einem Tausch
+  /// die eingetauschte).
+  final String? itemId;
 }
 
 /// Die Positionen, die am Tag [day] auf „Heute“ stehen: Füllregel aus dem Plan
@@ -50,6 +58,39 @@ List<PlanItem> planItemsForDay({
   required Plan plan,
   required DayProgramState day,
   required int timeChoice,
+}) => List<PlanItem>.unmodifiable(<PlanItem>[
+  for (final _PlanSlot s in _planSlots(
+    plan: plan,
+    day: day,
+    timeChoice: timeChoice,
+  ))
+    s.shown,
+]);
+
+/// Ein Platz der Heute-Liste: die Basis-Position der Füllregel ([baseId]) und
+/// die gezeigte Position ([shown], nach einem Tausch die eingetauschte).
+class _PlanSlot {
+  const _PlanSlot(this.baseId, this.shown);
+
+  final String baseId;
+  final PlanItem shown;
+}
+
+/// Basis-IDs der Füllregel für [day] (ohne Tausch und Entfernen).
+List<String> _baseIds(Plan plan, DayProgramState day, int timeChoice) =>
+    <String>[
+      for (final PlanItem i in buildTodayPlan(
+        plan: plan,
+        localDay: day.dayKey,
+        timeChoice: timeChoice,
+      ).items)
+        i.id,
+    ];
+
+List<_PlanSlot> _planSlots({
+  required Plan plan,
+  required DayProgramState day,
+  required int timeChoice,
 }) {
   final List<PlanItem> base = buildTodayPlan(
     plan: plan,
@@ -57,7 +98,7 @@ List<PlanItem> planItemsForDay({
     timeChoice: timeChoice,
   ).items;
   final Set<String> baseIds = <String>{for (final PlanItem i in base) i.id};
-  final List<PlanItem> out = <PlanItem>[];
+  final List<_PlanSlot> out = <_PlanSlot>[];
   for (final PlanItem item in base) {
     PlanItem shown = item;
     final String? inId = day.swapped[item.id];
@@ -65,10 +106,62 @@ List<PlanItem> planItemsForDay({
       shown = plan.itemById(inId) ?? item;
     }
     if (day.removed.contains(shown.id)) continue;
-    if (out.any((PlanItem i) => i.id == shown.id)) continue;
-    out.add(shown);
+    if (out.any((_PlanSlot s) => s.shown.id == shown.id)) continue;
+    out.add(_PlanSlot(item.id, shown));
   }
-  return List<PlanItem>.unmodifiable(out);
+  return out;
+}
+
+/// Tausch-Ziel für die gezeigte Position [itemId] am Tag [day] (B2-6,
+/// B2-A17): ein Kandidat aus [swapCandidates], `null`, wenn es keinen gibt
+/// (dann wird Tauschen nicht angeboten) oder [itemId] nicht gelistet oder
+/// abgehakt ist.
+///
+/// Ausgeschlossen sind neben den gelisteten Positionen die übrigen
+/// Basis-Positionen der Füllregel (sie haben ihren eigenen Platz), entfernte
+/// und abgehakte Positionen. Die ursprüngliche Position des Platzes bleibt
+/// Kandidat (Zurücktauschen). Wiederholtes Tauschen geht die Kandidaten in
+/// Physio-Reihenfolge durch: der erste nach [itemId], sonst wieder von vorn.
+PlanItem? planSwapTarget({
+  required Plan plan,
+  required DayProgramState day,
+  required int timeChoice,
+  required String itemId,
+}) {
+  if (day.checked.contains(itemId)) return null;
+  final List<_PlanSlot> slots = _planSlots(
+    plan: plan,
+    day: day,
+    timeChoice: timeChoice,
+  );
+  _PlanSlot? slot;
+  for (final _PlanSlot s in slots) {
+    if (s.shown.id == itemId) slot = s;
+  }
+  if (slot == null) return null;
+  final String slotBase = slot.baseId;
+  final Set<String> excluded = <String>{
+    for (final _PlanSlot s in slots) s.shown.id,
+    for (final String id in _baseIds(plan, day, timeChoice))
+      if (id != slotBase) id,
+    ...day.removed,
+    ...day.checked,
+  };
+  final List<PlanItem> candidates = swapCandidates(
+    plan: plan,
+    localDay: day.dayKey,
+    listedItemIds: excluded,
+  );
+  if (candidates.isEmpty) return null;
+  final List<String> order = <String>[
+    for (final PlanItem i in releasedItemsOfCurrentPhase(plan, day.dayKey))
+      i.id,
+  ];
+  final int current = order.indexOf(itemId);
+  for (final PlanItem c in candidates) {
+    if (order.indexOf(c.id) > current) return c;
+  }
+  return candidates.first;
 }
 
 /// Hakt [itemId] am Tag [forDay] ab. Wirkungslos, wenn [forDay] nicht der Tag
@@ -212,5 +305,111 @@ PlanTrainingStep applyFinish(
   return PlanTrainingStep(
     state: s.copyWith(day: d.copyWith(done: true)),
     applied: true,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Tauschen und Entfernen (B2-6, B2-A17)
+// ---------------------------------------------------------------------------
+//
+// Beides gehört zum Tagesprogramm (`day.swapped`, `day.removed`) und verfällt
+// mit dem Tag. Haken, Streak, Einheit und Abschluss bleiben unberührt: eine
+// abgehakte Position lässt sich weder tauschen noch entfernen (sie bliebe
+// sonst unsichtbar gezählt und wäre nicht mehr zurücknehmbar).
+
+/// Tauscht die gezeigte Position [itemId] am Tag [forDay] gegen
+/// [planSwapTarget]. Wirkungslos, wenn [forDay] nicht der Tag des Programms
+/// ist, [itemId] nicht gelistet oder abgehakt ist oder es keinen Kandidaten
+/// gibt. [PlanTrainingStep.itemId] ist danach die gezeigte Position.
+PlanTrainingStep applySwap(
+  AppState s, {
+  required Plan plan,
+  required LocalDay forDay,
+  required String itemId,
+}) {
+  final DayProgramState d = s.day;
+  if (forDay != d.dayKey || d.checked.contains(itemId)) {
+    return PlanTrainingStep(state: s, applied: false);
+  }
+  final int timeChoice = s.prefs.timeChoice;
+  final PlanItem? target = planSwapTarget(
+    plan: plan,
+    day: d,
+    timeChoice: timeChoice,
+    itemId: itemId,
+  );
+  if (target == null) return PlanTrainingStep(state: s, applied: false);
+  String? slotBase;
+  for (final _PlanSlot slot in _planSlots(
+    plan: plan,
+    day: d,
+    timeChoice: timeChoice,
+  )) {
+    if (slot.shown.id == itemId) slotBase = slot.baseId;
+  }
+  final Map<String, String> swapped = <String, String>{...d.swapped};
+  if (target.id == slotBase) {
+    swapped.remove(slotBase);
+  } else {
+    swapped[slotBase!] = target.id;
+  }
+  return PlanTrainingStep(
+    state: s.copyWith(day: d.copyWith(swapped: swapped)),
+    applied: true,
+    itemId: target.id,
+  );
+}
+
+/// Entfernt die gezeigte Position [itemId] am Tag [forDay] (`day.removed`).
+/// Wirkungslos, wenn [forDay] nicht der Tag des Programms ist oder [itemId]
+/// nicht gelistet oder abgehakt ist.
+PlanTrainingStep applyRemove(
+  AppState s, {
+  required Plan plan,
+  required LocalDay forDay,
+  required String itemId,
+}) {
+  final DayProgramState d = s.day;
+  if (forDay != d.dayKey ||
+      d.checked.contains(itemId) ||
+      d.removed.contains(itemId)) {
+    return PlanTrainingStep(state: s, applied: false);
+  }
+  final bool listed = planItemsForDay(
+    plan: plan,
+    day: d,
+    timeChoice: s.prefs.timeChoice,
+  ).any((PlanItem i) => i.id == itemId);
+  if (!listed) return PlanTrainingStep(state: s, applied: false);
+  return PlanTrainingStep(
+    state: s.copyWith(day: d.copyWith(removed: <String>[...d.removed, itemId])),
+    applied: true,
+    itemId: itemId,
+  );
+}
+
+/// Nimmt das Entfernen von [itemId] am Tag [forDay] zurück. Wirkungslos,
+/// wenn [forDay] nicht der Tag des Programms ist oder [itemId] nicht entfernt
+/// ist.
+PlanTrainingStep applyUndoRemove(
+  AppState s, {
+  required LocalDay forDay,
+  required String itemId,
+}) {
+  final DayProgramState d = s.day;
+  if (forDay != d.dayKey || !d.removed.contains(itemId)) {
+    return PlanTrainingStep(state: s, applied: false);
+  }
+  return PlanTrainingStep(
+    state: s.copyWith(
+      day: d.copyWith(
+        removed: <String>[
+          for (final String id in d.removed)
+            if (id != itemId) id,
+        ],
+      ),
+    ),
+    applied: true,
+    itemId: itemId,
   );
 }

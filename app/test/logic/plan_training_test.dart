@@ -272,4 +272,192 @@ void main() {
       expect(list.map((PlanItem i) => i.id), <String>['z', 'b']);
     });
   });
+
+  // B2-6, B2-A17: Tauschen und Entfernen berühren Haken und Streak nicht.
+  group('Tauschen und Entfernen (B2-6)', () {
+    Plan p({bool extra = true}) => plan(
+      items: <PlanItem>[
+        item('a', position: 0, sets: 1),
+        item('b', position: 1, sets: 1),
+        item('v', position: 2, sets: 1, easierVariantOf: 'a'),
+        item('c', position: 3, sets: 1),
+        if (extra) ...<PlanItem>[
+          item('z', position: 4, sets: 30),
+          item('y', position: 5, sets: 30),
+        ],
+        item('n', phaseId: 'ph2', position: 6, sets: 1),
+      ],
+    );
+
+    AppState s10() => start().copyWith(prefs: const PrefsState(timeChoice: 10));
+
+    List<String> ids(AppState s, Plan pl) => <String>[
+      for (final PlanItem i in planItemsForDay(
+        plan: pl,
+        day: s.day,
+        timeChoice: s.prefs.timeChoice,
+      ))
+        i.id,
+    ];
+
+    PlanTrainingStep swap(AppState s, String id, {LocalDay day = d0}) =>
+        applySwap(s, plan: p(), forDay: day, itemId: id);
+
+    PlanTrainingStep remove(AppState s, String id, {LocalDay day = d0}) =>
+        applyRemove(s, plan: p(), forDay: day, itemId: id);
+
+    test('Tauschen: Kandidat an gleicher Stelle, nie leichtere Variante oder '
+        'andere Phase; wiederholt in Physio-Reihenfolge und zurück', () {
+      final AppState s0 = s10();
+      expect(ids(s0, p()), <String>['a', 'b', 'c']);
+
+      final PlanTrainingStep r1 = swap(s0, 'a');
+      expect(r1.applied, isTrue);
+      expect(r1.itemId, 'z');
+      expect(r1.state.day.swapped, <String, String>{'a': 'z'});
+      expect(ids(r1.state, p()), <String>['z', 'b', 'c']);
+
+      final PlanTrainingStep r2 = swap(r1.state, 'z');
+      expect(r2.itemId, 'y');
+      expect(ids(r2.state, p()), <String>['y', 'b', 'c']);
+
+      // Nach dem letzten Kandidaten wieder von vorn: die ursprüngliche
+      // Position; der Eintrag in `swapped` entfällt.
+      final PlanTrainingStep r3 = swap(r2.state, 'y');
+      expect(r3.itemId, 'a');
+      expect(r3.state.day.swapped, isEmpty);
+      expect(ids(r3.state, p()), <String>['a', 'b', 'c']);
+
+      for (final PlanTrainingStep r in <PlanTrainingStep>[r1, r2, r3]) {
+        expect(r.itemId, isNot('v'));
+        expect(r.itemId, isNot('n'));
+      }
+    });
+
+    test('Tauschen nur über `swapCandidates`: ohne Kandidaten kein Ziel und '
+        'wirkungslos', () {
+      final AppState s0 = s10();
+      expect(
+        planSwapTarget(
+          plan: p(extra: false),
+          day: s0.day,
+          timeChoice: 10,
+          itemId: 'a',
+        ),
+        isNull,
+      );
+      final PlanTrainingStep r = applySwap(
+        s0,
+        plan: p(extra: false),
+        forDay: d0,
+        itemId: 'a',
+      );
+      expect(r.applied, isFalse);
+      expect(identical(r.state, s0), isTrue);
+    });
+
+    test('abgehakte Position: weder tauschen noch entfernen; Haken, Streak '
+        'und Einheit bleiben bei Tausch und Entfernen anderer Positionen', () {
+      final AppState s1 = applyCheck(
+        s10(),
+        forDay: d0,
+        itemId: 'a',
+        listedItemIds: const <String>['a', 'b', 'c'],
+        unitToComplete: 'u1',
+      ).state;
+      expect(swap(s1, 'a').applied, isFalse);
+      expect(remove(s1, 'a').applied, isFalse);
+      expect(
+        planSwapTarget(plan: p(), day: s1.day, timeChoice: 10, itemId: 'a'),
+        isNull,
+      );
+
+      final AppState s2 = swap(s1, 'b').state;
+      final AppState s3 = remove(s2, 'c').state;
+      expect(ids(s3, p()), <String>['a', 'z']);
+      for (final AppState s in <AppState>[s2, s3]) {
+        expect(s.day.checked, s1.day.checked);
+        expect(s.day.undoBase, s1.day.undoBase);
+        expect(s.day.done, s1.day.done);
+        expect(s.streak, s1.streak);
+        expect(s.path, s1.path);
+        expect(s.celebration, s1.celebration);
+      }
+      // Ein abgehakter Eintrag ist kein Tausch-Ziel.
+      final AppState s4 = applyCheck(
+        s10(),
+        forDay: d0,
+        itemId: 'a',
+        listedItemIds: const <String>['a', 'b', 'c'],
+        unitToComplete: 'u1',
+      ).state.copyWith(prefs: const PrefsState(timeChoice: 10));
+      final AppState hidden = s4.copyWith(
+        day: s4.day.copyWith(checked: const <String>['a', 'z']),
+      );
+      expect(swap(hidden, 'b').itemId, 'y');
+    });
+
+    test('anderer Tag, nicht gelistet, Doppeltipp: wirkungslos', () {
+      final AppState s0 = s10();
+      expect(swap(s0, 'a', day: d0.addDays(-1)).applied, isFalse);
+      expect(remove(s0, 'a', day: d0.addDays(1)).applied, isFalse);
+      expect(swap(s0, 'z').applied, isFalse);
+      expect(remove(s0, 'z').applied, isFalse);
+      expect(remove(s0, 'v').applied, isFalse);
+      final AppState s1 = remove(s0, 'b').state;
+      final PlanTrainingStep again = remove(s1, 'b');
+      expect(again.applied, isFalse);
+      expect(identical(again.state, s1), isTrue);
+    });
+
+    test('Entfernen und Rückgängig: Platz fällt weg und kehrt zurück; '
+        'idempotent, anderer Tag wirkungslos', () {
+      final AppState s0 = s10();
+      final PlanTrainingStep r = remove(s0, 'b');
+      expect(r.applied, isTrue);
+      expect(r.itemId, 'b');
+      expect(r.state.day.removed, <String>['b']);
+      expect(ids(r.state, p()), <String>['a', 'c']);
+
+      expect(
+        applyUndoRemove(r.state, forDay: d0.addDays(1), itemId: 'b').applied,
+        isFalse,
+      );
+      final PlanTrainingStep u = applyUndoRemove(
+        r.state,
+        forDay: d0,
+        itemId: 'b',
+      );
+      expect(u.applied, isTrue);
+      expect(u.state.day.removed, isEmpty);
+      expect(ids(u.state, p()), <String>['a', 'b', 'c']);
+      expect(
+        applyUndoRemove(u.state, forDay: d0, itemId: 'b').applied,
+        isFalse,
+      );
+    });
+
+    test('entfernte und andere Basis-Positionen sind keine Tausch-Ziele', () {
+      // b entfernt: a tauscht nicht gegen b (Basis), sondern gegen z.
+      final AppState s1 = remove(s10(), 'b').state;
+      expect(swap(s1, 'a').itemId, 'z');
+      // Eingetauschtes z entfernt: c tauscht nicht gegen z, sondern gegen y.
+      final AppState s2 = remove(swap(s10(), 'a').state, 'z').state;
+      expect(ids(s2, p()), <String>['b', 'c']);
+      expect(swap(s2, 'c').itemId, 'y');
+      // Rückgängig bringt z an seinen Platz zurück.
+      expect(
+        ids(applyUndoRemove(s2, forDay: d0, itemId: 'z').state, p()),
+        <String>['z', 'b', 'c'],
+      );
+    });
+
+    test('Tausch und Entfernen stehen im Tagesprogramm und überleben JSON', () {
+      final AppState s = remove(swap(s10(), 'a').state, 'b').state;
+      final DayProgramState back = DayProgramState.fromJson(s.day.toJson(), d0);
+      expect(back, s.day);
+      expect(back.swapped, <String, String>{'a': 'z'});
+      expect(back.removed, <String>['b']);
+    });
+  });
 }
