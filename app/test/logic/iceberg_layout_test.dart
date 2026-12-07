@@ -462,4 +462,264 @@ void main() {
       );
     });
   });
+
+  group('Label „ausgelassen“ mit ↷ (E-V3-7, UI-V3-91, UI-V3-93)', () {
+    // Größen gemessen mit den echten Fonts (`MapLabel.measureSkipped`,
+    // „Phase N ausgelassen“ und „Phase N teilweise erledigt“, N = 1…6), mit
+    // Aufschlag: Breite, Höhe (zwei Zeilen), Höhe einer Zeile (Oberkante).
+    const List<(double, List<(double, double, double)>)> sizes =
+        <(double, List<(double, double, double)>)>[
+          (1.0, <(double, double, double)>[(120, 32, 32), (172, 54, 32)]),
+          (1.3, <(double, double, double)>[(172, 66, 38), (194, 66, 38)]),
+        ];
+
+    IcebergSceneSpec spec({
+      required double width,
+      required int weeks,
+      required bool mirrored,
+      required int? current,
+      required (double, double, double)? label,
+      required double pageHeight,
+      required double topInset,
+      double list = 0,
+    }) => IcebergSceneSpec(
+      width: width,
+      topInset: topInset,
+      pageHeight: pageHeight,
+      bottomReserve: 200,
+      weeks: weeks,
+      mirrored: mirrored,
+      currentNode: current,
+      labelWidth: label?.$1,
+      labelHeight: label?.$2,
+      labelAnchorHeight: label?.$3,
+      manny: current == null ? null : _manny,
+      listHeight: list,
+    );
+
+    test('überdeckt weder Knoten noch Fahne noch Reiter, Leitlinie ≤ 24 dp, '
+        'Phasen 1 bis 6, B 320/390/430, Skala 1,0 und 1,3', () {
+      int checked = 0;
+      for (final double b in <double>[320, 390, 430]) {
+        for (final (double page, double inset) in <(double, double)>[
+          (844 - 140, 140),
+          (568 - 190, 190),
+        ]) {
+          for (final (double, List<(double, double, double)>) e in sizes) {
+            for (final (double, double, double) size in e.$2) {
+              for (int phase = 1; phase <= 6; phase++) {
+                final bool mirrored = phase.isEven;
+                for (int n = 1; n <= 12; n++) {
+                  for (int cur = -1; cur < n; cur++) {
+                    final IcebergSceneLayout l = layoutIcebergScene(
+                      spec(
+                        width: b,
+                        weeks: n,
+                        mirrored: mirrored,
+                        current: cur < 0 ? null : cur,
+                        label: size,
+                        pageHeight: page,
+                        topInset: inset,
+                      ),
+                    );
+                    final LabelPlacement p = l.label!;
+                    final String why =
+                        'B=$b page=$page s=${e.$1} size=$size P$phase '
+                        'N=$n cur=$cur';
+                    expect(p.collides, isFalse, reason: why);
+                    expect(p.leader, lessThanOrEqualTo(24 + 1e-6), reason: why);
+                    // Reiter: oberster Inhalt 8 dp unter der Reiterreihe.
+                    expect(
+                      p.rect.top,
+                      greaterThanOrEqualTo(8 - 1e-6),
+                      reason: why,
+                    );
+                    expect(
+                      p.rect.left,
+                      greaterThanOrEqualTo(8 - 1e-6),
+                      reason: why,
+                    );
+                    expect(
+                      p.rect.right,
+                      lessThanOrEqualTo(b - 8 + 1e-6),
+                      reason: why,
+                    );
+                    expect(p.rect.height, size.$2);
+                    for (int i = 0; i < l.nodes.length; i++) {
+                      expect(
+                        p.rect.overlapsCircle(
+                          l.nodes[i],
+                          IcebergMetrics.nodeCurrentVisibleRadius,
+                        ),
+                        isFalse,
+                        reason: '$why Knoten $i',
+                      );
+                    }
+                    expect(
+                      p.rect.overlaps(l.flag.bounds),
+                      isFalse,
+                      reason: why,
+                    );
+                    if (l.manny != null) {
+                      expect(
+                        p.rect.overlaps(l.manny!.rect),
+                        isFalse,
+                        reason: why,
+                      );
+                    }
+                    // Szenenhöhe: das Label liegt im Inhalt.
+                    expect(
+                      p.rect.bottom,
+                      lessThanOrEqualTo(l.contentHeight + 1e-6),
+                      reason: why,
+                    );
+                    checked++;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      expect(checked, greaterThan(10000));
+    });
+
+    test('Oberkante wie beim einzeiligen Label, wächst nach unten', () {
+      for (final bool mirrored in <bool>[false, true]) {
+        for (int n = 1; n <= 12; n++) {
+          final IcebergSceneLayout one = layoutIcebergScene(
+            spec(
+              width: 390,
+              weeks: n,
+              mirrored: mirrored,
+              current: null,
+              label: (172, 32, 32),
+              pageHeight: 704,
+              topInset: 140,
+            ),
+          );
+          final IcebergSceneLayout two = layoutIcebergScene(
+            spec(
+              width: 390,
+              weeks: n,
+              mirrored: mirrored,
+              current: null,
+              label: (172, 54, 32),
+              pageHeight: 704,
+              topInset: 140,
+            ),
+          );
+          final String why = 'N=$n m=$mirrored';
+          // Oberkante wie die einzeilige (Höhe 32, mittig zum Tuch), nur um
+          // ganze 8-dp-Schritte nach oben gerückt; die Höhe wächst nach unten.
+          final double up = two.flag.cloth.y - 16 - two.label!.rect.top;
+          expect(up, greaterThanOrEqualTo(-1e-6), reason: why);
+          expect(
+            up % 8,
+            anyOf(closeTo(0, 1e-6), closeTo(8, 1e-6)),
+            reason: why,
+          );
+          expect(two.label!.rect.height, 54);
+          expect(
+            one.label!.rect.top,
+            lessThanOrEqualTo(one.flag.cloth.y - 16 + 1e-6),
+          );
+          // Die Leitlinie trifft das Tuch auf seiner Höhe (am Gipfel).
+          expect(two.label!.leaderTo.y, closeTo(two.flag.cloth.y, 1e-6));
+          expect(two.label!.leader, lessThanOrEqualTo(24 + 1e-6));
+        }
+      }
+    });
+
+    test('ohne Wochen: Szene reicht bis unter das Label', () {
+      final IcebergSceneLayout l = layoutIcebergScene(
+        spec(
+          width: 390,
+          weeks: 0,
+          mirrored: false,
+          current: null,
+          label: (194, 66, 38),
+          pageHeight: 300,
+          topInset: 140,
+        ),
+      );
+      expect(l.label!.rect.bottom, lessThanOrEqualTo(l.listTop));
+    });
+
+    test('Skala 2,0: Liste statt Label, Liste unter allem Inhalt', () {
+      for (final double b in <double>[320, 390, 430]) {
+        for (int phase = 1; phase <= 6; phase++) {
+          for (int n = 1; n <= 12; n++) {
+            final IcebergSceneLayout l = layoutIcebergScene(
+              spec(
+                width: b,
+                weeks: n,
+                mirrored: phase.isEven,
+                current: null,
+                label: null,
+                pageHeight: 568 - 190,
+                topInset: 190,
+                list: 80,
+              ),
+            );
+            final String why = 'B=$b P$phase N=$n';
+            expect(l.label, isNull, reason: why);
+            for (int i = 0; i < l.nodes.length; i++) {
+              expect(
+                l.nodeHits[i].bottom,
+                lessThanOrEqualTo(l.listTop),
+                reason: why,
+              );
+            }
+            expect(l.flag.bounds.bottom, lessThanOrEqualTo(l.listTop));
+            expect(l.flag.bounds.top, greaterThanOrEqualTo(8 - 1e-6));
+            expect(l.listTop + 80, lessThanOrEqualTo(l.contentHeight));
+          }
+        }
+      }
+    });
+
+    test('bestehende Labels: ohne Oberkanten-Höhe unverändert mittig', () {
+      final SummitFlag flag = summitFlag(const IcePoint(200, 300));
+      final LabelPlacement a = placeSummitLabel(
+        flag: flag,
+        labelWidth: 150,
+        labelHeight: 44,
+        preferred: LabelSide.right,
+        width: 430,
+        obstacles: const LabelObstacles(),
+      );
+      expect(a.rect.center.y, closeTo(flag.cloth.y, 1e-6));
+      final LabelPlacement b = placeSummitLabel(
+        flag: flag,
+        labelWidth: 150,
+        labelHeight: 64,
+        anchorHeight: 38,
+        preferred: LabelSide.right,
+        width: 430,
+        obstacles: const LabelObstacles(),
+      );
+      expect(b.rect.top, closeTo(flag.cloth.y - 19, 1e-6));
+      expect(b.rect.bottom, closeTo(flag.cloth.y + 45, 1e-6));
+      expect(b.leaderTo.y, flag.cloth.y);
+    });
+
+    test('drückt der Rand das Label über die Fahne, nimmt es die andere '
+        'Seite', () {
+      // Phase 1 bei 390: rechts nur 140 dp Platz, links genug.
+      final SummitFlag flag = summitFlag(const IcePoint(210, 300));
+      final LabelPlacement p = placeSummitLabel(
+        flag: flag,
+        labelWidth: 170,
+        labelHeight: 52,
+        anchorHeight: 32,
+        preferred: LabelSide.right,
+        width: 390,
+        obstacles: const LabelObstacles(),
+      );
+      expect(p.side, LabelSide.left);
+      expect(p.rect.right, lessThanOrEqualTo(flag.bounds.left));
+      expect(p.collides, isFalse);
+    });
+  });
 }

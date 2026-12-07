@@ -16,6 +16,7 @@
 // - Ab 130 % Schrift ersetzt eine Liste der Meilensteine unter der Szene die
 //   Labels (Brief 9).
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' show Theme, ThemeData, ThemeExtension;
@@ -165,12 +166,90 @@ BoxDecoration plaqueDecoration(
   boxShadow: c.highContrast ? null : CuraShadow.floatingSmall(dark: c.isDark),
 );
 
-/// `MapLabel` (Brief 4): Plakette weiß, Titel 15/20, Zeile 13/16.
+/// `MapLabel` (Brief 4): Plakette weiß, Titel 15/20, Zeile 13/16. Mit
+/// [skipped] (E-V3-7, 3.3) steht ↷ 16 dp in `text1` vor dem Titel; die
+/// Plakette ist dann höchstens `CuraDim.mapLabelMaxWidth` breit (mindestens so
+/// breit, dass der Titel in zwei Zeilen passt) und der Titel bricht um.
 class MapLabel extends StatelessWidget {
-  const MapLabel({super.key, required this.title, this.line});
+  const MapLabel({
+    super.key,
+    required this.title,
+    this.line,
+    this.skipped = false,
+  });
 
   final String title;
   final String? line;
+  final bool skipped;
+
+  /// Breite und Innenabstand um den Text eines Labels mit ↷.
+  static const double _skippedChrome =
+      CuraDim.mapLabelPadH +
+      CuraDim.mapLabelPadH +
+      CuraDim.mapLabelIcon +
+      CuraDim.mapLabelIconGap +
+      CuraSize.measureSlack;
+
+  /// Größe eines Labels mit ↷ bei [scaler] (für die Platzierung) und Höhe
+  /// desselben Labels in einer Zeile (`oneLine`; daran bleibt die Oberkante,
+  /// E-V3-7: das umgebrochene Label wächst nach unten).
+  static ({Size size, double oneLine}) measureSkipped(
+    BuildContext context,
+    String title,
+    String? line,
+    TextScaler scaler,
+  ) {
+    final CuraTypography t = CuraTypography.of(context);
+    final TextStyle base = DefaultTextStyle.of(context).style;
+    final TextStyle titleStyle = base.merge(t.mapLabelTitle);
+    TextPainter painter(String text, TextStyle style, [double? maxWidth]) =>
+        TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+        )..layout(maxWidth: maxWidth ?? double.infinity);
+    double widthOf(String text) {
+      final TextPainter tp = painter(text, titleStyle);
+      final double w = tp.width;
+      tp.dispose();
+      return w;
+    }
+
+    final TextPainter single = painter(title, titleStyle);
+    final double natural = single.width;
+    final double oneLineTitle = single.height;
+    single.dispose();
+    // Schmalste Breite, in der der Titel in zwei Zeilen passt (Umbruch an
+    // einem Leerzeichen).
+    double twoLines = natural;
+    final List<String> words = title.split(' ');
+    for (int i = 1; i < words.length; i++) {
+      final double w = math.max(
+        widthOf(words.sublist(0, i).join(' ')),
+        widthOf(words.sublist(i).join(' ')),
+      );
+      if (w < twoLines) twoLines = w;
+    }
+    final double cap = CuraDim.mapLabelMaxWidth - _skippedChrome;
+    final double textWidth = natural <= cap ? natural : math.max(cap, twoLines);
+    final double maxText = textWidth + CuraSize.measureSlack;
+    final TextPainter wrapped = painter(title, titleStyle, maxText);
+    double h = wrapped.height;
+    double oneLine = oneLineTitle;
+    wrapped.dispose();
+    double lineWidth = 0;
+    final String? l = line;
+    if (l != null) {
+      final TextPainter tp = painter(l, base.merge(t.mapLabelLine), maxText);
+      h += tp.height;
+      oneLine += tp.height;
+      lineWidth = tp.width;
+      tp.dispose();
+    }
+    final double w = math.max(textWidth, lineWidth);
+    const double padV = CuraDim.mapLabelPadV + CuraDim.mapLabelPadV;
+    return (size: Size(w + _skippedChrome, h + padV), oneLine: oneLine + padV);
+  }
 
   /// Größe bei [scaler] (für die Platzierung vor dem Bauen).
   static Size measure(
@@ -206,6 +285,7 @@ class MapLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (skipped) return _buildSkipped(context);
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     return DecoratedBox(
@@ -230,6 +310,62 @@ class MapLabel extends StatelessWidget {
                   color: IcebergColors.plaqueText2,
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Label mit ↷ vor dem Titel; das Symbol steht mittig zur ersten Zeile.
+extension on MapLabel {
+  Widget _buildSkipped(BuildContext context) {
+    final CuraColors c = CuraColors.of(context);
+    final CuraTypography t = CuraTypography.of(context);
+    final TextStyle titleStyle = t.mapLabelTitle;
+    final double firstLine =
+        MediaQuery.textScalerOf(context).scale(titleStyle.fontSize!) *
+        titleStyle.height!;
+    return DecoratedBox(
+      decoration: plaqueDecoration(c),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: CuraDim.mapLabelPadH,
+          vertical: CuraDim.mapLabelPadV,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            SizedBox(
+              height: firstLine,
+              child: Center(
+                child: CuraIcon(
+                  CuraIcons.skip,
+                  size: CuraDim.mapLabelIcon,
+                  color: IcebergColors.plaqueText,
+                ),
+              ),
+            ),
+            const SizedBox(width: CuraDim.mapLabelIconGap),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: titleStyle.copyWith(color: IcebergColors.plaqueText),
+                  ),
+                  if (line != null)
+                    Text(
+                      line!,
+                      style: t.mapLabelLine.copyWith(
+                        color: IcebergColors.plaqueText2,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -386,6 +522,13 @@ String _phaseResultTitle(PhaseView p) => switch (p.outcome) {
   FlagLook.open => (S.unitPhaseEnd, S.phaseEndAfterWeek(p.endAfterWeek)),
 };
 
+/// Das Label nennt eine ausgelassene oder teilweise erledigte Phase und
+/// trägt deshalb ↷ (E-V3-7, 3.3); auch bei erledigtem Abschluss einer nur
+/// teilweise erledigten Phase.
+bool summitLabelSkipped(FlagLook look, PhaseView p) =>
+    (look == FlagLook.done || look == FlagLook.skipped) &&
+    (p.outcome == PhaseOutcome.partial || p.outcome == PhaseOutcome.skipped);
+
 /// Screenreader-Label der Fahne.
 String flagSemantics(FlagLook look, PhaseView p) => switch (look) {
   FlagLook.done => _phaseResultTitle(p),
@@ -535,7 +678,12 @@ class _IcebergSceneState extends State<IcebergScene> {
     final FlagLook flag = flagLookOf(widget.tabState, p);
     final int current = looks.indexOf(NodeLook.current);
     final (String title, String? line) = summitLabelText(flag, p);
-    final Size labelSize = MapLabel.measure(context, title, line, scaler);
+    final bool skippedLabel = summitLabelSkipped(flag, p);
+    final ({Size size, double oneLine})? skippedSize = skippedLabel && !list
+        ? MapLabel.measureSkipped(context, title, line, scaler)
+        : null;
+    final Size labelSize =
+        skippedSize?.size ?? MapLabel.measure(context, title, line, scaler);
     final double listHeight = list
         ? _MilestoneList.measure(
             context,
@@ -561,6 +709,7 @@ class _IcebergSceneState extends State<IcebergScene> {
             summitCurrent: flag == FlagLook.today,
             labelWidth: list ? null : labelSize.width,
             labelHeight: list ? null : labelSize.height,
+            labelAnchorHeight: skippedSize?.oneLine,
             manny: widget.showManny ? mannyBox : null,
             listHeight: listHeight,
           ),
@@ -750,6 +899,7 @@ class _IcebergSceneState extends State<IcebergScene> {
                                     ),
                                     title: title,
                                     line: line,
+                                    skipped: skippedLabel,
                                   ),
                                 ),
                               ),
@@ -798,6 +948,7 @@ class _IcebergSceneState extends State<IcebergScene> {
                       title: title,
                       line: line,
                       done: flag == FlagLook.done,
+                      skipped: skippedLabel,
                     ),
                   ),
               ],
@@ -869,17 +1020,21 @@ class _IcebergSceneState extends State<IcebergScene> {
 }
 
 /// Liste der Meilensteine unter der Szene (ab 130 % Schrift, Brief 9): in
-/// der Phase der Phasen-Abschluss auf dem Gipfel.
+/// der Phase der Phasen-Abschluss auf dem Gipfel. Eine ausgelassene oder
+/// teilweise erledigte Phase führt ↷ in `text2` (wie die Phasenzeile im
+/// Spielplan, E-V3-7, 3.6) und das Wort im Titel (UI-V3-91).
 class _MilestoneList extends StatelessWidget {
   const _MilestoneList({
     required this.title,
     required this.line,
     required this.done,
+    this.skipped = false,
   });
 
   final String title;
   final String? line;
   final bool done;
+  final bool skipped;
 
   /// Höhe der Liste bei Szenenbreite [width] (Text bricht um).
   static double measure(
@@ -934,10 +1089,13 @@ class _MilestoneList extends StatelessWidget {
           padding: const EdgeInsets.all(CuraSpace.s3),
           child: Row(
             children: <Widget>[
-              CuraIcon(
-                done ? CuraIcons.trophy : CuraIcons.flag,
-                color: c.leadText,
-              ),
+              if (skipped)
+                CuraIcon(CuraIcons.skip, color: c.text2)
+              else
+                CuraIcon(
+                  done ? CuraIcons.trophy : CuraIcons.flag,
+                  color: c.leadText,
+                ),
               const SizedBox(width: CuraSpace.s3),
               Expanded(
                 child: Text(

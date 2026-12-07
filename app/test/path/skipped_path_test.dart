@@ -1,7 +1,9 @@
-// Ausgelassene Phase im Eisberg (F2-4b1-2; Erratum E-V3-7, UI-V3-85 bis
-// UI-V3-94, ohne Painter und Geometrie): Reiter, Karte, Ziel-Karte,
-// Abbildung auf Looks, Hinweistexte, Semantik. Keine „geschafft“-Aussage für
-// eine nicht vollständig erledigte Phase (UI-V3-87).
+// Ausgelassene Phase im Eisberg (F2-4b1-2/-3; Erratum E-V3-7, UI-V3-85 bis
+// UI-V3-94): Reiter, Karte, Ziel-Karte, Abbildung auf Looks, Hinweistexte,
+// Semantik, Route, Label mit ↷ und Meilensteinliste. Keine
+// „geschafft“-Aussage für eine nicht vollständig erledigte Phase (UI-V3-87).
+import 'dart:math' as math;
+
 import 'package:curaone/l10n/strings_de.dart';
 import 'package:curaone/logic/clock.dart';
 import 'package:curaone/logic/framework.dart';
@@ -12,6 +14,7 @@ import 'package:curaone/logic/path_view_model.dart';
 import 'package:curaone/theme/cura_icons.dart';
 import 'package:curaone/theme/cura_theme.dart';
 import 'package:curaone/theme/iceberg_painter.dart';
+import 'package:curaone/theme/iceberg_route.dart';
 import 'package:curaone/ui/path/iceberg/goal_tab.dart';
 import 'package:curaone/ui/path/iceberg/iceberg_card.dart';
 import 'package:curaone/ui/path/iceberg/iceberg_path_view.dart';
@@ -20,6 +23,7 @@ import 'package:curaone/ui/path/iceberg/phase_tabs.dart';
 import 'package:curaone/ui/path/path_host.dart';
 import 'package:curaone/ui/path/schedule/dashed_border.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/framework_builders.dart';
@@ -67,8 +71,13 @@ class _Calls {
   int today = 0;
 }
 
-Future<_Calls> _pump(WidgetTester tester, PathViewModel model) async {
-  setViewport(tester, Viewports.phone);
+Future<_Calls> _pump(
+  WidgetTester tester,
+  PathViewModel model, {
+  Size size = Viewports.phone,
+  double scale = 1,
+}) async {
+  setViewport(tester, size);
   final _Calls calls = _Calls();
   final GlobalKey manny = GlobalKey();
   await tester.pumpWidget(
@@ -76,7 +85,7 @@ Future<_Calls> _pump(WidgetTester tester, PathViewModel model) async {
       debugShowCheckedModeBanner: false,
       theme: CuraTheme.build(brightness: Brightness.light),
       home: MediaQuery(
-        data: const MediaQueryData(size: Size(390, 844)),
+        data: MediaQueryData(size: size, textScaler: TextScaler.linear(scale)),
         child: Scaffold(
           body: IcebergPathView(
             model: model,
@@ -374,4 +383,325 @@ void main() {
       expect(find.byType(GoalTab), findsOneWidget);
     });
   });
+
+  group('Route und Painter (F2-4b1-3, UI-V3-88, UI-V3-89)', () {
+    test('Abschnitt nur durchgezogen bei zwei begangenen Enden: 1 erledigt, '
+        '2 und 3 ausgelassen, 4 aktuell', () {
+      const List<NodeLook> looks = <NodeLook>[
+        NodeLook.done,
+        NodeLook.skipped,
+        NodeLook.skipped,
+        NodeLook.current,
+      ];
+      // 1→2, 2→3, 3→4 gestrichelt; 4→Gipfel gestrichelt (Fahne offen).
+      expect(
+        <bool>[
+          for (int i = 0; i < 4; i++)
+            routeSegmentSolid(looks, FlagLook.open, i),
+        ],
+        <bool>[false, false, false, false],
+      );
+      // Erledigt → aktuell durchgezogen.
+      expect(
+        routeSegmentSolid(
+          const <NodeLook>[NodeLook.done, NodeLook.current],
+          FlagLook.open,
+          0,
+        ),
+        isTrue,
+      );
+      // Ausgelassen vor erledigt: gestrichelt (früher durchgezogen).
+      expect(
+        routeSegmentSolid(
+          const <NodeLook>[NodeLook.skipped, NodeLook.done],
+          FlagLook.done,
+          0,
+        ),
+        isFalse,
+      );
+      // Letzter Knoten ausgelassen, Abschluss erledigt: zum Gipfel gestrichelt.
+      expect(
+        routeSegmentSolid(
+          const <NodeLook>[NodeLook.done, NodeLook.skipped],
+          FlagLook.done,
+          1,
+        ),
+        isFalse,
+      );
+      // Alles erledigt: alles durchgezogen (unverändert).
+      for (int i = 0; i < 3; i++) {
+        expect(
+          routeSegmentSolid(
+            const <NodeLook>[NodeLook.done, NodeLook.done, NodeLook.done],
+            FlagLook.done,
+            i,
+          ),
+          isTrue,
+        );
+      }
+    });
+
+    testWidgets('Reiter skipped: Painter bekommt ausgelassene Knoten und '
+        'Fahne, Tipp öffnet Hinweise und startet nichts (UI-V3-93)', (
+      WidgetTester tester,
+    ) async {
+      final PathViewModel m = _mixed();
+      final _Calls calls = await _pump(tester, m);
+      await tester.tap(_tabFinder(m, 0));
+      await tester.pumpAndSettle();
+      final RoutePainter painter = _routePainter(tester);
+      expect(painter.looks, everyElement(NodeLook.skipped));
+      expect(painter.flag, FlagLook.skipped);
+      final PhaseView p1 = m.phases[0];
+      final Offset origin = tester.getTopLeft(
+        find.byKey(const ValueKey<String>('iceberg-route')),
+      );
+      await tester.tapAt(
+        origin +
+            painter.summit +
+            const Offset(
+              IcebergMetrics.clothWidth / 2,
+              IcebergMetrics.clothHeight / 2 - IcebergMetrics.mastHeight,
+            ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel(S.nodeLabel(1, S.statusSkipped)));
+      await tester.pumpAndSettle();
+      expect(calls.hints, <String>[p1.end.id, p1.weeks[0].goal.id]);
+      expect(calls.today, 0);
+      expect(m.skippedHintFor(p1.end), S.hintSkippedPhase);
+      expect(m.skippedHintFor(p1.weeks[0].goal), S.hintSkippedWeek);
+    });
+  });
+
+  group('Label mit ↷ im Widget (UI-V3-91)', () {
+    // Sieben Phasen, Phase 7 aktuell: Phasen 1 bis 6 ausgelassen bzw.
+    // teilweise (gerade Phasen gespiegelt).
+    PathViewModel seven() {
+      final List<Phase> ph = _phases(<int>[4, 3, 2, 4, 1, 3, 2]);
+      return _model(
+        ph,
+        current: 'p7',
+        done: <String>[
+          'p2-w1-d1',
+          'p4-w1-d1',
+          'p4-w1-d2',
+          'p4-w1-d3',
+          'p4-w1-goal',
+          'p6-end',
+        ],
+      );
+    }
+
+    for (final Size size in Viewports.matrix) {
+      for (final double scale in <double>[1, 1.3]) {
+        testWidgets('B=${size.width}, Skala $scale: ↷, höchstens zwei Zeilen, '
+            'überdeckt weder Knoten noch Fahne noch Reiter, Leitlinie '
+            '≤ 24 dp', (WidgetTester tester) async {
+          final PathViewModel m = seven();
+          await _pump(tester, m, size: size, scale: scale);
+          for (int i = 0; i < 6; i++) {
+            final PhaseView p = m.phases[i];
+            expect(p.tabState, PathTabState.skipped);
+            await tester.ensureVisible(_tabFinder(m, i));
+            await tester.pumpAndSettle();
+            await tester.tap(_tabFinder(m, i));
+            await tester.pumpAndSettle();
+            expect(_selected(tester), i);
+            // `ensureVisible` scrollt bei 320 × 568 auch den gemeinsamen
+            // Bereich; wie beim Öffnen steht die Seite oben.
+            for (final ScrollableState st in tester.stateList<ScrollableState>(
+              find.byType(Scrollable),
+            )) {
+              if (st.axisDirection == AxisDirection.down) {
+                st.position.jumpTo(0);
+              }
+            }
+            await tester.pumpAndSettle();
+            final String why = 'B=${size.width} s=$scale Phase ${i + 1}';
+            final Finder label = find.byKey(
+              const ValueKey<String>('iceberg-label'),
+            );
+            expect(label, findsOneWidget, reason: why);
+            final MapLabel ml = tester.widget<MapLabel>(label);
+            expect(ml.skipped, isTrue, reason: why);
+            expect(
+              ml.title,
+              p.outcome == PhaseOutcome.partial
+                  ? S.phasePartial(p.number)
+                  : S.phaseSkipped(p.number),
+              reason: why,
+            );
+            expect(
+              find.descendant(
+                of: label,
+                matching: find.byWidgetPredicate(
+                  (Widget w) => w is CuraIcon && w.data == CuraIcons.skip,
+                ),
+              ),
+              findsOneWidget,
+            );
+            final RenderParagraph title = tester.renderObject<RenderParagraph>(
+              find.descendant(of: label, matching: find.text(ml.title)),
+            );
+            // Zeilen: Höhe des Titels durch die Zeilenhöhe 20 dp × Skala.
+            expect(
+              (title.size.height / (20 * scale)).round(),
+              lessThanOrEqualTo(2),
+              reason: why,
+            );
+            expect(title.didExceedMaxLines, isFalse);
+            final Rect lr = tester.getRect(label);
+            // Reiter.
+            expect(
+              lr.overlaps(tester.getRect(find.byType(PhaseTabs))),
+              isFalse,
+              reason: why,
+            );
+            // Knoten und Fahne (aus dem Painter, Szenenkoordinaten).
+            final Finder route = find.byKey(
+              const ValueKey<String>('iceberg-route'),
+            );
+            final Offset origin = tester.getTopLeft(route);
+            final RoutePainter rp = _routePainter(tester);
+            for (final Offset n in rp.nodes) {
+              final Offset c = origin + n;
+              final Offset near = Offset(
+                c.dx.clamp(lr.left, lr.right),
+                c.dy.clamp(lr.top, lr.bottom),
+              );
+              expect(
+                (c - near).distance,
+                greaterThanOrEqualTo(
+                  IcebergMetrics.nodeCurrentVisibleRadius - 1e-6,
+                ),
+                reason: '$why Knoten $n',
+              );
+            }
+            final Offset foot = origin + rp.summit;
+            final Rect flag = Rect.fromLTRB(
+              foot.dx - IcebergMetrics.mast / 2,
+              foot.dy - IcebergMetrics.mastHeight,
+              foot.dx + IcebergMetrics.clothWidth,
+              foot.dy,
+            );
+            expect(lr.overlaps(flag.deflate(1e-3)), isFalse, reason: why);
+            final double clothY =
+                foot.dy -
+                IcebergMetrics.mastHeight +
+                IcebergMetrics.clothHeight / 2;
+            double leader(Offset a) {
+              final Offset near = Offset(
+                a.dx.clamp(lr.left, lr.right),
+                a.dy.clamp(lr.top, lr.bottom),
+              );
+              return (a - near).distance;
+            }
+
+            expect(
+              math.min(
+                leader(Offset(flag.right, clothY)),
+                leader(Offset(foot.dx, clothY)),
+              ),
+              lessThanOrEqualTo(IcebergMetrics.leaderMax + 0.5),
+              reason: why,
+            );
+          }
+        });
+      }
+    }
+
+    testWidgets('ab 130 %: Meilensteinliste mit ↷ und Wort statt Label', (
+      WidgetTester tester,
+    ) async {
+      final PathViewModel m = _mixed();
+      await _pump(tester, m, scale: 1.5);
+      await tester.tap(_tabFinder(m, 1));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey<String>('iceberg-label')), findsNothing);
+      final Finder list = find.byKey(
+        const ValueKey<String>('iceberg-milestones'),
+      );
+      expect(list, findsOneWidget);
+      expect(
+        find.descendant(of: list, matching: find.text(S.phasePartial(2))),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: list,
+          matching: find.byWidgetPredicate(
+            (Widget w) => w is CuraIcon && w.data == CuraIcons.skip,
+          ),
+        ),
+        findsOneWidget,
+      );
+      for (final CuraIconData d in <CuraIconData>[
+        CuraIcons.check,
+        CuraIcons.trophy,
+        CuraIcons.flag,
+      ]) {
+        expect(
+          find.descendant(
+            of: list,
+            matching: find.byWidgetPredicate(
+              (Widget w) => w is CuraIcon && w.data == d,
+            ),
+          ),
+          findsNothing,
+        );
+      }
+    });
+
+    testWidgets('Abschluss erledigt in teilweiser Phase: Label mit ↷', (
+      WidgetTester tester,
+    ) async {
+      final List<Phase> ph = _phases(<int>[2, 2]);
+      final PathViewModel m = _model(
+        ph,
+        current: 'p2',
+        done: <String>['p1-end', 'p1-w1-d1'],
+      );
+      await _pump(tester, m);
+      await tester.tap(_tabFinder(m, 0));
+      await tester.pumpAndSettle();
+      expect(_routePainter(tester).flag, FlagLook.done);
+      final MapLabel ml = tester.widget<MapLabel>(
+        find.byKey(const ValueKey<String>('iceberg-label')),
+      );
+      expect(ml.title, S.phasePartial(1));
+      expect(ml.skipped, isTrue);
+    });
+
+    testWidgets('bestehende Labels ohne ↷ (Phase geschafft, aktuelle Phase)', (
+      WidgetTester tester,
+    ) async {
+      final List<Phase> ph = _phases(<int>[1, 1]);
+      final PathViewModel m = _model(ph, current: 'p2', done: _idsOf(ph, 'p1'));
+      await _pump(tester, m);
+      expect(
+        tester
+            .widget<MapLabel>(
+              find.byKey(const ValueKey<String>('iceberg-label')),
+            )
+            .skipped,
+        isFalse,
+      );
+      await tester.tap(_tabFinder(m, 0));
+      await tester.pumpAndSettle();
+      final MapLabel ml = tester.widget<MapLabel>(
+        find.byKey(const ValueKey<String>('iceberg-label')),
+      );
+      expect(ml.title, S.phaseDone(1));
+      expect(ml.skipped, isFalse);
+    });
+  });
 }
+
+RoutePainter _routePainter(WidgetTester tester) =>
+    tester
+            .widget<CustomPaint>(
+              find.byKey(const ValueKey<String>('iceberg-route')),
+            )
+            .painter!
+        as RoutePainter;

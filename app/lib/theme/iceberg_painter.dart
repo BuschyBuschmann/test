@@ -4,10 +4,13 @@
 // Reiters „Ziel“. Verläufe sind hier erlaubt (Brief 3.1: Tonverläufe innerhalb
 // eines Farbtons; Plan 9). Alle Farben stehen in [IcebergColors] bzw.
 // `SkyTokens`; sie hängen nicht vom Thema ab, weil das Eis hell bleibt.
+import 'dart:ui' show PathMetric;
+
 import 'package:flutter/rendering.dart';
 
 import '../logic/world_time.dart' show WorldPhase;
 import 'cura_colors.dart';
+import 'cura_icons.dart';
 import 'iceberg_route.dart';
 import 'sky_tokens.dart';
 
@@ -294,16 +297,60 @@ class FloePainter extends CustomPainter {
 }
 
 /// Aussehen eines Wochenknotens (Brief 4, E-V3-1); `skipped` ist „ausgelassen“
-/// (E-V3-7, 3.2).
-// TODO(F2-4b1-3): `skipped` wird im Painter noch wie `open` gezeichnet
-// (gestrichelter Rand, ↷ statt Zahl folgen mit der Geometrie).
+/// (E-V3-7, 3.2): weiß, Rand 2 dp gestrichelt `#40566A`, ↷ statt der Zahl.
 enum NodeLook { done, current, open, skipped }
 
 /// Aussehen der Gipfelfahne (E-V3-2, E-V3-4); `skipped`: Abschluss
-/// ausgelassen (E-V3-7, 3.3).
-// TODO(F2-4b1-3): `skipped` wird im Painter noch wie `open` gezeichnet
-// (weißes Tuch mit gestricheltem Rand folgt mit der Geometrie).
+/// ausgelassen (E-V3-7, 3.3): Tuch weiß mit gestricheltem Rand 1,5 dp.
 enum FlagLook { open, today, done, skipped }
+
+/// Strichmaße für „ausgelassen“ (E-V3-7, 2: wie `DashedBorder`): bei 2 dp
+/// Stärke Strich 4,5 / Lücke 3, bei 1,5 dp Strich 3 / Lücke 2,5. Das Muster
+/// wird auf den Umfang gleichmäßig verteilt (keine Stoßstelle).
+abstract final class IcebergSkipDash {
+  static const double nodeOn = 4.5;
+  static const double nodeOff = 3;
+  static const double clothOn = 3;
+  static const double clothOff = 2.5;
+
+  /// ↷ im Knoten (statt der Wochenzahl).
+  static const double nodeGlyph = 14;
+}
+
+/// Zeichnet [path] gestrichelt (Strich [on], Lücke [off]); die Zahl der
+/// Striche wird gerundet und das Muster auf jede Kontur gleichmäßig gedehnt.
+void drawEvenDashes(
+  Canvas canvas,
+  Path path,
+  Paint paint, {
+  required double on,
+  required double off,
+}) {
+  for (final PathMetric m in path.computeMetrics()) {
+    final double len = m.length;
+    if (len <= 0) continue;
+    final int n = (len / (on + off)).round().clamp(1, 1 << 20);
+    final double period = len / n;
+    final double dash = period * on / (on + off);
+    for (int i = 0; i < n; i++) {
+      final double s = i * period;
+      canvas.drawPath(m.extractPath(s, s + dash), paint);
+    }
+  }
+}
+
+/// Ist der Routenabschnitt von Punkt [i] zu [i] + 1 (Punkte: Knoten, dann
+/// der Gipfel) durchgezogen? Nur wenn beide Enden begangen sind (erledigt
+/// oder aktuell, Fahne erledigt oder heute; UI-V3-89). `skipped` gilt wie
+/// `open` als nicht begangen: ein ausgelassenes Stück ist nie durchgezogen.
+/// Bei fortlaufendem Fortschritt ist das vordere Ende immer begangen, wenn
+/// das hintere es ist; erst ein ausgelassener Knoten davor ändert etwas.
+bool routeSegmentSolid(List<NodeLook> looks, FlagLook flag, int i) {
+  bool reached(int j) => j < looks.length
+      ? looks[j] != NodeLook.open && looks[j] != NodeLook.skipped
+      : flag != FlagLook.open && flag != FlagLook.skipped;
+  return reached(i) && reached(i + 1);
+}
 
 /// Route, Knoten und Gipfelfahne (E-V3-1): erledigte Route 4 dp `#4B5A1C` auf
 /// 8 dp weißer Unterlage, kommende gestrichelt 2,5 dp (2/7) auf 6 dp weißer
@@ -341,11 +388,7 @@ class RoutePainter extends CustomPainter {
   final bool highContrast;
   final TextStyle numberStyle;
 
-  // `skipped` gilt wie `open` als nicht begangen (E-V3-7, 3.2: ein
-  // ausgelassenes Stück ist nie durchgezogen).
-  bool _reached(int i) => i < looks.length
-      ? looks[i] != NodeLook.open && looks[i] != NodeLook.skipped
-      : flag != FlagLook.open && flag != FlagLook.skipped;
+  bool _solid(int i) => routeSegmentSolid(looks, flag, i);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -355,7 +398,7 @@ class RoutePainter extends CustomPainter {
         : SkyTokens.routeUpcomingCode;
     // Unterlagen zuerst, damit sich Segmente nicht gegenseitig überdecken.
     for (int i = 0; i + 1 < pts.length; i++) {
-      final bool done = _reached(i + 1);
+      final bool done = _solid(i);
       canvas.drawLine(
         pts[i],
         pts[i + 1],
@@ -372,7 +415,7 @@ class RoutePainter extends CustomPainter {
       );
     }
     for (int i = 0; i + 1 < pts.length; i++) {
-      final bool done = _reached(i + 1);
+      final bool done = _solid(i);
       if (done) {
         canvas.drawLine(
           pts[i],
@@ -418,6 +461,10 @@ class RoutePainter extends CustomPainter {
     String number,
     Color upcoming,
   ) {
+    if (look == NodeLook.skipped) {
+      _skippedNode(canvas, c);
+      return;
+    }
     final double r = look == NodeLook.current
         ? IcebergMetrics.nodeCurrentRadius
         : IcebergMetrics.nodeRadius;
@@ -435,7 +482,7 @@ class RoutePainter extends CustomPainter {
         edge = SkyTokens.nodeCurrentBorder;
         text = SkyTokens.underlay;
       case NodeLook.open:
-      case NodeLook.skipped: // TODO(F2-4b1-3): eigene Darstellung
+      case NodeLook.skipped: // eigene Darstellung in [_skippedNode]
         fill = SkyTokens.underlay;
         edge = highContrast
             ? IcebergColors.hcEdge
@@ -458,6 +505,44 @@ class RoutePainter extends CustomPainter {
     )..layout();
     tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
     tp.dispose();
+  }
+
+  /// Knoten „ausgelassen“ (E-V3-7, 3.2): 24 dp weiß, Rand 2 dp gestrichelt
+  /// `#40566A` (Hoher Kontrast `#161614`, Strichmuster bleibt), ↷ 14 dp in
+  /// der Randfarbe statt der Wochenzahl. Die weiße Fläche reicht unter den
+  /// Rand: Die Lücken sind weiß, jeder Strich steht so unabhängig von Bild,
+  /// Code-Eisberg und Meer auf Weiß (7,6:1, Hoher Kontrast 18:1).
+  void _skippedNode(Canvas canvas, Offset c) {
+    const double r = IcebergMetrics.nodeRadius;
+    const double b = IcebergMetrics.nodeBorder;
+    final Color edge = highContrast
+        ? IcebergColors.hcEdge
+        : SkyTokens.routeUpcomingImage;
+    canvas.drawCircle(c, r + b, Paint()..color = SkyTokens.underlay);
+    drawEvenDashes(
+      canvas,
+      Path()..addOval(Rect.fromCircle(center: c, radius: r + b / 2)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = b
+        ..color = edge,
+      on: IcebergSkipDash.nodeOn,
+      off: IcebergSkipDash.nodeOff,
+    );
+    const double g = IcebergSkipDash.nodeGlyph;
+    const double k = g / CuraIconSize.grid;
+    final Path glyph = CuraIcons.skip.path24
+        .transform(Matrix4.diagonal3Values(k, k, 1).storage)
+        .shift(c - const Offset(g / 2, g / 2));
+    canvas.drawPath(
+      glyph,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = CuraIconSize.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = edge,
+    );
   }
 
   void _flag(Canvas canvas) {
@@ -499,6 +584,20 @@ class RoutePainter extends CustomPainter {
       );
     }
     canvas.drawPath(cloth, Paint()..color = fill);
+    if (flag == FlagLook.skipped) {
+      // Abschluss ausgelassen (E-V3-7, 3.3): Rand 1,5 dp gestrichelt (3/2,5).
+      drawEvenDashes(
+        canvas,
+        cloth,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = IcebergMetrics.clothBorder
+          ..color = highContrast ? IcebergColors.hcEdge : edge,
+        on: IcebergSkipDash.clothOn,
+        off: IcebergSkipDash.clothOff,
+      );
+      return;
+    }
     canvas.drawPath(
       cloth,
       Paint()

@@ -271,6 +271,11 @@ class LabelObstacles {
 /// Überdeckt es ein Hindernis, rückt es in 8-dp-Schritten nach oben; wird die
 /// Leitlinie länger als 24 dp, wechselt es die Seite. Seitlich bleibt es 8 dp
 /// vom Rand ([width]).
+///
+/// [anchorHeight] (E-V3-7, 3.3): Ein Label, das auf zwei Zeilen umbricht,
+/// behält die Oberkante des einzeiligen Labels (Höhe [anchorHeight]) und
+/// wächst nach unten; die Leitlinie bleibt am Tuch. Ohne Angabe gilt
+/// [labelHeight] (mittig zum Tuch).
 LabelPlacement placeSummitLabel({
   required SummitFlag flag,
   required double labelWidth,
@@ -278,7 +283,9 @@ LabelPlacement placeSummitLabel({
   required LabelSide preferred,
   required double width,
   required LabelObstacles obstacles,
+  double? anchorHeight,
 }) {
+  final double centerHeight = anchorHeight ?? labelHeight;
   LabelPlacement at(LabelSide side, double up) {
     final IcePoint anchor = side == LabelSide.right
         ? IcePoint(flag.bounds.right, flag.cloth.y)
@@ -290,7 +297,7 @@ LabelPlacement placeSummitLabel({
       IcebergMetrics.edge,
       math.max(IcebergMetrics.edge, width - IcebergMetrics.edge - labelWidth),
     );
-    final double top = anchor.y - labelHeight / 2 - up;
+    final double top = anchor.y - centerHeight / 2 - up;
     final IceRect rect = IceRect(
       left,
       top,
@@ -315,11 +322,24 @@ LabelPlacement placeSummitLabel({
   final LabelSide other = preferred == LabelSide.right
       ? LabelSide.left
       : LabelSide.right;
-  for (final LabelSide side in <LabelSide>[preferred, other]) {
-    for (double up = 0; ; up += IcebergMetrics.labelStep) {
-      final LabelPlacement p = at(side, up);
-      if (p.leader > IcebergMetrics.leaderMax + 1e-6) break;
-      if (ok(p)) return p;
+  // Das umbrechende Label (E-V3-7) steht zuerst **neben** der Fahne: Drückt
+  // der Rand es über die Fahne (es stünde darüber), versucht es vorher die
+  // andere Seite. Labels ohne [anchorHeight] bleiben beim bisherigen Weg.
+  bool beside(LabelPlacement p) =>
+      p.rect.right <= flag.bounds.left + 1e-6 ||
+      p.rect.left >= flag.bounds.right - 1e-6;
+  final List<bool Function(LabelPlacement)> passes =
+      <bool Function(LabelPlacement)>[
+        if (anchorHeight != null) (LabelPlacement p) => ok(p) && beside(p),
+        ok,
+      ];
+  for (final bool Function(LabelPlacement) accept in passes) {
+    for (final LabelSide side in <LabelSide>[preferred, other]) {
+      for (double up = 0; ; up += IcebergMetrics.labelStep) {
+        final LabelPlacement p = at(side, up);
+        if (p.leader > IcebergMetrics.leaderMax + 1e-6) break;
+        if (accept(p)) return p;
+      }
     }
   }
   final LabelPlacement best = at(preferred, 0);
@@ -612,6 +632,7 @@ class IcebergSceneSpec {
     this.summitCurrent = false,
     this.labelWidth,
     this.labelHeight,
+    this.labelAnchorHeight,
     this.manny,
     this.listHeight = 0,
   });
@@ -641,6 +662,11 @@ class IcebergSceneSpec {
   /// Größe des Labels; `null` = keine Labels (Liste ab 130 %).
   final double? labelWidth;
   final double? labelHeight;
+
+  /// Höhe des einzeiligen Labels, wenn das Label auf zwei Zeilen umbricht
+  /// (E-V3-7: Oberkante bleibt, der Rest wächst nach unten); `null` = mittig
+  /// zum Tuch wie bisher.
+  final double? labelAnchorHeight;
 
   /// Manny; `null` = nicht in diesem Reiter.
   final MannyBox? manny;
@@ -765,6 +791,7 @@ IcebergSceneLayout layoutIcebergScene(IcebergSceneSpec s) {
       // Schattenseite: rechts ungespiegelt, links gespiegelt (E-V3-1, h6).
       preferred: s.mirrored ? LabelSide.left : LabelSide.right,
       width: s.width,
+      anchorHeight: s.labelAnchorHeight,
       obstacles: LabelObstacles(
         circles: <(IcePoint, double)>[
           for (int i = 0; i < nodes0.length; i++)
@@ -787,6 +814,11 @@ IcebergSceneLayout layoutIcebergScene(IcebergSceneSpec s) {
     );
   }
   if (label0 != null) top = math.min(top, label0.rect.top);
+  // Das nach unten wachsende Label (E-V3-7) zählt auch nach unten mit (bei
+  // Phasen ohne Wochen kann es unter den Gipfel reichen).
+  if (label0 != null && s.labelAnchorHeight != null) {
+    bottom = math.max(bottom, label0.rect.bottom);
+  }
   if (manny0 != null) {
     top = math.min(top, manny0.hit.top);
     bottom = math.max(bottom, manny0.rect.bottom);

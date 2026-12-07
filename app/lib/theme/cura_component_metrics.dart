@@ -179,6 +179,13 @@ abstract final class CuraDim {
   static const double mapLabelPadH = 10;
   static const double hcEdge = 2;
 
+  /// Label mit ↷ (E-V3-7, 3.3; Mockup `v4i-ausgelassene-phase`, `.lab`):
+  /// Symbol 16 dp vor dem Titel, 6 dp Abstand, Plakette höchstens 170 dp
+  /// breit; der Titel bricht dann auf zwei Zeilen um.
+  static const double mapLabelIcon = 16;
+  static const double mapLabelIconGap = 6;
+  static const double mapLabelMaxWidth = 170;
+
   /// Ab dieser Textskalierung ersetzt die Liste der Meilensteine die Labels
   /// (Brief 9: Labels wachsen bis 130 %).
   static const double mapLabelMaxScale = 1.3;
