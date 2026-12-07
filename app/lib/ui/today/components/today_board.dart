@@ -80,7 +80,7 @@ class TodayBoard extends StatelessWidget {
     final String rts = switch (d.rts) {
       RtsCell.weeks => S.boardSentenceRts(d.rtsWeeks),
       RtsCell.thisWeek => S.boardSentenceRtsNow,
-      RtsCell.after => S.boardSentenceWeek(d.week),
+      RtsCell.after => S.boardSentenceWeek(d.week, d.totalWeeks),
     };
     return '${S.boardSentenceStreak(d.streak.count, d.frozen)} '
         '${S.boardSentenceGoal(d.weekDone, d.weekTotal)}$unit $rts';
@@ -165,7 +165,7 @@ class TodayBoard extends StatelessWidget {
       RtsCell.after => StatCell(
         label: S.tableWeek,
         value: '${data.week}',
-        unit: S.ofN(12),
+        unit: S.ofN(data.totalWeeks),
         compact: compact,
       ),
     };

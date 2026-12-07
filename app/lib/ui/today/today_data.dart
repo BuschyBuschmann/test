@@ -9,10 +9,16 @@
 // Anzeige die soeben erledigte, die nächste steht unter „danach“.
 import '../../logic/app_state.dart';
 import '../../logic/clock.dart';
+import '../../l10n/strings_de.dart';
 import '../../logic/day_program.dart';
+import '../../logic/exercise_duration.dart';
+import '../../logic/framework.dart';
+import '../../logic/path_derivation.dart';
 import '../../logic/path_generator.dart';
 import '../../logic/path_model.dart' show UnitKind;
 import '../../logic/path_view_model.dart';
+import '../../logic/plan_today_view.dart';
+import '../../logic/plan_training.dart';
 import '../../logic/streak.dart';
 
 /// Return to Sport in der Tafel (Brief 7.2).
@@ -25,6 +31,25 @@ enum RtsCell {
 
   /// Nach Woche 12: Zelle entfällt, „Woche N von 12“.
   after,
+}
+
+/// Was „Heute“ im Backend-Modus zeigt (F2-4b2, B2-A8, B2-A10). Der Demo-Modus
+/// ist immer [items].
+enum TodayContent {
+  /// Übungsliste aus dem Plan (bzw. Beispielprogramm im Demo-Modus).
+  items,
+
+  /// Plan ohne Phasen (A5): Kopf „Heute“ und `PlanPendingCard`, kein
+  /// Fertig-Knopf.
+  noPhases,
+
+  /// Plan mit Phasen, aber ohne freigegebene Position für heute: „Heute noch
+  /// nichts geplant.“, ohne „Eigene Übung“.
+  nothingPlanned,
+
+  /// Gebundener Patient, Plan (noch) nicht da: Laden bzw. Fehler zeigt die
+  /// Oberfläche über die Quelle, nie Demo-Daten.
+  unavailable,
 }
 
 class TodayData {
@@ -40,6 +65,13 @@ class TodayData {
     required this.exercises,
     required this.dayDone,
     required this.todayCountsForGoal,
+    this.content = TodayContent.items,
+    this.checked = const <String>{},
+    this.totalWeeks = kPathWeeks,
+    this.bound = false,
+    this.stale = false,
+    this.staleSince,
+    this.unsentCount = 0,
   });
 
   /// Aus dem Zustand. [today] ist der Kalendertag der Uhr.
@@ -84,6 +116,128 @@ class TodayData {
     );
   }
 
+  /// Backend-Modus (F2-4b2, Plan 8.3, 8.4, B-23, B-37): „Heute“ aus dem Plan.
+  ///
+  /// - [derived] ist die Pfadsicht der Sitzung (`BackendSession.derivedPath`),
+  ///   [framework] ihr Framework (`null`: Plan fehlt, [TodayContent.unavailable]).
+  /// - Die Liste ist `planItemsForDay` (dieselbe Quelle wie das Abhaken, ohne
+  ///   leichtere Varianten); Name aus `Exercise`, Menge aus `formatItemAmount`,
+  ///   Minuten aus `estimateItemMinutes`. Fehlt die Übung im Katalog, steht
+  ///   „Übung“.
+  /// - [checked] sind die abgehakten IDs, die noch auf der Liste stehen.
+  /// - Heutige Einheit: ab dem ersten Haken ist sie schon erledigt (N1); sie
+  ///   wird als die Einheit erkannt, die gegenüber der Rücknahmebasis neu
+  ///   erledigt ist. Das Wochenziel zieht sie ab, solange sie fürs Wochenziel
+  ///   zählt und der Tag nicht abgeschlossen ist (`!day.done`); Phasen-
+  ///   Abschluss und Return to Sport zählen nie, nie über 4.
+  /// - Rückkehr zum Sport: Gesamtwochen M des Plans (N7), Woche aus der
+  ///   Kalenderrechnung seit dem Bezugsdatum wie im Demo.
+  /// - [unsentCount] ist `deferredCount + blockedCount` (A10).
+  factory TodayData.fromPlan({
+    required AppState state,
+    required LocalDay today,
+    required Framework? framework,
+    required DerivedPath derived,
+    bool stale = false,
+    DateTime? staleSince,
+    int unsentCount = 0,
+  }) {
+    final StreakView streak = StreakEngine.view(state.streak);
+    final PathViewModel model = derived.model;
+    final Plan? plan = framework?.plan;
+    final bool dayDone = state.day.done;
+
+    final List<PlanItem> listed = (plan == null || model.isEmpty)
+        ? const <PlanItem>[]
+        : planItemsForDay(
+            plan: plan,
+            day: state.day,
+            timeChoice: state.prefs.timeChoice,
+          );
+    final Set<String> listedIds = <String>{
+      for (final PlanItem i in listed) i.id,
+    };
+    final Set<String> checked = <String>{
+      for (final String id in state.day.checked)
+        if (listedIds.contains(id)) id,
+    };
+
+    // Einheit, die der erste Haken des Tages erledigt hat.
+    UnitView? doneToday;
+    final DayUndoBase? base = state.day.undoBase;
+    if (state.day.checked.isNotEmpty && base != null) {
+      for (final String id in state.path.completedUnitIds) {
+        if (!base.completedUnitIds.contains(id)) {
+          doneToday = model.unitById(id);
+          break;
+        }
+      }
+    }
+    final UnitView? unit = doneToday ?? model.today;
+    final UnitView? next = doneToday != null ? model.today : model.next;
+
+    int done = model.weekGoalDone;
+    if (unit != null) {
+      done = 0;
+      for (final WeekView w in model.weeks) {
+        if (w.week == unit.week) done = w.doneCount;
+      }
+    }
+    if (doneToday != null && !dayDone && doneToday.countsForWeekGoal) {
+      done -= 1;
+    }
+    done = done.clamp(0, kWeekGoalTotal);
+
+    final int totalWeeks = model.boss?.week ?? 0;
+    final LocalDay reference = framework?.injury?.referenceDate ?? today;
+    final int raw = reference.daysUntil(today) < 0
+        ? 1
+        : reference.daysUntil(today) ~/ 7 + 1;
+    final RtsCell rts = raw > totalWeeks
+        ? RtsCell.after
+        : (raw == totalWeeks ? RtsCell.thisWeek : RtsCell.weeks);
+
+    final TodayContent content = !derived.available
+        ? TodayContent.unavailable
+        : model.isEmpty
+        ? TodayContent.noPhases
+        : listed.isEmpty
+        ? TodayContent.nothingPlanned
+        : TodayContent.items;
+
+    return TodayData._(
+      model: model,
+      unit: unit,
+      next: next,
+      week: derived.week,
+      weekDone: done,
+      rts: rts,
+      rtsWeeks: totalWeeks - derived.week,
+      streak: streak,
+      exercises: <DisplayedExercise>[
+        for (final PlanItem i in listed)
+          DisplayedExercise(
+            id: i.id,
+            name:
+                framework?.exerciseById(i.exerciseId)?.name ??
+                S.categoryExercise,
+            reps: formatItemAmount(i),
+            minutes: estimateItemMinutes(i),
+            isCustom: false,
+          ),
+      ],
+      dayDone: dayDone,
+      todayCountsForGoal: !dayDone && unit != null && unit.countsForWeekGoal,
+      content: content,
+      checked: checked,
+      totalWeeks: totalWeeks,
+      bound: true,
+      stale: stale,
+      staleSince: staleSince,
+      unsentCount: unsentCount,
+    );
+  }
+
   final PathViewModel model;
 
   /// Heutige Einheit (nach dem Eintragen die soeben erledigte); `null` im
@@ -106,9 +260,35 @@ class TodayData {
   final List<DisplayedExercise> exercises;
   final bool dayDone;
 
+  /// Zustand der Seite (nur im Backend-Modus etwas anderes als [items]).
+  final TodayContent content;
+
+  /// Abgehakte Positionen, die noch auf der Liste stehen (Demo: leer).
+  final Set<String> checked;
+
+  /// Gesamtwochen für „Woche N von M“ (Demo 12, Backend: Summe der
+  /// geplanten Wochen des Plans, N7).
+  final int totalWeeks;
+
+  /// Backend-Modus (gebundener Patient).
+  final bool bound;
+
+  /// Der Plan stammt aus dem Zwischenspeicher (A8).
+  final bool stale;
+  final DateTime? staleSince;
+
+  /// Nicht gesendete Einträge: `deferredCount + blockedCount` (A10).
+  final int unsentCount;
+
   /// Das heutige Training zählt fürs Wochenziel (Trainingstag, Ziel-Training)
   /// und ist noch nicht eingetragen: sein Segment ist ein Rahmen.
   final bool todayCountsForGoal;
+
+  /// Anzahl der erledigten Übungen der Liste (für „N von M“).
+  int get checkedCount => checked.length;
+
+  /// Return to Sport ist heute dran (Flagge, startbar).
+  bool get rtsToday => unit?.kind == UnitKind.boss;
 
   int get weekTotal => kWeekGoalTotal;
   bool get goalReached => weekDone >= kWeekGoalTotal;
