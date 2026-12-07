@@ -1,7 +1,23 @@
 // Schreibwege der Patienten-App über die Warteschlange (Plan 8.4 Abhaken,
 // 8.9 Termine): jede Änderung wird lokal sofort wirksam (macht die aufrufende
 // Stelle) und hier als Eintrag eingereiht und angestoßen. Offline-fähig.
+//
+// Schreibtor [RecordRepository.writable] (F2-4b2): ist es zu (Löschen läuft,
+// Daten gelten als weg, Bindung gelöst oder Neubindung läuft), wird nichts
+// eingereiht. Es wird vor **jedem** Einreihen geprüft, auch zwischen Session
+// und Ergebnis.
+//
+// Fehler beim Speichern der Warteschlange (`enqueue` speichert): der Eintrag
+// steht dann schon in der Warteschlange im Arbeitsspeicher und wird gesendet;
+// der Speicher holt den vollständigen Stand beim nächsten gelungenen
+// Speichern nach (`OutboxSender._persist`). [markDone] reiht deshalb das
+// Ergebnis auch nach einem Speicherfehler der Session ein und wirft den
+// Fehler erst danach; die Sitzung meldet ihn (`debugPrint`), der lokale
+// Zustand bleibt. Ein Absturz vor dem nächsten Speichern verliert die
+// Einträge (bekannte Grenze).
 import 'dart:async';
+
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../backend/outbox_sender.dart';
 import '../logic/clock.dart';
@@ -16,12 +32,19 @@ class RecordRepository {
     required this.clock,
     required this.patientId,
     String Function()? newId,
-  }) : _newId = newId ?? newUuid;
+    bool Function()? writable,
+  }) : _newId = newId ?? newUuid,
+       writable = writable ?? _always;
+
+  static bool _always() => true;
 
   final OutboxSender sender;
   final Clock clock;
   final String patientId;
   final String Function() _newId;
+
+  /// Schreibtor: `false` → es wird nichts eingereiht (Standard: immer offen).
+  final bool Function() writable;
 
   /// Sessions, deren Einfüge-Eintrag in dieser Sitzung schon eingereiht wurde.
   /// Gilt nicht mehr, sobald die Warteschlange die Session als abgelehnt hält
@@ -41,7 +64,10 @@ class RecordRepository {
   /// Häkchen (Ablauf 3): legt bei Bedarf die Checklisten-Session des Tages an
   /// und das Ergebnis `done`. Reihenfolge: Session vor Ergebnis (FIFO).
   /// [todayItems] und [framework] bilden die Momentaufnahme der Session.
-  Future<String> markDone({
+  /// Liefert die Ergebnis-ID; `null`, wenn das Schreibtor zu ist (dann wurde
+  /// kein Ergebnis eingereiht). Ein Speicherfehler wird nach dem Einreihen
+  /// beider Einträge geworfen (siehe Kopf der Datei).
+  Future<String?> markDone({
     required Plan plan,
     required PlanItem item,
     required Exercise? exercise,
@@ -49,48 +75,83 @@ class RecordRepository {
     required List<PlanItem> todayItems,
     required Framework framework,
   }) async {
+    if (!writable()) return null;
     final String sessionId = checklistSessionId(localDay);
-    await _ensureSession(
-      plan: plan,
-      sessionId: sessionId,
-      localDay: localDay,
-      todayItems: todayItems,
-      framework: framework,
-    );
-    final String id = resultId(localDay, item.id);
-    await sender.enqueue(
-      exerciseResultInsertEntry(
-        entryId: _newId(),
-        now: clock(),
-        resultId: id,
-        patientId: patientId,
-        trainingSessionId: sessionId,
+    Object? sessionError;
+    StackTrace? sessionStack;
+    try {
+      await _ensureSession(
+        plan: plan,
+        sessionId: sessionId,
         localDay: localDay,
-        status: 'done',
-        planItemId: item.id,
-        exerciseId: item.exerciseId,
-        exerciseName: exercise?.name,
-        setsDone: item.sets,
-        repsDone: item.reps,
-      ),
-    );
-    unawaited(sender.drain());
+        todayItems: todayItems,
+        framework: framework,
+      );
+    } on Object catch (e, stack) {
+      // Speicherfehler: die Session steht im Arbeitsspeicher schon vorn in
+      // der Warteschlange; das Ergebnis folgt ihr, der Fehler danach.
+      sessionError = e;
+      sessionStack = stack;
+    }
+    if (!writable()) return null;
+    final String id = resultId(localDay, item.id);
+    try {
+      await sender.enqueue(
+        exerciseResultInsertEntry(
+          entryId: _newId(),
+          now: clock(),
+          resultId: id,
+          patientId: patientId,
+          trainingSessionId: sessionId,
+          localDay: localDay,
+          status: 'done',
+          planItemId: item.id,
+          exerciseId: item.exerciseId,
+          exerciseName: exercise?.name,
+          setsDone: item.sets,
+          repsDone: item.reps,
+        ),
+      );
+    } finally {
+      _drain();
+    }
+    if (sessionError != null) {
+      Error.throwWithStackTrace(sessionError, sessionStack!);
+    }
     return id;
   }
 
-  /// Rückgängig am selben Tag (B-24): löscht das Ergebnis.
-  Future<void> undoDone({
+  /// Rückgängig am selben Tag (B-24): löscht das Ergebnis. `false`, wenn das
+  /// Schreibtor zu ist (nichts eingereiht).
+  Future<bool> undoDone({
     required PlanItem item,
     required Object localDay,
   }) async {
-    await sender.enqueue(
-      exerciseResultDeleteEntry(
-        entryId: _newId(),
-        now: clock(),
-        resultId: resultId(localDay, item.id),
+    if (!writable()) return false;
+    try {
+      await sender.enqueue(
+        exerciseResultDeleteEntry(
+          entryId: _newId(),
+          now: clock(),
+          resultId: resultId(localDay, item.id),
+        ),
+      );
+    } finally {
+      _drain();
+    }
+    return true;
+  }
+
+  /// Stößt eine Runde an. Ein Fehler der Runde (Speichern der Warteschlange)
+  /// geht an `debugPrint`, nicht als unbehandelter Fehler in die Zone; die
+  /// Einträge bleiben im Arbeitsspeicher und gehen mit der nächsten Runde.
+  void _drain() {
+    unawaited(
+      sender.drain().then<void>(
+        (_) {},
+        onError: (Object e) => debugPrint('Warteschlange: $e'),
       ),
     );
-    unawaited(sender.drain());
   }
 
   Future<void> _ensureSession({
@@ -108,6 +169,7 @@ class RecordRepository {
       _sessionsQueued.remove(sessionId);
     }
     if (_sessionsQueued.contains(sessionId)) return;
+    if (!writable()) return;
     final bool pending = sender.outbox.entries.any(
       (OutboxEntry e) => !e.isBlocked && e.upsertSessionId == sessionId,
     );
@@ -145,14 +207,15 @@ class RecordRepository {
   ];
 
   /// Eigener Termin (Plan 8.9): neu (ohne [appointmentId]) oder ändern.
-  /// Liefert die ID.
-  Future<String> saveAppointment({
+  /// Liefert die ID; `null`, wenn das Schreibtor zu ist (nichts eingereiht).
+  Future<String?> saveAppointment({
     String? appointmentId,
     required DateTime startsAt,
     required String title,
     String? treaterId,
     String? location,
   }) async {
+    if (!writable()) return null;
     final String id = appointmentId ?? _newId();
     await sender.enqueue(
       appointmentUpsertEntry(
@@ -166,11 +229,13 @@ class RecordRepository {
         location: location,
       ),
     );
-    unawaited(sender.drain());
+    _drain();
     return id;
   }
 
-  Future<void> deleteAppointment(String appointmentId) async {
+  /// `false`, wenn das Schreibtor zu ist (nichts eingereiht).
+  Future<bool> deleteAppointment(String appointmentId) async {
+    if (!writable()) return false;
     await sender.enqueue(
       appointmentDeleteEntry(
         entryId: _newId(),
@@ -178,6 +243,7 @@ class RecordRepository {
         appointmentId: appointmentId,
       ),
     );
-    unawaited(sender.drain());
+    _drain();
+    return true;
   }
 }

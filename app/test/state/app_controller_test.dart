@@ -845,6 +845,101 @@ void main() {
       h.dispose();
     });
   });
+
+  group(
+    'Demo-Wächter (F2-4b2): Demo-Wege bei gebundenem Konto wirkungslos',
+    () {
+      final AccountState account = AccountState(
+        patientId: 'p-1',
+        boundAt: DateTime.utc(2026, 10, 1),
+      );
+
+      // Jeder Demo-Weg, der im Backend-Modus gesperrt ist.
+      final Map<String, void Function(AppController c, Harness h)> demoWays =
+          <String, void Function(AppController, Harness)>{
+            'logTraining': (c, h) => c.logTraining(forDay: kToday),
+            'addCustomExercise': (c, h) => c.addCustomExercise(name: 'Neu'),
+            'updateProfile': (c, h) => c.updateProfile(
+              ProfileDraft.fromState(h.state).copyWith(name: 'Lena'),
+            ),
+            'setInjuryDate': (c, h) => c.setInjuryDate(kToday.addDays(-3)),
+            'swapExercise': (c, h) => c.swapExercise('ex-kniebeuge'),
+            'removeExercise': (c, h) => c.removeExercise('ex-bruecke'),
+          };
+
+      for (final MapEntry<String, void Function(AppController, Harness)> e
+          in demoWays.entries) {
+        test(
+          '${e.key}: gebunden wirkungslos, ohne Konto (Demo) wirksam',
+          () async {
+            final Harness bound = await Harness.onboarded(
+              tweak: (AppState s) => s.copyWith(account: account),
+            );
+            final AppState before = bound.state;
+            final int writes = (bound.raw as InMemoryStore).writes;
+            e.value(bound.controller, bound);
+            await bound.controller.idle;
+            expect(bound.state, before, reason: e.key);
+            expect((bound.raw as InMemoryStore).writes, writes, reason: e.key);
+            expect(bound.transient.undoWindowOpen, isFalse, reason: e.key);
+            bound.dispose();
+
+            final Harness demo = await Harness.onboarded();
+            final AppState demoBefore = demo.state;
+            e.value(demo.controller, demo);
+            expect(demo.state, isNot(demoBefore), reason: e.key);
+            demo.dispose();
+          },
+        );
+      }
+
+      test(
+        'Rückgabewerte gebunden: nichts eingetragen, kein Fenster',
+        () async {
+          final Harness h = await Harness.onboarded(
+            tweak: (AppState s) => s.copyWith(account: account),
+          );
+          final TrainingResult t = h.controller.logTraining(forDay: kToday);
+          expect(t.applied, isFalse);
+          expect(t.snapshot, isNull);
+          expect(h.controller.removeExercise('ex-bruecke').token, isNull);
+          expect(
+            h.controller
+                .updateProfile(
+                  ProfileDraft.fromState(h.state).copyWith(name: 'Lena'),
+                )
+                .saved,
+            isFalse,
+          );
+          h.dispose();
+        },
+      );
+
+      test('Plan-Wege ohne Konto (Demo): wirkungslos', () async {
+        final Harness h = await Harness.onboarded();
+        final AppState before = h.state;
+        expect(
+          h.controller
+              .checkPlanItem(
+                forDay: kToday,
+                itemId: 'a',
+                listedItemIds: const <String>['a'],
+                unitToComplete: 'u',
+              )
+              .applied,
+          isFalse,
+        );
+        expect(
+          h.controller
+              .finishToday(forDay: kToday, listedItemIds: const <String>['a'])
+              .applied,
+          isFalse,
+        );
+        expect(h.state, before);
+        h.dispose();
+      });
+    },
+  );
 }
 
 /// Unlesbarer Inhalt, der sich nicht löschen lässt.

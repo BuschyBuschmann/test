@@ -17,6 +17,8 @@
 // - [deleteEverything]: „Alles löschen“ mit Backend, Hook des Controllers.
 // - Gelöste Bindung (Sender oder Framework): lokale Daten löschen, Controller
 //   auf den Ausgangszustand, Startbildschirm.
+// - [checkItem]/[uncheckItem]/[finishToday] (F2-4b2): Abhaken auf dem
+//   Plan-Pfad hinter dem Schreibtor [canWrite].
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -28,11 +30,12 @@ import '../data/account_repository.dart';
 import '../data/framework_repository.dart';
 import '../data/record_repository.dart';
 import '../logic/account.dart';
-import '../logic/app_state.dart' show AccountState;
+import '../logic/app_state.dart' show AccountState, AppState;
 import '../logic/clock.dart';
 import '../logic/framework.dart';
 import '../logic/outbox.dart' show Outbox;
 import '../logic/path_derivation.dart';
+import '../logic/plan_training.dart';
 import '../logic/backend_failure.dart';
 import 'app_controller.dart';
 
@@ -81,6 +84,23 @@ class DeletionIncompleteException implements DeletionHookFailure {
 
   @override
   String toString() => 'DeletionIncompleteException($outcome)';
+}
+
+/// Ergebnis eines Abhak-Schritts der Sitzung ([BackendSession.checkItem],
+/// [BackendSession.uncheckItem], [BackendSession.finishToday]).
+enum PlanWrite {
+  /// Lokal wirksam; der Eintrag ist eingereiht (beim Abschluss: nur lokal).
+  applied,
+
+  /// Wirkungslos (Doppeltipp, nicht gelistet, anderer Tag).
+  unchanged,
+
+  /// Schreibtor zu ([BackendSession.canWrite]): nichts geändert, nichts
+  /// eingereiht.
+  blocked,
+
+  /// Kein Plan geladen: nichts geändert.
+  unavailable,
 }
 
 class BackendSession extends ChangeNotifier {
@@ -177,8 +197,23 @@ class BackendSession extends ChangeNotifier {
       sender: sender,
       clock: clock,
       patientId: account.patientId,
+      writable: () => canWrite,
     );
   }
+
+  /// Schreibtor für alle Schreibwege der Patienten-App (F2-4b2, B2-A12): nur
+  /// gebunden, nicht während „Alles löschen“, nicht nach `dataGone`, nicht
+  /// während einer Neubindung ([redeem]) und nicht während des Aufräumens
+  /// nach gelöster Bindung ([handleBindingLost]). Geprüft **vor** jeder
+  /// lokalen Zustandsänderung und noch einmal vor jedem Einreihen
+  /// ([RecordRepository.writable]).
+  bool get canWrite =>
+      !_disposed &&
+      isBound &&
+      !controller.isDeleting &&
+      !controller.isDataGone &&
+      !_redeeming &&
+      _bindingLost == null;
 
   /// Pfadsicht für Heute, Pfad und Profil aus dem Framework dieser Sitzung.
   /// Ohne Framework: [DerivedPath.unavailable], nie der Beispielpfad.
@@ -232,6 +267,113 @@ class BackendSession extends ChangeNotifier {
     unawaited(_drainQuietly(retryDeferred: true));
     unawaited(_ensureFrameworkQuietly());
     return SessionStart.ready;
+  }
+
+  // -------------------------------------------------------------------------
+  // Abhaken auf dem Plan-Pfad (Plan 8.4, B-23, F2-4b2)
+  // -------------------------------------------------------------------------
+
+  /// Hakt die Position [itemId] am angezeigten Tag (`state.day.dayKey`) ab.
+  ///
+  /// Reihenfolge: (1) Schreibtor [canWrite] (zu: [PlanWrite.blocked], keine
+  /// Änderung); (2) Controller-Zustand (`AppController.checkPlanItem`, Haken
+  /// zuerst, dann Tageswechsel); (3) `RecordRepository.markDone` (Session
+  /// `checklist` vor Ergebnis, feste IDs je Tag, ohne `logged_at`). Eine
+  /// gehaltene Session desselben Tages wird dabei neu aufgebaut (F2-3K).
+  ///
+  /// Scheitert nur das Einreihen bzw. Speichern der Warteschlange, bleibt der
+  /// lokale Zustand; der Fehler geht an `debugPrint` (die Einträge stehen im
+  /// Arbeitsspeicher, siehe `record_repository.dart`).
+  Future<PlanWrite> checkItem(String itemId) async {
+    if (!canWrite) return PlanWrite.blocked;
+    final _PlanDay? ctx = _planDay();
+    if (ctx == null) return PlanWrite.unavailable;
+    final PlanStepResult step = controller.checkPlanItem(
+      forDay: ctx.day,
+      itemId: itemId,
+      listedItemIds: ctx.listedIds,
+      unitToComplete: ctx.unitToComplete,
+    );
+    if (!step.applied) return PlanWrite.unchanged;
+    final PlanItem item = ctx.listed.firstWhere((PlanItem i) => i.id == itemId);
+    try {
+      await records?.markDone(
+        plan: ctx.plan,
+        item: item,
+        exercise: ctx.framework.exerciseById(item.exerciseId),
+        localDay: ctx.day,
+        todayItems: ctx.listed,
+        framework: ctx.framework,
+      );
+    } on Object catch (e) {
+      debugPrint('Häkchen nicht gespeichert (bleibt lokal): $e');
+    }
+    return PlanWrite.applied;
+  }
+
+  /// Nimmt den Haken [itemId] am angezeigten Tag zurück: Tor, Controller
+  /// (`AppController.uncheckPlanItem`; letzter Haken: Einheit und Streak
+  /// zurück), dann `RecordRepository.undoDone` (löscht das Ergebnis). Fehler
+  /// wie bei [checkItem].
+  Future<PlanWrite> uncheckItem(String itemId) async {
+    if (!canWrite) return PlanWrite.blocked;
+    final _PlanDay? ctx = _planDay();
+    if (ctx == null) return PlanWrite.unavailable;
+    final PlanStepResult step = controller.uncheckPlanItem(
+      forDay: ctx.day,
+      itemId: itemId,
+      listedItemIds: ctx.listedIds,
+    );
+    if (!step.applied) return PlanWrite.unchanged;
+    final PlanItem item = ctx.listed.firstWhere((PlanItem i) => i.id == itemId);
+    try {
+      await records?.undoDone(item: item, localDay: ctx.day);
+    } on Object catch (e) {
+      debugPrint('Rücknahme nicht gespeichert (bleibt lokal): $e');
+    }
+    return PlanWrite.applied;
+  }
+
+  /// „Fertig für heute“ am angezeigten Tag: Tor, dann Controller
+  /// (`AppController.finishToday`). Schreibt nichts zum Server; die
+  /// Wiederöffnung durch einen entfernten Haken bleibt lokal (O-47).
+  Future<PlanWrite> finishToday() async {
+    if (!canWrite) return PlanWrite.blocked;
+    final _PlanDay? ctx = _planDay();
+    if (ctx == null) return PlanWrite.unavailable;
+    final PlanStepResult step = controller.finishToday(
+      forDay: ctx.day,
+      listedItemIds: ctx.listedIds,
+    );
+    return step.applied ? PlanWrite.applied : PlanWrite.unchanged;
+  }
+
+  /// Liste und Einheit des angezeigten Tages aus dem geladenen Plan.
+  _PlanDay? _planDay() {
+    final Framework? fw = _framework;
+    final Plan? plan = fw?.plan;
+    if (fw == null || plan == null) return null;
+    final AppState s = controller.state;
+    final LocalDay day = s.day.dayKey;
+    final List<PlanItem> listed = planItemsForDay(
+      plan: plan,
+      day: s.day,
+      timeChoice: s.prefs.timeChoice,
+    );
+    final DerivedPath path = derivePath(
+      demo: false,
+      framework: fw,
+      injuryDate: null,
+      completedUnitIds: s.path.completedUnitIds,
+      today: day,
+    );
+    return _PlanDay(
+      framework: fw,
+      plan: plan,
+      day: day,
+      listed: listed,
+      unitToComplete: path.unitToComplete,
+    );
   }
 
   // -------------------------------------------------------------------------
@@ -594,4 +736,21 @@ class BackendSession extends ChangeNotifier {
     unawaited(_outboxChanges.cancel());
     super.dispose();
   }
+}
+
+class _PlanDay {
+  _PlanDay({
+    required this.framework,
+    required this.plan,
+    required this.day,
+    required this.listed,
+    required this.unitToComplete,
+  }) : listedIds = <String>[for (final PlanItem i in listed) i.id];
+
+  final Framework framework;
+  final Plan plan;
+  final LocalDay day;
+  final List<PlanItem> listed;
+  final List<String> listedIds;
+  final String? unitToComplete;
 }

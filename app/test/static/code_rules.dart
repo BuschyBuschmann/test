@@ -855,6 +855,9 @@ const List<String> kMutatingControllerMethods = <String>[
   'load',
   'completeDeletion',
   'clearStartNotice',
+  'checkPlanItem',
+  'uncheckPlanItem',
+  'finishToday',
 ];
 final RegExp _r15Storage = RegExp(
   r'\b(?:StateStore|PrefsStateStore|SharedPreferences\w*|DataEraser)\b',

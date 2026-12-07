@@ -18,6 +18,7 @@ import '../logic/manny_look.dart';
 import '../logic/manny_occasions.dart' as occasions;
 import '../logic/manny_text_source.dart';
 import '../logic/placeholder_pools.dart';
+import '../logic/plan_training.dart' as plan_training;
 import '../logic/profile.dart' as profile_logic;
 import '../logic/training.dart' as training_logic;
 import '../logic/undo.dart' as undo_logic;
@@ -94,6 +95,22 @@ class ProfileUpdateResult {
   final bool saved;
   final bool nameChanged;
   final bool pathRecomputed;
+  final bool dayChanged;
+}
+
+/// Ergebnis eines Abhak-Schritts im Backend-Modus ([AppController.checkPlanItem],
+/// [AppController.uncheckPlanItem], [AppController.finishToday]).
+class PlanStepResult {
+  const PlanStepResult({required this.applied, required this.dayChanged});
+
+  static const PlanStepResult none = PlanStepResult(
+    applied: false,
+    dayChanged: false,
+  );
+
+  /// `true`, wenn der Schritt am Tag des Programms wirkte (dann folgt der
+  /// Schreibweg der Sitzung); `false` bei Wirkungslosigkeit.
+  final bool applied;
   final bool dayChanged;
 }
 
@@ -324,10 +341,14 @@ class AppController extends ChangeNotifier {
         s.copyWith(onboarding: s.onboarding.copyWith(injuryOther: text)),
   );
 
-  void setInjuryDate(LocalDay day) => _mutate(
-    (AppState s) =>
-        s.copyWith(onboarding: s.onboarding.copyWith(injuryDate: day)),
-  );
+  /// Demo-Weg: bei gebundenem Konto wirkungslos (Datum kommt aus dem Plan).
+  void setInjuryDate(LocalDay day) {
+    if (_bound) return;
+    _mutate(
+      (AppState s) =>
+          s.copyWith(onboarding: s.onboarding.copyWith(injuryDate: day)),
+    );
+  }
 
   /// Schließt das Onboarding ab (Begrüßung wird fällig, A-21). Fehlt Name,
   /// Verletzungstyp, Datum oder Einwilligung, passiert nichts (`false`).
@@ -366,11 +387,18 @@ class AppController extends ChangeNotifier {
         : s,
   );
 
-  DayChangeResult swapExercise(String id) =>
-      _mutate((AppState s) => s.copyWith(day: program.swapExercise(s.day, id)));
+  /// Demo-Weg (Beispielübungen): bei gebundenem Konto wirkungslos.
+  DayChangeResult swapExercise(String id) {
+    if (_bound) return DayChangeResult.none;
+    return _mutate(
+      (AppState s) => s.copyWith(day: program.swapExercise(s.day, id)),
+    );
+  }
 
   /// Entfernt eine Übung. Mit Token: ein Rückgängig-Fenster ist offen.
+  /// Demo-Weg: bei gebundenem Konto wirkungslos.
   RemoveResult removeExercise(String id) {
+    if (_bound) return const RemoveResult(token: null, dayChanged: false);
     undo_logic.RemovalToken? token;
     final DayChangeResult dc = _mutate((AppState s) {
       final program.DayProgramState before = s.day;
@@ -406,12 +434,13 @@ class AppController extends ChangeNotifier {
 
   /// Fügt eine eigene Übung hinzu (Dialog „Eigene Übung“). Leerer Name:
   /// nichts passiert. Leere Wiederholungen/Dauer fallen auf die Vorgaben
-  /// zurück (N-16).
+  /// zurück (N-16). Demo-Weg: bei gebundenem Konto wirkungslos (O-15).
   DayChangeResult addCustomExercise({
     required String name,
     String reps = '',
     String minutes = '',
   }) {
+    if (_bound) return DayChangeResult.none;
     return _mutate((AppState s) {
       int seq = _customSeq;
       for (final program.CustomExercise c in s.day.custom) {
@@ -439,7 +468,15 @@ class AppController extends ChangeNotifier {
   ///   Rückgängig-Fenster, die Feier verfällt mit dem Wechsel.
   /// - Passt `forDay` nicht zum Programm des Zustands, wird nichts eingetragen
   ///   (kein Eintrag auf den falschen Tag).
+  /// - Demo-Weg: bei gebundenem Konto wirkungslos (dort [checkPlanItem]).
   TrainingResult logTraining({required LocalDay forDay}) {
+    if (_bound) {
+      return const TrainingResult(
+        applied: false,
+        snapshot: null,
+        dayChanged: false,
+      );
+    }
     final LocalDay now = today;
     if (forDay.isBefore(now)) {
       final training_logic.TrainingApplied applied = training_logic
@@ -484,6 +521,84 @@ class AppController extends ChangeNotifier {
   }
 
   // -------------------------------------------------------------------------
+  // Heute aus dem Plan (Backend-Modus, F2-4b2)
+  // -------------------------------------------------------------------------
+
+  /// Ein gebundenes Konto besteht (Backend-Modus). Der Demo-Modus hat nie ein
+  /// Konto; dort sind die Plan-Wege wirkungslos, im Backend-Modus die
+  /// Demo-Wege.
+  bool get _bound => _state.account != null;
+
+  /// Hakt die Plan-Position [itemId] am angezeigten Tag [forDay]
+  /// (`state.day.dayKey`) ab (`plan_training.applyCheck`). [listedItemIds] und
+  /// [unitToComplete] gehören zu [forDay] (die aufrufende Sitzung leitet sie
+  /// ab).
+  ///
+  /// Reihenfolge wie bei „Training eintragen“ über Mitternacht (N-11): **erst**
+  /// der Haken am angezeigten Tag (zählt für diesen Tag), **danach** der
+  /// Tageswechsel. Ohne Konto (Demo) wirkungslos. Schreibsperren (Löschen,
+  /// Bindung) prüft die Sitzung vor dem Aufruf (`BackendSession.canWrite`).
+  PlanStepResult checkPlanItem({
+    required LocalDay forDay,
+    required String itemId,
+    required List<String> listedItemIds,
+    required String? unitToComplete,
+  }) => _planStep(
+    (AppState s) => plan_training.applyCheck(
+      s,
+      forDay: forDay,
+      itemId: itemId,
+      listedItemIds: listedItemIds,
+      unitToComplete: unitToComplete,
+    ),
+  );
+
+  /// Nimmt den Haken [itemId] am angezeigten Tag [forDay] zurück
+  /// (`plan_training.applyUncheck`); Reihenfolge wie [checkPlanItem].
+  PlanStepResult uncheckPlanItem({
+    required LocalDay forDay,
+    required String itemId,
+    required List<String> listedItemIds,
+  }) => _planStep(
+    (AppState s) => plan_training.applyUncheck(
+      s,
+      forDay: forDay,
+      itemId: itemId,
+      listedItemIds: listedItemIds,
+    ),
+  );
+
+  /// „Fertig für heute“ am angezeigten Tag [forDay]
+  /// (`plan_training.applyFinish`); Reihenfolge wie [checkPlanItem].
+  PlanStepResult finishToday({
+    required LocalDay forDay,
+    required List<String> listedItemIds,
+  }) => _planStep(
+    (AppState s) => plan_training.applyFinish(
+      s,
+      forDay: forDay,
+      listedItemIds: listedItemIds,
+    ),
+  );
+
+  /// Schritt am angezeigten Tag, danach Tageswechsel (Muster von
+  /// [logTraining] über Mitternacht; [_mutate] wechselt den Tag dagegen
+  /// zuerst und passt hier nicht).
+  PlanStepResult _planStep(
+    plan_training.PlanTrainingStep Function(AppState s) step,
+  ) {
+    if (!_bound) return PlanStepResult.none;
+    final plan_training.PlanTrainingStep applied = step(_state);
+    final rollover_logic.RolloverResult r = rollover_logic.rollover(
+      applied.state,
+      today,
+    );
+    if (r.changed) _transient.endUndoWindow();
+    _commit(r.state, force: r.changed);
+    return PlanStepResult(applied: applied.applied, dayChanged: r.changed);
+  }
+
+  // -------------------------------------------------------------------------
   // Pfad und Manny
   // -------------------------------------------------------------------------
 
@@ -512,7 +627,17 @@ class AppController extends ChangeNotifier {
   // Profil
   // -------------------------------------------------------------------------
 
+  /// Demo-Weg (Name, Verletzung, Datum lokal): bei gebundenem Konto
+  /// wirkungslos (`saved: false`); dort kommen die Angaben aus dem Plan.
   ProfileUpdateResult updateProfile(profile_logic.ProfileDraft draft) {
+    if (_bound) {
+      return const ProfileUpdateResult(
+        saved: false,
+        nameChanged: false,
+        pathRecomputed: false,
+        dayChanged: false,
+      );
+    }
     profile_logic.ProfileUpdate? update;
     final DayChangeResult dc = _mutate((AppState s) {
       if (!draft.canSave(s, today)) return s;

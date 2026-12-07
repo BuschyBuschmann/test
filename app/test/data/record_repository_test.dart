@@ -11,6 +11,7 @@ import 'package:curaone/logic/outbox.dart';
 import 'package:curaone/logic/path_derivation.dart';
 import 'package:curaone/logic/path_model.dart';
 import 'package:curaone/logic/path_view_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:curaone/logic/backend_failure.dart';
@@ -21,17 +22,20 @@ import '../support/framework_builders.dart';
 const LocalDay day = LocalDay(2026, 10, 7);
 
 class Rig {
-  Rig({Framework? fw}) : framework = fw ?? sampleFramework() {
+  Rig({Framework? fw, bool Function()? writable, MemoryKeyValueStore? store})
+    : framework = fw ?? sampleFramework(),
+      kv = store ?? MemoryKeyValueStore() {
     sender = OutboxSender(store: StoreOutboxStore(kv), backend: backend);
     repo = RecordRepository(
       sender: sender,
       clock: FakeClock(DateTime.utc(2026, 10, 7, 9)).call,
       patientId: kPatientId,
       newId: () => newUuid(),
+      writable: writable,
     );
   }
 
-  final MemoryKeyValueStore kv = MemoryKeyValueStore();
+  final MemoryKeyValueStore kv;
   final FakePatientBackend backend = FakePatientBackend();
   late final OutboxSender sender;
   late final RecordRepository repo;
@@ -41,17 +45,28 @@ class Rig {
   PlanItem get a => plan.itemById('a')!;
   PlanItem get b => plan.itemById('b')!;
 
-  Future<String> done(PlanItem item) => repo.markDone(
+  Future<String> done(PlanItem item) async => (await repo.markDone(
     plan: plan,
     item: item,
     exercise: framework.exerciseById(item.exerciseId),
     localDay: day,
     todayItems: <PlanItem>[a, b],
     framework: framework,
-  );
+  ))!;
 }
 
 Future<void> settle() => Future<void>.delayed(Duration.zero);
+
+/// Speicher, dessen Schreiben scheitert, solange [fail] gesetzt ist.
+class FailingWriteStore extends MemoryKeyValueStore {
+  bool fail = false;
+
+  @override
+  Future<void> write(String key, String value) async {
+    if (fail) throw StateError('voll');
+    return super.write(key, value);
+  }
+}
 
 void main() {
   test(
@@ -244,13 +259,13 @@ void main() {
 
   test('Termine: anlegen, ändern, löschen', () async {
     final Rig r = Rig();
-    final String id = await r.repo.saveAppointment(
+    final String id = (await r.repo.saveAppointment(
       startsAt: DateTime.utc(2026, 11, 3, 9, 30),
       title: 'Arzt',
       location: 'Praxis',
-    );
+    ))!;
     expect(isUuid(id), isTrue);
-    final String same = await r.repo.saveAppointment(
+    final String? same = await r.repo.saveAppointment(
       appointmentId: id,
       startsAt: DateTime.utc(2026, 11, 3, 10),
       title: 'Arzt neu',
@@ -268,4 +283,84 @@ void main() {
     expect(r.backend.appointmentIds, isEmpty);
     expect(r.backend.sent.first.payload['patient_id'], kPatientId);
   });
+
+  group('Schreibtor `writable` (F2-4b2)', () {
+    test('zu: nichts eingereiht, Rückgabe zeigt es an', () async {
+      bool open = false;
+      final Rig r = Rig(writable: () => open);
+      expect(
+        await r.repo.markDone(
+          plan: r.plan,
+          item: r.a,
+          exercise: null,
+          localDay: day,
+          todayItems: <PlanItem>[r.a],
+          framework: r.framework,
+        ),
+        isNull,
+      );
+      expect(await r.repo.undoDone(item: r.a, localDay: day), isFalse);
+      expect(
+        await r.repo.saveAppointment(
+          startsAt: DateTime.utc(2026, 11, 3, 9),
+          title: 'Arzt',
+        ),
+        isNull,
+      );
+      expect(await r.repo.deleteAppointment('x'), isFalse);
+      await settle();
+      expect(r.sender.outbox.isEmpty, isTrue);
+      expect(r.backend.sent, isEmpty);
+
+      // Kontrolle: offen wird geschrieben.
+      open = true;
+      expect(await r.done(r.a), isNotEmpty);
+      expect(r.sender.outbox.isEmpty, isFalse);
+    });
+
+    test('Standard ist offen', () async {
+      final Rig r = Rig();
+      expect(r.repo.writable(), isTrue);
+    });
+  });
+
+  test(
+    'Speicherfehler der Session: das Ergebnis folgt ihr trotzdem in der '
+    'Warteschlange, der Fehler kommt danach; gesendet wird in Reihenfolge',
+    () async {
+      final FailingWriteStore store = FailingWriteStore()..fail = true;
+      final Rig r = Rig(store: store);
+      final List<String> logs = <String>[];
+      final DebugPrintCallback previous = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) {
+        if (message != null) logs.add(message);
+      };
+      addTearDown(() => debugPrint = previous);
+
+      await expectLater(r.done(r.a), throwsStateError);
+      await settle();
+      // Die Runde scheitert am Speichern: gemeldet, nicht unbehandelt.
+      expect(
+        logs.where((String l) => l.startsWith('Warteschlange')),
+        isNotEmpty,
+      );
+
+      store.fail = false;
+      await r.sender.drain();
+      expect(
+        <OutboxKind>[
+          for (final OutboxEntry e in <OutboxEntry>[
+            ...r.backend.sent,
+            ...r.sender.outbox.entries,
+          ])
+            e.kind,
+        ],
+        <OutboxKind>[
+          OutboxKind.trainingSessionUpsert,
+          OutboxKind.exerciseResultInsert,
+        ],
+      );
+      expect(r.backend.resultIds, <String>{r.repo.resultId(day, 'a')});
+    },
+  );
 }
