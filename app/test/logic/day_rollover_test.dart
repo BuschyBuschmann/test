@@ -275,6 +275,25 @@ void main() {
       expect(u.celebration, isNull);
     });
 
+    test('Konto und Manny-Look bleiben beim Rückgängig erhalten '
+        '(Backend-Modus)', () {
+      final AccountState account = AccountState(
+        patientId: 'patient-1',
+        boundAt: DateTime.utc(2026, 10, 1, 8),
+      );
+      final AppState s = onboardedState().copyWith(
+        account: account,
+        mannyLook: MannyLook.ohne,
+      );
+      final TrainingApplied a = applyTraining(s, kToday);
+      expect(a.state.account, account);
+      expect(a.state.mannyLook, MannyLook.ohne);
+      final AppState u = undoTraining(a.state, a.snapshot!);
+      expect(u.account, account);
+      expect(u.mannyLook, MannyLook.ohne);
+      expect(u, s);
+    });
+
     test('Schnappschuss merkt den Tag (Controller lehnt später ab)', () {
       final TrainingApplied a = applyTraining(onboardedState(), kToday);
       expect(a.snapshot!.day, kToday);

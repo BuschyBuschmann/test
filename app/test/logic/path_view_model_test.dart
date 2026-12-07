@@ -755,6 +755,10 @@ void main() {
       expect(v.startTabIndex, 0);
       expect(v.tabs.last.state, PathTabState.done);
       // Phase 2 ist vollständig erledigt, liegt aber nach der aktiven Phase:
+      // Gesperrt zählt nicht als geschafft (Ziel-Karte, F2-4b1-K).
+      expect(v.phasesDoneCount, 0);
+      expect(v.allPhasesDone, isFalse);
+      expect(v.phases[1].countsAsDone, isFalse);
       // sie bleibt gesperrt und sagt nichts über ein Ergebnis.
       expect(v.phases[1].isComplete, isTrue);
       expect(v.tabs[1].state, PathTabState.locked);

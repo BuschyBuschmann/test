@@ -375,6 +375,9 @@ class _IcebergPathViewState extends State<IcebergPathView>
     if (_alongAnchor != _selected) {
       _alongAnchor = _selected;
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        // Mit dem Hinweis „Nicht aktuell“ im Scrollinhalt bleibt der Anfang
+        // stehen: Kopf und Hinweis sollen beim Öffnen sichtbar sein.
+        if (widget.host.notice != null) return;
         final RenderObject? ro = widget.host.mannyKey.currentContext
             ?.findRenderObject();
         final ScrollPosition? pos = _alongScroll.hasClients
@@ -402,9 +405,13 @@ class _IcebergPathViewState extends State<IcebergPathView>
     // Niedriger Bildschirm bei normaler Schrift: der Kopf bleibt stehen (m3,
     // sonst scrollt beim Öffnen der Titel weg, damit Manny über der Leiste
     // steht); ab 150 % Schrift scrollt er mit (zu wenig Platz).
+    // Mit dem Hinweis „Nicht aktuell“ (Zwischenspeicher) steht der Kopf nicht
+    // fest: Kopf und Hinweis (zusammen 420 dp bei 320 × 568) ließen sonst nur
+    // einen Streifen Szene übrig; beide scrollen mit dem Inhalt (F2-4b1-K).
     final bool pinHeader =
+        widget.host.notice == null &&
         MediaQuery.textScalerOf(context).scale(CuraSize.textScaleUnit) <
-        CuraDim.scheduleStackFromScale;
+            CuraDim.scheduleStackFromScale;
     final Widget header = KeyedSubtree(
       key: pinHeader ? ProbeKeys.header : ProbeKeys.scrollHeader,
       child: SizeReporter(

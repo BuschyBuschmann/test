@@ -30,6 +30,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/framework_builders.dart';
 import '../support/pump_app.dart';
+import '../support/skipped_label_sizes.dart';
 
 const LocalDay _ref = LocalDay(2026, 9, 1);
 
@@ -291,6 +292,44 @@ void main() {
       expect(IcebergCardContent.of(m, 2).line, S.allPhasesDone(2));
     });
 
+    test('Ziel-Karte: gesperrte, vollständig erledigte Phase zählt nicht '
+        '(RTS erledigt, Physio schaltet zurück)', () {
+      final List<Phase> ph = _phases(<int>[1, 1]);
+      final PathViewModel m = _model(
+        ph,
+        current: 'p1',
+        done: <String>[..._idsOf(ph, 'p2'), 'boss'],
+      );
+      expect(m.phases[1].isComplete, isTrue);
+      expect(m.phases[1].tabState, PathTabState.locked);
+      expect(m.goalState, GoalTabState.done);
+      expect(m.phasesDoneCount, 0);
+      expect(m.allPhasesDone, isFalse);
+      final IcebergCardContent c = IcebergCardContent.of(m, 2);
+      expect(c.title, S.bossDone);
+      expect(c.line, isNull);
+      expect(c.start, isFalse);
+      // Die gesperrte Phase selbst nennt kein Ergebnis.
+      final IcebergCardContent locked = IcebergCardContent.of(m, 1);
+      expect(locked.title, S.phaseComesInWeek(2, m.phases[1].firstWeek));
+      expect(locked.line, isNull);
+    });
+
+    test('Ziel-Karte: nur die nicht gesperrten Phasen werden gezählt', () {
+      final List<Phase> ph = _phases(<int>[1, 1, 1]);
+      // Phase 1 vollständig, Phase 2 aktiv (offen), Phase 3 gesperrt, aber
+      // vollständig erledigt; RTS erledigt.
+      final PathViewModel m = _model(
+        ph,
+        current: 'p2',
+        done: <String>[..._idsOf(ph, 'p1'), ..._idsOf(ph, 'p3'), 'boss'],
+      );
+      expect(m.phases[0].tabState, PathTabState.done);
+      expect(m.phases[2].tabState, PathTabState.locked);
+      expect(m.phasesDoneCount, 1);
+      expect(IcebergCardContent.of(m, 3).line, S.phasesDoneOf(1, 3));
+    });
+
     test('aktueller Reiter ohne heutige Einheit nennt das Ergebnis', () {
       final List<Phase> ph = _phases(<int>[1, 1]);
       // RTS erledigt, Physio schaltet auf Phase 1 zurück: heute ist p1-w1-d1.
@@ -520,6 +559,36 @@ void main() {
       final double tabsBottom = tester.getRect(find.byType(PhaseTabs)).bottom;
       expect(tester.getRect(hint).top, greaterThanOrEqualTo(tabsBottom));
       await tester.pumpWidget(const SizedBox.shrink());
+    });
+  });
+
+  group('Label mit ↷: Konstanten der Layout-Tests (F2-4b1-K)', () {
+    testWidgets('Messung ≤ Konstante (echte Fonts, Skala 1,0 und 1,3)', (
+      WidgetTester tester,
+    ) async {
+      for (final (double, List<(double, double, double)>) e
+          in kSkippedLabelSizes) {
+        await pumpApp(tester, const SizedBox.shrink(), textScale: e.$1);
+        final BuildContext context = tester.element(find.byType(Scaffold));
+        for (int n = 1; n <= 6; n++) {
+          for (final (int, String) v in <(int, String)>[
+            (0, S.phaseSkipped(n)),
+            (1, S.phasePartial(n)),
+          ]) {
+            final ({Size size, double oneLine}) m = MapLabel.measureSkipped(
+              context,
+              v.$2,
+              null,
+              TextScaler.linear(e.$1),
+            );
+            final (double, double, double) k = e.$2[v.$1];
+            final String why = 's=${e.$1} "${v.$2}" gemessen $m';
+            expect(m.size.width, lessThanOrEqualTo(k.$1), reason: why);
+            expect(m.size.height, lessThanOrEqualTo(k.$2), reason: why);
+            expect(m.oneLine, lessThanOrEqualTo(k.$3), reason: why);
+          }
+        }
+      }
     });
   });
 

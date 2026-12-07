@@ -40,10 +40,17 @@ class MilestoneRow extends StatelessWidget {
 
   UnitState get _state => phase.end.state;
 
+  /// Gesperrte Phase (nach der aktiven), deren Einheiten schon erledigt sind
+  /// (RTS erledigt, Physio schaltet zurück): ohne Ergebnis, wie ein offener
+  /// Abschluss („Kommt in Woche W“); das erledigte Kästchen bleibt sichtbar.
+  bool get _lockedDone =>
+      phase.tabState == PathTabState.locked && _state == UnitState.done;
+
   /// Titel nach Tabelle 3.6 (E-V3-7): nennt das Ergebnis der Phase. Ein
   /// erledigter Abschluss in einer nicht vollständig erledigten Phase heißt
   /// „teilweise erledigt“; offen oder heute bleibt „Phasen-Abschluss“.
   String get _title => switch (_state) {
+    UnitState.done when _lockedDone => S.unitPhaseEnd,
     UnitState.done =>
       phase.isComplete
           ? S.phaseDone(phase.number)
@@ -58,6 +65,7 @@ class MilestoneRow extends StatelessWidget {
   /// Status nach Tabelle 3.6: bei vollständiger Phase „erledigt“, sonst der
   /// Zustand des Abschlusses.
   String get _status => switch (_state) {
+    UnitState.done when _lockedDone => S.hintComesInWeek(phase.endAfterWeek),
     UnitState.done => phase.isComplete ? S.statusDone : S.phaseEndDone,
     UnitState.skipped => S.phaseEndSkipped,
     UnitState.today => S.todayWord,
@@ -68,6 +76,11 @@ class MilestoneRow extends StatelessWidget {
   /// Phase mit dem Zustand des Abschlusses, offen „… kommt in Woche 8“.
   String get semanticLabel {
     switch (_state) {
+      case UnitState.done when _lockedDone:
+        return S.labelWithValue(
+          S.unitPhaseEnd,
+          S.hintComesInWeek(phase.endAfterWeek),
+        );
       case UnitState.done:
         return S.labelWithValue(
           S.unitPhaseEnd,

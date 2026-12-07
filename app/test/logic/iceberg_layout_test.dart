@@ -6,6 +6,8 @@ import 'package:curaone/logic/iceberg_layout.dart';
 import 'package:curaone/theme/iceberg_route.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/skipped_label_sizes.dart';
+
 /// Tabellenpunkte E-V3-1 (Bildschirm in dp bei 390 × 844, Wasserlinie 516).
 const List<(double, double)> _table = <(double, double)>[
   (67, 501),
@@ -464,14 +466,10 @@ void main() {
   });
 
   group('Label „ausgelassen“ mit ↷ (E-V3-7, UI-V3-91, UI-V3-93)', () {
-    // Größen gemessen mit den echten Fonts (`MapLabel.measureSkipped`,
-    // „Phase N ausgelassen“ und „Phase N teilweise erledigt“, N = 1…6), mit
-    // Aufschlag: Breite, Höhe (zwei Zeilen), Höhe einer Zeile (Oberkante).
+    // Größen: `kSkippedLabelSizes` (an die Messung mit den echten Fonts
+    // gebunden, Test „Messung ≤ Konstante“ in `skipped_path_test.dart`).
     const List<(double, List<(double, double, double)>)> sizes =
-        <(double, List<(double, double, double)>)>[
-          (1.0, <(double, double, double)>[(120, 32, 32), (172, 54, 32)]),
-          (1.3, <(double, double, double)>[(172, 66, 38), (194, 66, 38)]),
-        ];
+        kSkippedLabelSizes;
 
     IcebergSceneSpec spec({
       required double width,

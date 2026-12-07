@@ -13,8 +13,10 @@ library;
 import 'dart:async';
 
 import 'package:curaone/dev/preview_app.dart';
+import 'package:curaone/l10n/strings_de.dart';
 import 'package:curaone/logic/display_settings.dart';
 import 'package:curaone/theme/iceberg_route.dart';
+import 'package:curaone/ui/path/iceberg/iceberg_card.dart';
 import 'package:curaone/ui/path/iceberg/iceberg_scene.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,6 +61,7 @@ void _golden(
   PreviewConfig config, {
   Size size = Viewports.phone,
   bool gray = false,
+  Finder Function()? reveal,
 }) {
   testWidgets('scenario_$name', (WidgetTester tester) async {
     setViewport(tester, size);
@@ -74,6 +77,11 @@ void _golden(
     );
     await tester.pumpAndSettle();
     await precacheImages(tester);
+    if (reveal != null) {
+      // Scroll-Position am Szenenende: das gemeinte Element in den Ausschnitt.
+      await tester.ensureVisible(reveal().last);
+      await tester.pumpAndSettle();
+    }
     await expectLater(
       gray ? find.byKey(_grayKey) : find.byType(PreviewApp),
       matchesGoldenFile('goldens/scenario_$name.png'),
@@ -135,8 +143,6 @@ void main() {
     // 320 dp.
     for (final String id in <String>[
       'sk-tabs-skipped',
-      'sk-iceberg-skipped',
-      'sk-iceberg-partial',
       'sk-iceberg-goal-partial',
       'sk-schedule-skipped',
       'sk-plan-empty',
@@ -149,6 +155,31 @@ void main() {
       );
     }
 
+    // 320 dp, am Szenenende: die Karte mit dem Wort „ausgelassen“ bzw.
+    // „teilweise erledigt“ steht im Ausschnitt (F2-4b1-K). Die Reiterreihe mit
+    // einer ausgelassenen Phase im gewählten Reiter zeigt Plan B (Phase 2).
+    for (final (String, String) v in <(String, String)>[
+      ('sk-iceberg-skipped', S.phaseSkipped(1)),
+      ('sk-iceberg-partial', S.phasePartial(2)),
+      ('sk-iceberg-skipped-selected-dark', S.phaseSkipped(2)),
+    ]) {
+      _golden(
+        '${v.$1}_320',
+        PreviewConfig(scenarioId: v.$1),
+        size: Viewports.small,
+        reveal: () => find.text(v.$2),
+      );
+    }
+
+    // 320 dp mit „Nicht aktuell“: Kopf und Hinweis scrollen mit; am Szenenende
+    // stehen Manny und die Karte im Ausschnitt (F2-4b1-K).
+    _golden(
+      'sk-plan-stale_320_end',
+      const PreviewConfig(scenarioId: 'sk-plan-stale'),
+      size: Viewports.small,
+      reveal: () => find.byType(IcebergCard),
+    );
+
     // Schrift 200 %.
     for (final String id in <String>[
       'sk-tabs-skipped',
@@ -160,6 +191,19 @@ void main() {
     ]) {
       _golden('${id}_scale2', PreviewConfig(scenarioId: id, textScale: 2));
     }
+
+    // Schrift 200 %, am Szenenende: Meilensteinliste mit ↷ (F2-4b1-K).
+    _golden(
+      'sk-schedule-skipped_scale2_end',
+      const PreviewConfig(scenarioId: 'sk-schedule-skipped', textScale: 2),
+      reveal: () => find.text(S.phaseSkipped(2)),
+    );
+
+    _golden(
+      'sk-schedule-partial_scale2_end',
+      const PreviewConfig(scenarioId: 'sk-schedule-partial', textScale: 2),
+      reveal: () => find.text(S.phasePartial(2)),
+    );
 
     // UI-V3-88: Graustufen. Der Reiter einer teilweise erledigten Phase zeigt
     // erledigt und ausgelassen, der aktuelle Reiter erledigt, aktuell und

@@ -216,6 +216,11 @@ class PhaseView {
   /// `S.phaseDoneWeeks`).
   bool get isComplete => units.every((UnitView u) => u.state == UnitState.done);
 
+  /// Zählt als „geschafft“: vollständig erledigt und nicht gesperrt. Eine
+  /// gesperrte Phase (nach der aktiven) zählt nie, auch wenn alle ihre
+  /// Einheiten erledigt sind (RTS erledigt, Physio schaltet zurück).
+  bool get countsAsDone => isComplete && tabState != PathTabState.locked;
+
   /// Ergebnis der Phase (E-V3-7): `done` nur bei vollständiger Erledigung und
   /// nicht gesperrt; im Reiter `skipped` `partial` oder `skipped`; im aktuellen
   /// Reiter `partial`, sobald eine Einheit erledigt ist; sonst `open`.
@@ -412,11 +417,12 @@ class PathViewModel {
   /// ist dann vollständig, frühere können ausgelassen sein). Grundlage für
   /// „Alle N Phasen geschafft“.
   bool get allPhasesDone =>
-      phases.isNotEmpty && phases.every((PhaseView p) => p.isComplete);
+      phases.isNotEmpty && phases.every((PhaseView p) => p.countsAsDone);
 
   /// Zahl der vollständig erledigten Phasen („N von M Phasen geschafft“,
   /// E-V3-7, RF-N4); ausgelassene und teilweise erledigte zählen nicht.
-  int get phasesDoneCount => phases.where((PhaseView p) => p.isComplete).length;
+  int get phasesDoneCount =>
+      phases.where((PhaseView p) => p.countsAsDone).length;
 
   /// Gesamtzahl der Trainings des Wochenziels (immer 4).
   int get weekGoalTotal => kWeekGoalTotal;

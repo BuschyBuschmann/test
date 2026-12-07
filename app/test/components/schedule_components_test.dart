@@ -369,6 +369,72 @@ void main() {
       });
     }
 
+    testWidgets('gesperrte, vollständig erledigte Phase heißt nicht '
+        '„geschafft“ (RTS erledigt, Physio schaltet zurück)', (
+      WidgetTester tester,
+    ) async {
+      final SemanticsHandle sem = tester.ensureSemantics();
+      final PathViewModel base = PathViewModel.fromPhasePath(
+        buildPathFromPhases(
+          phases: ph,
+          currentPhaseId: 'p1',
+          completedUnitIds: const <String>[],
+          referenceDate: ref,
+          today: ref,
+        ),
+      );
+      final List<String> p3 = <String>[
+        for (final UnitView u in base.phases[2].units) u.id,
+      ];
+      final PathViewModel m = PathViewModel.fromPhasePath(
+        buildPathFromPhases(
+          phases: ph,
+          currentPhaseId: 'p1',
+          completedUnitIds: p3,
+          referenceDate: ref,
+          today: ref,
+        ),
+      );
+      expect(m.phases[2].isComplete, isTrue);
+      expect(m.phases[2].tabState, PathTabState.locked);
+      await _pump(tester, table(m));
+      expect(find.text(S.phaseDone(3)), findsNothing);
+      expect(find.text(S.phaseDone(1)), findsNothing);
+      final Finder row = find.byType(MilestoneRow).at(2);
+      expect(
+        find.descendant(of: row, matching: find.text(S.unitPhaseEnd)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text(S.hintComesInWeek(m.phases[2].endAfterWeek)),
+        ),
+        findsOneWidget,
+      );
+      // Das erledigte Kästchen (gefüllter Pokal) bleibt sichtbar.
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.byWidgetPredicate(
+            (Widget w) =>
+                w is CuraIcon && w.data == CuraIcons.trophy && w.filled,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          S.labelWithValue(
+            S.unitPhaseEnd,
+            S.hintComesInWeek(m.phases[2].endAfterWeek),
+          ),
+        ),
+        findsWidgets,
+      );
+      sem.dispose();
+    });
+
     testWidgets('teilweise erledigte Phase mit erledigtem Abschluss', (
       WidgetTester tester,
     ) async {

@@ -47,6 +47,11 @@ TextStyle tabTextStyle(
 /// statt zu scrollen (E-V3-4: Scrollen erst bei mehr als 4 Phasen).
 const int kTabsWrapMax = 5;
 
+/// Engste Stufe der Reiterbreite (nur mit `meta`, nur wenn sonst umgebrochen
+/// würde): Innenabstand links und rechts sowie Abstand Symbol zu Text in dp.
+const double tabPaddingHTight = 2;
+const double tabGapTight = 2;
+
 /// Text des Reiters: „Phase 2“ bzw. „Ziel“.
 String phaseTabTitle(PathTab tab) =>
     tab.isGoal ? S.icebergGoalTab : S.icebergPhaseTab(tab.phase!);
@@ -163,6 +168,7 @@ class _PhaseTabsState extends State<PhaseTabs> {
     int i,
     CuraTypography t, {
     bool compact = false,
+    bool tight = false,
   }) {
     final PathTab tab = widget.tabs[i];
     final TextPainter tp = TextPainter(
@@ -180,8 +186,8 @@ class _PhaseTabsState extends State<PhaseTabs> {
     return math.max(
       CuraSize.touchTarget,
       w +
-          2 * CuraDim.tabPaddingH +
-          (icon ? CuraDim.tabIcon + CuraSpace.s1 : 0) +
+          2 * (tight ? tabPaddingHTight : CuraDim.tabPaddingH) +
+          (icon ? CuraDim.tabIcon + (tight ? tabGapTight : CuraSpace.s1) : 0) +
           CuraSize.measureSlack,
     );
   }
@@ -201,10 +207,10 @@ class _PhaseTabsState extends State<PhaseTabs> {
         // Gleich breite Reiter, wenn alle passen; sonst die natürlichen Breiten
         // plus gleichmäßig verteiltem Rest, wenn ihre Summe passt; sonst mit
         // Schrift `meta` (13 sp, Mindestgröße) noch einmal.
-        (bool, bool, List<double>) plan(bool compact) {
+        (bool, bool, List<double>) plan(bool compact, {bool tight = false}) {
           final List<double> natural = <double>[
             for (int i = 0; i < n; i++)
-              _naturalWidth(context, i, t, compact: compact),
+              _naturalWidth(context, i, t, compact: compact, tight: tight),
           ];
           final bool equalFits = natural.every((double w) => w <= equal + 1e-6);
           final double sum = natural.fold<double>(
@@ -228,9 +234,21 @@ class _PhaseTabsState extends State<PhaseTabs> {
         }
 
         (bool, bool, List<double>) chosen = plan(false);
+        bool tight = false;
         if (!chosen.$1) {
           final (bool, bool, List<double>) small = plan(true);
-          if (small.$1) chosen = small;
+          if (small.$1) {
+            chosen = small;
+          } else {
+            // Letzte Stufe vor dem Umbruch (F2-4b1-K): `meta` mit engerem
+            // Innenabstand und Symbolabstand, damit vier Reiter mit ↷ bei
+            // 320 dp in einer Zeile stehen.
+            final (bool, bool, List<double>) snug = plan(true, tight: true);
+            if (snug.$1) {
+              chosen = snug;
+              tight = true;
+            }
+          }
         }
         final bool fits = chosen.$1;
         final bool compact = chosen.$2;
@@ -246,6 +264,7 @@ class _PhaseTabsState extends State<PhaseTabs> {
                 label: phaseTabSemantics(widget.tabs[i], i, n),
                 focusNode: _focus[i],
                 compact: compact,
+                tight: tight,
                 onPressed: () => widget.onSelect(i),
               ),
             ),
@@ -340,6 +359,7 @@ class _Tab extends StatelessWidget {
     required this.focusNode,
     required this.onPressed,
     this.compact = false,
+    this.tight = false,
   });
 
   final PathTab tab;
@@ -348,6 +368,7 @@ class _Tab extends StatelessWidget {
   final FocusNode focusNode;
   final VoidCallback onPressed;
   final bool compact;
+  final bool tight;
 
   @override
   Widget build(BuildContext context) {
@@ -393,15 +414,15 @@ class _Tab extends StatelessWidget {
                   minHeight: CuraDim.segmentVisible,
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: CuraDim.tabPaddingH,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: tight ? tabPaddingHTight : CuraDim.tabPaddingH,
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: <Widget>[
                       if (icon != null) ...<Widget>[
                         CuraIcon(icon, color: ink, size: CuraDim.tabIcon),
-                        const SizedBox(width: CuraSpace.s1),
+                        SizedBox(width: tight ? tabGapTight : CuraSpace.s1),
                       ],
                       Flexible(
                         child: Text(
