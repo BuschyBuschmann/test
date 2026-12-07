@@ -1,0 +1,65 @@
+# Plan F2-4b2: Heute aus dem Plan, Abhaken, „Fertig für heute“, A10
+
+Freigegeben am 2026-12-07. Grundlage: `flutter-plan-ausschnitt-2.md` v2.3 (2.4, 8.3, 8.4, 8.11, B-23, B-37 bis B-41, N-18), Erratum E-V3-7 (`docs/design/erratum-f2-d3.md`, §6, UI-V3-100), Ergänzung 2 Teil A (A5, A8, A9, A10), Brief v3 7.2/7.3 (UI-V3-17 bis -31), `docs/plan/f2-4b1-plan.md`, `KONVENTIONEN.md`.
+
+## Entscheidungen des Nutzers
+- F1: Die Zusammenfassung nach „Fertig für heute“ wird minimal aus vorhandenen Bausteinen gebaut (`SheetTitleBar`, Manny `freudig`, „N von M Übungen erledigt“, Streak, „Fertig“) und danach vom `ui-designer` abgenommen.
+- N1: Die Einheit zählt für Pfad und Streak ab dem ersten Haken; das Wochenziel auf Heute zählt erst nach „Fertig für heute“ (UI-V3-30). Plan-O-46 („Abhaken = Abschluss“) ist dadurch eingeschränkt. Heutige Anzeige „N von 4“ zieht die heutige Einheit ab, solange `day.done` falsch ist.
+- Ladeansicht bleibt (Abweichung von A9 akzeptiert). Leichtere Varianten nicht in der Heute-Liste (im Code schon über `isEasierVariant`; Test auf Heute-Ebene ergänzen).
+- Annahmen bei Schweigen: N2 Haken nach Abschluss entfernen öffnet den Tag wieder (`done = false`), Server bleibt unverändert (O-47). N3 Übungsdetail, Tauschen, Entfernen in b2 (letztes Paket, abtrennbar). N4 „Nochmal senden“ löst `drainNow(retryDeferred)`; gehaltene Sessions früherer Tage bleiben bis zum nächsten Haken desselben Tages. N5 X der A10-Karte nur im Arbeitsspeicher. N6 keine Snackbar „Neuer Tag, neues Programm“ im Backend-Modus. N7 RTS-Zelle und `boardSentenceWeek` nutzen im Backend-Modus die Plan-Gesamtwochen M, Demo-Text unverändert („von 12“). N8 Termine auf Heute lesend aus `framework.appointments`, ohne Chip, ohne Bearbeiten (b3). N9 Kein Check-up-Einstieg (L5).
+
+## Stand am Code (geprüft vom Planer)
+- Da: `plan_today.dart` (`buildTodayPlan`, `swapCandidates`, `isEasierVariant`), `path_derivation.dart` (`unitToComplete`, `withUnitCompleted`, `withUnitReopened`), `RecordRepository.markDone/undoDone` (ohne Aufrufer; feste IDs je Tag, kein `logged_at`), `BackendSession` (`records`, `derivedPath()`, `refreshFramework`, `drainNow`, `blockedCount`, `deferredCount`, `frameworkStale`), `SessionTodaySource`, `StaleNotice`, `PlanPendingCard`, `PathErrorView`.
+- Fehlt: Heute im Backend-Modus liefert `BoundTodayPlaceholder` (`home_shell.dart:556-562`); `TodayData.from` (`today_data.dart:47`) und `TodayScreen` sind Demo; `DayProgramState` hat keinen Platz für abgehakte Positionen/Tausch/Rücknahmebasis; `logTraining`/`applyProfile` haben keinen Wächter bei gebundenem Konto; `ExerciseRow` wird nie mit Kästchen gebaut; `PrimaryActionRow` kennt nur `start|done|disabled`; `boardSentenceWeek` und `RtsCell` mit „12“ fest; Regel 15 (`test/static/code_rules.dart`, `kMutatingControllerMethods`) kennt neue Controller-Methoden nicht; `S.planLoadedPlaceholder` an 10 Stellen.
+- **Schreib-Loch:** `RecordRepository.markDone` prüft `isDeleting`/`isDataGone`/Bindung nicht; ein Häkchen im Löschfenster könnte nach `discardAll()` einen Eintrag für ein gelöschtes Konto einreihen. Lösung: `RecordRepository.writable` (Standard `() => true`) und `BackendSession.canWrite` (`isBound && !isDeleting && !isDataGone && !_redeeming`, nicht in `handleBindingLost`); Prüfung vor der lokalen Zustandsänderung. Erben: b3/F2-5.
+
+## Entwurf
+- **Tageszustand:** `DayProgramState` um optionale Felder `checked: List<String>`, `swapped: Map<String,String>`, `undoBase` (Streak, `completedUnitIds`, Puls, Feier vor dem ersten Haken); JSON nur bei Inhalt (Demo-JSON byte-gleich). `done` ist im Backend-Modus der Abschluss. `custom` bleibt leer.
+- **Reine Logik** `lib/logic/plan_training.dart` (ohne Flutter): `applyCheck`, `applyUncheck`, `applyFinish`. Erster Haken: `StreakEngine.logTraining`, `withUnitCompleted(unitToComplete)`, Puls, Feier (S25: zurückgestellte Uhr zählt nicht). Weitere Haken nur `checked`. Letzter Haken zurück: `undoBase` einspielen, `done = false`. Haken nach Abschluss entfernen: `done = false`. Einträge, die nicht mehr im Plan stehen, sind wirkungslos. Alles idempotent.
+- **Controller:** `checkPlanItem`, `uncheckPlanItem`, `finishToday` über `_mutate` (Haken am angezeigten Tag zuerst, dann Rollover, N-11). Demo-Methoden (`logTraining`, `addCustomExercise`, `updateProfile`, `swapExercise`, `removeExercise`) wirkungslos bei `state.account != null`. Alle neuen Methoden in `kMutatingControllerMethods`.
+- **Sitzung:** `checkItem`, `uncheckItem`, `finishToday`: Tor prüfen, Controller-Zustand, dann `records.markDone`/`undoDone` (Session `checklist` vor Ergebnis; Abschluss schreibt nichts zum Server).
+- **Daten:** `TodayData.fromPlan`, `resolveTodayData(context)` (`lib/ui/today/today_resolve.dart`, Demo ruft unverändert `TodayData.from`); Wochenziel `weekGoalDone` minus heutige Einheit solange `!done`; Phasen-Abschluss und RTS (`boss`) zählen nie zum Wochenziel; nie „ausgelassen“/„teilweise“/„Alle Phasen geschafft“ auf Heute.
+- **Zustände:** A9 Laden bestehend, Fehler `PathErrorView(todayLoadError)` mit „Nochmal versuchen“; A5 Plan ohne Phasen: Kopf „Heute“ plus `PlanPendingCard`; Plan ohne Heute-Inhalt: „Heute noch nichts geplant.“ ohne „Eigene Übung“; A8 `StaleNotice` unter dem Kopf (Aktualisieren-Logik aus `path_screen._refresh` in gemeinsamen Helfer); A10 `NoticeCard sync` unter dem Kopf („Ein Eintrag konnte nicht gesendet werden.“ / „N Einträge …“, „Er bleibt auf diesem Gerät. Die App versucht es weiter.“, „Nochmal senden“, X lokal, Erfolg „Gesendet.“, Zahl = `deferredCount + blockedCount`, keine Details/Werte); `S.outboxBlocked` entfällt.
+- **„Fertig für heute“ (Erratum §6):** Primärknopf (56 dp) wenn alle Übungen abgehakt und `!done`; Sekundärknopf (48 dp, `card`, Rand `control`) am Listenende bei mindestens einer abgehakten und einer offenen Übung; keine Rückfrage; beide öffnen dieselbe Zusammenfassung; danach „Heute erledigt“. `PrimaryActionRow` bekommt `finish` und `hidden`; Demo nutzt weiter `start/done/disabled`.
+- **Manny:** nur Feier-Blase nach Abschluss (`freudig`); Platzhalter-Fakt entfällt.
+- **Tageswechsel:** `dayChanged` ruft im Backend-Modus `session.refreshInBackground()`; keine Snackbar.
+- **Im Backend-Modus gesperrt:** `TrainingModeSheet`/„Training eintragen“, „Eigene Übung“, `appointmentsFor` (Beispieltermine), Platzhalter-Fakt, „Beispielpfad“, `TodayData.from`, `applyProfile`/`updateProfile`/`setInjuryDate`, Demo-`removeExercise`/`swapExercise`.
+
+## Pakete (nacheinander, nur ein Schreiber)
+1. **B2-1** Texte und Datenmodell (sonnet): `strings_de.dart` (A10, A5-Texte, Kästchen-Semantik, `boardSentenceWeek` mit Gesamtwochen, Fertig-Semantik), `formatItemAmount(PlanItem)`, `DayProgramState` um `checked/swapped/undoBase` mit JSON; Tests `day_program_test`, `document_test`/Migration (Demo-JSON byte-gleich), `texts_v3_test`.
+2. **B2-2** Schreibwege, Sperre, Logik (opus): `plan_training.dart`, `AppController`, `BackendSession` (`canWrite`, `checkItem/uncheckItem/finishToday`), `RecordRepository.writable`, Regel-15-Liste. Tests: Reihenfolge Session→Ergebnis, stabile IDs, kein `logged_at`, offline, Mitternacht, S25, Rücknahmebasis nach Neustart, Löschen/`dataGone`/Bindung gelöst/Neubindung (nichts wird geschrieben), gehaltene Session neu aufgebaut, Doppeltipp idempotent.
+3. **B2-3** Datenbezug (sonnet): `TodayData.fromPlan`, `resolveTodayData`, Wochenziel-Abzug, RTS-Zelle, Einheitsname; Tests; Demo byte-gleich.
+4. **B2-4** Heute-Oberfläche (sonnet): `HomeShell` leitet bound auf `TodayScreen`; Kästchen (`DayBox`) in `ExerciseRow` und kompakter Liste von D; „N von M“; Segmentleiste der Karte (D); Termine lesend; A5/A8/A9/A10; Demo-Elemente im Backend ausgeblendet; Manny-Blase; `dayChanged`-Refresh; `BoundTodayPlaceholder` und `S.planLoadedPlaceholder` entfernen, 10 Teststellen auf Bound Home umstellen.
+5. **B2-5** Fertig für heute und Zusammenfassung (sonnet): Leiste, Sekundärknopf, minimales Zusammenfassungs-Sheet, „Heute erledigt“, Haken entfernen öffnet wieder.
+6. **B2-6** Übungsdetail, Tauschen, Entfernen (sonnet): Detail aus `Exercise` und `PlanItem`; Tauschen nur über `swapCandidates`; Entfernen mit Rückgängig; Zustand in `swapped`/`removed`; berührt Haken und Streak nicht.
+7. **B2-7** Szenarien, Goldens, Matrix (sonnet): `lib/dev/scenarios_today_plan.dart`, Präfix `sh-` (`sh-board`, `sh-cards`, `sh-finish-bar`, `sh-finish-secondary`, `sh-done`, `sh-summary`, `sh-rts`, `sh-skipped-plan`, `sh-empty-today`, `sh-plan-pending`, `sh-stale`, `sh-sync-notice`, `sh-detail`), Einträge in `tool/screens/scenarios.json`, `scenario_registry_test`; neue Goldens hell/dunkel/320/Skala 2,0/HC; Matrix- und Kontrastfälle.
+Danach Review (opus, anderes Modell als B2-2) und Design-Abnahme (`ui-designer`).
+
+## Akzeptanzkriterien
+- **B2-A1** Liste im Backend-Modus: nur freigegebene Positionen der aktuellen Phase nach Füllregel 10/20/30 (mindestens eine); Name aus `Exercise`, Menge/Dauer aus dem Plan; keine leichtere Variante in Liste oder Tausch-Kandidaten (Test mit Variante).
+- **B2-A2** Kästchen (Treffer ≥ 48 dp) hakt ab, zeigt „erledigt“ und „N von M“. Erster Haken: Streak +1 und Einheit erledigt, genau einmal; Warteschlange Session `checklist` vor Ergebnis; stabile IDs, kein `logged_at`; Haken zurück löscht das Ergebnis; letzter Haken zurück macht Einheit und Streak rückgängig, auch nach Neustart.
+- **B2-A3** Wochenziel „N von 4“ nie über 4; mit Haken ohne Abschluss bleibt das heutige Segment ein Rahmen, Zahl unverändert; Phasen-Abschluss und RTS ändern sie nicht.
+- **B2-A4** Streak zählt ab der ersten erledigten Übung, unabhängig vom Wochenziel; zurückgestellte Uhr zählt nicht (S25).
+- **B2-A5** Primärknopf „Fertig für heute“ nur bei allen abgehakt und `!done`; Sekundärknopf nur bei ≥ 1 abgehakt und ≥ 1 offen; ohne Haken keiner von beiden und keine Leiste ohne Funktion; beide öffnen dieselbe Zusammenfassung ohne Rückfrage; danach „Heute erledigt“.
+- **B2-A6** Plan mit ausgelassener Phase 1: Heute zeigt nirgends „ausgelassen“, „teilweise“ oder „Alle Phasen geschafft“.
+- **B2-A7** Letzte Phase vollständig und aktuell: RTS-Einheit (Flagge) startbar, vorher nicht; zählt nicht zum Wochenziel.
+- **B2-A8** Plan ohne Phasen: `PlanPendingCard`, kein Fertig-Knopf; Plan ohne Freigegebenes: „Heute noch nichts geplant.“, ohne „Eigene Übung“.
+- **B2-A9** Mit Zwischenspeicher: `StaleNotice` („Nicht aktuell. Stand: …“, „Aktualisieren“ mit Ring und Ansage), Inhalt sofort sichtbar.
+- **B2-A10** Laden: bestehende Ladeansicht (byte-gleich zu `today-loading`); Fehler: `todayLoadError` mit „Nochmal versuchen“; nie Demo-Daten bei gebundenem Patienten.
+- **B2-A11** A10-Karte mit Text für 1 und N, „Nochmal senden“ (`drainNow(retryDeferred)`), Erfolg mit Ansage „Gesendet.“, X lokal und wiederkehrend bei neuem Eintrag; keine Details oder Werte.
+- **B2-A12** Beim Löschen, bei `dataGone`, gelöster Bindung und Neubindung entsteht durch ein Häkchen kein Eintrag und keine Zustandsänderung (Test mit Rig).
+- **B2-A13** Demo unverändert: **alle bestehenden Goldens byte-gleich**, Demo-Heute-Tests grün; im Backend-Modus sind „Training eintragen“, „Eigene Übung“, Beispieltermine, Platzhalter-Fakt, „Beispielpfad“ nicht erreichbar.
+- **B2-A14** Nur Feier-Blase nach dem Abschluss, Manny `freudig`.
+- **B2-A15** Tageswechsel: neue Liste, leere Häkchen, Haken über Mitternacht zählt für den Vortag, Framework wird neu geladen.
+- **B2-A16** Semantik der Kästchen („Übung …, erledigt/offen“), Fokus nach Haken, 200 % Schrift, Hochkontrast, 320 dp; Matrix-Kontraste (Text ≥ 4,5:1, Symbole und Bedienränder ≥ 3:1).
+- **B2-A17** Übungsdetail aus dem Plan; Tauschen nur gegen Kandidaten; Entfernen mit Rückgängig; beides berührt Haken und Streak nicht.
+
+## Tests, Goldens, Matrix
+Unit: `plan_training_test`, `day_program_test`, `plan_today_view_test`, `today_resolve_test` (Pläne A bis C aus `scenarios_path_plan.dart`), `record_repository_test` (Tor), Rennen in `backend_session_test`, `app_controller_test` (Demo-Wächter). Widget: `today_backend_test` (alle Ziele über die Leiste, KONVENTIONEN 11). Goldens: nur neue Dateien (Schätzung 40 bis 55, nicht gemessen), alle brauchen Nutzerfreigabe; `git status` belegt, dass kein bestehendes PNG verändert ist. Matrix: neue Szenarien, Kontrasttest DayBox auf `card`, Sekundärknopf, A10-Karte. Nach B2-7 zusätzlich `nav_checks.mjs` und `web_checks.mjs`, falls die Umgebung es erlaubt.
+
+## Risiken
+1. Schreibwege und Tor (hoch). 2. Streak-Rücknahme und Zustand nach Neustart (hoch). 3. Outbox: gehaltene Sessions früherer Tage löst „Nochmal senden“ nicht. 4. Golden-Last der Heute-Seiten (mittel; additive Parameter, Demo-Aufrufe unverändert). 5. Liste ändert sich im Laufe des Tages (abgehakte, nicht mehr gelistete IDs werden ignoriert). 6. Variable Gesamtwochen („von 12“). 7. Statische Regeln (Regel 15).
+
+## Zuordnung
+- b3: Akte, A7, Termine anlegen/ändern/löschen, erste Aufrufstelle `StatusChip`; erbt `writable`-Tor, `StaleNotice`, `PlanPendingCard`, `PathErrorView`.
+- F2-L3R: Review und Design-Abnahme der ganzen L3-Strecke; bekannte Punkte (Spinner `cs-consent-sending_scale2`, Umbruch „Datenschutzerklär/ung“, `nav_checks`/`web_checks`/`shoot.mjs`).
