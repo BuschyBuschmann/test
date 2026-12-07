@@ -1,0 +1,50 @@
+# Plan F2-4b1: Pfad aus Phasen, „ausgelassene Phase“, Bound Home
+
+Freigegeben am 2026-12-07. Grundlage: `flutter-plan-ausschnitt-2.md` v2.3 (2.4, 8.3, B-37 bis B-41, N-18), Erratum E-V3-7 (`docs/design/erratum-f2-d3.md`, UI-V3-85 bis UI-V3-100, Mockups `docs/design/mockups/v4i-*`), Ergänzung 2 Teil A (A5, A8, A9, A11).
+
+## Entscheidungen des Nutzers
+- Bound Home (Variante A): echte `HomeShell` im Backend-Modus.
+- Spielplan-Fenster bleibt (Brief 7.5, ab Woche vor heute); frühere Phasen sieht man im Eisberg.
+- Eine abgeschlossene Phase nach der aktiven Phase bleibt `locked`.
+- Annahmen: Heute bleibt Startreiter und zeigt bis F2-4b2 einen Platzhalter ohne Demo-Daten; A11-Wortlaut aus Ergänzung 2 unverändert; Zusatzlabel der Fahne wächst nach unten (Oberkante wie beim einzeiligen Label); Chats und Ausblick „Prävention“ unverändert; Kopfzeile nur mit `framework.injury.label`, kein Phasentitel.
+
+## Stand am Code
+- Logik fertig: `PathTabState.skipped`, `PhaseView.partlyDone/isComplete`, `PathViewModel.allPhasesDone/phasesDoneCount`, `derivePath`, `DerivedPath.unavailable`, `BackendSession.derivedPath()`, `SessionPathSource`, `HomeShell._preparePath`. `_build` setzt `i > active` auf `locked`.
+- UI ist Demo: `path_screen.dart` (~397), `profile_screen.dart:70`, `today_data.dart:47` rufen `computePathProgress`/`PathViewModel.fromProgress` direkt.
+- Zwischenlösungen `TODO(F2-4b1)` in `iceberg_scene.dart` (`nodeLookOf`, `flagLookOf`, `summitLabelText`, `flagSemantics`), `iceberg_card.dart` (50, 58, 72), `phase_tabs.dart` (`phaseTabStatus`, Symbol), `milestone_row.dart`, `week_table.dart`.
+- `bound_start_placeholder.dart`: Lade-/Fehlerzustand, `NoticeKind.stale`, `blockedCount`, Lösch-Besitz (`_dialogOwnsStack`, `_deletionSucceeded`, `_leaving`), Text `S.planLoadedPlaceholder` (in `code_start_test.dart` 7 Stellen, `start_backend_test.dart` 8 Stellen).
+- Im Backend-Modus ist „Alles löschen“ heute nicht erreichbar.
+
+## Pakete (nacheinander, nur ein Schreiber)
+1. **F2-4b1-1 Texte und Abbildungslogik** (sonnet): `strings_de.dart` nach E-V3-7 §5 (`statusPartial`, `phaseTabSkipped`, `phaseTabPartial`, `phaseSkipped(n)`, `phasePartial(n)`, `phaseEndDone`, `phaseEndSkipped`, `skippedCardLine`, `hintSkippedDay/Week/Phase`, `hintPartialPhase`, `phasesDoneOf(n,m)`, `phaseTabLabel` mit neuem Status). `lib/logic/path_view_model.dart`: Flutter-freie Zusätze `PhaseOutcome` (geschafft/teilweise/ausgelassen/offen), Wochenstatus ausgelassen/teilweise. Tests `path_view_model_test.dart` (inkl. `locked` bei vollständig erledigter Phase nach der aktiven, `tabs[1]` im RTS-Rückschalt-Test) und `texts_v3_test.dart` (Textsuche: keine Zahl verpasster Einheiten, kein Schuldton, kein Emoji, kein Ausrufezeichen).
+2. **F2-4b1-2 Eisberg ohne Geometrie** (sonnet): `PhaseTabs` (↷ 14 dp, gestrichelter Rand 1,5 dp `control`, gewählt `ink` ohne Rand, Hochkontrast, Semantik „Phase N, ausgelassen/teilweise erledigt, Reiter i von n“); `IcebergCardContent.of` (Titel, `skippedCardLine`, „Zur aktuellen Phase“, aktueller Reiter ohne heutige Einheit nennt das Ergebnis, Ziel-Karte „N von M Phasen geschafft“ oder keine Zeile, `allPhasesDone` nur bei vollständiger Erledigung); `goal_tab.dart`; Hinweistexte; `nodeLookOf`/`flagLookOf` auf neue Looks (nur Abbildung).
+3. **F2-4b1-3 Eisberg-Geometrie und Painter** (opus): `NodeLook.skipped`, `FlagLook.skipped` in `iceberg_painter.dart` (weiß, 2 dp gestrichelt `#40566A`, ↷ 14 dp statt Zahl, HC `#161614`; Tuch weiß mit gestricheltem Rand 1,5 dp); Routenabschnitte gestrichelt, wenn nicht beide Knoten erledigt (UI-V3-89); `MapLabel` mit führendem ↷ 16 dp und Umbruch auf zwei Zeilen; `placeSummitLabel`/`layoutIcebergScene` für das höhere Label (maximale Breite, Seitenwechsel, Szenenhöhe, Scroll-Ziel); Meilensteinliste ab 130 % mit ↷ und Wort. Property-Tests `test/logic/iceberg_layout_test.dart` (Label überdeckt weder Knoten noch Fahne noch Reiter, Leitlinie ≤ 24 dp, gespiegelte Phasen, B = 320/390/430, Skala 1,0/1,3/2,0). Änderungen nur additiv hinter dem `skipped`-Zweig, `measure()` für bestehende Labels unverändert.
+4. **F2-4b1-4 Spielplan** (sonnet): Wochenzeile (↷ plus „ausgelassen“/„teilweise“, Vorrang erledigt, heute, gesperrt; Wochenlabel nur bei „erledigt“ gedämpft); `MilestoneRow` nach Tabelle 3.6; `hintSkippedDay` an `DayBox`; `SeasonStrip` nur bei erledigtem Ziel-Training gefüllt (Test).
+5. **F2-4b1-5 Anbindung Pfad** (sonnet): `resolvePathData(context)` in neuer `lib/ui/path/path_data.dart`; im Backend-Modus `SessionScope.maybeOf(context)` und `derivedPath()`, Demo-Modus byte-gleich; `PathHeaderData` aus Plan (`sample: false`, „Phase P · Verletzung“); Leerzustand A5 (Karte mit Manny 120 dp, „Aktualisieren“), A8 `StaleNotice` mit „Aktualisieren“ (`session.refreshFramework()`, Ring, Ansage; wiederverwendbare Komponente), A9 Laden/Fehler. Nie Beispielpfad bei gebundenem Patienten.
+6. **F2-4b1-6 Bound Home und Profil** (sonnet): `BoundStartPlaceholder` wird `BoundStartGate` (Logik unverändert: Laden, Fehler, Lösch-Besitz) mit `HomeShell` als Inhalt; Heute-Platzhalter ohne Demo-Programm (auch kein „Neuer Tag“-Snackbar), übernimmt `planLoadedPlaceholder` und die Warteschlangen-Notiz; Profilkopf aus Plan; `DataSheet` im Backend-Modus lesbar (A11), „Alles löschen“ erreichbar; Tests von `planLoadedPlaceholder` auf Bound Home umstellen. Keine Akte-Zeile.
+7. **F2-4b1-7 Szenarien, Goldens, Matrix** (sonnet): `lib/dev/scenarios_path_plan.dart` (Präfix `sk-`, Eintrag in `tool/screens/scenarios.json`, `scenario_registry_test`): `sk-tabs-skipped`, `sk-iceberg-skipped`, `sk-iceberg-partial`, `sk-iceberg-skipped-selected-dark`, `sk-iceberg-goal-partial`, `sk-iceberg-hint-skipped-flag`, `sk-schedule-skipped`, `sk-schedule-partial`, `sk-plan-empty`, `sk-plan-stale`, `sk-bound-home-path`; je hell, dunkel, HC, 320 dp, Skala 2,0, soweit sinnvoll; Graustufen-Golden für UI-V3-88; Kontrasttests ergänzen (`iceberg_contrast_test.dart`, `contrast_schedule_test.dart`).
+
+## Akzeptanzkriterien
+- **B1-A1 (UI-V3-85):** Reiter vor der aktiven Phase ist `skipped`, wenn nicht alles erledigt, sonst `done`; „Ziel“ nie `skipped`; Phase nach der aktiven bleibt `locked`, auch wenn vollständig erledigt; „N von M“ nur wenn „Ziel“ aktiv. Unit-Test.
+- **B1-A2 (UI-V3-86):** Reiter `skipped` 14 dp, `text2` ≥ 4,5:1, Rand 1,5 dp `control` ≥ 3:1, Treffer ≥ 48 dp, Abstand ≥ 8 dp, gewählt ohne Rand; Semantik wie oben.
+- **B1-A3 (UI-V3-87):** Bei übersprungener Phase 1 nirgends „Phase 1 geschafft“, „geschafft · W Wochen“, „Alle N Phasen geschafft“ oder ✓ (Reiter, Label, Karte, Phasenzeile, Ziel-Karte, Semantik).
+- **B1-A4 (UI-V3-88):** Knoten „ausgelassen“ 24 dp, Rand 2 dp gestrichelt ≥ 3:1, weiße Füllung, ↷ statt Zahl, Label „Woche N, ausgelassen“, Hinweisblase mit X ≥ 48 dp; im Graustufen-Golden von erledigt/aktuell/offen unterscheidbar.
+- **B1-A5 (UI-V3-89, -90):** Routenabschnitt nur durchgezogen bei zwei erledigten Knoten bzw. aktuell plus erledigt; im Reiter `skipped` ist jede nicht erledigte Woche ausgelassen, im Reiter `locked` alles offen.
+- **B1-A6 (UI-V3-91, -93):** Fahne mit weißem Tuch und gestricheltem Rand; Label mit ↷ und „Phase N ausgelassen/teilweise erledigt“, Abstand zur Fahne ≤ 24 dp, überdeckt weder Knoten noch Reiter (Property-Test Phasen 1 bis 6, gespiegelt, B 320/390/430, Skala bis 1,3); ab 130 % Meilensteinliste; Tipp öffnet `hintSkippedPhase`/`hintPartialPhase`, startet nichts.
+- **B1-A7 (UI-V3-92, -94):** Karte „Phase N ausgelassen/teilweise erledigt“ mit `skippedCardLine` und „Zur aktuellen Phase“, kein Startknopf; Ziel-Karte „Alle N Phasen geschafft“ nur bei vollständiger Erledigung, sonst „N von M“ oder keine Zeile.
+- **B1-A8 (UI-V3-95, -96, -97):** Wochenzeile ausgelassen/teilweise mit ↷ (Vorrang erledigt, heute, gesperrt); Phasenzeile nach Tabelle 3.6, ausgelassener Abschluss nicht startbar; `SeasonStrip` nur bei erledigtem Ziel-Training gefüllt.
+- **B1-A9 (UI-V3-98, -99):** Kein Rot, Grün, Haken, Schloss, Emoji, Ausrufezeichen, keine Zahl verpasster Einheiten, keine neuen Verläufe (KONVENTIONEN 9, 10). HC: Knotenrand 2 dp `#161614`, Strichmuster bleibt. 200 % Schrift: nichts abgeschnitten.
+- **B1-A10 (L3-Z2, -Z4):** Demo-Modus unverändert: **alle bestehenden Goldens byte-gleich** (nur neue Dateien erlaubt), Demo-Pfad-Tests grün.
+- **B1-A11 (A5/A8/A9):** Ohne Plan/Phasen: Karte „Dein Physio stellt deinen Plan noch zusammen“ mit „Aktualisieren“; mit Zwischenspeicher „Nicht aktuell. Stand: …“ plus „Aktualisieren“ mit Ansage; Laden/Fehler ohne Zwischenspeicher mit „Nochmal versuchen“; nie Beispielpfad bei gebundenem Patienten (Test mit `DerivedPath.unavailable`).
+- **B1-A12:** Gebundener Patient erreicht den Pfad über die Navigationsleiste (KONVENTIONEN 11); Heute zeigt nie Demo-Daten; Profil zeigt Plan-Kopf; „Deine Daten“ lesbar; „Alles löschen“ erreichbar; `dataGone`/Lösch-Besitz verhalten sich wie in F2-4a2-K3 (vorhandene Tests grün).
+
+## Zuordnung der Restpunkte
+- b1: A5 (Pfad), A8 (Pfad), A9 (Pfad), A11 (DataSheet lesbar).
+- b2: A5/A8/A9 (Heute), A10 (`NoticeCard sync`, „Nochmal senden“).
+- b3: A7 (Akte), A8/A9 (Akte), erste Aufrufstelle `StatusChip` (Termin offline „Wartet auf Verbindung“).
+
+## Risiken
+Eisberg-Geometrie (m2/n2 nur benachbart; m2 nicht betroffen, kein Manny im Reiter `skipped`); Golden-Wirkung auf bestehende Eisberg-Goldens (harter Prüfpunkt B1-A10); `locked` bei vollständig erledigter Phase nach der aktiven (Spielplan zeigt Einheiten erledigt, Eisberg alles offen, Karte „kommt in Woche W“; Test und Doku, kein neuer Text); auf neuem Gerät sind früher erledigte Phasen „ausgelassen“ (R2-26/B-41, bekannt, kein Schuldton); Umfang der Test-Umstellung (15 Stellen `planLoadedPlaceholder`); Home im Backend-Modus: `training.dart:53` und `profile.dart:106` rufen noch `computePathProgress` (gehört zu b2); Chats zeigen weiter Beispiel-Kontakte.
+
+## Prüfung
+Standard nach KONVENTIONEN nach jedem Paket; Goldens: nur neue Dateien, neue brauchen Nutzerfreigabe; Matrix für alle neuen Szenarien; Review (opus) und Design-Abnahme (`ui-designer`, gegen `v4i-ausgelassene-phase(.png|-grau.png)`) nach b1.
