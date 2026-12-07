@@ -34,6 +34,13 @@ abstract final class ProbeKeys {
   /// Spielplans): Inhalt, der darunter wegscrollt, wird dort abgeschnitten.
   static const ValueKey<String> pinnedHead = ValueKey<String>('pinned-head');
   static const ValueKey<String> primary = ValueKey<String>('primary');
+
+  /// „Aktualisieren“ im Hinweis „Nicht aktuell“ (A8) und auf der Karte „Plan
+  /// noch nicht da“ (A5).
+  static const ValueKey<String> staleRefresh = ValueKey<String>(
+    'stale-refresh',
+  );
+  static const ValueKey<String> planRefresh = ValueKey<String>('plan-refresh');
   static const ValueKey<String> probeBackground = ValueKey<String>('probe:bg');
   static const ValueKey<String> probePrimary = ValueKey<String>(
     'probe:primary',

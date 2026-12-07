@@ -174,6 +174,9 @@ abstract final class CuraSize {
   static const double mannyHeadMin = 40;
 
   static const double mannyChoiceStackedImage = 120;
+
+  /// Manny im Leerzustand „Plan noch nicht da“ (Ergänzung 2, A5).
+  static const double mannyEmptyState = 120;
   static const double mannyChoiceStackBelowWidth = 360;
   static const double mannyChoiceStackAboveTextScale = 1.3;
 

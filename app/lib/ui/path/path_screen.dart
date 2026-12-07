@@ -24,16 +24,15 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../l10n/strings_de.dart';
-import '../../logic/app_state.dart';
 import '../../logic/display_settings.dart' as settings show PathView;
 import '../../logic/manny_occasions.dart'
     show BubbleDecision, MannyOccasion, MannyPose;
 import '../../logic/path_generator.dart';
 import '../../logic/path_model.dart';
 import '../../logic/path_view_model.dart';
-import '../../logic/streak.dart';
 import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
+import '../../state/backend_session.dart';
 import '../../state/display_scope.dart';
 import '../../state/transient_ui.dart';
 import '../../theme/cura_component_metrics.dart';
@@ -44,10 +43,13 @@ import '../../theme/tokens.dart';
 import '../components/bottom_nav.dart';
 import '../components/manny_bubble.dart';
 import '../components/probe_keys.dart';
+import '../components/stale_notice.dart';
 import '../home/home_shell.dart';
 import '../start/start_loading_screen.dart';
 import 'iceberg/iceberg_path_view.dart';
 import 'overlay_placement.dart';
+import 'path_data.dart';
+import 'path_empty_view.dart';
 import 'path_error_view.dart';
 import 'path_host.dart';
 import 'path_source.dart';
@@ -67,6 +69,7 @@ class PathScreen extends StatefulWidget {
 class _PathScreenState extends State<PathScreen> {
   final GlobalKey _rootKey = GlobalKey();
   final GlobalKey _mannyKey = GlobalKey();
+  final GlobalKey _noticeKey = GlobalKey(debugLabel: 'Nicht aktuell');
 
   AppController? _controllerRef;
   bool _wasActive = false;
@@ -199,7 +202,7 @@ class _PathScreenState extends State<PathScreen> {
   // Hinweis- und Blasentexte, Platzierung
   // -------------------------------------------------------------------------
 
-  String? _hintText(PathViewModel m, PathProgress p, String id) {
+  String? _hintText(PathViewModel m, int week, String id) {
     if (id == kPathOutlookHintId) return S.outlookHint;
     final UnitView? u = m.unitById(id);
     if (u == null) return null;
@@ -213,7 +216,7 @@ class _PathScreenState extends State<PathScreen> {
       UnitState.today => UnitStatus.current,
       _ => UnitStatus.locked,
     };
-    return nodeHintText(u.unit, status, p.week);
+    return nodeHintText(u.unit, status, week);
   }
 
   Size _measureText(
@@ -334,7 +337,7 @@ class _PathScreenState extends State<PathScreen> {
     );
   }
 
-  List<Widget> _overlays(PathViewModel m, PathProgress p) {
+  List<Widget> _overlays(PathViewModel m, int week) {
     final RenderObject? root = _rootKey.currentContext?.findRenderObject();
     if (root is! RenderBox || !root.attached || !root.hasSize) {
       final bool want =
@@ -351,7 +354,7 @@ class _PathScreenState extends State<PathScreen> {
     final String? hintId = _transient.hintUnitId;
     final Rect? anchor = _hintAnchor;
     if (hintId != null && anchor != null) {
-      final String? text = _hintText(m, p, hintId);
+      final String? text = _hintText(m, week, hintId);
       if (text != null) {
         out.add(
           _bubble(
@@ -380,6 +383,18 @@ class _PathScreenState extends State<PathScreen> {
     return out;
   }
 
+  /// „Aktualisieren“ (A5, A8): lädt den Plan neu; `true`, wenn der Stand danach
+  /// aktuell ist.
+  Future<bool> _refresh(BackendSession session) async {
+    try {
+      await session.refreshFramework();
+    } on Object catch (e) {
+      debugPrint('Plan nicht aktualisiert: $e');
+      return false;
+    }
+    return !session.frameworkStale;
+  }
+
   // -------------------------------------------------------------------------
   // Bauen
   // -------------------------------------------------------------------------
@@ -394,23 +409,28 @@ class _PathScreenState extends State<PathScreen> {
       case PathLoadState.ready:
         break;
     }
-    final AppController controller = AppScope.of(context);
-    final AppState state = controller.state;
-    final PathProgress progress = computePathProgress(
-      injuryDate: state.onboarding.injuryDate,
-      today: controller.today,
-      completedUnitIds: state.path.completedUnitIds,
-    );
-    final PathViewModel model = PathViewModel.fromProgress(progress);
-    final StreakView streak = StreakEngine.view(state.streak);
-    final PathHeaderData header = PathHeaderData(
-      title: S.weekTitle(progress.week),
-      phaseLine: phaseLine(progress.phase, state.onboarding.injuryType),
-      streakCount: streak.count,
-      streakFrozen: streak.display == StreakDisplay.frozen,
-      freezes: streak.freezes,
-      sample: kSamplePathIsPlaceholder,
-    );
+    final PathData data = resolvePathData(context);
+    // Ein gebundener Patient ohne Plan sieht nie den Beispielpfad (Plan 8.2):
+    // bis der Plan da ist, gilt der Ladezustand.
+    if (!data.available) return const StartLoadingScreen();
+    final BackendSession? session = data.session;
+    final Widget? notice = session != null && data.stale
+        ? StaleNotice(
+            key: _noticeKey,
+            savedAt: data.staleSince ?? session.clock(),
+            clock: session.clock,
+            onRefresh: () => _refresh(session),
+          )
+        : null;
+    if (data.isEmpty && session != null) {
+      return PathEmptyView(
+        injuryLabel: data.injuryLabel,
+        onRefresh: () => _refresh(session),
+        notice: notice,
+      );
+    }
+    final PathViewModel model = data.model;
+    final PathHeaderData header = data.header;
     final BubbleDecision? bubble = _transient.visibleBubble;
     final PathHost host = PathHost(
       onOpenToday: _openToday,
@@ -421,6 +441,7 @@ class _PathScreenState extends State<PathScreen> {
       mannyPose: bubble?.pose ?? MannyPose.neutral,
       mannyKey: _mannyKey,
       extraBottom: _transient.hintUnitId == null ? 0 : CuraDim.hintReserve,
+      notice: notice,
     );
     final bool schedule =
         DisplayScope.maybeOf(context)?.settings.pathView ==
@@ -433,7 +454,7 @@ class _PathScreenState extends State<PathScreen> {
       child: Stack(
         key: _rootKey,
         fit: StackFit.expand,
-        children: <Widget>[view, ..._overlays(model, progress)],
+        children: <Widget>[view, ..._overlays(model, data.week)],
       ),
     );
   }

@@ -169,16 +169,45 @@ class _IcebergPathViewState extends State<IcebergPathView>
     final String line = widget.header.phaseLine;
     final String sep = S.labelWithMeta('', '');
     final int i = line.indexOf(sep);
-    return i < 0 ? line : line.substring(i + sep.length);
+    // Ohne Trenner nennt die Zeile keine Verletzung („Phase 2“, Akte ohne
+    // Verletzung).
+    return i < 0 ? '' : line.substring(i + sep.length);
   }
 
   String _subtitle() {
     final List<PathTab> tabs = widget.model.tabs;
     if (tabs.isEmpty) return widget.header.phaseLine;
     final PathTab tab = tabs[_selected.clamp(0, tabs.length - 1)];
+    final String injury = _injury();
+    if (injury.isEmpty) {
+      return tab.isGoal ? S.unitBoss : S.phaseLineNoInjury(tab.phase!);
+    }
     return tab.isGoal
-        ? S.labelWithMeta(S.unitBoss, _injury())
-        : S.phaseLine(tab.phase!, _injury());
+        ? S.labelWithMeta(S.unitBoss, injury)
+        : S.phaseLine(tab.phase!, injury);
+  }
+
+  /// Kopf, darunter (nur im Backend-Modus bei Zwischenspeicher) der Hinweis
+  /// „Nicht aktuell“ (A8); er gehört zur gemeldeten Kopfhöhe.
+  Widget _headerBlock(BuildContext context, WorldPhase sky) {
+    final Widget header = _header(context, sky);
+    final Widget? notice = widget.host.notice;
+    if (notice == null) return header;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        header,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            CuraSpace.pageMargin,
+            0,
+            CuraSpace.pageMargin,
+            CuraSpace.s3,
+          ),
+          child: notice,
+        ),
+      ],
+    );
   }
 
   Widget _header(BuildContext context, WorldPhase sky) {
@@ -381,7 +410,7 @@ class _IcebergPathViewState extends State<IcebergPathView>
       child: SizeReporter(
         onSize: (Size s) =>
             _report((double v) => _headerHeight = v, s.height, _headerHeight),
-        child: _header(context, sky),
+        child: _headerBlock(context, sky),
       ),
     );
     final List<Widget> body = <Widget>[
@@ -499,7 +528,7 @@ class _IcebergPathViewState extends State<IcebergPathView>
                   s.height,
                   _headerHeight,
                 ),
-                child: _header(context, sky),
+                child: _headerBlock(context, sky),
               ),
             ),
             Expanded(

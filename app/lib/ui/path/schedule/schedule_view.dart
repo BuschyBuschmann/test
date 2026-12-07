@@ -245,9 +245,30 @@ class _ScheduleViewState extends State<ScheduleView> {
         ),
       ),
     );
-    return KeyedSubtree(
+    final Widget header = KeyedSubtree(
       key: along ? ProbeKeys.scrollHeader : ProbeKeys.header,
       child: board,
+    );
+    final Widget? notice = widget.host.notice;
+    if (notice == null) return header;
+    // Hinweis „Nicht aktuell“ (A8) unter der Tafel, auf der Seitenfläche.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        header,
+        ColoredBox(
+          color: c.page,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              CuraSpace.pageMargin,
+              CuraSpace.s3,
+              CuraSpace.pageMargin,
+              0,
+            ),
+            child: notice,
+          ),
+        ),
+      ],
     );
   }
 

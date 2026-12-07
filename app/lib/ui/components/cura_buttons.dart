@@ -201,6 +201,8 @@ class SecondaryButton extends StatelessWidget {
     this.expand = true,
     this.focusNode,
     this.autofocus = false,
+    this.busy = false,
+    this.busyStatus = S.busyStatusDefault,
   });
 
   final String label;
@@ -211,54 +213,76 @@ class SecondaryButton extends StatelessWidget {
   final String? semanticLabel;
   final bool expand;
 
+  /// Ein Vorgang läuft: Fortschrittskreis statt Symbol, der Knopf ist gesperrt
+  /// und der Screenreader hört „[Label], [busyStatus]“ (Erratum E-3).
+  final bool busy;
+  final String busyStatus;
+
   @override
   Widget build(BuildContext context) {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     final bool enabled = onPressed != null;
     final Color ink = enabled ? c.text1 : c.text3;
-    return CuraPressable(
-      onPressed: onPressed,
-      focusNode: focusNode,
-      autofocus: autofocus,
-      ringRadius: CuraRadius.control,
-      semanticLabel: semanticLabel ?? label,
-      builder: (BuildContext context, bool pressed) => PressScale(
-        pressed: pressed,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: CuraSize.secondaryButton,
-            minWidth: expand ? double.infinity : CuraSize.touchTarget,
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: c.raised,
-              borderRadius: BorderRadius.circular(CuraRadius.control),
-              border: c.highContrast || !enabled
-                  ? Border.all(color: c.control, width: CuraSize.controlBorder)
-                  : null,
+    return Semantics(
+      liveRegion: busy ? true : null,
+      child: CuraPressable(
+        onPressed: busy ? null : onPressed,
+        focusNode: focusNode,
+        autofocus: autofocus,
+        ringRadius: CuraRadius.control,
+        semanticLabel: busy
+            ? S.busyLabel(label, busyStatus)
+            : (semanticLabel ?? label),
+        builder: (BuildContext context, bool pressed) => PressScale(
+          pressed: pressed,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: CuraSize.secondaryButton,
+              minWidth: expand ? double.infinity : CuraSize.touchTarget,
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: CuraDim.buttonPaddingH,
-                vertical: CuraSpace.s2,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: c.raised,
+                borderRadius: BorderRadius.circular(CuraRadius.control),
+                border: c.highContrast || !enabled
+                    ? Border.all(
+                        color: c.control,
+                        width: CuraSize.controlBorder,
+                      )
+                    : null,
               ),
-              child: Row(
-                mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  if (icon != null) ...<Widget>[
-                    CuraIcon(icon!, color: ink),
-                    const SizedBox(width: CuraSpace.s2),
-                  ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      style: t.button.copyWith(color: ink),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: CuraDim.buttonPaddingH,
+                  vertical: CuraSpace.s2,
+                ),
+                child: Row(
+                  mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    if (busy) ...<Widget>[
+                      SizedBox.square(
+                        dimension: CuraDim.progressSize,
+                        child: CircularProgressIndicator(
+                          strokeWidth: CuraDim.progressStroke,
+                          color: ink,
+                        ),
+                      ),
+                      const SizedBox(width: CuraSpace.s2),
+                    ] else if (icon != null) ...<Widget>[
+                      CuraIcon(icon!, color: ink),
+                      const SizedBox(width: CuraSpace.s2),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: t.button.copyWith(color: ink),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

@@ -446,6 +446,54 @@ abstract final class S {
   static const String planStale =
       'Nicht aktuell: Dein Plan stammt vom letzten erfolgreichen Laden.';
 
+  // -------------------------------------------------------------------------
+  // Pfad aus dem Plan (F2-4b1-5; Ergänzung 2, A5, A8)
+  // -------------------------------------------------------------------------
+  /// Kopfzeile ohne Verletzung: „Phase 2“ (die Verletzung fehlt in der Akte).
+  static String phaseLineNoInjury(int phase) => 'Phase $phase';
+
+  /// Leerzustand „kein Plan“ (A5): Karte mit Manny und „Aktualisieren“.
+  static const String planPendingTitle =
+      'Dein Physio stellt deinen Plan noch zusammen';
+  static const String planPendingBody =
+      'Sobald er fertig ist, siehst du hier deinen Pfad. Schau später noch '
+      'einmal vorbei.';
+  static const String planLoadingAnnouncement = 'Plan wird geladen';
+  static const String planNoneAnnouncement = 'Noch kein Plan';
+
+  /// „Aktualisieren“ (A5, A8): Knopf, Vorgang und Ansage.
+  static const String refresh = 'Aktualisieren';
+  static const String refreshing = 'Wird aktualisiert';
+  static const String refreshedAnnouncement = 'Aktualisiert.';
+
+  /// Hinweis „Nicht aktuell“ (A8): Zeitangabe nach „Stand:“.
+  static String staleTitle(String stamp) => 'Nicht aktuell. Stand: $stamp.';
+  static const String staleBody = 'Dein Physio hat vielleicht etwas geändert.';
+  static String stampToday(String time) => 'heute, $time';
+  static String stampYesterday(String time) => 'gestern, $time';
+  static String stampOther(
+    String weekday,
+    int day,
+    String month,
+    String time,
+  ) => '$weekday, $day. $month, $time';
+
+  /// Monate kurz (0 = Januar), für die Zeitangabe „Mo, 12. Okt., 09:12“.
+  static const List<String> monthsShort = <String>[
+    'Jan.',
+    'Feb.',
+    'März',
+    'Apr.',
+    'Mai',
+    'Juni',
+    'Juli',
+    'Aug.',
+    'Sept.',
+    'Okt.',
+    'Nov.',
+    'Dez.',
+  ];
+
   /// Hinweis auf gehaltene Einträge der Ausgangswarteschlange (Plan 8.11).
   static String outboxBlocked(int count) => count == 1
       ? 'Ein Eintrag konnte noch nicht gesendet werden und wird gehalten.'

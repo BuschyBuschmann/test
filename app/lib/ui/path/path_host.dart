@@ -42,6 +42,7 @@ class PathHost {
     required this.mannyPose,
     required this.mannyKey,
     this.extraBottom = 0,
+    this.notice,
   });
 
   /// Tipp auf die heutige Einheit: wechselt zu Heute.
@@ -71,4 +72,8 @@ class PathHost {
   /// addiert ihn zu ihrer Reserve über der Leiste, damit sich der Inhalt unter
   /// dem Hinweis wegscrollen lässt.
   final double extraBottom;
+
+  /// Hinweis „Nicht aktuell“ (A8): die Ansicht zeigt ihn unter der Kopf-Karte.
+  /// `null` (Demo, Plan aktuell) ändert nichts am Layout.
+  final Widget? notice;
 }
