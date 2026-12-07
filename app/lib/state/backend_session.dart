@@ -318,7 +318,7 @@ class BackendSession extends ChangeNotifier {
       _notify();
     } on BindingLostException catch (e) {
       if (current() && !_redeeming) {
-        await handleBindingLost(reason: e.reason);
+        await handleBindingLost(cause: e.cause);
       }
       rethrow;
     } on FrameworkLoadException {
@@ -392,7 +392,8 @@ class BackendSession extends ChangeNotifier {
   }
 
   /// Der Sender meldet eine gelöste Bindung ([OutboxSender.onBindingLost]).
-  void onSenderBindingLost() => unawaited(handleBindingLost());
+  void onSenderBindingLost([BindingLostCause cause = BindingLostCause.other]) =>
+      unawaited(handleBindingLost(cause: cause));
 
   // -------------------------------------------------------------------------
   // Konto
@@ -482,7 +483,7 @@ class BackendSession extends ChangeNotifier {
     try {
       await accounts.acceptConsent(kConsentKind, kConsentVersion);
     } on BindingLostException catch (e) {
-      await handleBindingLost(reason: e.reason);
+      await handleBindingLost(cause: e.cause);
       rethrow;
     }
     controller.acceptConsent(version: kConsentVersion);
@@ -492,10 +493,12 @@ class BackendSession extends ChangeNotifier {
   /// Daten löschen, abmelden, Controller auf den Ausgangszustand. Die
   /// Oberfläche zeigt danach den Startbildschirm. Ein zweiter Aufruf während
   /// des Aufräumens erhält denselben Vorgang.
-  Future<void> handleBindingLost({String reason = ''}) {
+  Future<void> handleBindingLost({
+    BindingLostCause cause = BindingLostCause.other,
+  }) {
     final Future<void>? running = _bindingLost;
     if (running != null) return running;
-    _lostNotice = reason.contains('delet')
+    _lostNotice = cause == BindingLostCause.accessEnded
         ? BindingLostNotice.accessEnded
         : BindingLostNotice.otherDevice;
     final Future<void> run = _runBindingLost();

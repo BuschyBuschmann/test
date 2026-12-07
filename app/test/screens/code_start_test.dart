@@ -1,6 +1,8 @@
 // Code-Start im Backend-Modus (F2-4a2; Ergänzung 2, Teil A; V2-76 bis V2-88,
 // V2-99, V2-100): Schritte, Code-Eingabe, Fehler, Neuanmeldung, Einwilligung,
 // Hinweis auf dem alten Gerät, Löschen mit Backend.
+import 'dart:async';
+
 import 'package:curaone/data/state_store.dart';
 import 'package:curaone/l10n/strings_de.dart';
 import 'package:curaone/logic/account.dart';
@@ -10,6 +12,7 @@ import 'package:curaone/ui/components/code_field.dart';
 import 'package:curaone/ui/components/notice_card.dart';
 import 'package:curaone/ui/data_sheet/delete_dialog.dart';
 import 'package:curaone/ui/routes/app_routes.dart';
+import 'package:curaone/ui/start/code_start_flow.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
@@ -40,6 +43,16 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 150)),
       );
       await tester.pumpAndSettle();
+    }
+  }
+
+  /// Wie [work], aber ohne `pumpAndSettle`: die Snackbar bleibt sichtbar.
+  Future<void> workWithSnackbar(WidgetTester tester) async {
+    for (int i = 0; i < 8; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
     }
   }
 
@@ -106,7 +119,7 @@ void main() {
     await disposeApp(tester);
     await pump(tester);
     expect(find.text(S.csTitleAccess), findsOneWidget);
-    expect(find.text(S.stepOf(1, 2)), findsOneWidget);
+    expect(find.text(S.stepOf(2, 3)), findsOneWidget);
     await disposeApp(tester);
   });
 
@@ -200,6 +213,74 @@ void main() {
       await disposeApp(tester);
     });
 
+    testWidgets('zehn Zeichen mit unzulässigem Zeichen: sichtbare Meldung '
+        '(R-MINOR-4)', (WidgetTester tester) async {
+      await toAccess(tester);
+      await enterCode(tester, 'ABCDE-FGHJU');
+      expect(find.text(S.csErrBadChars), findsOneWidget);
+      expect(r.backend.calls, isNot(contains('redeem')));
+      await enterCode(tester, 'ABCDE-FGHJK');
+      expect(find.text(S.csErrBadChars), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('unerwarteter Fehler: keine Netzmeldung, keine Wiederholung '
+        '(R-MINOR-6)', (WidgetTester tester) async {
+      r.backend.redeemError = StateError('Programmfehler');
+      await toAccess(tester);
+      await enterCode(tester, 'ABCDE-FGHJK');
+      await tester.tap(find.text(S.csNext));
+      await work(tester);
+      final Object? reported = tester.takeException();
+      expect(reported, isA<StateError>());
+      expect(find.text(S.csErrUnexpected), findsOneWidget);
+      expect(find.text(S.csErrNetwork), findsNothing);
+      expect(find.text(S.retry), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('abgelehnte Anfrage (rejected) ist unerwartet, nicht Netz', (
+      WidgetTester tester,
+    ) async {
+      r.backend.redeemError = const BackendFailure(FailureKind.rejected);
+      await toAccess(tester);
+      await enterCode(tester, 'ABCDE-FGHJK');
+      await tapText(tester, S.csNext);
+      expect(find.text(S.csErrUnexpected), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('die Blase hat kein X (M-2)', (WidgetTester tester) async {
+      await toAccess(tester);
+      expect(find.text(S.csBubble), findsOneWidget);
+      expect(find.byTooltip(S.bubbleClose), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('Prüfung läuft: Ring mindestens 16 dp (M-5)', (
+      WidgetTester tester,
+    ) async {
+      final Completer<void> gate = Completer<void>();
+      r.backend.redeemGate = gate;
+      await toAccess(tester);
+      await enterCode(tester, 'ABCDE-FGHJK');
+      await tester.tap(find.text(S.csNext));
+      await tester.pump(const Duration(milliseconds: 100));
+      final Finder ring = find.byType(CircularProgressIndicator);
+      expect(ring, findsOneWidget);
+      expect(
+        tester
+            .getSize(
+              find.ancestor(of: ring, matching: find.byType(SizedBox)).first,
+            )
+            .width,
+        greaterThanOrEqualTo(16),
+      );
+      gate.complete();
+      await work(tester);
+      await disposeApp(tester);
+    });
+
     testWidgets('Tippen löscht den Fehler; Doppeltipp löst einmal aus', (
       WidgetTester tester,
     ) async {
@@ -238,7 +319,11 @@ void main() {
         S.csConsentRight,
         S.privacyLink,
       ]) {
-        expect(find.text(t), findsOneWidget, reason: t);
+        expect(
+          find.textContaining(t, findRichText: true),
+          findsOneWidget,
+          reason: t,
+        );
       }
       expect(find.byTooltip(S.back), findsNothing);
       expect(find.text(S.csConsentAgree), findsOneWidget);
@@ -288,6 +373,8 @@ void main() {
       });
       await pump(tester);
       expect(find.text(S.csTitleConsent), findsOneWidget);
+      // Die Zählung bleibt auch nach dem Neustart „3 von 3“ (R-NITPICK-1).
+      expect(find.text(S.stepOf(3, 3)), findsOneWidget);
       expect(find.text(S.planLoadedPlaceholder), findsNothing);
       await disposeApp(tester);
     });
@@ -322,6 +409,30 @@ void main() {
   });
 
   group('Neuanmeldung (V2-83 bis V2-85)', () {
+    testWidgets('Hinweisseiten: Fokus beginnt auf der Überschrift (V2-84)', (
+      WidgetTester tester,
+    ) async {
+      r.backend
+        ..redeemResult = RedeemResult.okRebound
+        ..accountLook = MannyLook.brille;
+      await toAccess(tester);
+      await enterCode(tester, 'ABCDE-FGHJK');
+      await tapText(tester, S.csNext);
+      expect(find.text(S.csReboundTitle), findsOneWidget);
+      final FocusNode? focus = FocusManager.instance.primaryFocus;
+      expect(focus, isNotNull);
+      expect(
+        find.descendant(
+          of: find.byWidgetPredicate(
+            (Widget w) => w is Focus && w.focusNode == focus,
+          ),
+          matching: find.text(S.csReboundTitle),
+        ),
+        findsOneWidget,
+      );
+      await disposeApp(tester);
+    });
+
     testWidgets('neues Gerät: Hinweis, Look-Satz bei Abweichung, dann '
         'Einwilligung', (WidgetTester tester) async {
       r.backend
@@ -365,7 +476,7 @@ void main() {
       await pump(tester);
       expect(find.text(S.planLoadedPlaceholder), findsOneWidget);
       await tester.runAsync(
-        () => r.session.handleBindingLost(reason: 'access_deleted'),
+        () => r.session.handleBindingLost(cause: BindingLostCause.accessEnded),
       );
       await tester.pumpAndSettle();
       expect(find.text(S.csLostEndedTitle), findsOneWidget);
@@ -418,15 +529,38 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('lokaler Fehler: nie normaler Betrieb, '
-        'Startsperre schließt das Aufräumen ab', (WidgetTester tester) async {
+    testWidgets('lokaler Fehler: der Dialog bleibt, Wiederholung gelingt, '
+        'Snackbar steht', (WidgetTester tester) async {
       await openDelete(tester);
       r.kv.failRemoveKey = kFrameworkStorageKey;
       await tapText(tester, S.deleteConfirm);
-      // Das Konto ist gelöscht, das Aufräumen steht aus: die Seiten leiten
-      // zur Startsperre, nicht in den Code-Start (er könnte nichts speichern).
-      expect(find.byType(DeleteDialog), findsNothing);
+      // Das Konto ist gelöscht, das Aufräumen steht aus: der Dialog bleibt
+      // mit Text, „Nochmal versuchen“ und „Schließen“ stehen (A11); die Seite
+      // dahinter ersetzt den Stapel nicht.
+      expect(find.byType(DeleteDialog), findsOneWidget);
+      expect(find.text(S.deleteErrorLocal), findsOneWidget);
+      expect(find.text(S.retry), findsOneWidget);
+      expect(find.text(S.deleteClose), findsOneWidget);
       expect(r.controller.isDataGone, isTrue);
+      expect(find.text(S.startDeletionPending), findsNothing);
+
+      // Wiederholung gelingt: Code-Start mit der Snackbar, kein Merkmal mehr.
+      r.kv.failRemoveKey = null;
+      await tester.tap(find.text(S.retry));
+      await workWithSnackbar(tester);
+      expect(find.text(S.onboardingTitleLook), findsOneWidget);
+      expect(find.text(S.dataDeleted), findsOneWidget);
+      expect(r.controller.isDataGone, isFalse);
+      await disposeApp(tester);
+    });
+
+    testWidgets('lokaler Fehler: Schließen führt zur Startsperre, '
+        'sie schließt das Aufräumen ab', (WidgetTester tester) async {
+      await openDelete(tester);
+      r.kv.failRemoveKey = kFrameworkStorageKey;
+      await tapText(tester, S.deleteConfirm);
+      await tapText(tester, S.deleteClose);
+      expect(find.byType(DeleteDialog), findsNothing);
       expect(find.text(S.startDeletionPending), findsOneWidget);
       expect(find.text(S.onboardingTitleLook), findsNothing);
       expect(find.text(S.planLoadedPlaceholder), findsNothing);
@@ -444,6 +578,17 @@ void main() {
       expect(find.text(S.startDeletionPending), findsNothing);
       expect(find.text(S.onboardingTitleLook), findsOneWidget);
       expect(r.controller.isDataGone, isFalse);
+      await disposeApp(tester);
+    });
+
+    testWidgets('Erfolg: genau ein Code-Start, die Snackbar geht nicht '
+        'verloren (R-MAJOR-1)', (WidgetTester tester) async {
+      await openDelete(tester);
+      await tester.tap(find.text(S.deleteConfirm));
+      await workWithSnackbar(tester);
+      expect(find.text(S.onboardingTitleLook), findsOneWidget);
+      expect(find.byType(CodeStartFlow), findsOneWidget);
+      expect(find.text(S.dataDeleted), findsOneWidget);
       await disposeApp(tester);
     });
   });

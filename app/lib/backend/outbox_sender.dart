@@ -67,7 +67,7 @@ class OutboxSender {
   final PatientBackend _backend;
 
   /// Wird aufgerufen, wenn sich zeigt, dass die Bindung nicht mehr besteht.
-  final void Function()? onBindingLost;
+  final void Function(BindingLostCause cause)? onBindingLost;
 
   /// Wird beim Laden aufgerufen, wenn Einträge nicht lesbar waren.
   final void Function(int skipped)? onUnreadable;
@@ -233,9 +233,9 @@ class OutboxSender {
         }
         verdict = classifyFailure(entry.kind, failure);
         error = failure.toString();
-      } on BindingLostException {
+      } on BindingLostException catch (e) {
         stop = DrainStop.bindingLost;
-        onBindingLost?.call();
+        onBindingLost?.call(e.cause);
         break;
       } on Object catch (e) {
         // Unbekannter Fehler (kein Netzproblem, kein Serverfehler): nichts
@@ -253,7 +253,7 @@ class OutboxSender {
           if (refresh == SessionRefresh.refreshed) continue; // erneut versuchen
           if (refresh == SessionRefresh.accountGone) {
             stop = DrainStop.bindingLost;
-            onBindingLost?.call();
+            onBindingLost?.call(BindingLostCause.other);
             break;
           }
           verdict = OutboxVerdict.retryLater;

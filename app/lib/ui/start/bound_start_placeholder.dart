@@ -11,6 +11,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../l10n/strings_de.dart';
+import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
 import '../../state/backend_session.dart';
 import '../../state/session_scope.dart';
@@ -32,6 +33,9 @@ class BoundStartPlaceholder extends StatefulWidget {
 class _BoundStartPlaceholderState extends State<BoundStartPlaceholder> {
   bool _leaving = false;
 
+  /// „Alles löschen“ läuft oder lief: der Lösch-Dialog ersetzt den Stapel.
+  bool _dialogOwnsStack = false;
+
   void _retry(BackendSession session) {
     unawaited(
       session.retryFramework().then<void>(
@@ -45,21 +49,26 @@ class _BoundStartPlaceholderState extends State<BoundStartPlaceholder> {
   Widget build(BuildContext context) {
     final BackendSession? session = SessionScope.maybeOf(context);
     final bool bound = AppScope.of(context).state.account != null;
+    final AppController controller = AppScope.of(context);
+    // Während „Alles löschen“ läuft, nach seinem Erfolg und nach `dataGone`
+    // gehört der Navigationsstapel dem Lösch-Dialog (er ersetzt ihn genau
+    // einmal, R-MAJOR-1; bei `localFailure` bleibt er stehen, R-MAJOR-2).
+    // Gilt auch, nachdem der Code-Start `completeDeletion()` gerufen hat und
+    // dieser Platzhalter noch bis zum Ende der Überblendung im Baum steht.
+    final bool deleting = controller.isDeleting || controller.isDataGone;
+    final bool lost = session?.lostNotice != BindingLostNotice.none;
+    if (deleting && !lost) _dialogOwnsStack = true;
     if (session == null || !bound) {
+      if (_dialogOwnsStack) {
+        return const ScreenFrame(child: StartLoadingScreen());
+      }
       // Bindung gelöst (oder keine Sitzung): zurück zum Start.
       if (!_leaving) {
         _leaving = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           final NavigatorState navigator = Navigator.of(context);
-          // Konto gelöscht, Aufräumen offen (`dataGone`): nie in den
-          // Code-Start (er würde Eingaben nicht speichern), sondern zur
-          // Startsperre.
-          if (AppScope.of(context).isDataGone) {
-            AppRoutes.restartToStartGate(navigator);
-          } else {
-            AppRoutes.restartToCodeStart(navigator);
-          }
+          AppRoutes.restartToCodeStart(navigator);
         });
       }
       return const ScreenFrame(child: StartLoadingScreen());

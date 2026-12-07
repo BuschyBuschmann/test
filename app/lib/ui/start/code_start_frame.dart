@@ -35,6 +35,8 @@ class CodeStartFrame extends StatelessWidget {
     this.primaryBusyStatus = S.busyStatusDefault,
     this.primarySemanticLabel,
     this.secondary,
+    this.notice,
+    this.titleFocus,
     this.overlays = const <Widget>[],
     this.onBottomHeight,
   });
@@ -59,6 +61,14 @@ class CodeStartFrame extends StatelessWidget {
 
   /// Sekundärhandlung unter dem Primärknopf (z. B. „Nicht einverstanden“).
   final Widget? secondary;
+
+  /// Hinweis über der Handlung (Fehler der Einwilligung): steht in der festen
+  /// Leiste, damit er bei gescrolltem Inhalt sichtbar bleibt.
+  final Widget? notice;
+
+  /// Fokus der Überschrift (Hinweisseiten, A4, V2-84): der Flow fordert ihn an,
+  /// wenn die Seite erscheint.
+  final FocusNode? titleFocus;
   final List<Widget> overlays;
   final ValueChanged<double>? onBottomHeight;
 
@@ -120,7 +130,11 @@ class CodeStartFrame extends StatelessWidget {
             const SizedBox(height: CuraSpace.s3),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: CuraSpace.s2),
-              child: PageHeader(title: title),
+              child: Focus(
+                focusNode: titleFocus,
+                skipTraversal: true,
+                child: PageHeader(title: title),
+              ),
             ),
           ],
         ),
@@ -135,6 +149,10 @@ class CodeStartFrame extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
+        if (notice != null) ...<Widget>[
+          notice!,
+          const SizedBox(height: CuraSpace.s2),
+        ],
         PrimaryButton(
           key: marked ? ProbeKeys.primary : null,
           label: primaryLabel,

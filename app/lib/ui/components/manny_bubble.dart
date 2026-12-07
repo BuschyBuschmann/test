@@ -31,14 +31,16 @@ class MannyBubble extends StatelessWidget {
   const MannyBubble({
     super.key,
     required this.text,
-    required this.onClose,
+    this.onClose,
     this.arrow = BubbleArrow.left,
     this.arrowOffset = CuraSpace.s6,
     this.maxBodyHeight,
   });
 
   final String text;
-  final VoidCallback onClose;
+
+  /// `null`: kein Schließen (die Blase bleibt stehen, ohne X).
+  final VoidCallback? onClose;
   final BubbleArrow arrow;
 
   /// Abstand der Pfeilspitze vom Anfang der Blasenkante (oben bei `left`,
@@ -89,8 +91,11 @@ class MannyBubble extends StatelessWidget {
             children: <Widget>[
               Flexible(
                 child: Padding(
-                  padding: const EdgeInsets.only(
+                  padding: EdgeInsets.only(
                     left: CuraSize.bubblePaddingHorizontal,
+                    right: onClose == null
+                        ? CuraSize.bubblePaddingHorizontal
+                        : 0,
                     top: CuraSize.bubblePaddingVertical,
                     bottom: CuraSize.bubblePaddingVertical,
                   ),
@@ -110,29 +115,30 @@ class MannyBubble extends StatelessWidget {
                   ),
                 ),
               ),
-              CuraPressable(
-                onPressed: onClose,
-                semanticLabel: S.bubbleClose,
-                tooltip: S.bubbleClose,
-                builder: (BuildContext context, bool pressed) {
-                  return SizedBox.square(
-                    dimension: CuraSize.touchTarget,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: pressed ? colors.pressedOverlay : null,
-                      ),
-                      child: Center(
-                        child: CuraIcon(
-                          CuraIcons.close,
-                          size: CuraComponent.iconSize,
-                          color: colors.text2,
+              if (onClose != null)
+                CuraPressable(
+                  onPressed: onClose,
+                  semanticLabel: S.bubbleClose,
+                  tooltip: S.bubbleClose,
+                  builder: (BuildContext context, bool pressed) {
+                    return SizedBox.square(
+                      dimension: CuraSize.touchTarget,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: pressed ? colors.pressedOverlay : null,
+                        ),
+                        child: Center(
+                          child: CuraIcon(
+                            CuraIcons.close,
+                            size: CuraComponent.iconSize,
+                            color: colors.text2,
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                },
-              ),
+                    );
+                  },
+                ),
             ],
           ),
         ),

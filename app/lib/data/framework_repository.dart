@@ -89,7 +89,10 @@ class BackendFrameworkRepository implements FrameworkRepository {
         backend.fetchFramework,
       );
       if (framework.patient.status == PatientStatus.accessDeleted) {
-        throw const BindingLostException('access_deleted');
+        throw const BindingLostException(
+          'access_deleted',
+          BindingLostCause.accessEnded,
+        );
       }
       final DateTime now = clock().toUtc();
       // Prüfen und Schreiben ohne Pause dazwischen: wer danach aufräumt,

@@ -13,24 +13,36 @@ import '../../theme/cura_typography.dart';
 import '../components/code_field.dart';
 import '../components/cura_buttons.dart';
 import '../components/cura_card.dart';
+import '../components/cura_dialog.dart';
 import '../components/notice_card.dart';
 import '../onboarding/onboarding_manny.dart';
 
 /// Fehler der Code-Eingabe (A2).
-enum CodeError { invalid, alreadyUsed, expired, tooMany, notAllowed, network }
+enum CodeError {
+  invalid,
+  badChars,
+  alreadyUsed,
+  expired,
+  tooMany,
+  notAllowed,
+  network,
+  unexpected,
+}
 
 String codeErrorText(CodeError e) => switch (e) {
   CodeError.invalid => S.csErrInvalid,
+  CodeError.badChars => S.csErrBadChars,
   CodeError.alreadyUsed => S.csErrAlreadyUsed,
   CodeError.expired => S.csErrExpired,
   CodeError.tooMany => S.csErrTooMany,
   CodeError.notAllowed => S.csErrNotAllowed,
   CodeError.network => S.csErrNetwork,
+  CodeError.unexpected => S.csErrUnexpected,
 };
 
 /// Zugang über den Physio: Manny mit Blase, Code-Feld mit Fehlerblock,
 /// Erklärkarte.
-class AccessBody extends StatefulWidget {
+class AccessBody extends StatelessWidget {
   const AccessBody({
     super.key,
     required this.controller,
@@ -55,25 +67,15 @@ class AccessBody extends StatefulWidget {
   final VoidCallback? onRetry;
 
   @override
-  State<AccessBody> createState() => _AccessBodyState();
-}
-
-class _AccessBodyState extends State<AccessBody> {
-  bool _bubbleOpen = true;
-
-  @override
   Widget build(BuildContext context) {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
-    final CodeError? error = widget.error;
+    final CodeError? e = error;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        OnboardingManny(
-          text: S.csBubble,
-          bubbleVisible: _bubbleOpen,
-          onCloseBubble: () => setState(() => _bubbleOpen = false),
-        ),
+        // Ohne X (M-2): im Code-Schritt gibt es nichts zu schließen.
+        const OnboardingManny(text: S.csBubble, bubbleVisible: true),
         const SizedBox(height: CuraSpace.s4),
         CuraCard(
           child: Column(
@@ -81,22 +83,22 @@ class _AccessBodyState extends State<AccessBody> {
             children: <Widget>[
               CodeField(
                 label: S.csCodeLabel,
-                controller: widget.controller,
-                focusNode: widget.focusNode,
-                hasError: error != null,
-                enabled: !widget.checking,
-                onChanged: widget.onChanged,
-                onSubmitted: widget.onSubmitted,
+                controller: controller,
+                focusNode: focusNode,
+                hasError: e != null,
+                enabled: !checking,
+                onChanged: onChanged,
+                onSubmitted: onSubmitted,
               ),
-              if (error != null) ...<Widget>[
+              if (e != null) ...<Widget>[
                 const SizedBox(height: CuraSpace.s3),
                 NoticeCard(
                   kind: NoticeKind.error,
-                  message: codeErrorText(error),
-                  action: error == CodeError.network && widget.onRetry != null
+                  message: codeErrorText(e),
+                  action: e == CodeError.network && onRetry != null
                       ? SecondaryButton(
                           label: S.retry,
-                          onPressed: widget.checking ? null : widget.onRetry,
+                          onPressed: checking ? null : onRetry,
                         )
                       : null,
                 ),
@@ -163,41 +165,70 @@ class LostBody extends StatelessWidget {
 /// Fehler beim Senden der Einwilligung (A3).
 enum ConsentError { failed, offline }
 
-/// Einwilligung `physio_sharing-2`: drei Karten, alles vollständig sichtbar.
-class ConsentBody extends StatelessWidget {
-  const ConsentBody({
-    super.key,
-    required this.onOpenPrivacy,
-    this.error,
-    this.onRetry,
-  });
+/// Fehlerblock der Einwilligung: steht in der festen Handlungsleiste über
+/// „Ich bin einverstanden“ (`CodeStartFrame.notice`), damit er auch bei ans
+/// Ende gescrolltem Inhalt sichtbar ist (R-MINOR-5).
+class ConsentErrorNotice extends StatelessWidget {
+  const ConsentErrorNotice({super.key, required this.error, this.onRetry});
 
-  final VoidCallback onOpenPrivacy;
-  final ConsentError? error;
-
-  /// „Nochmal versuchen“ im Fehlerblock.
+  final ConsentError error;
   final VoidCallback? onRetry;
 
+  @override
+  Widget build(BuildContext context) {
+    return NoticeCard(
+      kind: NoticeKind.error,
+      message: error == ConsentError.offline
+          ? S.csConsentOffline
+          : S.csConsentError,
+      action: onRetry == null
+          ? null
+          : SecondaryButton(label: S.retry, onPressed: onRetry),
+    );
+  }
+}
+
+/// Einwilligung `physio_sharing-2`: drei Karten, alles vollständig sichtbar.
+class ConsentBody extends StatelessWidget {
+  const ConsentBody({super.key, required this.onOpenPrivacy});
+
+  final VoidCallback onOpenPrivacy;
+
+  /// Eine Zeile als Fließtext mit fettem Anfang (M-3); das Symbol sitzt in der
+  /// Höhe der ersten Textzeile, auch bei großer Schrift (M-4).
   Widget _row(
+    BuildContext context,
     CuraColors c,
     CuraTypography t,
     CuraIconData icon,
     String head,
     String text,
   ) {
+    final TextStyle body = t.body.copyWith(color: c.text1);
+    final String lead = '$head ';
+    final double line = MediaQuery.textScalerOf(context)
+        .scale((body.fontSize ?? 0) * (body.height ?? 1));
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        CuraIcon(icon, color: c.text1),
+        SizedBox(
+          height: line < CuraIconSize.row ? CuraIconSize.row : line,
+          child: Center(child: CuraIcon(icon, color: c.text1)),
+        ),
         const SizedBox(width: CuraSpace.s3),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              if (head.isNotEmpty)
-                Text(head, style: t.bodyStrong.copyWith(color: c.text1)),
-              Text(text, style: t.body.copyWith(color: c.text1)),
-            ],
+          child: Text.rich(
+            TextSpan(
+              style: body,
+              children: <InlineSpan>[
+                if (head.isNotEmpty)
+                  TextSpan(
+                    text: lead,
+                    style: t.bodyStrong.copyWith(color: c.text1),
+                  ),
+                TextSpan(text: text),
+              ],
+            ),
           ),
         ),
       ],
@@ -213,37 +244,59 @@ class ConsentBody extends StatelessWidget {
       header: true,
       child: Text(text, style: t.heading.copyWith(color: c.text1)),
     );
-    final ConsentError? err = error;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (err != null) ...<Widget>[
-          NoticeCard(
-            kind: NoticeKind.error,
-            message: err == ConsentError.offline
-                ? S.csConsentOffline
-                : S.csConsentError,
-            action: onRetry == null
-                ? null
-                : SecondaryButton(label: S.retry, onPressed: onRetry),
-          ),
-          gap(),
-        ],
         CuraCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text(S.csConsentSees, style: t.body.copyWith(color: c.text1)),
               gap(),
-              _row(c, t, CuraIcons.check, S.csConsent1Head, S.csConsent1),
+              _row(
+                context,
+                c,
+                t,
+                CuraIcons.check,
+                S.csConsent1Head,
+                S.csConsent1,
+              ),
               gap(),
-              _row(c, t, CuraIcons.check, S.csConsent2Head, S.csConsent2),
+              _row(
+                context,
+                c,
+                t,
+                CuraIcons.check,
+                S.csConsent2Head,
+                S.csConsent2,
+              ),
               gap(),
-              _row(c, t, CuraIcons.check, S.csConsent3Head, S.csConsent3),
+              _row(
+                context,
+                c,
+                t,
+                CuraIcons.check,
+                S.csConsent3Head,
+                S.csConsent3,
+              ),
               gap(),
-              _row(c, t, CuraIcons.check, S.csConsent4Head, S.csConsent4),
+              _row(
+                context,
+                c,
+                t,
+                CuraIcons.check,
+                S.csConsent4Head,
+                S.csConsent4,
+              ),
               gap(),
-              _row(c, t, CuraIcons.check, S.csConsent5Head, S.csConsent5),
+              _row(
+                context,
+                c,
+                t,
+                CuraIcons.check,
+                S.csConsent5Head,
+                S.csConsent5,
+              ),
             ],
           ),
         ),
@@ -254,7 +307,7 @@ class ConsentBody extends StatelessWidget {
             children: <Widget>[
               heading(S.csConsentNeverHead),
               const SizedBox(height: CuraSpace.s1),
-              _row(c, t, CuraIcons.close, '', S.csConsentNever),
+              _row(context, c, t, CuraIcons.close, '', S.csConsentNever),
             ],
           ),
         ),
@@ -282,6 +335,35 @@ class ConsentBody extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Dialog „Ohne Einwilligung geht es nicht weiter“ (A3): „Zugang löschen“ oder
+/// „Zurück“ (Anfangsfokus, neutral).
+class DeclineDialog extends StatelessWidget {
+  const DeclineDialog({
+    super.key,
+    required this.onDelete,
+    required this.onBack,
+  });
+
+  final VoidCallback onDelete;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return CuraDialog(
+      title: S.csDeclineTitle,
+      message: S.csDeclineText,
+      actions: <Widget>[
+        PrimaryButton(label: S.csDeclineDelete, onPressed: onDelete),
+        CuraTextButton(
+          label: S.csDeclineBack,
+          autofocus: true,
+          onPressed: onBack,
         ),
       ],
     );

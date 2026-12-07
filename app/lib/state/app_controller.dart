@@ -557,6 +557,11 @@ class AppController extends ChangeNotifier {
 
   Future<void> _runDelete() async {
     _deleting = true;
+    // Ein neuer Versuch nach `dataGone`: gelingt er, gilt nichts mehr als
+    // „Konto weg, Aufräumen offen“ (sonst leitete der Code-Start danach zur
+    // Startsperre um und verlöre die Snackbar); scheitert er wieder mit
+    // `dataGone`, wird das Merkmal unten erneut gesetzt.
+    _dataGone = false;
     notifyListeners();
     try {
       await _writeChain;

@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import '../l10n/strings_de.dart';
 import '../logic/manny_look.dart';
 import '../ui/components/cura_buttons.dart';
+import '../ui/data_sheet/delete_dialog.dart';
+import '../ui/routes/cura_dialog_route.dart';
 import '../ui/onboarding/step_look.dart';
 import '../ui/start/code_start_bodies.dart';
 import '../ui/start/code_start_frame.dart';
@@ -20,10 +22,16 @@ void _noop() {}
 
 /// Hält Controller und Fokus eines Szenarios.
 class _CodeHost extends StatefulWidget {
-  const _CodeHost({required this.text, required this.build});
+  const _CodeHost({
+    required this.text,
+    required this.build,
+    this.focused = false,
+  });
 
   final String text;
-  final Widget Function(TextEditingController controller) build;
+  final bool focused;
+  final Widget Function(TextEditingController controller, FocusNode focus)
+  build;
 
   @override
   State<_CodeHost> createState() => _CodeHostState();
@@ -35,13 +43,27 @@ class _CodeHostState extends State<_CodeHost> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.focused) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        FocusScope.of(context).requestFocus(_focus);
+      });
+    }
+  }
+
+  final FocusNode _focus = FocusNode();
+
+  @override
   void dispose() {
     _controller.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => widget.build(_controller);
+  Widget build(BuildContext context) => widget.build(_controller, _focus);
 }
 
 Widget _access(
@@ -49,10 +71,12 @@ Widget _access(
   CodeError? error,
   bool checking = false,
   bool filled = true,
+  bool focused = false,
 }) {
   return _CodeHost(
     text: text,
-    build: (TextEditingController c) => CodeStartFrame(
+    focused: focused,
+    build: (TextEditingController c, FocusNode f) => CodeStartFrame(
       title: S.csTitleAccess,
       stepCount: 3,
       step: 1,
@@ -64,6 +88,7 @@ Widget _access(
       onPrimary: filled && !checking ? _noop : null,
       body: AccessBody(
         controller: c,
+        focusNode: f,
         error: error,
         checking: checking,
         onRetry: _noop,
@@ -93,7 +118,47 @@ Widget _consent({ConsentError? error, bool sending = false}) => CodeStartFrame(
     label: S.csConsentDecline,
     onPressed: sending ? null : _noop,
   ),
-  body: ConsentBody(onOpenPrivacy: _noop, error: error, onRetry: _noop),
+  notice: error == null
+      ? null
+      : ConsentErrorNotice(error: error, onRetry: _noop),
+  body: ConsentBody(onOpenPrivacy: _noop),
+);
+
+/// Ein Dialog über einem leeren Gerüst: dieselbe Route wie im echten Ablauf.
+class _DialogHost extends StatefulWidget {
+  const _DialogHost({required this.dialog});
+
+  final WidgetBuilder dialog;
+
+  @override
+  State<_DialogHost> createState() => _DialogHostState();
+}
+
+class _DialogHostState extends State<_DialogHost> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).push<void>(
+        CuraDialogRoute<void>(context: context, builder: widget.dialog),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
+}
+
+Widget _deleteDialog({String? error, bool closeOnly = false}) => _DialogHost(
+  dialog: (BuildContext context) => DeleteDialogView(
+    backend: true,
+    errorText: error,
+    closeOnly: closeOnly,
+    everFailed: error != null,
+    onDelete: _noop,
+    onCancel: _noop,
+  ),
 );
 
 Widget _rebound({String? lookLine}) => CodeStartFrame(
@@ -109,6 +174,10 @@ Widget _lost({required bool ended}) => CodeStartFrame(
   onPrimary: _noop,
   body: LostBody(ended: ended),
 );
+
+/// Szenario ohne Seitengerüst (Dialoge): keine Primärleiste, kein Kopf.
+Scenario _dialog(String id, ScenarioBuilder builder) =>
+    Scenario(id: id, builder: builder);
 
 Scenario _page(
   String id,
@@ -152,6 +221,35 @@ final List<Scenario> kCodeStartScenarios = <Scenario>[
     (BuildContext c, ScenarioEnv e) =>
         _access(PreviewTexts.codeValue, error: CodeError.network),
   ),
+  _page(
+    'cs-code-focus',
+    (BuildContext c, ScenarioEnv e) => _access('K7M2', focused: true),
+  ),
+  _page(
+    'cs-code-already-used',
+    (BuildContext c, ScenarioEnv e) =>
+        _access(PreviewTexts.codeValue, error: CodeError.alreadyUsed),
+  ),
+  _page(
+    'cs-code-expired',
+    (BuildContext c, ScenarioEnv e) =>
+        _access(PreviewTexts.codeValue, error: CodeError.expired),
+  ),
+  _page(
+    'cs-code-too-many',
+    (BuildContext c, ScenarioEnv e) =>
+        _access(PreviewTexts.codeValue, error: CodeError.tooMany),
+  ),
+  _page(
+    'cs-code-not-allowed',
+    (BuildContext c, ScenarioEnv e) =>
+        _access(PreviewTexts.codeValue, error: CodeError.notAllowed),
+  ),
+  _page(
+    'cs-code-bad-chars',
+    (BuildContext c, ScenarioEnv e) =>
+        _access(PreviewTexts.codeBadChars, error: CodeError.badChars),
+  ),
   _page('cs-rebound', (BuildContext c, ScenarioEnv e) => _rebound()),
   _page(
     'cs-rebound-look',
@@ -180,5 +278,31 @@ final List<Scenario> kCodeStartScenarios = <Scenario>[
     'cs-consent-sending',
     (BuildContext c, ScenarioEnv e) => _consent(sending: true),
     loops: true,
+  ),
+  _dialog(
+    'cs-delete-dialog',
+    (BuildContext c, ScenarioEnv e) => _deleteDialog(),
+  ),
+  _dialog(
+    'cs-delete-offline',
+    (BuildContext c, ScenarioEnv e) =>
+        _deleteDialog(error: S.deleteErrorOffline),
+  ),
+  _dialog(
+    'cs-delete-unclear',
+    (BuildContext c, ScenarioEnv e) =>
+        _deleteDialog(error: S.deleteErrorUnclear, closeOnly: true),
+  ),
+  _dialog(
+    'cs-delete-local',
+    (BuildContext c, ScenarioEnv e) =>
+        _deleteDialog(error: S.deleteErrorLocal, closeOnly: true),
+  ),
+  _dialog(
+    'cs-decline-dialog',
+    (BuildContext c, ScenarioEnv e) => _DialogHost(
+      dialog: (BuildContext d) =>
+          const DeclineDialog(onDelete: _noop, onBack: _noop),
+    ),
   ),
 ];

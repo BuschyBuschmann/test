@@ -19,6 +19,7 @@ abstract final class PreviewTexts {
   static const String nameHint = 'Wie heißt du?';
   static const String nameValue = 'Jakob';
   static const String codeValue = 'K7M2P-9QXH4';
+  static const String codeBadChars = 'K7M2P-9QXU4';
   static const String dateValue = '3. September 2026';
   static const String yourData = 'Deine Daten';
   static const String injuryOtherValue = 'Schulter ausgekugelt';

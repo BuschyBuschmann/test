@@ -3,6 +3,8 @@
 // Tagesgrenzen für Check-ups (Plan 6.7 Nr. 3), Fremdschlüssel einer Session —
 // und lässt sich per Feldern und `scriptedFailures` zum Scheitern bringen.
 // Für Tests, Prüfumgebung und die Szenarien der Patienten-App.
+import 'dart:async';
+
 import '../backend/patient_backend.dart';
 import '../logic/account.dart';
 import '../logic/backend_failure.dart';
@@ -57,6 +59,10 @@ class FakePatientBackend implements PatientBackend {
 
   RedeemResult redeemResult = RedeemResult.ok;
   Object? redeemError;
+
+  /// Hält `redeemInvitation` an, bis es abgeschlossen wird (Tests der
+  /// Prüfungs-Anzeige).
+  Completer<void>? redeemGate;
   Object? fetchAccountError;
   Object? fetchFrameworkError;
   Object? fetchLookError;
@@ -82,6 +88,7 @@ class FakePatientBackend implements PatientBackend {
   @override
   Future<RedeemResult> redeemInvitation(String normalizedCode) async {
     calls.add('redeem');
+    await redeemGate?.future;
     if (redeemError != null) throw redeemError!;
     return redeemResult;
   }

@@ -17,7 +17,7 @@ class OnboardingManny extends StatelessWidget {
     super.key,
     required this.text,
     required this.bubbleVisible,
-    required this.onCloseBubble,
+    this.onCloseBubble,
     this.pose = MannyPose.neutral,
   });
 
@@ -31,7 +31,9 @@ class OnboardingManny extends StatelessWidget {
   final MannyPose pose;
   final String text;
   final bool bubbleVisible;
-  final VoidCallback onCloseBubble;
+
+  /// `null`: die Blase hat kein X (Code-Schritt, M-2).
+  final VoidCallback? onCloseBubble;
 
   @override
   Widget build(BuildContext context) {

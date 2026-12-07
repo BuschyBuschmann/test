@@ -47,14 +47,23 @@ class BackendFailure implements Exception {
       'BackendFailure($kind, sqlState: $sqlState, http: $httpStatus, $message)';
 }
 
+/// Warum die Bindung wegfiel (steuert den Hinweis auf dem alten Gerät, A4).
+enum BindingLostCause { accessEnded, other }
+
 /// Die Bindung des Patienten besteht nicht mehr: Patientenzeile fehlt,
 /// `access_deleted`, oder das Auth-Konto existiert nicht mehr (Neubindung auf
 /// einem anderen Gerät, „Alles löschen“). Folge: lokale Daten löschen,
 /// Startbildschirm (Plan 8.2, B-11).
 class BindingLostException implements Exception {
-  const BindingLostException([this.reason = '']);
+  const BindingLostException([
+    this.reason = '',
+    this.cause = BindingLostCause.other,
+  ]);
 
   final String reason;
+
+  /// Grund als Typ (A4): der Physio hat den Zugang beendet oder etwas anderes.
+  final BindingLostCause cause;
 
   @override
   String toString() => 'BindingLostException($reason)';

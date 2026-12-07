@@ -29,6 +29,7 @@ import 'data/framework_repository.dart';
 import 'data/key_value_store.dart';
 import 'data/outbox_store.dart';
 import 'data/prefs_state_store.dart';
+import 'logic/backend_failure.dart' show BindingLostCause;
 import 'logic/clock.dart';
 import 'logic/manny_text_source.dart';
 import 'state/app_controller.dart';
@@ -105,7 +106,8 @@ ProductionBackend buildProductionBackend({
   final OutboxSender sender = OutboxSender(
     store: outboxStore,
     backend: backend,
-    onBindingLost: () => session.onSenderBindingLost(),
+    onBindingLost: (BindingLostCause cause) =>
+        session.onSenderBindingLost(cause),
     onRetryLater: (Duration after) => session.armRetry(after),
   );
   final AppController controller = AppController(

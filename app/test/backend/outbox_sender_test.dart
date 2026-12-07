@@ -66,7 +66,10 @@ class Rig {
     sender = OutboxSender(
       store: store,
       backend: this.backend,
-      onBindingLost: () => bindingLost++,
+      onBindingLost: (BindingLostCause cause) {
+        bindingLost++;
+        lastCause = cause;
+      },
       onUnreadable: (int n) => unreadable += n,
     );
   }
@@ -76,6 +79,7 @@ class Rig {
   late final StoreOutboxStore store;
   late final OutboxSender sender;
   int bindingLost = 0;
+  BindingLostCause? lastCause;
   int unreadable = 0;
 }
 
@@ -251,6 +255,19 @@ void main() {
       expect(rep.stop, DrainStop.retryLater);
       expect(r.bindingLost, 0);
       expect(r.sender.outbox.length, 1);
+    });
+
+    test('der Grund der gelösten Bindung kommt als Typ an', () async {
+      final Rig r = Rig();
+      await r.sender.enqueue(look('a'));
+      r.backend.scriptedFailures.add(
+        const BindingLostException(
+          'access_deleted',
+          BindingLostCause.accessEnded,
+        ),
+      );
+      await r.sender.drain();
+      expect(r.lastCause, BindingLostCause.accessEnded);
     });
 
     test(

@@ -140,37 +140,74 @@ class _DeleteDialogState extends State<DeleteDialog> {
   @override
   Widget build(BuildContext context) {
     final bool backend = SessionScope.maybeOf(context) != null;
-    final bool closeOnly =
-        _failed &&
-        (_outcome == DeletionOutcome.unclear ||
-            _outcome == DeletionOutcome.localFailure);
     return PopScope(
       // Nach `dataGone` führt Zurück wie „Schließen“ zur Startsperre.
       canPop: !_pending && !_dataGone,
       onPopInvokedWithResult: (bool didPop, Object? result) {
         if (!didPop && _dataGone) _cancel();
       },
-      child: CuraDialog(
-        title: S.deleteTitle,
-        message: backend ? S.deleteTextBackend : S.deleteText,
-        extra: _failed ? DeleteErrorNotice(message: _errorText()) : null,
-        actions: <Widget>[
-          PrimaryButton(
-            label: _everFailed ? S.retry : S.deleteConfirm,
-            busy: _busyVisible,
-            busyStatus: S.busyStatusDeleting,
-            onPressed: _delete,
-          ),
-          CuraTextButton(
-            label: closeOnly ? S.deleteClose : S.cancel,
-            autofocus: true,
-            // Vor dem sichtbaren Fortschrittskreis bleibt die Fläche unverändert
-            // (kein Flackern); die Handler ignorieren den Tipp während des
-            // Vorgangs.
-            onPressed: _busyVisible ? null : _cancel,
-          ),
-        ],
+      child: DeleteDialogView(
+        backend: backend,
+        errorText: _failed ? _errorText() : null,
+        closeOnly:
+            _failed &&
+            (_outcome == DeletionOutcome.unclear ||
+                _outcome == DeletionOutcome.localFailure),
+        everFailed: _everFailed,
+        busy: _busyVisible,
+        onDelete: _delete,
+        onCancel: _busyVisible ? null : _cancel,
       ),
+    );
+  }
+}
+
+/// Darstellung des Dialogs ohne Zustandsquelle (auch für die Szenarien der
+/// Prüfumgebung): [errorText] gesetzt = Fehlerhinweis, [closeOnly] = der
+/// untere Knopf heißt „Schließen“ statt „Abbrechen“.
+class DeleteDialogView extends StatelessWidget {
+  const DeleteDialogView({
+    super.key,
+    required this.backend,
+    required this.onDelete,
+    required this.onCancel,
+    this.errorText,
+    this.closeOnly = false,
+    this.everFailed = false,
+    this.busy = false,
+  });
+
+  final bool backend;
+  final String? errorText;
+  final bool closeOnly;
+  final bool everFailed;
+  final bool busy;
+  final VoidCallback onDelete;
+  final VoidCallback? onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? error = errorText;
+    return CuraDialog(
+      title: S.deleteTitle,
+      message: backend ? S.deleteTextBackend : S.deleteText,
+      extra: error != null ? DeleteErrorNotice(message: error) : null,
+      actions: <Widget>[
+        PrimaryButton(
+          label: everFailed ? S.retry : S.deleteConfirm,
+          busy: busy,
+          busyStatus: S.busyStatusDeleting,
+          onPressed: onDelete,
+        ),
+        CuraTextButton(
+          label: closeOnly ? S.deleteClose : S.cancel,
+          autofocus: true,
+          // Vor dem sichtbaren Fortschrittskreis bleibt die Fläche unverändert
+          // (kein Flackern); die Handler ignorieren den Tipp während des
+          // Vorgangs.
+          onPressed: onCancel,
+        ),
+      ],
     );
   }
 }

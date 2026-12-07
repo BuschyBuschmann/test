@@ -34,7 +34,6 @@ import '../../state/session_scope.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/tokens.dart';
 import '../components/cura_buttons.dart';
-import '../components/cura_dialog.dart';
 import '../components/cura_snackbar.dart';
 import '../data_sheet/delete_dialog.dart';
 import '../onboarding/step_look.dart';
@@ -55,6 +54,7 @@ class CodeStartFlow extends StatefulWidget {
 class _CodeStartFlowState extends State<CodeStartFlow> {
   final TextEditingController _code = TextEditingController();
   final FocusNode _codeFocus = FocusNode(debugLabel: 'Code');
+  final FocusNode _titleFocus = FocusNode(debugLabel: 'Überschrift');
   final SnackbarController _snackbar = SnackbarController();
 
   CodeStartStep _step = CodeStartStep.code;
@@ -89,12 +89,23 @@ class _CodeStartFlowState extends State<CodeStartFlow> {
       _step = _showLook ? CodeStartStep.look : CodeStartStep.code;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _afterFirstFrame());
+    _focusNoticeTitle();
+  }
+
+  /// Auf den Hinweisseiten (Neuanmeldung, Zugang beendet) beginnt der Fokus
+  /// auf der Überschrift (A4, V2-84).
+  void _focusNoticeTitle() {
+    if (_step != CodeStartStep.rebound && _step != CodeStartStep.lost) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _titleFocus.requestFocus();
+    });
   }
 
   @override
   void dispose() {
     _code.dispose();
     _codeFocus.dispose();
+    _titleFocus.dispose();
     _snackbar.dispose();
     super.dispose();
   }
@@ -137,6 +148,7 @@ class _CodeStartFlowState extends State<CodeStartFlow> {
       _step = CodeStartStep.lost;
       _error = null;
       _checking = false;
+      _focusNoticeTitle();
     } else if (!bound &&
         (_step == CodeStartStep.consent || _step == CodeStartStep.rebound)) {
       _step = CodeStartStep.code;
@@ -148,6 +160,12 @@ class _CodeStartFlowState extends State<CodeStartFlow> {
   // -------------------------------------------------------------------------
 
   bool get _codeValid => parseInviteCode(_code.text) != null;
+
+  /// Zehn Zeichen, aber eines gibt es in Codes nicht: der Fehler steht gleich
+  /// da, der Knopf bliebe sonst ohne Grund aus (R-MINOR-4).
+  bool get _badChars =>
+      normalizeInviteCode(_code.text).length >= kInviteCodeLength &&
+      !_codeValid;
 
   void _onCodeChanged(String _) {
     setState(() {
@@ -172,10 +190,23 @@ class _CodeStartFlowState extends State<CodeStartFlow> {
       outcome = await session.redeem(_code.text);
     } on BackendFailure catch (e) {
       debugPrint('Einlösen fehlgeschlagen: $e');
-      error = CodeError.network;
-    } on Object catch (e) {
-      debugPrint('Einlösen fehlgeschlagen: $e');
-      error = CodeError.network;
+      // Nur Verbindungs- und Serverfehler sind „Netz“ (Wiederholen hilft);
+      // eine Ablehnung des Servers ist unerwartet.
+      error = e.kind == FailureKind.rejected
+          ? CodeError.unexpected
+          : CodeError.network;
+    } on Object catch (e, stack) {
+      // Unerwartet (Programmfehler): sichtbar melden, nicht als Netzfehler
+      // ausgeben und keine Wiederholung anbieten.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: e,
+          stack: stack,
+          library: 'code_start_flow',
+          context: ErrorDescription('beim Einlösen des Codes'),
+        ),
+      );
+      error = CodeError.unexpected;
     }
     if (!mounted) return;
     if (outcome != null && !outcome.isBound) {
@@ -210,6 +241,7 @@ class _CodeStartFlowState extends State<CodeStartFlow> {
           ? CodeStartStep.rebound
           : CodeStartStep.consent;
     });
+    _focusNoticeTitle();
   }
 
   Future<void> _accept() async {
@@ -256,20 +288,9 @@ class _CodeStartFlowState extends State<CodeStartFlow> {
     final bool? delete = await Navigator.of(context).push<bool>(
       CuraDialogRoute<bool>(
         context: context,
-        builder: (BuildContext dialog) => CuraDialog(
-          title: S.csDeclineTitle,
-          message: S.csDeclineText,
-          actions: <Widget>[
-            PrimaryButton(
-              label: S.csDeclineDelete,
-              onPressed: () => Navigator.of(dialog).pop(true),
-            ),
-            CuraTextButton(
-              label: S.csDeclineBack,
-              autofocus: true,
-              onPressed: () => Navigator.of(dialog).pop(false),
-            ),
-          ],
+        builder: (BuildContext dialog) => DeclineDialog(
+          onDelete: () => Navigator.of(dialog).pop(true),
+          onBack: () => Navigator.of(dialog).pop(false),
         ),
       ),
     );
@@ -319,15 +340,17 @@ class _CodeStartFlowState extends State<CodeStartFlow> {
   // Aufbau
   // -------------------------------------------------------------------------
 
+  // Immer drei Schritte (Look, Code, Einwilligung): nach einem Neustart steht
+  // die Einwilligung weiter als „3 von 3“ (R-NITPICK-1).
   int get _stepCount => switch (_step) {
     CodeStartStep.rebound || CodeStartStep.lost => 0,
-    _ => _showLook ? 3 : 2,
+    _ => 3,
   };
 
   int get _stepIndex => switch (_step) {
     CodeStartStep.look => 0,
-    CodeStartStep.code => _showLook ? 1 : 0,
-    CodeStartStep.consent => _showLook ? 2 : 1,
+    CodeStartStep.code => 1,
+    CodeStartStep.consent => 2,
     _ => 0,
   };
 
@@ -343,6 +366,7 @@ class _CodeStartFlowState extends State<CodeStartFlow> {
     String busyStatus = S.busyStatusDefault;
     String? semantic;
     Widget? secondary;
+    Widget? notice;
     VoidCallback? onBack;
     switch (_step) {
       case CodeStartStep.look:
@@ -364,7 +388,7 @@ class _CodeStartFlowState extends State<CodeStartFlow> {
         body = AccessBody(
           controller: _code,
           focusNode: _codeFocus,
-          error: _error,
+          error: _error ?? (_badChars ? CodeError.badChars : null),
           checking: _checking,
           onChanged: _onCodeChanged,
           onSubmitted: (_) => _submit(),
@@ -385,11 +409,14 @@ class _CodeStartFlowState extends State<CodeStartFlow> {
           label: S.csConsentDecline,
           onPressed: _sending ? null : _decline,
         );
-        body = ConsentBody(
-          onOpenPrivacy: _openPrivacy,
-          error: _consentError,
-          onRetry: _sending ? null : _accept,
-        );
+        body = ConsentBody(onOpenPrivacy: _openPrivacy);
+        final ConsentError? consentError = _consentError;
+        if (consentError != null) {
+          notice = ConsentErrorNotice(
+            error: consentError,
+            onRetry: _sending ? null : _accept,
+          );
+        }
       case CodeStartStep.lost:
         final bool ended = _lost == BindingLostNotice.accessEnded;
         title = ended ? S.csLostEndedTitle : S.csLostOtherTitle;
@@ -411,6 +438,8 @@ class _CodeStartFlowState extends State<CodeStartFlow> {
         primaryBusyStatus: busyStatus,
         primarySemanticLabel: semantic,
         secondary: secondary,
+        notice: notice,
+        titleFocus: _titleFocus,
         stepCount: _stepCount,
         step: _stepIndex,
         onBack: onBack,

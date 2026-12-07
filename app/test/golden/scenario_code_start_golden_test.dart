@@ -28,6 +28,17 @@ void main() {
       'cs-consent-error',
       'cs-consent-offline',
       'cs-consent-sending',
+      'cs-code-focus',
+      'cs-code-already-used',
+      'cs-code-expired',
+      'cs-code-too-many',
+      'cs-code-not-allowed',
+      'cs-code-bad-chars',
+      'cs-delete-dialog',
+      'cs-delete-offline',
+      'cs-delete-unclear',
+      'cs-delete-local',
+      'cs-decline-dialog',
     ]) {
       scenarioGolden(
         id,
@@ -41,29 +52,56 @@ void main() {
       'cs-code-network',
       'cs-rebound-look',
       'cs-consent',
+      'cs-code-focus',
+      'cs-consent-error',
+      'cs-consent-offline',
+      'cs-consent-sending',
+      'cs-rebound',
+      'cs-lost-other',
+      'cs-lost-ended',
+      'cs-delete-dialog',
+      'cs-delete-offline',
+      'cs-delete-unclear',
+      'cs-delete-local',
+      'cs-decline-dialog',
     ]) {
+      final bool loops = id == 'cs-consent-sending';
       scenarioGolden(
         '${id}_dark',
         PreviewConfig(scenarioId: id, theme: ThemeChoice.dark),
+        loops: loops,
       );
       scenarioGolden(
         '${id}_hc',
         PreviewConfig(scenarioId: id, highContrast: true),
+        loops: loops,
       );
       scenarioGolden(
         '${id}_scale2',
         PreviewConfig(scenarioId: id, textScale: 2),
+        loops: loops,
+      );
+      scenarioGolden(
+        '${id}_320',
+        PreviewConfig(scenarioId: id),
+        size: Viewports.small,
+        loops: loops,
       );
     }
-    scenarioGolden(
-      'cs-code-empty_320',
-      const PreviewConfig(scenarioId: 'cs-code-empty'),
-      size: Viewports.small,
-    );
-    scenarioGolden(
-      'cs-consent_320',
-      const PreviewConfig(scenarioId: 'cs-consent'),
-      size: Viewports.small,
-    );
+
+    // Code-Fehler bei 320 dp und 200 % (M-8).
+    for (final String id in <String>[
+      'cs-code-already-used',
+      'cs-code-expired',
+      'cs-code-too-many',
+      'cs-code-not-allowed',
+      'cs-code-bad-chars',
+    ]) {
+      scenarioGolden(
+        '${id}_320_scale2',
+        PreviewConfig(scenarioId: id, textScale: 2),
+        size: Viewports.small,
+      );
+    }
   });
 }

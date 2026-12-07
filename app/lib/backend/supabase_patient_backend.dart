@@ -83,7 +83,12 @@ class SupabasePatientBackend implements PatientBackend {
     final PatientInfo patient = patientFromRow(rows.first);
     if (patient.status == PatientStatus.accessDeleted ||
         patient.status == PatientStatus.invited) {
-      throw BindingLostException(patient.status.dbName);
+      throw BindingLostException(
+        patient.status.dbName,
+        patient.status == PatientStatus.accessDeleted
+            ? BindingLostCause.accessEnded
+            : BindingLostCause.other,
+      );
     }
     return patient;
   }

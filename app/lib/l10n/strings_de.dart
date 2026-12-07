@@ -480,6 +480,11 @@ abstract final class S {
   static const String csErrNotAllowed =
       'Das geht auf diesem Gerät gerade nicht. Starte die App neu und '
       'versuche es noch einmal.';
+  static const String csErrBadChars =
+      'Im Code steckt ein Zeichen, das es in Codes nicht gibt. Prüfe ihn noch '
+      'einmal.';
+  static const String csErrUnexpected =
+      'Das hat nicht geklappt. Versuche es später noch einmal.';
   static const String csErrNetwork =
       'Keine Verbindung oder der Server antwortet nicht. Prüfe dein Internet '
       'und versuche es noch einmal.';
