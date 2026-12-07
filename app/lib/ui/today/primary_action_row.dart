@@ -32,6 +32,13 @@ enum TrainingButtonState {
 
   /// „Training eintragen“, deaktiviert (leere Liste).
   disabled,
+
+  /// Backend-Modus (F2-4b2 B2-5, Erratum §6): „Fertig für heute“, bedienbar,
+  /// wenn alle Übungen der Liste abgehakt sind und der Tag offen ist.
+  finish,
+
+  /// Backend-Modus: nichts anzeigen (keine Leiste ohne Funktion).
+  hidden,
 }
 
 class PrimaryActionRow extends StatelessWidget {
@@ -39,7 +46,8 @@ class PrimaryActionRow extends StatelessWidget {
     super.key,
     required this.state,
     required this.openCount,
-    required this.onStart,
+    this.onStart,
+    this.onFinish,
     this.startFocusNode,
     this.probe = true,
   });
@@ -48,7 +56,10 @@ class PrimaryActionRow extends StatelessWidget {
 
   /// Offene Übungen für das Meta „N Übungen offen“.
   final int openCount;
-  final VoidCallback onStart;
+  final VoidCallback? onStart;
+
+  /// „Fertig für heute“ (nur Zustand [TrainingButtonState.finish]).
+  final VoidCallback? onFinish;
   final FocusNode? startFocusNode;
 
   /// Marker für die Prüfungen (`primary`); im Scrollinhalt (ab 130 %) nicht
@@ -57,6 +68,19 @@ class PrimaryActionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (state == TrainingButtonState.hidden) return const SizedBox.shrink();
+    if (state == TrainingButtonState.finish) {
+      return FocusTraversalOrder(
+        order: const NumericFocusOrder(HomeShellState.focusOrderStart),
+        child: PrimaryButton(
+          key: probe ? ProbeKeys.primary : null,
+          label: S.finishedToday,
+          semanticHint: S.finishedTodayHint,
+          onPressed: onFinish,
+          focusNode: startFocusNode,
+        ),
+      );
+    }
     if (state == TrainingButtonState.done) {
       final CuraColors c = CuraColors.of(context);
       final CuraTypography t = CuraTypography.of(context);

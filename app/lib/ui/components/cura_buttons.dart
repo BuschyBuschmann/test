@@ -26,6 +26,7 @@ class PrimaryButton extends StatelessWidget {
     this.inlineStart = false,
     this.meta,
     this.semanticLabel,
+    this.semanticHint,
     this.expand = true,
     this.compact = false,
     this.focusNode,
@@ -55,6 +56,9 @@ class PrimaryButton extends StatelessWidget {
   final String? meta;
   final String? semanticLabel;
 
+  /// Hinweis für den Screenreader (z. B. „Öffnet die Zusammenfassung“).
+  final String? semanticHint;
+
   /// Volle Breite (Standard) oder nur so breit wie der Inhalt.
   final bool expand;
 
@@ -78,6 +82,7 @@ class PrimaryButton extends StatelessWidget {
       child: CuraPressable(
         onPressed: busy ? null : onPressed,
         focusNode: focusNode,
+        semanticHint: semanticHint,
         autofocus: autofocus,
         ringRadius: CuraRadius.control,
         semanticLabel: busy ? S.busyLabel(label, busyStatus) : shown,
@@ -198,7 +203,9 @@ class SecondaryButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.semanticLabel,
+    this.semanticHint,
     this.expand = true,
+    this.outlined = false,
     this.focusNode,
     this.autofocus = false,
     this.busy = false,
@@ -211,7 +218,15 @@ class SecondaryButton extends StatelessWidget {
   final bool autofocus;
   final CuraIconData? icon;
   final String? semanticLabel;
+
+  /// Hinweis für den Screenreader (z. B. „Öffnet die Zusammenfassung“).
+  final String? semanticHint;
   final bool expand;
+
+  /// Fläche `card` mit Rand `control` (Bedienrand ≥ 3:1) statt `raised`, für
+  /// den Knopf auf der Seitenfläche (Erratum §6: „Fertig für heute“ am
+  /// Listenende).
+  final bool outlined;
 
   /// Ein Vorgang läuft: Fortschrittskreis statt Symbol, der Knopf ist gesperrt
   /// und der Screenreader hört „[Label], [busyStatus]“ (Erratum E-3).
@@ -229,6 +244,7 @@ class SecondaryButton extends StatelessWidget {
       child: CuraPressable(
         onPressed: busy ? null : onPressed,
         focusNode: focusNode,
+        semanticHint: semanticHint,
         autofocus: autofocus,
         ringRadius: CuraRadius.control,
         semanticLabel: busy
@@ -243,9 +259,9 @@ class SecondaryButton extends StatelessWidget {
             ),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: c.raised,
+                color: outlined ? c.card : c.raised,
                 borderRadius: BorderRadius.circular(CuraRadius.control),
-                border: c.highContrast || !enabled
+                border: outlined || c.highContrast || !enabled
                     ? Border.all(
                         color: c.control,
                         width: CuraSize.controlBorder,

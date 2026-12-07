@@ -34,8 +34,13 @@
 // `BackendSession.checkItem/uncheckItem` am angezeigten Tag), über der Liste
 // steht „N von M“, die Karte von Heute D zählt die abgehakten Übungen. Ohne
 // Funktion fehlen „Training eintragen“, „Eigene Übung“, Beispieltermine und
-// der Beispielfakt; „Fertig für heute“ folgt mit B2-5, Übungsdetail, Tauschen
-// und Entfernen mit B2-6. Unter dem Kopf stehen der Hinweis „Nicht aktuell“
+// der Beispielfakt. „Fertig für heute“ (B2-5, Erratum §6): Primärknopf in der
+// festen Leiste (Heute D: am Listenende), wenn alle Übungen abgehakt sind;
+// Sekundärknopf am Listenende, wenn mindestens eine, aber nicht alle
+// abgehakt sind. Beide rufen `BackendSession.finishToday` und öffnen dieselbe
+// Zusammenfassung (`FinishSummarySheet`); danach steht „Heute erledigt“, ein
+// entfernter Haken öffnet den Tag wieder (N2). Übungsdetail, Tauschen und
+// Entfernen folgen mit B2-6. Unter dem Kopf stehen der Hinweis „Nicht aktuell“
 // (A8) und die Karte „Eintrag nicht gesendet“ (A10); Plan ohne Phasen (A5)
 // zeigt `PlanPendingCard`, Plan ohne Heute-Inhalt „Heute noch nichts
 // geplant.“.
@@ -95,6 +100,7 @@ import 'components/time_fields.dart';
 import 'components/today_board.dart';
 import 'components/today_sections.dart';
 import 'custom_exercise_dialog.dart';
+import 'finish_summary_sheet.dart';
 import 'primary_action_row.dart';
 import 'today_appointments.dart';
 import 'today_data.dart';
@@ -117,6 +123,7 @@ class TodayScreen extends StatefulWidget {
 class _TodayScreenState extends State<TodayScreen> {
   final FocusNode _startFocus = FocusNode(debugLabel: 'Training eintragen');
   final FocusNode _customFocus = FocusNode(debugLabel: 'Eigene Übung');
+  final FocusNode _finishFocus = FocusNode(debugLabel: 'Fertig für heute');
 
   /// Fokusknoten der Übungszeilen (Fokus nach „Entfernen“ und nach dem Sheet).
   final Map<String, FocusNode> _rowFocus = <String, FocusNode>{};
@@ -172,6 +179,7 @@ class _TodayScreenState extends State<TodayScreen> {
     _controllerRef?.transient.removeListener(_onTransient);
     _startFocus.dispose();
     _customFocus.dispose();
+    _finishFocus.dispose();
     for (final FocusNode n in _rowFocus.values) {
       n.dispose();
     }
@@ -221,6 +229,54 @@ class _TodayScreenState extends State<TodayScreen> {
     }
     if (!mounted) return;
     if (c.state.day.dayKey != shown) unawaited(shell.dayChanged());
+  }
+
+  /// „Fertig für heute“ (beide Knöpfe): Tor und Abschluss über die Sitzung,
+  /// dann die Zusammenfassung ohne Rückfrage. Wirkungslos (Doppeltipp, Tor
+  /// zu, anderer Tag) öffnet nichts. Die Knöpfe verschwinden mit dem
+  /// Abschluss; der Fokus geht danach auf das erste Abhakfeld, und „Heute
+  /// erledigt“ wird angesagt (B2-A16).
+  Future<void> _finish(TodayData d) async {
+    final BackendSession? session = SessionScope.read(context);
+    if (session == null) return;
+    final HomeShellState shell = _shell;
+    final AppController c = _controller;
+    final LocalDay shown = c.state.day.dayKey;
+    final int done = d.checkedCount;
+    final int total = d.exercises.length;
+    final String? firstId = d.exercises.isEmpty ? null : d.exercises.first.id;
+    PlanWrite result = PlanWrite.unchanged;
+    try {
+      result = await session.finishToday();
+    } on Object catch (err) {
+      debugPrint('Abschluss nicht gesetzt: $err');
+    }
+    if (!mounted) return;
+    if (c.state.day.dayKey != shown) {
+      unawaited(shell.dayChanged());
+      return;
+    }
+    if (result != PlanWrite.applied) return;
+    final Route<void> route = FinishSummarySheet.route(
+      context,
+      done: done,
+      total: total,
+      streak: c.state.streak.count,
+    );
+    shell.todayRoutes.register(route);
+    await pushReturningFocus<void>(Navigator.of(context), route);
+    if (!mounted) return;
+    // Neu bauen: die Feier-Blase wartet auf die Rückkehr der Seite.
+    setState(() {});
+    if (firstId != null) {
+      final FocusNode node = _checkNode(firstId);
+      if (node.context?.mounted ?? false) node.requestFocus();
+    }
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      S.trainingDone,
+      Directionality.of(context),
+    );
   }
 
   void _swap(DisplayedExercise exercise) =>
@@ -550,19 +606,50 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
+  /// Zustand des Hauptknopfs. Demo: Start/Erledigt/gesperrt. Backend-Modus:
+  /// „Fertig für heute“ nur, wenn alle Übungen abgehakt sind und der Tag
+  /// offen ist; „Heute erledigt“ nach dem Abschluss; sonst keiner (B2-A5).
+  TrainingButtonState _mainState(TodayData d) {
+    if (d.dayDone) return TrainingButtonState.done;
+    if (d.bound) {
+      return d.exercises.isNotEmpty && d.checkedCount == d.exercises.length
+          ? TrainingButtonState.finish
+          : TrainingButtonState.hidden;
+    }
+    return d.exercises.isEmpty
+        ? TrainingButtonState.disabled
+        : TrainingButtonState.start;
+  }
+
   Widget _startRow(TodayData d, {required bool probe}) {
-    final TrainingButtonState state = d.dayDone
-        ? TrainingButtonState.done
-        : (d.exercises.isEmpty
-              ? TrainingButtonState.disabled
-              : TrainingButtonState.start);
     return PrimaryActionRow(
-      state: state,
+      state: _mainState(d),
       openCount: d.dayDone ? 0 : d.exercises.length,
       onStart: _startTraining,
-      startFocusNode: _startFocus,
+      onFinish: () => unawaited(_finish(d)),
+      startFocusNode: d.bound ? _finishFocus : _startFocus,
       probe: probe,
     );
+  }
+
+  /// Sekundärknopf am Listenende (Erratum §6): mindestens eine Übung
+  /// abgehakt, mindestens eine offen, Tag noch offen. Sonst nichts.
+  List<Widget> _earlyFinish(TodayData d) {
+    final int open = d.exercises.length - d.checkedCount;
+    if (!d.bound || d.dayDone || d.checkedCount < 1 || open < 1) {
+      return const <Widget>[];
+    }
+    return <Widget>[
+      const SizedBox(height: CuraSpace.s3),
+      SecondaryButton(
+        label: S.finishedToday,
+        semanticLabel: S.finishedTodayEarlyLabel(open),
+        semanticHint: S.finishedTodayHint,
+        outlined: true,
+        focusNode: _finishFocus,
+        onPressed: () => unawaited(_finish(d)),
+      ),
+    ];
   }
 
   /// Meldet die Höhe der festen Leiste an Snackbar-Host und Reserve. 0, wenn
@@ -632,9 +719,10 @@ class _TodayScreenState extends State<TodayScreen> {
     final double scale = MediaQuery.textScalerOf(context)
         .scale(CuraSize.textScaleUnit);
     final bool along = scale >= CuraTodayDim.buttonAlongFromScale;
-    // Backend-Modus: ohne „Training eintragen“ keine feste Leiste; „Fertig für
-    // heute“ folgt mit B2-5 (keine Leiste ohne Funktion).
-    final bool bar = active && !along && !d.bound;
+    // Backend-Modus: Leiste nur mit „Fertig für heute“ bzw. „Heute erledigt“
+    // (keine Leiste ohne Funktion).
+    final bool hasMain = _mainState(d) != TrainingButtonState.hidden;
+    final bool bar = active && !along && hasMain;
     final double group = bar
         ? math.max(0, _barHeight - CuraSpace.pageMargin)
         : 0;
@@ -705,6 +793,7 @@ class _TodayScreenState extends State<TodayScreen> {
             const SizedBox(height: CuraSpace.s3),
             _customButton(),
           ],
+          ..._earlyFinish(d),
         ],
       ],
     );
@@ -725,7 +814,7 @@ class _TodayScreenState extends State<TodayScreen> {
           exercises,
           const SizedBox(height: CuraSpace.s6),
           _appointments(d, day),
-          if (along && !d.bound) ...<Widget>[
+          if (along && hasMain) ...<Widget>[
             const SizedBox(height: CuraSpace.s6),
             _startRow(d, probe: false),
           ],
@@ -971,6 +1060,14 @@ class _TodayScreenState extends State<TodayScreen> {
           if (!d.bound) ...<Widget>[
             const SizedBox(height: CuraSpace.s3),
             _customButton(),
+          ],
+          ..._earlyFinish(d),
+          // Heute D hat keine feste Leiste: der Primärknopf steht am
+          // Listenende.
+          if (d.bound &&
+              _mainState(d) == TrainingButtonState.finish) ...<Widget>[
+            const SizedBox(height: CuraSpace.s3),
+            _startRow(d, probe: false),
           ],
         ],
       ],
