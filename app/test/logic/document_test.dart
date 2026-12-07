@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:curaone/logic/app_state.dart';
 import 'package:curaone/logic/clock.dart';
+import 'package:curaone/logic/day_program.dart';
 import 'package:curaone/logic/json_support.dart';
 import 'package:curaone/logic/migrations.dart';
 import 'package:curaone/logic/streak.dart';
@@ -170,6 +171,49 @@ void main() {
         'zukunftsAnlass': '2026-10-07',
       };
       expect(decode(doc), expectedV1());
+    });
+
+    test(
+      'Backend-Felder des Tages: Roundtrip, Demo-JSON ohne neue Schlüssel',
+      () {
+        final AppState init = AppState.initial(kToday);
+        final Json dayJson = init.toJson()['day']! as Json;
+        expect(
+          dayJson.keys.toSet().intersection(<String>{
+            'checked', 'swapped', 'undoBase', //
+          }),
+          isEmpty,
+        );
+        final AppState s = init.copyWith(
+          day: init.day.copyWith(
+            checked: const <String>['pi-1'],
+            swapped: const <String, String>{'pi-2': 'pi-9'},
+            undoBase: const DayUndoBase(streak: StreakState()),
+          ),
+        );
+        expect(decode(s.toJson()), s);
+        expect(decodeDocument(encodeDocument(s), kToday), s);
+      },
+    );
+
+    test('Fixtures laden ohne Backend-Felder und schreiben sie nicht', () {
+      for (final String f in <String>[
+        'state_v1.json',
+        'state_v1_done.json',
+        'state_v2.json',
+        'state_v3.json',
+      ]) {
+        final AppState s = decodeDocument(
+          File('test/fixtures/$f').readAsStringSync(),
+          kToday,
+        );
+        expect(s.day.checked, isEmpty, reason: f);
+        expect(s.day.swapped, isEmpty, reason: f);
+        expect(s.day.undoBase, isNull, reason: f);
+        final Json d = s.toJson()['day']! as Json;
+        expect(d.containsKey('checked'), isFalse, reason: f);
+        expect(d.containsKey('undoBase'), isFalse, reason: f);
+      }
     });
 
     test('Roundtrip toJson/fromJson aller Felder (n2)', () {

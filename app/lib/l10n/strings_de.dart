@@ -511,6 +511,64 @@ abstract final class S {
             'gehalten.';
 
   // -------------------------------------------------------------------------
+  // Heute aus dem Plan (F2-4b2; Ergänzung 2 A5, A10; Erratum F2-D3 6)
+  // -------------------------------------------------------------------------
+  /// Hinweis „Ein Eintrag konnte nicht gesendet werden“ (A10): keine Details,
+  /// keine Werte, kein Schuldton. [count] = zurückgestellte plus gehaltene
+  /// Einträge. Die Pluralfassung der Zusatzzeile ist ein [Vorschlag].
+  static String syncNoticeTitle(int count) => count == 1
+      ? 'Ein Eintrag konnte nicht gesendet werden.'
+      : '$count Einträge konnten nicht gesendet werden.';
+  static String syncNoticeBody(int count) => count == 1
+      ? 'Er bleibt auf diesem Gerät. Die App versucht es weiter.'
+      : 'Die Einträge bleiben auf diesem Gerät. Die App versucht es weiter.';
+  static const String syncRetry = 'Nochmal senden';
+
+  /// Ansage, wenn der neue Versuch gelingt und die Karte verschwindet (A10).
+  static const String syncSentAnnouncement = 'Gesendet.';
+
+  /// Beschriftung des X der Karte (nur lokal ausblenden) [Vorschlag].
+  static const String syncDismiss = 'Hinweis ausblenden';
+
+  /// Plan ohne Freigegebenes für heute (A5, Plan 8.4); ohne „Eigene Übung“.
+  /// Der Demo-Text `emptyExercises` (ohne Punkt) bleibt unverändert.
+  static const String todayNothingPlanned = 'Heute noch nichts geplant.';
+
+  /// Kästchen einer Übung (B2-A16): „Übung Kniebeuge am Stuhl, erledigt“.
+  static String exerciseCheckLabel(String name, bool checked) =>
+      '$categoryExercise $name, ${checked ? statusDone : statusOpen}';
+
+  /// Hinweis des Kästchens beim Aktivieren [Vorschlag].
+  static const String exerciseCheckHintOn = 'Doppeltippen zum Abhaken';
+  static const String exerciseCheckHintOff = 'Doppeltippen zum Zurücknehmen';
+
+  /// Umfang einer Plan-Position (`formatItemAmount`): „3 × 12 Wdh.“,
+  /// „3 × 30 Sek.“, „2 Min“, „3 Sätze“.
+  static String amountReps(int reps) => '$reps Wdh.';
+  static String amountSeconds(int seconds) => '$seconds Sek.';
+  static String amountMinutes(int minutes) => '$minutes Min';
+  static String amountSets(int sets) => sets == 1 ? '1 Satz' : '$sets Sätze';
+  static String amountTimes(int sets, String per) => '$sets × $per';
+
+  /// Sekundärknopf am Listenende, Vorlesetext mit offenen Übungen (Erratum 6)
+  /// [Vorschlag]: „Fertig für heute, 2 Übungen offen“.
+  static String finishedTodayEarlyLabel(int open) =>
+      '$finishedToday, ${openExercises(open)}';
+
+  /// Hinweis der beiden „Fertig für heute“-Knöpfe [Vorschlag].
+  static const String finishedTodayHint = 'Öffnet die Zusammenfassung';
+
+  /// Zusammenfassung nach „Fertig für heute“ (F1: minimal, danach
+  /// ui-designer-Abnahme). Titel, Zählzeile, Streak-Zeile und „Fertig“ sind
+  /// [Vorschlag] (Titel) bzw. aus Plan und Tafel abgeleitet.
+  static const String summaryTitle = 'Training geschafft';
+  static String summaryDone(int done, int total) =>
+      '$done von $total Übungen erledigt';
+  static String summaryStreak(int n) =>
+      streakLabel(n == 1 ? dayOne : dayMany(n));
+  static const String summaryClose = done;
+
+  // -------------------------------------------------------------------------
   // Code-Start (F2-4a2; Ergänzung 2, Teil A, in der Optik von Brief v3 7.1)
   // -------------------------------------------------------------------------
   static const String csTitleAccess = 'Zugang über deinen Physio';
@@ -1072,7 +1130,11 @@ abstract final class S {
   static String boardSentenceRts(int weeks) =>
       'Return to Sport in $weeks Wochen.';
   static const String boardSentenceRtsNow = 'Return to Sport diese Woche.';
-  static String boardSentenceWeek(int week) => 'Woche $week von 12.';
+
+  /// „Woche 5 von 12.“; [total] sind im Backend-Modus die Gesamtwochen des
+  /// Plans (N7), im Demo-Modus gilt 12.
+  static String boardSentenceWeek(int week, [int total = 12]) =>
+      'Woche $week von $total.';
 
   /// Teile mit geschütztem Leerzeichen verbinden: Ein Umbruch fällt nur an
   /// „ · “, nie mitten in „7. Oktober“, „Woche 5“ oder „Übung 1 von 4“.

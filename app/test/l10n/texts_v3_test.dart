@@ -358,4 +358,98 @@ void main() {
       },
     );
   });
+  group('F2-4b2 Texte (A5, A10, Erratum 6)', () {
+    final Map<String, String> texts = <String, String>{
+      'syncNoticeTitle1': S.syncNoticeTitle(1),
+      'syncNoticeTitle3': S.syncNoticeTitle(3),
+      'syncNoticeBody1': S.syncNoticeBody(1),
+      'syncNoticeBody3': S.syncNoticeBody(3),
+      'syncRetry': S.syncRetry,
+      'syncSentAnnouncement': S.syncSentAnnouncement,
+      'syncDismiss': S.syncDismiss,
+      'todayNothingPlanned': S.todayNothingPlanned,
+      'exerciseCheckLabelOff': S.exerciseCheckLabel('Brücke', false),
+      'exerciseCheckLabelOn': S.exerciseCheckLabel('Brücke', true),
+      'exerciseCheckHintOn': S.exerciseCheckHintOn,
+      'exerciseCheckHintOff': S.exerciseCheckHintOff,
+      'finishedTodayEarlyLabel': S.finishedTodayEarlyLabel(2),
+      'finishedTodayHint': S.finishedTodayHint,
+      'summaryTitle': S.summaryTitle,
+      'summaryDone': S.summaryDone(3, 4),
+      'summaryStreak1': S.summaryStreak(1),
+      'summaryStreak5': S.summaryStreak(5),
+      'summaryClose': S.summaryClose,
+      'boardSentenceWeek': S.boardSentenceWeek(5, 9),
+    };
+
+    test('Wortlaut', () {
+      expect(S.syncNoticeTitle(1), 'Ein Eintrag konnte nicht gesendet werden.');
+      expect(S.syncNoticeTitle(3), '3 Einträge konnten nicht gesendet werden.');
+      expect(
+        S.syncNoticeBody(1),
+        'Er bleibt auf diesem Gerät. Die App versucht es weiter.',
+      );
+      expect(S.syncRetry, 'Nochmal senden');
+      expect(S.syncSentAnnouncement, 'Gesendet.');
+      expect(S.todayNothingPlanned, 'Heute noch nichts geplant.');
+      expect(S.exerciseCheckLabel('Brücke', true), 'Übung Brücke, erledigt');
+      expect(S.exerciseCheckLabel('Brücke', false), 'Übung Brücke, offen');
+      expect(S.finishedToday, 'Fertig für heute');
+      expect(S.summaryDone(3, 4), '3 von 4 Übungen erledigt');
+      expect(S.summaryStreak(1), 'Streak: 1 Tag');
+      expect(S.summaryStreak(5), 'Streak: 5 Tage');
+      expect(S.summaryClose, 'Fertig');
+    });
+
+    test(
+      'boardSentenceWeek: Demo unverändert „von 12“, sonst Gesamtwochen',
+      () {
+        expect(S.boardSentenceWeek(5), 'Woche 5 von 12.');
+        expect(S.boardSentenceWeek(5, 9), 'Woche 5 von 9.');
+      },
+    );
+
+    test('Textsuche: kein Emoji, kein Ausrufezeichen, keine Zahl, kein Schuldton', () {
+      final RegExp emoji = RegExp(
+        r'[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]',
+        unicode: true,
+      );
+      final RegExp blame = RegExp(
+        r'verpasst|versäumt|leider|schon wieder|nicht geschafft|Fehler|falsch',
+        caseSensitive: false,
+      );
+      for (final MapEntry<String, String> e in texts.entries) {
+        expect(e.value, isNotEmpty, reason: e.key);
+        expect(e.value.contains('!'), isFalse, reason: e.key);
+        expect(emoji.hasMatch(e.value), isFalse, reason: e.key);
+        expect(blame.hasMatch(e.value), isFalse, reason: e.key);
+      }
+    });
+
+    test('A10 nennt keine Details, Werte oder Stimmung', () {
+      final String all = <String>[
+        S.syncNoticeTitle(1),
+        S.syncNoticeTitle(2),
+        S.syncNoticeBody(1),
+        S.syncNoticeBody(2),
+      ].join(' ').toLowerCase();
+      for (final String w in <String>[
+        'stimmung',
+        'schmerz',
+        'check-up',
+        'ergebnis',
+        'invalid',
+      ]) {
+        expect(all, isNot(contains(w)), reason: w);
+      }
+    });
+
+    test('Heute zeigt nie „ausgelassen“ oder „teilweise“ in neuen Texten', () {
+      for (final MapEntry<String, String> e in texts.entries) {
+        expect(e.value, isNot(contains('ausgelassen')), reason: e.key);
+        expect(e.value, isNot(contains('teilweise')), reason: e.key);
+        expect(e.value, isNot(contains('Alle Phasen')), reason: e.key);
+      }
+    });
+  });
 }

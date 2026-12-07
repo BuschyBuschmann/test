@@ -1,4 +1,9 @@
+import 'dart:convert';
+
+import 'package:curaone/logic/clock.dart';
 import 'package:curaone/logic/day_program.dart';
+import 'package:curaone/logic/json_support.dart';
+import 'package:curaone/logic/streak.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/builders.dart';
@@ -170,6 +175,109 @@ void main() {
         done: true,
       );
       expect(DayProgramState.fromJson(d.toJson(), kToday), d);
+    });
+    test('Demo-JSON bleibt byte-gleich: neue Schlüssel nur bei Inhalt', () {
+      final Json j = DayProgramState.fresh(kToday).toJson();
+      expect(
+        jsonEncode(j),
+        '{"dayKey":"2026-10-07","removed":[],"swaps":{},"custom":[],'
+        '"done":false}',
+      );
+      expect(j.containsKey('checked'), isFalse);
+      expect(j.containsKey('swapped'), isFalse);
+      expect(j.containsKey('undoBase'), isFalse);
+    });
+
+    test('Roundtrip der Backend-Felder checked, swapped, undoBase', () {
+      final DayProgramState d = DayProgramState(
+        dayKey: kToday,
+        done: true,
+        checked: const <String>['pi-1', 'pi-3'],
+        swapped: const <String, String>{'pi-2': 'pi-9'},
+        undoBase: DayUndoBase(
+          streak: const StreakState(
+            count: 4,
+            freezes: 1,
+            lastTrainingDay: LocalDay(2026, 10, 6),
+          ),
+          completedUnitIds: const <String>['u-1'],
+          pulsePending: 'u-1',
+          celebrationDay: const LocalDay(2026, 10, 6),
+          celebrationUnitId: 'u-1',
+        ),
+      );
+      final Json j = d.toJson();
+      expect(j['checked'], <String>['pi-1', 'pi-3']);
+      expect(j['swapped'], <String, String>{'pi-2': 'pi-9'});
+      final DayProgramState back = DayProgramState.fromJson(
+        jsonDecode(jsonEncode(j)) as Json,
+        kToday,
+      );
+      expect(back, d);
+      expect(back.hashCode, d.hashCode);
+    });
+
+    test('undoBase ohne Feier und ohne Puls', () {
+      final DayProgramState d = DayProgramState(
+        dayKey: kToday,
+        checked: const <String>['pi-1'],
+        undoBase: const DayUndoBase(streak: StreakState()),
+      );
+      final DayProgramState back = DayProgramState.fromJson(
+        jsonDecode(jsonEncode(d.toJson())) as Json,
+        kToday,
+      );
+      expect(back, d);
+      expect(back.undoBase!.celebrationDay, isNull);
+      expect(back.undoBase!.pulsePending, isNull);
+    });
+
+    test('copyWith: Felder setzen, behalten, undoBase löschen', () {
+      final DayProgramState a = DayProgramState.fresh(kToday).copyWith(
+        checked: const <String>['x'],
+        swapped: const <String, String>{'a': 'b'},
+        undoBase: const DayUndoBase(streak: StreakState()),
+      );
+      expect(a.copyWith(done: true).checked, <String>['x']);
+      expect(a.copyWith(done: true).undoBase, isNotNull);
+      final DayProgramState cleared = a.copyWith(clearUndoBase: true);
+      expect(cleared.undoBase, isNull);
+      expect(cleared == a, isFalse);
+      expect(
+        a.copyWith(checked: const <String>[]).toJson().containsKey('checked'),
+        isFalse,
+      );
+    });
+
+    test('Altes Dokument ohne neue Felder lädt mit Standardwerten', () {
+      final DayProgramState d = DayProgramState.fromJson(<String, Object?>{
+        'dayKey': '2026-10-07',
+        'done': true,
+      }, kToday);
+      expect(d.checked, isEmpty);
+      expect(d.swapped, isEmpty);
+      expect(d.undoBase, isNull);
+    });
+
+    test('Unlesbare Backend-Felder werfen UnreadableDataException', () {
+      for (final Map<String, Object?> bad in <Map<String, Object?>>[
+        <String, Object?>{'checked': 'x'},
+        <String, Object?>{
+          'swapped': <String, Object?>{'a': 1},
+        },
+        <String, Object?>{'undoBase': 'x'},
+        <String, Object?>{
+          'undoBase': <String, Object?>{
+            'streak': <String, Object?>{'count': -1},
+          },
+        },
+      ]) {
+        expect(
+          () => DayProgramState.fromJson(bad, kToday),
+          throwsA(isA<UnreadableDataException>()),
+          reason: '$bad',
+        );
+      }
     });
   });
 }

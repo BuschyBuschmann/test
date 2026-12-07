@@ -5,6 +5,7 @@ import 'clock.dart';
 import 'equality.dart';
 import 'json_support.dart';
 import 'placeholder_pools.dart';
+import 'streak.dart';
 
 /// Eigene Übung (persistiert in `day.custom`).
 class CustomExercise {
@@ -104,6 +105,71 @@ class DisplayedExercise {
   int get hashCode => Object.hash(id, name, reps, minutes, isCustom);
 }
 
+/// Rücknahmebasis (F2-4b2): Zustand **vor dem ersten Haken** des Tages im
+/// Backend-Modus. Der letzte Haken zurück spielt ihn wieder ein (Streak,
+/// erledigte Einheiten, Puls, Feier). Bewusst ohne Typen aus `app_state.dart`
+/// (kein Importkreis); Feier als Tag und Einheit.
+class DayUndoBase {
+  const DayUndoBase({
+    required this.streak,
+    this.completedUnitIds = const <String>[],
+    this.pulsePending,
+    this.celebrationDay,
+    this.celebrationUnitId,
+  });
+
+  factory DayUndoBase.fromJson(Json j) {
+    final Json? celebration = optJson(j, 'celebration');
+    return DayUndoBase(
+      streak: StreakState.fromJson(optJson(j, 'streak') ?? <String, Object?>{}),
+      completedUnitIds: optStringList(j, 'completedUnitIds'),
+      pulsePending: optStringOrNull(j, 'pulsePending'),
+      celebrationDay: celebration == null ? null : reqDay(celebration, 'day'),
+      celebrationUnitId: celebration == null
+          ? null
+          : optStringOrNull(celebration, 'unitId'),
+    );
+  }
+
+  final StreakState streak;
+  final List<String> completedUnitIds;
+  final String? pulsePending;
+
+  /// Tag der ausstehenden Feier; `null` = keine Feier vor dem ersten Haken.
+  final LocalDay? celebrationDay;
+  final String? celebrationUnitId;
+
+  Json toJson() => <String, Object?>{
+    'streak': streak.toJson(),
+    'completedUnitIds': completedUnitIds,
+    'pulsePending': pulsePending,
+    'celebration': celebrationDay == null
+        ? null
+        : <String, Object?>{
+            'day': celebrationDay.toString(),
+            'unitId': celebrationUnitId,
+          },
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is DayUndoBase &&
+      other.streak == streak &&
+      listEquals(other.completedUnitIds, completedUnitIds) &&
+      other.pulsePending == pulsePending &&
+      other.celebrationDay == celebrationDay &&
+      other.celebrationUnitId == celebrationUnitId;
+
+  @override
+  int get hashCode => Object.hash(
+    streak,
+    Object.hashAll(completedUnitIds),
+    pulsePending,
+    celebrationDay,
+    celebrationUnitId,
+  );
+}
+
 /// Programm eines Kalendertags. `dayKey` ist die **einzige** Quelle für den
 /// zuletzt gesehenen Tag (Plan 6.1).
 class DayProgramState {
@@ -113,6 +179,9 @@ class DayProgramState {
     this.swaps = const <String, int>{},
     this.custom = const <CustomExercise>[],
     this.done = false,
+    this.checked = const <String>[],
+    this.swapped = const <String, String>{},
+    this.undoBase,
   });
 
   /// Frisches Programm ohne Tagesänderungen.
@@ -127,6 +196,14 @@ class DayProgramState {
       if (v is! int || v < 0) unreadable('day.swaps: Zahl ≥ 0 erwartet');
       swaps[e.key] = v;
     }
+    final Json swappedJson = optJson(j, 'swapped') ?? <String, Object?>{};
+    final Map<String, String> swapped = <String, String>{};
+    for (final MapEntry<String, Object?> e in swappedJson.entries) {
+      final Object? v = e.value;
+      if (v is! String) unreadable('day.swapped: Text erwartet');
+      swapped[e.key] = v;
+    }
+    final Json? undo = optJson(j, 'undoBase');
     return DayProgramState(
       dayKey: optDay(j, 'dayKey') ?? fallbackDay,
       removed: optStringList(j, 'removed'),
@@ -136,6 +213,9 @@ class DayProgramState {
           CustomExercise.fromJson(c),
       ],
       done: optBool(j, 'done', false),
+      checked: optStringList(j, 'checked'),
+      swapped: swapped,
+      undoBase: undo == null ? null : DayUndoBase.fromJson(undo),
     );
   }
 
@@ -149,11 +229,25 @@ class DayProgramState {
   final List<CustomExercise> custom;
   final bool done;
 
+  /// Backend-Modus (F2-4b2): abgehakte Plan-Positionen (IDs) des Tages. Im
+  /// Demo-Modus leer. `done` ist dort der Abschluss („Fertig für heute“).
+  final List<String> checked;
+
+  /// Backend-Modus: getauschte Positionen, aus-ID → ein-ID.
+  final Map<String, String> swapped;
+
+  /// Backend-Modus: Zustand vor dem ersten Haken (für die Rücknahme).
+  final DayUndoBase? undoBase;
+
   DayProgramState copyWith({
     List<String>? removed,
     Map<String, int>? swaps,
     List<CustomExercise>? custom,
     bool? done,
+    List<String>? checked,
+    Map<String, String>? swapped,
+    DayUndoBase? undoBase,
+    bool clearUndoBase = false,
   }) {
     return DayProgramState(
       dayKey: dayKey,
@@ -161,15 +255,23 @@ class DayProgramState {
       swaps: swaps ?? this.swaps,
       custom: custom ?? this.custom,
       done: done ?? this.done,
+      checked: checked ?? this.checked,
+      swapped: swapped ?? this.swapped,
+      undoBase: clearUndoBase ? null : (undoBase ?? this.undoBase),
     );
   }
 
+  /// Die Schlüssel `checked`, `swapped` und `undoBase` stehen nur bei Inhalt
+  /// im Dokument (Demo-JSON und Fixtures bleiben byte-gleich).
   Json toJson() => <String, Object?>{
     'dayKey': dayKey.toString(),
     'removed': removed,
     'swaps': swaps,
     'custom': <Json>[for (final CustomExercise c in custom) c.toJson()],
     'done': done,
+    if (checked.isNotEmpty) 'checked': checked,
+    if (swapped.isNotEmpty) 'swapped': swapped,
+    if (undoBase != null) 'undoBase': undoBase!.toJson(),
   };
 
   @override
@@ -179,7 +281,10 @@ class DayProgramState {
       listEquals(other.removed, removed) &&
       mapEquals(other.swaps, swaps) &&
       listEquals(other.custom, custom) &&
-      other.done == done;
+      other.done == done &&
+      listEquals(other.checked, checked) &&
+      mapEquals(other.swapped, swapped) &&
+      other.undoBase == undoBase;
 
   @override
   int get hashCode => Object.hash(
@@ -188,6 +293,9 @@ class DayProgramState {
     Object.hashAll(swaps.entries.map((e) => Object.hash(e.key, e.value))),
     Object.hashAll(custom),
     done,
+    Object.hashAll(checked),
+    Object.hashAll(swapped.entries.map((e) => Object.hash(e.key, e.value))),
+    undoBase,
   );
 }
 
