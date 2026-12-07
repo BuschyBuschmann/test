@@ -72,7 +72,6 @@ import '../messages/chats_screen.dart';
 import '../path/path_screen.dart';
 import '../path/path_source.dart';
 import '../routes/route_focus.dart';
-import '../today/bound_today_placeholder.dart';
 import '../today/today_screen.dart';
 import '../today/today_source.dart';
 import 'today_route_registry.dart';
@@ -267,6 +266,9 @@ class HomeShellState extends State<HomeShell> {
   /// zu rufen, wenn eine Aktion (z. B. „Eintragen“ im Sheet über Mitternacht)
   /// den Wechsel ausgelöst hat.
   Future<void> dayChanged() async {
+    // Backend-Modus: das Framework (Termine, Plan) für den neuen Tag neu
+    // laden; der alte Stand bleibt sichtbar, bis der neue da ist (B2-A15).
+    SessionScope.read(context)?.refreshInBackground();
     _controller.transient.endUndoWindow();
     // Eine offene Snackbar (z. B. „Eingetragen. Rückgängig“) gehört zum Vortag.
     snackbar.close();
@@ -279,7 +281,7 @@ class HomeShellState extends State<HomeShell> {
         _tab == HomeTab.today && (ModalRoute.of(context)?.isCurrent ?? false);
     if (!visible) return;
     // Backend-Modus: kein Beispielprogramm, also auch kein „Neues Programm“
-    // (Heute aus dem Plan: F2-4b2).
+    // (N6); der Plan wird neu geladen (B2-A15).
     if (SessionScope.read(context) != null) return;
     // (4) Snackbar und Ansage.
     snackbar.show(
@@ -553,12 +555,7 @@ class HomeShellState extends State<HomeShell> {
   /// Die Seite eines Ziels.
   Widget _page(HomeDestination d) => switch (d) {
     HomeDestination.path => PathScreen(load: _pathLoad, onRetry: retryPath),
-    // Backend-Modus: Platzhalter ohne Demo-Programm, bis Heute aus dem Plan
-    // gebaut ist (F2-4b2).
-    HomeDestination.today =>
-      SessionScope.maybeOf(context) != null
-          ? const BoundTodayPlaceholder()
-          : TodayScreen(load: _todayLoad, onRetry: retryToday),
+    HomeDestination.today => TodayScreen(load: _todayLoad, onRetry: retryToday),
     HomeDestination.chats => const ChatsScreen(),
     HomeDestination.profile => const ProfileScreen(),
   };

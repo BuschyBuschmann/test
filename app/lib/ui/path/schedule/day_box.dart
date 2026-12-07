@@ -28,6 +28,8 @@ class DayBox extends StatelessWidget {
     this.kind = DayBoxKind.day,
     this.onPressed,
     this.semanticLabel,
+    this.semanticHint,
+    this.focusNode,
     this.width = CuraSize.touchTarget,
   });
 
@@ -35,6 +37,12 @@ class DayBox extends StatelessWidget {
   final DayBoxKind kind;
   final VoidCallback? onPressed;
   final String? semanticLabel;
+
+  /// Hinweis für den Screenreader (Heute: „Doppeltippen zum Abhaken“).
+  final String? semanticHint;
+
+  /// Fokusknoten (Heute behält den Fokus nach dem Haken).
+  final FocusNode? focusNode;
 
   /// Breite der Hit-Area (48 dp; im Spielplan unter 360 dp die Säule).
   final double width;
@@ -122,6 +130,8 @@ class DayBox extends StatelessWidget {
     return CuraPressable(
       onPressed: onPressed,
       semanticLabel: semanticLabel,
+      semanticHint: semanticHint,
+      focusNode: focusNode,
       ringRadius: CuraRadius.tile,
       builder: (BuildContext context, bool pressed) => core,
     );

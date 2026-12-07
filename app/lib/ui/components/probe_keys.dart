@@ -41,6 +41,9 @@ abstract final class ProbeKeys {
     'stale-refresh',
   );
   static const ValueKey<String> planRefresh = ValueKey<String>('plan-refresh');
+
+  /// „Nochmal senden“ auf der Karte „Eintrag nicht gesendet“ (A10).
+  static const ValueKey<String> syncRetry = ValueKey<String>('sync-retry');
   static const ValueKey<String> probeBackground = ValueKey<String>('probe:bg');
   static const ValueKey<String> probePrimary = ValueKey<String>(
     'probe:primary',

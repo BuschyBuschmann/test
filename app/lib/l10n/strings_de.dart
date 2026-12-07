@@ -504,12 +504,6 @@ abstract final class S {
     'Dez.',
   ];
 
-  /// Hinweis auf gehaltene Einträge der Ausgangswarteschlange (Plan 8.11).
-  static String outboxBlocked(int count) => count == 1
-      ? 'Ein Eintrag konnte noch nicht gesendet werden und wird gehalten.'
-      : '$count Einträge konnten noch nicht gesendet werden und werden '
-            'gehalten.';
-
   // -------------------------------------------------------------------------
   // Heute aus dem Plan (F2-4b2; Ergänzung 2 A5, A10; Erratum F2-D3 6)
   // -------------------------------------------------------------------------
@@ -529,6 +523,10 @@ abstract final class S {
 
   /// Beschriftung des X der Karte (nur lokal ausblenden) [Vorschlag].
   static const String syncDismiss = 'Hinweis ausblenden';
+
+  /// Kategorie eines Termins aus der Akte, den kein Physio angelegt hat
+  /// [Vorschlag] (Heute, N8; die Akte kennt keine Kategorien).
+  static const String categoryAppointment = 'Termin';
 
   /// Plan ohne Freigegebenes für heute (A5, Plan 8.4); ohne „Eigene Übung“.
   /// Der Demo-Text `emptyExercises` (ohne Punkt) bleibt unverändert.
@@ -698,11 +696,6 @@ abstract final class S {
   static const String statusSent = 'Gesendet';
   static const String statusOpen = 'offen';
   static const String statusDiscussed = 'besprochen';
-
-  /// Platzhalter für den gebundenen Start, bis Pfad und Heute aus dem Plan
-  /// gebaut sind (F2-4b1, F2-4b2).
-  static const String planLoadedPlaceholder =
-      'Dein Plan ist geladen. Die Ansicht folgt.';
 
   /// Hinweise nach dem Neustart des Onboardings (Snackbar, 4 s, A-34).
   static const String dataDeleted = 'Alle Daten sind gelöscht';

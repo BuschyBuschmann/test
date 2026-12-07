@@ -174,8 +174,8 @@ class BackendSession extends ChangeNotifier {
   /// Der Patient ist gebunden.
   bool get isBound => controller.state.account != null;
 
-  /// Gehaltene Einträge einer abgelehnten Session (Plan 8.11); Oberfläche
-  /// folgt (Wortlaut: `S.outboxBlocked`).
+  /// Gehaltene Einträge einer abgelehnten Session (Plan 8.11); Heute zeigt sie
+  /// zusammen mit [deferredCount] als Karte `SyncNotice` (A10).
   int get blockedCount => sender.blockedCount;
 
   /// Zurückgestellte Einträge (`invalid_local_day`).
@@ -284,10 +284,16 @@ class BackendSession extends ChangeNotifier {
   /// Scheitert nur das Einreihen bzw. Speichern der Warteschlange, bleibt der
   /// lokale Zustand; der Fehler geht an `debugPrint` (die Einträge stehen im
   /// Arbeitsspeicher, siehe `record_repository.dart`).
-  Future<PlanWrite> checkItem(String itemId) async {
+  ///
+  /// [forDay] ist der Tag, den die Oberfläche beim Tippen zeigt: weicht er vom
+  /// Tag des Programms ab (der Zustand hat inzwischen gewechselt), bleibt der
+  /// Aufruf wirkungslos ([PlanWrite.unchanged]), statt auf den neuen Tag zu
+  /// wirken. Ohne Angabe gilt der Tag des Programms.
+  Future<PlanWrite> checkItem(String itemId, {LocalDay? forDay}) async {
     if (!canWrite) return PlanWrite.blocked;
     final _PlanDay? ctx = _planDay();
     if (ctx == null) return PlanWrite.unavailable;
+    if (forDay != null && forDay != ctx.day) return PlanWrite.unchanged;
     final PlanStepResult step = controller.checkPlanItem(
       forDay: ctx.day,
       itemId: itemId,
@@ -314,11 +320,12 @@ class BackendSession extends ChangeNotifier {
   /// Nimmt den Haken [itemId] am angezeigten Tag zurück: Tor, Controller
   /// (`AppController.uncheckPlanItem`; letzter Haken: Einheit und Streak
   /// zurück), dann `RecordRepository.undoDone` (löscht das Ergebnis). Fehler
-  /// wie bei [checkItem].
-  Future<PlanWrite> uncheckItem(String itemId) async {
+  /// und [forDay] wie bei [checkItem].
+  Future<PlanWrite> uncheckItem(String itemId, {LocalDay? forDay}) async {
     if (!canWrite) return PlanWrite.blocked;
     final _PlanDay? ctx = _planDay();
     if (ctx == null) return PlanWrite.unavailable;
+    if (forDay != null && forDay != ctx.day) return PlanWrite.unchanged;
     final PlanStepResult step = controller.uncheckPlanItem(
       forDay: ctx.day,
       itemId: itemId,

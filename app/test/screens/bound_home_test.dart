@@ -1,5 +1,5 @@
 // Bound Home (F2-4b1-6): im Backend-Modus ist nach dem Plan-Laden die echte
-// `HomeShell` da. Heute ist ein Platzhalter ohne Demo-Programm, der Pfad kommt
+// `HomeShell` da. Heute kommt aus dem Plan (ohne Demo-Programm), der Pfad kommt
 // aus dem Plan, das Profil zeigt Kopf und „Deine Daten“ aus der Akte, und
 // „Alles löschen“ ist über das Profil erreichbar. Ziele erreichen die Tests
 // über die Leiste (KONVENTIONEN 11).
@@ -10,6 +10,7 @@ import 'package:curaone/logic/path_derivation.dart';
 import 'package:curaone/ui/components/probe_keys.dart';
 import 'package:curaone/ui/data_sheet/delete_dialog.dart';
 import 'package:curaone/ui/home/home_shell.dart';
+import 'package:curaone/ui/today/today_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
@@ -53,14 +54,16 @@ void main() {
   group('mit Verletzung in der Akte', () {
     setUp(makeRig);
 
-    testWidgets('Heute: Platzhalter ohne Demo-Programm, Startreiter', (
+    testWidgets('Heute: Liste aus dem Plan ohne Demo-Programm, Startreiter', (
       WidgetTester tester,
     ) async {
       await pumpBoundHome(tester);
       expect(r.controller.state.account, isNotNull);
       final HomeShellState shell = tester.state(find.byType(HomeShell));
       expect(shell.activeTab, HomeTab.today);
-      expect(find.text(S.planLoadedPlaceholder), findsOneWidget);
+      expect(find.byType(TodayScreen), findsOneWidget);
+      expect(find.text('Übung a'), findsOneWidget);
+      expect(find.text(S.planPendingTitle), findsNothing);
       expectNoDemoToday();
       await disposeApp(tester);
     });
@@ -83,7 +86,8 @@ void main() {
       expect(r.controller.state.account, isNotNull);
       expect(find.byType(HomeShell), findsOneWidget);
       expectNoDemoToday();
-      expect(find.text(S.planLoadedPlaceholder), findsOneWidget);
+      expect(find.byType(TodayScreen), findsOneWidget);
+      expect(find.text('Übung a'), findsOneWidget);
       await disposeApp(tester);
     });
 

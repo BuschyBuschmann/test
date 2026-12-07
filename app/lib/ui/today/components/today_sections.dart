@@ -77,12 +77,47 @@ class ExerciseListCard extends StatelessWidget {
   }
 }
 
+/// Eine Terminzeile von Heute (Demo: Beispieltermin, Backend: Termin aus der
+/// Akte).
+class AppointmentLine {
+  const AppointmentLine({
+    required this.kind,
+    required this.kindLabel,
+    required this.title,
+    required this.time,
+    this.exampleLabel,
+  });
+
+  final AppointmentKind kind;
+  final String kindLabel;
+  final String title;
+  final String time;
+
+  /// „Beispiel“ nur im Demo-Modus.
+  final String? exampleLabel;
+}
+
 /// Abschnitt „Termine“ (Beispieltermine, `AppointmentRow`) oder „Heute keine
 /// Termine“.
 class AppointmentsSection extends StatelessWidget {
-  const AppointmentsSection({super.key, required this.appointments});
+  AppointmentsSection({super.key, required List<Appointment> appointments})
+    : lines = <AppointmentLine>[
+        for (final Appointment a in appointments)
+          AppointmentLine(
+            kind: a.category == AppointmentCategory.physio
+                ? AppointmentKind.physio
+                : AppointmentKind.doctor,
+            kindLabel: a.categoryText,
+            title: a.title,
+            time: a.timeText,
+            exampleLabel: a.meta,
+          ),
+      ];
 
-  final List<Appointment> appointments;
+  /// Termine aus der Akte (Backend-Modus, nur lesend).
+  const AppointmentsSection.lines({super.key, required this.lines});
+
+  final List<AppointmentLine> lines;
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +128,7 @@ class AppointmentsSection extends StatelessWidget {
       children: <Widget>[
         const TodaySectionHeader(title: S.appointmentsHeading),
         const SizedBox(height: CuraSpace.s2),
-        if (appointments.isEmpty)
+        if (lines.isEmpty)
           Text(S.noAppointments, style: t.secondary.copyWith(color: c.text2))
         else
           CuraCard(
@@ -101,20 +136,18 @@ class AppointmentsSection extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                for (int i = 0; i < appointments.length; i++) ...<Widget>[
+                for (int i = 0; i < lines.length; i++) ...<Widget>[
                   if (i > 0)
                     SizedBox(
                       height: CuraSize.hairline,
                       child: ColoredBox(color: c.hair),
                     ),
                   AppointmentRow(
-                    kind: appointments[i].category == AppointmentCategory.physio
-                        ? AppointmentKind.physio
-                        : AppointmentKind.doctor,
-                    kindLabel: appointments[i].categoryText,
-                    title: appointments[i].title,
-                    time: appointments[i].timeText,
-                    exampleLabel: appointments[i].meta,
+                    kind: lines[i].kind,
+                    kindLabel: lines[i].kindLabel,
+                    title: lines[i].title,
+                    time: lines[i].time,
+                    exampleLabel: lines[i].exampleLabel,
                   ),
                 ],
               ],

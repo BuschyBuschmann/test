@@ -15,6 +15,7 @@ class CuraPressable extends StatefulWidget {
     required this.onPressed,
     required this.builder,
     this.semanticLabel,
+    this.semanticHint,
     this.excludeChildSemantics,
     this.tooltip,
     this.focusNode,
@@ -35,6 +36,9 @@ class CuraPressable extends StatefulWidget {
 
   /// Screenreader-Label. Ohne Angabe liefert der Inhalt (Text) das Label.
   final String? semanticLabel;
+
+  /// Hinweis für den Screenreader („Doppeltippen zum Abhaken“); `null` = keiner.
+  final String? semanticHint;
 
   /// Standard: Inhalt wird ausgeblendet, sobald [semanticLabel] gesetzt ist.
   final bool? excludeChildSemantics;
@@ -101,6 +105,7 @@ class _CuraPressableState extends State<CuraPressable> {
         toggled: widget.toggled,
         onDidGainAccessibilityFocus: widget.onAccessibilityFocus,
         label: label,
+        hint: widget.semanticHint,
         excludeSemantics: widget.excludeChildSemantics ?? label != null,
         child: widget.builder(context, _pressed && _active),
       ),

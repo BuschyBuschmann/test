@@ -11,6 +11,7 @@ import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
 import 'cura_card.dart';
+import 'cura_icon_button.dart';
 
 enum NoticeKind { info, stale, error, sync, fixedHint }
 
@@ -22,7 +23,9 @@ class NoticeCard extends StatelessWidget {
     this.title,
     this.action,
     this.leading,
-  });
+    this.onDismiss,
+    this.dismissLabel,
+  }) : assert(onDismiss == null || dismissLabel != null);
 
   final NoticeKind kind;
   final String? title;
@@ -33,6 +36,11 @@ class NoticeCard extends StatelessWidget {
 
   /// Statt des Symbolfelds (z. B. Manny im Leerzustand).
   final Widget? leading;
+
+  /// Schließen-Knopf (X, 48 dp) rechts oben; `null` = keiner. [dismissLabel]
+  /// ist sein Tooltip und Screenreader-Label.
+  final VoidCallback? onDismiss;
+  final String? dismissLabel;
 
   static CuraIconData iconFor(NoticeKind kind) => switch (kind) {
     NoticeKind.info => CuraIcons.info,
@@ -87,6 +95,14 @@ class NoticeCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (onDismiss != null) ...<Widget>[
+                  const SizedBox(width: CuraSpace.s1),
+                  CuraIconButton(
+                    icon: CuraIcons.close,
+                    tooltip: dismissLabel!,
+                    onPressed: onDismiss,
+                  ),
+                ],
               ],
             ),
             if (action != null) ...<Widget>[

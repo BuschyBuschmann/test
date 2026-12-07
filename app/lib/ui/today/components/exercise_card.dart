@@ -57,7 +57,10 @@ class ExerciseCard extends StatelessWidget {
   final String semanticLabel;
   final int segments;
   final int segmentsDone;
-  final VoidCallback onOpenDetail;
+
+  /// Öffnet das Detail; `null` (Backend-Modus bis zum Detail aus dem Plan):
+  /// der Textblock ist ein reiner Text, kein Bedienelement.
+  final VoidCallback? onOpenDetail;
   final VoidCallback onMannyTap;
   final UnitSymbol? symbol;
 
@@ -111,68 +114,77 @@ class ExerciseCard extends StatelessWidget {
             inlineStart: true,
           );
 
-    final Widget text = CuraPressable(
-      onPressed: onOpenDetail,
-      semanticLabel: semanticLabel,
-      ringRadius: CuraRadius.card,
-      builder: (BuildContext context, bool pressed) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          if (stackMeta) ...<Widget>[
-            // Ab 130 % Schrift untereinander: zuerst Einheit und Übung, dann
-            // die Dauer (m12).
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                if (symbol != null) ...<Widget>[
-                  CuraIcon(iconOf(symbol!), color: c.onLead),
-                  const SizedBox(width: CuraSpace.s2),
-                ],
-                Expanded(
-                  child: Text(
-                    kicker,
-                    style: t.secondary.copyWith(color: c.onLead2),
-                  ),
-                ),
-              ],
-            ),
-            Text(
-              S.noBreak(duration),
-              style: t.secondary.copyWith(color: c.onLead2),
-            ),
-          ] else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                if (symbol != null) ...<Widget>[
-                  CuraIcon(iconOf(symbol!), color: c.onLead),
-                  const SizedBox(width: CuraSpace.s2),
-                ],
-                Expanded(
-                  child: Text(
-                    kicker,
-                    style: t.secondary.copyWith(color: c.onLead2),
-                  ),
-                ),
+    Widget textBuilder(BuildContext context, bool pressed) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (stackMeta) ...<Widget>[
+          // Ab 130 % Schrift untereinander: zuerst Einheit und Übung, dann
+          // die Dauer (m12).
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              if (symbol != null) ...<Widget>[
+                CuraIcon(iconOf(symbol!), color: c.onLead),
                 const SizedBox(width: CuraSpace.s2),
-                Text(
-                  S.noBreak(duration),
+              ],
+              Expanded(
+                child: Text(
+                  kicker,
                   style: t.secondary.copyWith(color: c.onLead2),
                 ),
-              ],
-            ),
-          const SizedBox(height: CuraSpace.s2),
-          MediaQuery(
-            data: mq.copyWith(
-              textScaler: textScalerFor(TypeScale.cardTitle, mq.textScaler),
-            ),
-            child: Text(title, style: t.cardTitle.copyWith(color: c.onLead)),
+              ),
+            ],
           ),
-          const SizedBox(height: CuraSpace.s1),
-          Text(meta, style: t.body.copyWith(color: c.onLead2)),
-        ],
-      ),
+          Text(
+            S.noBreak(duration),
+            style: t.secondary.copyWith(color: c.onLead2),
+          ),
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              if (symbol != null) ...<Widget>[
+                CuraIcon(iconOf(symbol!), color: c.onLead),
+                const SizedBox(width: CuraSpace.s2),
+              ],
+              Expanded(
+                child: Text(
+                  kicker,
+                  style: t.secondary.copyWith(color: c.onLead2),
+                ),
+              ),
+              const SizedBox(width: CuraSpace.s2),
+              Text(
+                S.noBreak(duration),
+                style: t.secondary.copyWith(color: c.onLead2),
+              ),
+            ],
+          ),
+        const SizedBox(height: CuraSpace.s2),
+        MediaQuery(
+          data: mq.copyWith(
+            textScaler: textScalerFor(TypeScale.cardTitle, mq.textScaler),
+          ),
+          child: Text(title, style: t.cardTitle.copyWith(color: c.onLead)),
+        ),
+        const SizedBox(height: CuraSpace.s1),
+        Text(meta, style: t.body.copyWith(color: c.onLead2)),
+      ],
     );
+    final VoidCallback? openDetail = onOpenDetail;
+    final Widget text = openDetail == null
+        ? Semantics(
+            container: true,
+            label: semanticLabel,
+            excludeSemantics: true,
+            child: textBuilder(context, false),
+          )
+        : CuraPressable(
+            onPressed: openDetail,
+            semanticLabel: semanticLabel,
+            ringRadius: CuraRadius.card,
+            builder: textBuilder,
+          );
 
     // Einzeilig neben Manny, solange die Breite bis zur Manny-Zone reicht
     // (Karte minus Manny minus 8 dp); sonst über die volle Kartenbreite unter

@@ -43,6 +43,7 @@ import '../../theme/cura_typography.dart';
 import '../../theme/tokens.dart';
 import '../components/bottom_nav.dart';
 import '../components/manny_bubble.dart';
+import '../components/plan_refresh.dart';
 import '../components/probe_keys.dart';
 import '../components/stale_notice.dart';
 import '../home/home_shell.dart';
@@ -411,16 +412,8 @@ class _PathScreenState extends State<PathScreen> {
   }
 
   /// „Aktualisieren“ (A5, A8): lädt den Plan neu; `true`, wenn der Stand danach
-  /// aktuell ist.
-  Future<bool> _refresh(BackendSession session) async {
-    try {
-      await session.refreshFramework();
-    } on Object catch (e) {
-      debugPrint('Plan nicht aktualisiert: $e');
-      return false;
-    }
-    return !session.frameworkStale;
-  }
+  /// aktuell ist (gemeinsamer Vorgang mit Heute).
+  Future<bool> _refresh(BackendSession session) => refreshPlan(session);
 
   // -------------------------------------------------------------------------
   // Bauen

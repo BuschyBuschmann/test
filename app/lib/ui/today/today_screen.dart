@@ -28,6 +28,17 @@
 //
 // Die Logik (Tagesprogramm, Eintragen, Rückgängig, Tageswechsel) kommt
 // unverändert aus `lib/logic/` und dem `AppController`.
+//
+// Backend-Modus (F2-4b2 B2-4, `TodayData.bound`): dieselben Ansichten, aber aus
+// dem Plan (`resolveTodayData`). Die Zeilen tragen ein Abhakfeld (`DayBox`,
+// `BackendSession.checkItem/uncheckItem` am angezeigten Tag), über der Liste
+// steht „N von M“, die Karte von Heute D zählt die abgehakten Übungen. Ohne
+// Funktion fehlen „Training eintragen“, „Eigene Übung“, Beispieltermine und
+// der Beispielfakt; „Fertig für heute“ folgt mit B2-5, Übungsdetail, Tauschen
+// und Entfernen mit B2-6. Unter dem Kopf stehen der Hinweis „Nicht aktuell“
+// (A8) und die Karte „Eintrag nicht gesendet“ (A10); Plan ohne Phasen (A5)
+// zeigt `PlanPendingCard`, Plan ohne Heute-Inhalt „Heute noch nichts
+// geplant.“.
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -40,12 +51,15 @@ import '../../logic/app_state.dart';
 import '../../logic/clock.dart';
 import '../../logic/date_format.dart';
 import '../../logic/day_program.dart';
+import '../../logic/framework.dart' as fw;
 import '../../logic/display_settings.dart' as settings show TodayView;
 import '../../logic/placeholder_pools.dart';
 import '../../logic/plural.dart';
 import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
+import '../../state/backend_session.dart';
 import '../../state/display_scope.dart';
+import '../../state/session_scope.dart';
 import '../../state/transient_ui.dart';
 import '../../theme/cura_colors.dart';
 import '../../theme/cura_component_metrics.dart';
@@ -59,11 +73,16 @@ import '../components/cura_snackbar.dart';
 import '../components/info_chip.dart';
 import '../components/manny.dart' show MannyPose;
 import '../components/manny_bubble.dart';
+import '../components/notice_card.dart';
 import '../components/page_header.dart';
+import '../components/plan_pending_card.dart';
+import '../components/plan_refresh.dart';
 import '../components/probe_keys.dart';
 import '../components/segment_bar.dart';
 import '../components/segmented.dart';
 import '../components/size_reporter.dart';
+import '../components/stale_notice.dart';
+import '../components/sync_notice.dart';
 import '../components/tab_page.dart';
 import '../home/home_shell.dart';
 import '../path/path_error_view.dart';
@@ -77,8 +96,10 @@ import 'components/today_board.dart';
 import 'components/today_sections.dart';
 import 'custom_exercise_dialog.dart';
 import 'primary_action_row.dart';
+import 'today_appointments.dart';
 import 'today_data.dart';
 import 'today_loading_view.dart';
+import 'today_resolve.dart';
 import 'today_source.dart';
 import 'training_mode_sheet.dart';
 
@@ -108,6 +129,17 @@ class _TodayScreenState extends State<TodayScreen> {
 
   FocusNode _rowNode(String id) =>
       _rowFocus.putIfAbsent(id, () => FocusNode(debugLabel: 'Übung $id'));
+
+  /// Fokusknoten der Abhakfelder (der Fokus bleibt nach dem Haken am Feld).
+  final Map<String, FocusNode> _checkFocus = <String, FocusNode>{};
+
+  FocusNode _checkNode(String id) =>
+      _checkFocus.putIfAbsent(id, () => FocusNode(debugLabel: 'Abhaken $id'));
+
+  /// Zahl nicht gesendeter Einträge, bei der der Nutzer die Karte (A10) mit
+  /// dem X ausgeblendet hat; nur im Arbeitsspeicher (N5). Sie kehrt zurück,
+  /// sobald mehr Einträge warten.
+  int? _syncDismissedAt;
 
   AppController? _controllerRef;
   bool _bubbleScheduled = false;
@@ -143,6 +175,9 @@ class _TodayScreenState extends State<TodayScreen> {
     for (final FocusNode n in _rowFocus.values) {
       n.dispose();
     }
+    for (final FocusNode n in _checkFocus.values) {
+      n.dispose();
+    }
     super.dispose();
   }
 
@@ -163,6 +198,30 @@ class _TodayScreenState extends State<TodayScreen> {
 
   void _selectTime(int minutes) =>
       _afterMutation(_controller.selectTime(minutes));
+
+  /// Haken setzen oder zurücknehmen (Backend-Modus). Der Zustand zum
+  /// Tippzeitpunkt entscheidet (ein Doppeltipp setzt nie „an“ und „aus“ aus
+  /// derselben alten Sicht); der angezeigte Tag geht mit, damit ein Haken nie
+  /// auf einen inzwischen gewechselten Tag wirkt.
+  Future<void> _toggle(DisplayedExercise e) async {
+    final BackendSession? session = SessionScope.read(context);
+    if (session == null) return;
+    final HomeShellState shell = _shell;
+    final AppController c = _controller;
+    final LocalDay shown = c.state.day.dayKey;
+    final bool checked = c.state.day.checked.contains(e.id);
+    try {
+      if (checked) {
+        await session.uncheckItem(e.id, forDay: shown);
+      } else {
+        await session.checkItem(e.id, forDay: shown);
+      }
+    } on Object catch (err) {
+      debugPrint('Haken nicht gesetzt: $err');
+    }
+    if (!mounted) return;
+    if (c.state.day.dayKey != shown) unawaited(shell.dayChanged());
+  }
 
   void _swap(DisplayedExercise exercise) =>
       _afterMutation(_controller.swapExercise(exercise.id));
@@ -349,19 +408,135 @@ class _TodayScreenState extends State<TodayScreen> {
     DisplayedExercise e,
     int index,
     TodayData d, {
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
     bool next = false,
   }) {
+    final bool checked = d.checked.contains(e.id);
     return ExerciseRow(
       key: ValueKey<String>('exercise:${e.id}'),
       number: index + 1,
       name: e.name,
       meta: S.exerciseMeta(e.reps, e.minutes),
       semanticLabel: S.exerciseLabel(e.name, e.reps, e.minutes),
-      done: d.dayDone,
+      done: d.bound ? checked : d.dayDone,
       next: next && !d.dayDone,
       focusNode: _rowNode(e.id),
       onPressed: onTap,
+      check: d.bound
+          ? ExerciseCheck(
+              checked: checked,
+              onToggle: () => unawaited(_toggle(e)),
+              label: S.exerciseCheckLabel(e.name, checked),
+              hint: checked ? S.exerciseCheckHintOff : S.exerciseCheckHintOn,
+              focusNode: _checkNode(e.id),
+            )
+          : null,
+    );
+  }
+
+  /// Hinweise unter dem Kopf (Backend-Modus): „Nicht aktuell“ (A8) und
+  /// „Eintrag nicht gesendet“ (A10). Leer im Demo-Modus.
+  List<Widget> _notices(TodayData d, BackendSession? session) {
+    if (!d.bound || session == null) return const <Widget>[];
+    final List<Widget> out = <Widget>[];
+    if (d.stale) {
+      out.add(
+        StaleNotice(
+          savedAt: d.staleSince ?? session.clock(),
+          clock: session.clock,
+          onRefresh: () => refreshPlan(session),
+        ),
+      );
+    }
+    final int unsent = d.unsentCount;
+    final int? dismissed = _syncDismissedAt;
+    if (unsent == 0) {
+      _syncDismissedAt = null;
+    } else if (dismissed != null && unsent < dismissed) {
+      _syncDismissedAt = unsent;
+    }
+    final int? hiddenAt = _syncDismissedAt;
+    if (unsent > 0 && (hiddenAt == null || unsent > hiddenAt)) {
+      out.add(
+        SyncNotice(
+          count: unsent,
+          onRetry: () async {
+            try {
+              await session.drainNow(retryDeferred: true);
+            } on Object catch (err) {
+              debugPrint('Nochmal senden gescheitert: $err');
+              return false;
+            }
+            return session.deferredCount + session.blockedCount == 0;
+          },
+          onDismiss: () => setState(() => _syncDismissedAt = unsent),
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// Notizen untereinander mit 12 dp Abstand, jeweils mit Abstand danach.
+  List<Widget> _spaced(List<Widget> items) => <Widget>[
+    for (final Widget w in items) ...<Widget>[
+      w,
+      const SizedBox(height: CuraSpace.s3),
+    ],
+  ];
+
+  /// Termine: Beispieltermine im Demo-Modus, sonst die der Akte (lesend, N8).
+  Widget _appointments(TodayData d, LocalDay day) {
+    if (!d.bound) {
+      return AppointmentsSection(appointments: appointmentsFor(day));
+    }
+    return AppointmentsSection.lines(
+      lines: appointmentLinesFor(
+        SessionScope.maybeOf(context)?.framework?.appointments ??
+            const <fw.Appointment>[],
+        day,
+      ),
+    );
+  }
+
+  /// Leerzustand der Liste: „Eigene Übung“ nur im Demo-Modus.
+  Widget _emptyExercises(TodayData d) => d.bound
+      ? const NoticeCard(kind: NoticeKind.info, message: S.todayNothingPlanned)
+      : EmptyExercises(onCustom: _addCustom, focusNode: _customFocus);
+
+  /// Plan ohne Phasen (A5): Kopf „Heute“ mit Datum, die Hinweise und die
+  /// Karte „Dein Physio stellt deinen Plan noch zusammen“; kein Knopf zum
+  /// Abschluss.
+  Widget _pendingView(
+    BuildContext context,
+    TodayData d,
+    LocalDay day,
+    BackendSession? session,
+  ) {
+    final CuraColors c = CuraColors.of(context);
+    final HomeShellState shell = HomeShellScope.of(context);
+    _reportGroup(shell, 0);
+    return ColoredBox(
+      color: c.page,
+      child: ValueListenableBuilder<double>(
+        valueListenable: shell.snackbarHeight,
+        builder: (BuildContext context, double snack, Widget? _) {
+          return TabPage(
+            header: PageHeader(
+              title: S.todayTitle,
+              subtitle: formatDateLong(day),
+            ),
+            extraReserve: snack > 0 ? CuraSpace.snackbarGap + snack : 0,
+            children: <Widget>[
+              ..._notices(d, session),
+              PlanPendingCard(
+                onRefresh: () => session == null
+                    ? Future<bool>.value(false)
+                    : refreshPlan(session),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -408,6 +583,9 @@ class _TodayScreenState extends State<TodayScreen> {
   /// „Übungen“ neben Manny). Es wird nichts als „gezeigt“ verbucht: die
   /// Pfad-Blasen bleiben unberührt.
   BubbleDecision? _todayDecision(TodayData d) {
+    // Backend-Modus: nur die Feier nach „Fertig für heute“, kein Beispielfakt
+    // (B2-A14).
+    if (d.bound && !d.dayDone) return null;
     if (d.dayDone) {
       return const BubbleDecision(
         occasion: MannyOccasion.celebration,
@@ -454,7 +632,9 @@ class _TodayScreenState extends State<TodayScreen> {
     final double scale = MediaQuery.textScalerOf(context)
         .scale(CuraSize.textScaleUnit);
     final bool along = scale >= CuraTodayDim.buttonAlongFromScale;
-    final bool bar = active && !along;
+    // Backend-Modus: ohne „Training eintragen“ keine feste Leiste; „Fertig für
+    // heute“ folgt mit B2-5 (keine Leiste ohne Funktion).
+    final bool bar = active && !along && !d.bound;
     final double group = bar
         ? math.max(0, _barHeight - CuraSpace.pageMargin)
         : 0;
@@ -472,9 +652,11 @@ class _TodayScreenState extends State<TodayScreen> {
     final bool bubbleOpen = decision != null && tu.todayBubbleVisible && active;
     final Widget header = TodaySectionHeader(
       title: exercisesHeading(ex),
-      trailing: ex.isNotEmpty && d.dayDone
-          ? S.countOfTotal(ex.length, ex.length)
-          : null,
+      trailing: ex.isNotEmpty && d.bound
+          ? S.countOfTotal(d.checkedCount, ex.length)
+          : (ex.isNotEmpty && d.dayDone
+                ? S.countOfTotal(ex.length, ex.length)
+                : null),
     );
     // Neben Manny steht die Blase; ist sie zu oder gibt es keinen Anlass,
     // rückt die Zeile „Übungen“ dorthin, damit kein leeres Band bleibt.
@@ -503,7 +685,7 @@ class _TodayScreenState extends State<TodayScreen> {
         ),
         const SizedBox(height: CuraSpace.s3),
         if (ex.isEmpty)
-          EmptyExercises(onCustom: _addCustom, focusNode: _customFocus)
+          _emptyExercises(d)
         else ...<Widget>[
           ExerciseListCard(
             rows: <Widget>[
@@ -512,12 +694,17 @@ class _TodayScreenState extends State<TodayScreen> {
                   ex[i],
                   i,
                   d,
-                  onTap: () => _openDetail(ex[i], _rowNode(ex[i].id)),
+                  // Backend-Modus: das Detail aus dem Plan folgt mit B2-6.
+                  onTap: d.bound
+                      ? null
+                      : () => _openDetail(ex[i], _rowNode(ex[i].id)),
                 ),
             ],
           ),
-          const SizedBox(height: CuraSpace.s3),
-          _customButton(),
+          if (!d.bound) ...<Widget>[
+            const SizedBox(height: CuraSpace.s3),
+            _customButton(),
+          ],
         ],
       ],
     );
@@ -534,10 +721,11 @@ class _TodayScreenState extends State<TodayScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          ..._spaced(_notices(d, SessionScope.maybeOf(context))),
           exercises,
           const SizedBox(height: CuraSpace.s6),
-          AppointmentsSection(appointments: appointmentsFor(day)),
-          if (along) ...<Widget>[
+          _appointments(d, day),
+          if (along && !d.bound) ...<Widget>[
             const SizedBox(height: CuraSpace.s6),
             _startRow(d, probe: false),
           ],
@@ -680,7 +868,7 @@ class _TodayScreenState extends State<TodayScreen> {
 
     final Widget stage;
     if (ex.isEmpty) {
-      stage = EmptyExercises(onCustom: _addCustom, focusNode: _customFocus);
+      stage = _emptyExercises(d);
     } else {
       final DisplayedExercise e = ex[index];
       void swipe(int delta) => setState(() {
@@ -716,12 +904,14 @@ class _TodayScreenState extends State<TodayScreen> {
                 : S.exerciseMeta(e.reps, e.minutes),
             semanticLabel: label,
             segments: ex.length,
-            segmentsDone: d.dayDone ? ex.length : 0,
+            segmentsDone: d.dayDone
+                ? ex.length
+                : (d.bound ? d.checkedCount : 0),
             finished: d.dayDone,
-            startLabel: d.dayDone ? null : S.trainingLog,
+            startLabel: d.dayDone || d.bound ? null : S.trainingLog,
             onStart: _startTraining,
             startFocusNode: _startFocus,
-            onOpenDetail: () => _openDetail(e, _rowNode(e.id)),
+            onOpenDetail: d.bound ? null : () => _openDetail(e, _rowNode(e.id)),
             onMannyTap: () => shell.openChat(),
             onSwipe: swipe,
           ),
@@ -758,9 +948,11 @@ class _TodayScreenState extends State<TodayScreen> {
       children: <Widget>[
         TodaySectionHeader(
           title: S.allExercises,
-          trailing: ex.isNotEmpty && d.dayDone
-              ? S.countOfTotal(ex.length, ex.length)
-              : null,
+          trailing: ex.isNotEmpty && d.bound
+              ? S.countOfTotal(d.checkedCount, ex.length)
+              : (ex.isNotEmpty && d.dayDone
+                    ? S.countOfTotal(ex.length, ex.length)
+                    : null),
         ),
         const SizedBox(height: CuraSpace.s3),
         if (ex.isNotEmpty) ...<Widget>[
@@ -776,8 +968,10 @@ class _TodayScreenState extends State<TodayScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: CuraSpace.s3),
-          _customButton(),
+          if (!d.bound) ...<Widget>[
+            const SizedBox(height: CuraSpace.s3),
+            _customButton(),
+          ],
         ],
       ],
     );
@@ -795,6 +989,7 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
             extraReserve: snack > 0 ? CuraSpace.snackbarGap + snack : 0,
             children: <Widget>[
+              ..._notices(d, SessionScope.maybeOf(context)),
               goalLine,
               stage,
               TimeFields(
@@ -805,7 +1000,7 @@ class _TodayScreenState extends State<TodayScreen> {
               const SizedBox(height: CuraSpace.s2),
               all,
               const SizedBox(height: CuraSpace.s2),
-              AppointmentsSection(appointments: appointmentsFor(day)),
+              _appointments(d, day),
             ],
           );
         },
@@ -828,7 +1023,17 @@ class _TodayScreenState extends State<TodayScreen> {
     }
     final AppController controller = AppScope.of(context);
     final LocalDay day = controller.state.day.dayKey;
-    final TodayData data = TodayData.from(controller.state, controller.today);
+    final TodayData data = resolveTodayData(context);
+    switch (data.content) {
+      case TodayContent.unavailable:
+        // Gebundener Patient, Plan (noch) nicht da: nie Demo-Daten.
+        return const TodayLoadingView();
+      case TodayContent.noPhases:
+        return _pendingView(context, data, day, SessionScope.maybeOf(context));
+      case TodayContent.items:
+      case TodayContent.nothingPlanned:
+        break;
+    }
     final bool cards =
         DisplayScope.maybeOf(context)?.settings.todayView ==
         settings.TodayView.cards;

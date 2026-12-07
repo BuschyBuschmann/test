@@ -128,6 +128,29 @@ void main() {
       }
     });
 
+    test('`forDay` einer anderen Sicht: wirkungslos, nichts geändert, nichts '
+        'eingereiht', () async {
+      await ready();
+      final AppState before = state();
+      expect(
+        await r.session.checkItem('a', forDay: d0.addDays(-1)),
+        PlanWrite.unchanged,
+      );
+      expect(state().day.checked, isEmpty);
+      expect(state().streak, before.streak);
+      await flush();
+      expect(trainingEntries(), isEmpty);
+
+      expect(await r.session.checkItem('a', forDay: d0), PlanWrite.applied);
+      expect(
+        await r.session.uncheckItem('a', forDay: d0.addDays(1)),
+        PlanWrite.unchanged,
+      );
+      expect(state().day.checked, <String>['a']);
+      expect(await r.session.uncheckItem('a', forDay: d0), PlanWrite.applied);
+      expect(state().day.checked, isEmpty);
+    });
+
     test('Doppeltipp: ein Ergebnis, Streak einmal', () async {
       await ready();
       final int before = state().streak.count;

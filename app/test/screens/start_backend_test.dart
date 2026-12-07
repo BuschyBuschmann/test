@@ -9,7 +9,9 @@ import 'package:curaone/logic/clock.dart';
 import 'package:curaone/logic/framework.dart';
 import 'package:curaone/state/session_sources.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
+import 'package:curaone/ui/components/stale_notice.dart';
 import 'package:curaone/ui/home/home_shell.dart';
+import 'package:curaone/ui/today/today_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -54,12 +56,12 @@ void main() {
     expect(find.byType(BottomNav), findsNothing);
   }
 
-  /// Der Plan ist da: Home (Leiste), Heute als Platzhalter.
+  /// Der Plan ist da: Home (Leiste), Heute aus dem Plan.
   void expectBoundHome() {
     expectNoDemo();
     expect(find.byType(HomeShell), findsOneWidget);
     expect(find.byType(BottomNav), findsOneWidget);
-    expect(find.text(S.planLoadedPlaceholder), findsOneWidget);
+    expect(find.byType(TodayScreen), findsOneWidget);
   }
 
   testWidgets('nicht gebunden: Code-Start, weder Onboarding noch Home', (
@@ -72,7 +74,7 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('gebunden: Plan geladen, Home mit Heute-Platzhalter, nie der '
+  testWidgets('gebunden: Plan geladen, Home mit Heute aus dem Plan, nie der '
       'Beispielpfad', (WidgetTester tester) async {
     await boundAndRestarted(tester);
     await pump(tester);
@@ -108,7 +110,7 @@ void main() {
       await pump(tester);
       expect(find.text(S.planLoadError), findsOneWidget);
       expect(find.text(S.retry), findsOneWidget);
-      expect(find.text(S.planLoadedPlaceholder), findsNothing);
+      expect(find.byType(TodayScreen), findsNothing);
       expectNoHome();
 
       r.backend.fetchFrameworkError = null;
@@ -127,7 +129,7 @@ void main() {
     r.backend.fetchFrameworkError = netFail;
     await pump(tester);
     expectBoundHome();
-    expect(find.text(S.planStale), findsOneWidget);
+    expect(find.byType(StaleNotice), findsOneWidget);
     expect(find.text(S.planLoadError), findsNothing);
     await disposeApp(tester);
   });
@@ -137,7 +139,7 @@ void main() {
   ) async {
     await boundAndRestarted(tester);
     await pump(tester);
-    expect(find.text(S.outboxBlocked(2)), findsNothing);
+    expect(find.text(S.syncNoticeTitle(2)), findsNothing);
     final Framework fw = r.session.framework!;
     r.backend.scriptedFailures.add(
       const BackendFailure(
@@ -159,7 +161,7 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(r.session.blockedCount, 2);
-    expect(find.text(S.outboxBlocked(2)), findsOneWidget);
+    expect(find.text(S.syncNoticeTitle(2)), findsOneWidget);
     await disposeApp(tester);
   });
 
@@ -172,7 +174,7 @@ void main() {
     r.backend.fetchAccountError = netFail;
     await pump(tester);
     expect(find.text(S.startDeletionPending), findsOneWidget);
-    expect(find.text(S.planLoadedPlaceholder), findsNothing);
+    expect(find.byType(TodayScreen), findsNothing);
     expectNoHome();
 
     r.backend
@@ -207,7 +209,7 @@ void main() {
     await tester.tap(find.text(S.csNext));
     await tester.pumpAndSettle();
     expect(find.text(S.onboardingTitleLook), findsOneWidget);
-    expect(find.text(S.planLoadedPlaceholder), findsNothing);
+    expect(find.byType(TodayScreen), findsNothing);
     expect(r.controller.state.account, isNull);
     await disposeApp(tester);
   });

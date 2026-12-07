@@ -15,6 +15,7 @@ import 'package:curaone/ui/home/home_shell.dart';
 import 'package:curaone/ui/routes/app_routes.dart';
 import 'package:curaone/ui/start/code_start_flow.dart';
 import 'package:curaone/ui/start/start_loading_screen.dart';
+import 'package:curaone/ui/today/today_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
@@ -38,22 +39,16 @@ void main() {
   Future<void> pump(WidgetTester tester) =>
       pumpCura(tester, r.controller, session: r.session);
 
-  /// Der Plan ist da und Home steht (Heute-Platzhalter, auch wenn ein anderes
+  /// Der Plan ist da und Home steht (Heute aus dem Plan, auch wenn ein anderes
   /// Ziel aktiv ist).
   void expectBoundHome() {
     expect(find.byType(HomeShell), findsOneWidget);
-    expect(
-      find.text(S.planLoadedPlaceholder, skipOffstage: false),
-      findsOneWidget,
-    );
+    expect(find.byType(TodayScreen, skipOffstage: false), findsOneWidget);
   }
 
   void expectNoBoundHome() {
     expect(find.byType(HomeShell), findsNothing);
-    expect(
-      find.text(S.planLoadedPlaceholder, skipOffstage: false),
-      findsNothing,
-    );
+    expect(find.byType(TodayScreen, skipOffstage: false), findsNothing);
   }
 
   /// Der Weg des Nutzers zum Lösch-Dialog: Profil, „Deine Daten“, „Alle Daten
