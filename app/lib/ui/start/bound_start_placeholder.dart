@@ -36,6 +36,9 @@ class _BoundStartPlaceholderState extends State<BoundStartPlaceholder> {
   /// „Alles löschen“ läuft oder lief: der Lösch-Dialog ersetzt den Stapel.
   bool _dialogOwnsStack = false;
 
+  /// Die Löschung ist gelungen: der Dialog hat den Stapel schon ersetzt.
+  bool _deletionSucceeded = false;
+
   void _retry(BackendSession session) {
     unawaited(
       session.retryFramework().then<void>(
@@ -60,7 +63,16 @@ class _BoundStartPlaceholderState extends State<BoundStartPlaceholder> {
     // verlust gemeldet ist (dann führt der Platzhalter selbst zum Code-Start).
     final bool deleting = controller.isDeleting || controller.isDataGone;
     final bool lost = session?.lostNotice != BindingLostNotice.none;
-    if (bound || lost) {
+    // Erfolg erkennt man am Hinweis „gelöscht“ im selben Frame; danach hat der
+    // Dialog den Stapel ersetzt, und ein späterer Bindungsverlust darf ihn
+    // nicht ein zweites Mal ersetzen.
+    if (!bound &&
+        controller.isDeleting &&
+        !controller.isDataGone &&
+        controller.startNotice == StartNotice.deleted) {
+      _deletionSucceeded = true;
+    }
+    if (bound || (lost && !_deletionSucceeded)) {
       _dialogOwnsStack = false;
     } else if (deleting) {
       _dialogOwnsStack = true;

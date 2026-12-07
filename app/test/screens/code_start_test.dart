@@ -13,6 +13,7 @@ import 'package:curaone/ui/components/notice_card.dart';
 import 'package:curaone/ui/data_sheet/delete_dialog.dart';
 import 'package:curaone/ui/routes/app_routes.dart';
 import 'package:curaone/ui/start/code_start_flow.dart';
+import 'package:curaone/ui/start/start_loading_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
@@ -664,6 +665,70 @@ void main() {
       await tapText(tester, S.retry);
       expect(find.text(S.onboardingTitleLook), findsOneWidget);
       expect(r.controller.isDataGone, isFalse);
+      await disposeApp(tester);
+    });
+
+    testWidgets('dataGone, Wiederholung ohne Ergebnis, Schließen: Startsperre '
+        '(K3-1)', (WidgetTester tester) async {
+      await openDelete(tester);
+      r.kv.failRemoveKey = kFrameworkStorageKey;
+      await tapText(tester, S.deleteConfirm);
+      expect(r.controller.isDataGone, isTrue);
+      r.kv.failRemoveKey = null;
+      r.kv.failReadKey = kDeletionStorageKey;
+      await tester.tap(find.text(S.retry));
+      await workWithSnackbar(tester);
+      // Kein Ergebnis: der Dialog behandelt es wie `dataGone`.
+      expect(find.byType(DeleteDialog), findsOneWidget);
+      expect(find.text(S.deleteErrorLocal), findsOneWidget);
+      expect(find.text(S.deleteClose), findsOneWidget);
+      expect(find.text(S.cancel), findsNothing);
+      // Zurück ist kein einfaches pop: es führt zur Startsperre.
+      await tester.binding.handlePopRoute();
+      await work(tester);
+      expect(find.byType(DeleteDialog), findsNothing);
+      expect(find.text(S.startDeletionPending), findsOneWidget);
+      expect(find.byType(StartLoadingScreen), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('dataGone, Wiederholung ohne Ergebnis, „Schließen“ tippen: '
+        'Startsperre (K3-1)', (WidgetTester tester) async {
+      await openDelete(tester);
+      r.kv.failRemoveKey = kFrameworkStorageKey;
+      await tapText(tester, S.deleteConfirm);
+      r.kv.failRemoveKey = null;
+      r.kv.failReadKey = kDeletionStorageKey;
+      await tester.tap(find.text(S.retry));
+      await workWithSnackbar(tester);
+      await tapText(tester, S.deleteClose);
+      expect(find.byType(DeleteDialog), findsNothing);
+      expect(find.text(S.startDeletionPending), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('Bindungsverlust nach erfolgreicher Löschung: genau ein '
+        'Code-Start, Snackbar bleibt (K3-2)', (WidgetTester tester) async {
+      await openDelete(tester);
+      await tester.tap(find.text(S.deleteConfirm));
+      // Bis der neue Code-Start steht, der Platzhalter aber noch überblendet.
+      for (
+        int i = 0;
+        i < 40 && find.byType(CodeStartFlow).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(find.byType(CodeStartFlow), findsOneWidget);
+      unawaited(
+        r.session.handleBindingLost(cause: BindingLostCause.accessEnded),
+      );
+      await workWithSnackbar(tester);
+      expect(find.byType(CodeStartFlow), findsOneWidget);
+      expect(find.text(S.dataDeleted), findsOneWidget);
       await disposeApp(tester);
     });
 

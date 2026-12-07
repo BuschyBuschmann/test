@@ -118,7 +118,18 @@ class _DeleteDialogState extends State<DeleteDialog> {
   /// gibt keinen Weg zurück in den normalen Betrieb: „Schließen“ führt zur
   /// Startsperre (`StartGate`: „Löschen noch nicht abgeschlossen“), die das
   /// Aufräumen abschließt.
-  bool get _dataGone => _failed && _outcome == DeletionOutcome.localFailure;
+  ///
+  /// Das gilt auch, wenn ein Wiederholversuch ohne Ergebnis abbricht (kein
+  /// [_outcome]): Solange der Controller `isDataGone` meldet, ist das Konto
+  /// weg und der Dialog kennt keinen Weg zurück.
+  bool get _dataGone =>
+      _failed &&
+      (_outcome == DeletionOutcome.localFailure ||
+          (context
+                  .getInheritedWidgetOfExactType<AppScope>()
+                  ?.notifier
+                  ?.isDataGone ??
+              false));
 
   void _cancel() {
     if (_pending) return;
@@ -133,6 +144,7 @@ class _DeleteDialogState extends State<DeleteDialog> {
   String _errorText() => switch (_outcome) {
     DeletionOutcome.unclear => S.deleteErrorUnclear,
     DeletionOutcome.localFailure => S.deleteErrorLocal,
+    null when _dataGone => S.deleteErrorLocal,
     DeletionOutcome.notDeleted => S.deleteErrorOffline,
     _ => S.deleteError,
   };
@@ -150,9 +162,7 @@ class _DeleteDialogState extends State<DeleteDialog> {
         backend: backend,
         errorText: _failed ? _errorText() : null,
         closeOnly:
-            _failed &&
-            (_outcome == DeletionOutcome.unclear ||
-                _outcome == DeletionOutcome.localFailure),
+            _failed && (_outcome == DeletionOutcome.unclear || _dataGone),
         everFailed: _everFailed,
         busy: _busyVisible,
         onDelete: _delete,
