@@ -162,6 +162,12 @@ abstract final class CuraDim {
   static const double tabIcon = 14;
   static const double tabPaddingH = 4;
 
+  /// Engste Stufe der Reiterbreite (nur mit `meta`, nur wenn sonst umgebrochen
+  /// würde): Innenabstand links und rechts sowie Abstand Symbol zu Text. 2 dp
+  /// liegen nicht auf der `CuraSpace`-Skala und sind ein eigenes Reiter-Maß.
+  static const double tabPaddingHTight = 2;
+  static const double tabGapTight = 2;
+
   /// Abstände im Kopf über dem Himmel.
   static const double icebergHeaderTop = 8;
 

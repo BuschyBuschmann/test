@@ -86,6 +86,11 @@ class _IcebergPathViewState extends State<IcebergPathView>
   bool _programmatic = false;
   double _headerHeight = 0;
   int? _alongAnchor;
+
+  /// Stand des Hinweises „Nicht aktuell“ im letzten Aufbau von `_along`: Fällt
+  /// er weg, wird der Kopf festgesetzt und der Scrollbereich neu aufgebaut;
+  /// der Anfangs-Scroll zu Manny läuft dann wie beim Öffnen noch einmal.
+  bool _alongHadNotice = false;
   final ScrollController _alongScroll = ScrollController();
   double _cardHeight = 0;
   IcebergImageSource? _image;
@@ -372,7 +377,10 @@ class _IcebergPathViewState extends State<IcebergPathView>
     final PathViewModel m = widget.model;
     // Beim Öffnen: Kopf oben; nur wenn Manny (heutige Einheit) unter der
     // Leiste läge, so weit scrollen, dass er darüber ganz zu sehen ist.
-    if (_alongAnchor != _selected) {
+    final bool hasNotice = widget.host.notice != null;
+    final bool noticeGone = _alongHadNotice && !hasNotice;
+    _alongHadNotice = hasNotice;
+    if (_alongAnchor != _selected || noticeGone) {
       _alongAnchor = _selected;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         // Mit dem Hinweis „Nicht aktuell“ im Scrollinhalt bleibt der Anfang
