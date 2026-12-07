@@ -15,6 +15,15 @@
 // Fehler erst danach; die Sitzung meldet ihn (`debugPrint`), der lokale
 // Zustand bleibt. Ein Absturz vor dem nächsten Speichern verliert die
 // Einträge (bekannte Grenze).
+//
+// Reihenfolge Haken/Haken zurück (F2-4b2-B2-2-K1): [markDone] wartet nach dem
+// Einreihen der Session auf das Speichern und reiht das Ergebnis erst danach
+// ein. Ein [undoDone] in diesem Fenster stünde sonst vor dem Einfügen, und
+// die Rücknahme ginge am Server verloren. Deshalb laufen [markDone] und
+// [undoDone] je Repository nacheinander ([_inTurn]): ein Schritt beginnt erst,
+// wenn der vorige vollständig eingereiht (und gespeichert bzw. gescheitert)
+// ist; ohne laufenden Schritt beginnt er sofort, synchron wie bisher. Das
+// Schreibtor wird weiter unmittelbar vor jedem Einreihen geprüft.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show debugPrint;
@@ -51,6 +60,27 @@ class RecordRepository {
   /// ([Outbox.sessionNeedsRebuild], F2-3K): dann wird sie neu aufgebaut.
   final Set<String> _sessionsQueued = <String>{};
 
+  /// Ende des zuletzt begonnenen Abhak-Schritts ([markDone]/[undoDone]);
+  /// `null`, wenn keiner läuft.
+  Future<void>? _tail;
+
+  /// Führt [body] nach dem laufenden Abhak-Schritt aus (sofort, wenn keiner
+  /// läuft). Ein Fehler des vorigen Schritts hält den nächsten nicht auf.
+  Future<T> _inTurn<T>(Future<T> Function() body) {
+    final Future<void>? previous = _tail;
+    final Future<T> run = previous == null
+        ? body()
+        : previous.then<T>((_) => body());
+    final Future<void> tail = run.then<void>((_) {}, onError: (Object _) {});
+    _tail = tail;
+    unawaited(
+      tail.then<void>((_) {
+        if (identical(_tail, tail)) _tail = null;
+      }),
+    );
+    return run;
+  }
+
   /// Gleichbleibende ID der Checklisten-Session eines Tages (Plan 8.4: „Geräte-ID
   /// je Tag“).
   String checklistSessionId(Object localDay) =>
@@ -68,6 +98,24 @@ class RecordRepository {
   /// kein Ergebnis eingereiht). Ein Speicherfehler wird nach dem Einreihen
   /// beider Einträge geworfen (siehe Kopf der Datei).
   Future<String?> markDone({
+    required Plan plan,
+    required PlanItem item,
+    required Exercise? exercise,
+    required Object localDay,
+    required List<PlanItem> todayItems,
+    required Framework framework,
+  }) => _inTurn<String?>(
+    () => _markDone(
+      plan: plan,
+      item: item,
+      exercise: exercise,
+      localDay: localDay,
+      todayItems: todayItems,
+      framework: framework,
+    ),
+  );
+
+  Future<String?> _markDone({
     required Plan plan,
     required PlanItem item,
     required Exercise? exercise,
@@ -123,7 +171,10 @@ class RecordRepository {
 
   /// Rückgängig am selben Tag (B-24): löscht das Ergebnis. `false`, wenn das
   /// Schreibtor zu ist (nichts eingereiht).
-  Future<bool> undoDone({
+  Future<bool> undoDone({required PlanItem item, required Object localDay}) =>
+      _inTurn<bool>(() => _undoDone(item: item, localDay: localDay));
+
+  Future<bool> _undoDone({
     required PlanItem item,
     required Object localDay,
   }) async {
@@ -217,33 +268,39 @@ class RecordRepository {
   }) async {
     if (!writable()) return null;
     final String id = appointmentId ?? _newId();
-    await sender.enqueue(
-      appointmentUpsertEntry(
-        entryId: _newId(),
-        now: clock(),
-        appointmentId: id,
-        patientId: patientId,
-        startsAt: startsAt,
-        title: title,
-        treaterId: treaterId,
-        location: location,
-      ),
-    );
-    _drain();
+    try {
+      await sender.enqueue(
+        appointmentUpsertEntry(
+          entryId: _newId(),
+          now: clock(),
+          appointmentId: id,
+          patientId: patientId,
+          startsAt: startsAt,
+          title: title,
+          treaterId: treaterId,
+          location: location,
+        ),
+      );
+    } finally {
+      _drain();
+    }
     return id;
   }
 
   /// `false`, wenn das Schreibtor zu ist (nichts eingereiht).
   Future<bool> deleteAppointment(String appointmentId) async {
     if (!writable()) return false;
-    await sender.enqueue(
-      appointmentDeleteEntry(
-        entryId: _newId(),
-        now: clock(),
-        appointmentId: appointmentId,
-      ),
-    );
-    _drain();
+    try {
+      await sender.enqueue(
+        appointmentDeleteEntry(
+          entryId: _newId(),
+          now: clock(),
+          appointmentId: appointmentId,
+        ),
+      );
+    } finally {
+      _drain();
+    }
     return true;
   }
 }

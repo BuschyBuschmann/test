@@ -363,4 +363,47 @@ void main() {
       expect(r.backend.resultIds, <String>{r.repo.resultId(day, 'a')});
     },
   );
+
+  test('K1: Rückgängig im Speicherfenster von markDone steht hinter dem '
+      'Einfügen; am Server kein Ergebnis', () async {
+    final Rig r = Rig();
+    final Future<String> f = r.done(r.a);
+    final Future<bool> g = r.repo.undoDone(item: r.a, localDay: day);
+    await f;
+    expect(await g, isTrue);
+    await r.sender.drain();
+    expect(
+      <OutboxKind>[for (final OutboxEntry e in r.backend.sent) e.kind],
+      <OutboxKind>[
+        OutboxKind.trainingSessionUpsert,
+        OutboxKind.exerciseResultInsert,
+        OutboxKind.exerciseResultDelete,
+      ],
+    );
+    expect(r.backend.resultIds, isEmpty);
+  });
+
+  test('K4: Speicherfehler bei Terminen: die Runde wird trotzdem angestoßen '
+      '(wie bei markDone/undoDone)', () async {
+    final FailingWriteStore store = FailingWriteStore()..fail = true;
+    final Rig r = Rig(store: store);
+
+    await expectLater(
+      r.repo.saveAppointment(
+        startsAt: DateTime.utc(2026, 11, 3, 9),
+        title: 'Arzt',
+      ),
+      throwsStateError,
+    );
+    await expectLater(r.repo.deleteAppointment('x'), throwsStateError);
+    for (int i = 0; i < 5; i++) {
+      await settle();
+    }
+    // Ohne erneuten Anstoß von außen gesendet: beide Aufrufe haben die Runde
+    // angestoßen, obwohl das Speichern scheiterte.
+    expect(
+      <OutboxKind>[for (final OutboxEntry e in r.backend.sent) e.kind],
+      <OutboxKind>[OutboxKind.appointmentUpsert, OutboxKind.appointmentDelete],
+    );
+  });
 }

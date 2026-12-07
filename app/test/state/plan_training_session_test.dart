@@ -519,4 +519,85 @@ void main() {
       );
     });
   });
+
+  // F2-4b2-B2-2-K1: Haken und Haken zurück kurz hintereinander, ohne
+  // dazwischen zu warten. Die Rücknahme darf nicht vor dem Einfügen in der
+  // Warteschlange landen (B2-A2 „Haken zurück löscht das Ergebnis“).
+  group('Schnelles Wechseln (K1)', () {
+    String id(String item) => r.session.records!.resultId(d0, item);
+
+    test(
+      'erster Haken des Tages, sofort zurück: am Server kein Ergebnis',
+      () async {
+        await ready();
+        final Future<PlanWrite> f = r.session.checkItem('a');
+        final Future<PlanWrite> g = r.session.uncheckItem('a');
+        expect(await f, PlanWrite.applied);
+        expect(await g, PlanWrite.applied);
+        await flush();
+        expect(kinds(r.backend.sent), <OutboxKind>[
+          OutboxKind.trainingSessionUpsert,
+          OutboxKind.exerciseResultInsert,
+          OutboxKind.exerciseResultDelete,
+        ]);
+        expect(state().day.checked, isEmpty);
+        expect(r.backend.resultIds, isEmpty);
+      },
+    );
+
+    test(
+      'Session schon eingereiht, sofort zurück: am Server kein Ergebnis',
+      () async {
+        await ready();
+        await r.session.checkItem('a');
+        await flush();
+        final Future<PlanWrite> f = r.session.checkItem('b');
+        final Future<PlanWrite> g = r.session.uncheckItem('b');
+        await f;
+        await g;
+        await flush();
+        expect(r.backend.resultIds, <String>{id('a')});
+        expect(kinds(r.backend.sent).last, OutboxKind.exerciseResultDelete);
+      },
+    );
+
+    test('Haken zurück, sofort wieder Haken: Ergebnis bleibt', () async {
+      await ready();
+      await r.session.checkItem('a');
+      await r.session.checkItem('b');
+      await flush();
+      final Future<PlanWrite> g = r.session.uncheckItem('a');
+      final Future<PlanWrite> f = r.session.checkItem('a');
+      expect(await g, PlanWrite.applied);
+      expect(await f, PlanWrite.applied);
+      await flush();
+      expect(r.backend.resultIds, <String>{id('a'), id('b')});
+      expect(kinds(r.backend.sent).last, OutboxKind.exerciseResultInsert);
+    });
+
+    test('mehrfaches Wechseln: der Server folgt dem letzten Stand', () async {
+      await ready();
+      final List<Future<PlanWrite>> steps = <Future<PlanWrite>>[
+        r.session.checkItem('a'),
+        r.session.uncheckItem('a'),
+        r.session.checkItem('a'),
+        r.session.uncheckItem('a'),
+        r.session.checkItem('a'),
+      ];
+      for (final Future<PlanWrite> s in steps) {
+        expect(await s, PlanWrite.applied);
+      }
+      await flush();
+      expect(state().day.checked, <String>['a']);
+      expect(r.backend.resultIds, <String>{id('a')});
+
+      final Future<PlanWrite> u = r.session.uncheckItem('a');
+      final Future<PlanWrite> c = r.session.checkItem('a');
+      final Future<PlanWrite> u2 = r.session.uncheckItem('a');
+      await Future.wait(<Future<PlanWrite>>[u, c, u2]);
+      await flush();
+      expect(state().day.checked, isEmpty);
+      expect(r.backend.resultIds, isEmpty);
+    });
+  });
 }
