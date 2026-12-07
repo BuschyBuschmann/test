@@ -277,7 +277,15 @@ class _PhaseTabsState extends State<PhaseTabs> {
                   ),
                 ),
         );
-        final Color frame = c.highContrast
+        // Mit einem ausgelassenen Reiter steht der Rahmen deckend: Der
+        // gestrichelte Rand (`control`, 3,6:1 auf `card`) fiele sonst, mit
+        // 10 % Himmel darunter, im dunklen Thema über Tageshimmel und im
+        // hellen über Nacht auf 2,8 bis 2,9:1 (F2-4b1-7; UI-V3-86 verlangt
+        // 3:1). Ohne ausgelassenen Reiter bleibt der Rahmen wie bisher.
+        final bool anySkipped = widget.tabs.any(
+          (PathTab t) => t.state == PathTabState.skipped,
+        );
+        final Color frame = c.highContrast || anySkipped
             ? c.card
             : c.card.withValues(alpha: CuraDim.tabFrameAlpha);
         return Focus(

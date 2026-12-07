@@ -43,6 +43,7 @@ class PathHost {
     required this.mannyKey,
     this.extraBottom = 0,
     this.notice,
+    this.headerKey,
   });
 
   /// Tipp auf die heutige Einheit: wechselt zu Heute.
@@ -76,4 +77,9 @@ class PathHost {
   /// Hinweis „Nicht aktuell“ (A8): die Ansicht zeigt ihn unter der Kopf-Karte.
   /// `null` (Demo, Plan aktuell) ändert nichts am Layout.
   final Widget? notice;
+
+  /// Schlüssel des feststehenden Kopfes mit Reitern (nur Eisberg, nur solange
+  /// er feststeht): der Screen hält Hinweise unter ihm, damit sie die Reiter
+  /// nicht überdecken. `null`: kein Schlüssel gesetzt, nichts ändert sich.
+  final GlobalKey? headerKey;
 }

@@ -167,7 +167,19 @@
     "iceberg-weeks-8",
     "iceberg-weeks-12",
     "iceberg-phases-6",
-    "iceberg-too-long"
+    "iceberg-too-long",
+    "sk-tabs-skipped",
+    "sk-iceberg-skipped",
+    "sk-iceberg-partial",
+    "sk-iceberg-skipped-selected-dark",
+    "sk-iceberg-goal-partial",
+    "sk-iceberg-hint-skipped-flag",
+    "sk-schedule-skipped",
+    "sk-schedule-partial",
+    "sk-plan-empty",
+    "sk-plan-stale",
+    "sk-plan-stale-schedule",
+    "sk-bound-home-path"
   ],
   "fixedScale": ["chat-manny-scale15", "chats-scale15", "path-header-wrap", "today-wrap"],
   "skies": {

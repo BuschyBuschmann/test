@@ -73,6 +73,82 @@ void main() {
     }
   });
 
+  group('Reiter ausgelassen: Rand und Symbol (E-V3-7 3.1, UI-V3-86)', () {
+    // Mit ausgelassenem Reiter steht der Rahmen deckend (`phase_tabs.dart`,
+    // `anySkipped`): der Himmel spielt keine Rolle.
+    for (final MapEntry<String, CuraColors> e in _themes.entries) {
+      test(e.key, () {
+        final CuraColors c = e.value;
+        final Color frame = c.card;
+        // Gestrichelter Rand 1,5 dp `control`, ↷ und Wort in `text2`.
+        _atLeast(contrastRatio(c.control, frame), _ui, 'Rand 1,5 dp');
+        _atLeast(contrastRatio(c.text2, frame), _text, 'Wort Phase N');
+        _atLeast(contrastRatio(c.text2, frame), _ui, 'Symbol ↷');
+        // Hoher Kontrast: `control` ist `text1` 70 %, also Textkontrast.
+        if (c.highContrast) {
+          _atLeast(contrastRatio(c.control, frame), _text, 'Rand HC');
+        }
+        // Gewählt: Füllung `ink`, Symbol und Wort `onInk`, kein Rand.
+        _atLeast(contrastRatio(c.onInk, c.ink), _text, 'gewählt ↷');
+      });
+    }
+  });
+
+  group(
+    'Ausgelassen: Knoten, Fahne, Label (E-V3-7 3.2, 3.3; UI-V3-88, 91)',
+    () {
+      test('Knotenrand und ↷ auf der weißen Fläche des Knotens', () {
+        // Die weiße Fläche reicht unter den Rand: Bild, Code-Eisberg und Meer
+        // spielen keine Rolle (Painter `_skippedNode`).
+        _atLeast(
+          contrastRatio(SkyTokens.routeUpcomingImage, SkyTokens.underlay),
+          7,
+          'Rand und ↷ (7,6:1)',
+        );
+        _atLeast(
+          contrastRatio(SkyTokens.routeUpcomingImage, SkyTokens.underlay),
+          _ui,
+          'Rand ≥ 3:1',
+        );
+      });
+      test('Hoher Kontrast: Knotenrand auf Weiß', () {
+        _atLeast(
+          contrastRatio(IcebergColors.hcEdge, SkyTokens.underlay),
+          15,
+          'Rand HC (18:1)',
+        );
+        expect(IcebergColors.hcEdge, const Color(0xFF161614));
+      });
+      test('Knotenrand ist der Rand offener Knoten (eine Farbe)', () {
+        expect(SkyTokens.routeUpcomingImage, const Color(0xFF40566A));
+      });
+      test('Fahne: gestricheltes Tuch weiß mit Rand `summitFlagBorder`', () {
+        _atLeast(
+          contrastRatio(SkyTokens.summitFlagBorder, SkyTokens.underlay),
+          _ui,
+          'Tuchrand auf Weiß',
+        );
+        _atLeast(
+          contrastRatio(IcebergColors.hcEdge, SkyTokens.underlay),
+          _text,
+          'Tuchrand HC auf Weiß',
+        );
+      });
+      test('Label mit ↷: Text und Symbol auf der weißen Plakette', () {
+        _atLeast(
+          contrastRatio(IcebergColors.plaqueText, IcebergColors.plaque),
+          _text,
+          'Titel „ausgelassen“',
+        );
+        _atLeast(
+          contrastRatio(IcebergColors.plaqueText, IcebergColors.plaque),
+          _ui,
+          '↷ 16 dp',
+        );
+      });
+    },
+  );
+
   group('Plaketten über dem Himmel (Label, Chips, Ausblick; 3.7)', () {
     for (final MapEntry<String, CuraColors> e in _themes.entries) {
       test(e.key, () {

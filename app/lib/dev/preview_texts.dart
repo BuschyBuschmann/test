@@ -22,6 +22,7 @@ abstract final class PreviewTexts {
   static const String codeBadChars = 'K7M2P-9QXU4';
   static const String dateValue = '3. September 2026';
   static const String yourData = 'Deine Daten';
+  static const String boundInjury = 'Kreuzband';
   static const String injuryOtherValue = 'Schulter ausgekugelt';
 
   static const String cardText = 'Karte: opake Fläche, Haarlinie, kein Blur.';

@@ -4,6 +4,7 @@
 // „geschafft“-Aussage für eine nicht vollständig erledigte Phase (UI-V3-87).
 import 'dart:math' as math;
 
+import 'package:curaone/dev/preview_app.dart';
 import 'package:curaone/l10n/strings_de.dart';
 import 'package:curaone/logic/clock.dart';
 import 'package:curaone/logic/framework.dart';
@@ -15,6 +16,7 @@ import 'package:curaone/theme/cura_icons.dart';
 import 'package:curaone/theme/cura_theme.dart';
 import 'package:curaone/theme/iceberg_painter.dart';
 import 'package:curaone/theme/iceberg_route.dart';
+import 'package:curaone/ui/components/probe_keys.dart';
 import 'package:curaone/ui/path/iceberg/goal_tab.dart';
 import 'package:curaone/ui/path/iceberg/iceberg_card.dart';
 import 'package:curaone/ui/path/iceberg/iceberg_path_view.dart';
@@ -471,6 +473,53 @@ void main() {
       expect(calls.today, 0);
       expect(m.skippedHintFor(p1.end), S.hintSkippedPhase);
       expect(m.skippedHintFor(p1.weeks[0].goal), S.hintSkippedWeek);
+    });
+  });
+
+  group('Rahmen und Hinweis (F2-4b1-7)', () {
+    Color frameOf(WidgetTester tester) {
+      final DecoratedBox box = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byType(PhaseTabs),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      return (box.decoration as BoxDecoration).color!;
+    }
+
+    testWidgets('mit ausgelassenem Reiter steht der Rahmen deckend', (
+      WidgetTester tester,
+    ) async {
+      await _pump(tester, _mixed());
+      expect(frameOf(tester).a, 1.0);
+    });
+
+    testWidgets('ohne ausgelassenen Reiter bleibt der Rahmen bei 90 %', (
+      WidgetTester tester,
+    ) async {
+      final List<Phase> ph = _phases(<int>[1, 1]);
+      await _pump(tester, _model(ph, current: 'p1'));
+      expect(frameOf(tester).a, closeTo(0.9, 0.01));
+    });
+
+    testWidgets('Hinweis zur Fahne einer ausgelassenen Phase überdeckt die '
+        'Reiter nicht (Szenario sk-iceberg-hint-skipped-flag)', (
+      WidgetTester tester,
+    ) async {
+      setViewport(tester, Viewports.phone);
+      await tester.pumpWidget(
+        const PreviewApp(
+          config: PreviewConfig(scenarioId: 'sk-iceberg-hint-skipped-flag'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final Finder hint = find.byKey(ProbeKeys.hint);
+      expect(hint, findsOneWidget);
+      final double tabsBottom = tester.getRect(find.byType(PhaseTabs)).bottom;
+      expect(tester.getRect(hint).top, greaterThanOrEqualTo(tabsBottom));
+      await tester.pumpWidget(const SizedBox.shrink());
     });
   });
 

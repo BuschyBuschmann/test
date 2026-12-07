@@ -21,6 +21,7 @@ import 'scenarios_code_start.dart';
 import 'scenarios_components.dart';
 import 'scenarios_iceberg.dart';
 import 'scenarios_path.dart';
+import 'scenarios_path_plan.dart';
 import 'scenarios_today.dart';
 
 /// Alle Szenarien, in der Reihenfolge der Kontaktbögen.
@@ -32,6 +33,7 @@ final List<Scenario> kScenarios = <Scenario>[
   ...kTodayScenarios,
   ...kShellScenarios,
   ...kIcebergScenarios,
+  ...kPathPlanScenarios,
 ];
 
 Scenario? scenarioById(String id) {

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/strings_de.dart';
 import '../logic/app_state.dart';
+import '../logic/framework.dart' show Framework;
 import '../ui/components/probe_keys.dart';
 import 'preview_script.dart' show kPreviewScrollEnd;
 
@@ -72,6 +73,7 @@ class AppSeed {
     this.todayBubble = false,
     this.daysAfterTaps = 0,
     this.deleteMode = DeleteSeedMode.normal,
+    this.bound,
   });
 
   /// Szenario auf dem Ziel **Pfad**: Die App startet wie in der Produktion auf
@@ -91,6 +93,9 @@ class AppSeed {
     pathMode: pathMode,
     focusField: focusField,
   );
+
+  /// Backend-Modus: gebundener Patient mit Plan (`sk-*`); `null` = Demo.
+  final BoundSeed? bound;
 
   /// Verhalten des Löschens (Löschdialog-Szenarien).
   final DeleteSeedMode deleteMode;
@@ -137,6 +142,21 @@ class AppSeed {
   /// [kPreviewScrollEnd] scrollt an dieser Stelle den sichtbaren Hauptbereich
   /// ans Ende.
   final List<String> taps;
+}
+
+/// Backend-Modus eines App-Szenarios (F2-4b1-7): ein gebundener Patient mit
+/// diesem Plan. Die Prüfumgebung baut die echte Sitzung über einem
+/// Fake-Backend im Arbeitsspeicher (`preview_backend.dart`); die App startet
+/// wie nach einem Neustart eines gebundenen Geräts (Plan laden, dann Home).
+class BoundSeed {
+  const BoundSeed({required this.framework, this.stale = false});
+
+  /// Der Plan des Patienten (Server und, bei [stale], Zwischenspeicher).
+  final Framework framework;
+
+  /// Der Server ist nicht erreichbar: der Plan stammt aus dem
+  /// Zwischenspeicher („Nicht aktuell“, A8).
+  final bool stale;
 }
 
 typedef AppSeedBuilder = AppSeed Function(ScenarioEnv env);

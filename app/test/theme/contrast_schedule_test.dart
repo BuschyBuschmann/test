@@ -68,6 +68,20 @@ List<_Pair> _pairs(CuraColors c) => <_Pair>[
   // nicht in der Füllung `lead`: `lead` gegen die dunklen Gründe hat nur
   // 2,0 bis 2,3:1 (Brief 3.1 nennt für die Fläche keinen Wert).
   _Pair('text2/card (ausgelassen ↷)', c.text2, c.card, 3),
+  // Ausgelassen und teilweise (F2-4b1-7; E-V3-7 3.6, UI-V3-95, UI-V3-96):
+  // gestrichelter Rand der Kästchen und der Phasenzeile, ↷, Wort und Titel.
+  _Pair('control/card (Rand ausgelassen, gestrichelt)', c.control, c.card, 3),
+  _Pair(
+    'control/raised (Rand ausgelassen, aktuelle Woche)',
+    c.control,
+    c.raised,
+    3,
+  ),
+  _Pair('text2/card (↷ im ausgelassenen Kästchen)', c.text2, c.card, 3),
+  _Pair('text2/raised (↷ im ausgelassenen Kästchen)', c.text2, c.raised, 3),
+  _Pair('text2/card (Wort ausgelassen/teilweise)', c.text2, c.card, 4.5),
+  _Pair('text2/raised (Wort ausgelassen/teilweise)', c.text2, c.raised, 4.5),
+  _Pair('text2/card (Titel früherer Phase, Abschluss)', c.text2, c.card, 4.5),
   // Finale-Karte.
   _Pair('onLead/lead (Titel)', c.onLead, c.lead, 4.5),
   _Pair('onLead2/lead (Untertitel, Woche)', c.onLead2, c.lead, 4.5),

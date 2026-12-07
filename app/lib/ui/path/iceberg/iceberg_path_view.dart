@@ -408,6 +408,7 @@ class _IcebergPathViewState extends State<IcebergPathView>
     final Widget header = KeyedSubtree(
       key: pinHeader ? ProbeKeys.header : ProbeKeys.scrollHeader,
       child: SizeReporter(
+        key: pinHeader ? widget.host.headerKey : null,
         onSize: (Size s) =>
             _report((double v) => _headerHeight = v, s.height, _headerHeight),
         child: _headerBlock(context, sky),
@@ -523,6 +524,7 @@ class _IcebergPathViewState extends State<IcebergPathView>
             KeyedSubtree(
               key: ProbeKeys.header,
               child: SizeReporter(
+                key: widget.host.headerKey,
                 onSize: (Size s) => _report(
                   (double v) => _headerHeight = v,
                   s.height,

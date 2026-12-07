@@ -71,6 +71,7 @@ class _PathScreenState extends State<PathScreen> {
   final GlobalKey _rootKey = GlobalKey();
   final GlobalKey _mannyKey = GlobalKey();
   final GlobalKey _noticeKey = GlobalKey(debugLabel: 'Nicht aktuell');
+  final GlobalKey _headKey = GlobalKey(debugLabel: 'Kopf mit Reitern');
 
   AppController? _controllerRef;
   bool _wasActive = false;
@@ -276,6 +277,20 @@ class _PathScreenState extends State<PathScreen> {
     return ro.localToGlobal(Offset.zero) & ro.size;
   }
 
+  /// Unterkante des feststehenden Kopfes samt Reitern im Eisberg (lokal im
+  /// Root, plus Abstand): Ein Hinweis zu etwas weit oben in der Szene (Fahne
+  /// einer ausgelassenen Phase) darf die Reiter nicht überdecken (F2-4b1-7).
+  /// `0`, wenn kein feststehender Kopf im Baum steht (Spielplan, große
+  /// Schrift: der Kopf scrollt mit).
+  double _pinnedHeadFloor(RenderBox root) {
+    final RenderObject? head = _headKey.currentContext?.findRenderObject();
+    if (head is! RenderBox || !head.attached || !head.hasSize) return 0;
+    final double bottom = root
+        .globalToLocal(head.localToGlobal(Offset(0, head.size.height)))
+        .dy;
+    return bottom + CuraSpace.s2;
+  }
+
   /// Blase oder Hinweis über dem Ziel [target] (lokal im Root).
   Widget _bubble({
     required Key probe,
@@ -284,6 +299,7 @@ class _PathScreenState extends State<PathScreen> {
     required Size viewport,
     required bool allowSide,
     VoidCallback? onClose,
+    double topFloor = 0,
   }) {
     final CuraTypography type = CuraTypography.of(context);
     final TextScaler scaler = MediaQuery.textScalerOf(context);
@@ -295,9 +311,15 @@ class _PathScreenState extends State<PathScreen> {
       textScale: scaler.scale(CuraSize.textScaleUnit),
       measure: (BubbleArrow arrow, double maxWidth) =>
           _bubbleSize(text, arrow, maxWidth, type, scaler),
-      topLimit: MediaQuery.paddingOf(context).top + kOverlayTopLimit,
+      topLimit: math.max(
+        MediaQuery.paddingOf(context).top + kOverlayTopLimit,
+        topFloor,
+      ),
     );
-    final double top = MediaQuery.paddingOf(context).top + kOverlayTopLimit;
+    final double top = math.max(
+      MediaQuery.paddingOf(context).top + kOverlayTopLimit,
+      topFloor,
+    );
     final double floor =
         viewport.height - BottomNav.occupiedHeight(context) - CuraSpace.s2;
     // Oben kein Platz (Ziel am oberen Rand der Liste): die Blase steht unter
@@ -341,7 +363,7 @@ class _PathScreenState extends State<PathScreen> {
     );
   }
 
-  List<Widget> _overlays(PathViewModel m, int week) {
+  List<Widget> _overlays(PathViewModel m, int week, {required bool iceberg}) {
     final RenderObject? root = _rootKey.currentContext?.findRenderObject();
     if (root is! RenderBox || !root.attached || !root.hasSize) {
       final bool want =
@@ -367,6 +389,7 @@ class _PathScreenState extends State<PathScreen> {
             target: local(anchor),
             viewport: root.size,
             allowSide: false,
+            topFloor: iceberg ? _pinnedHeadFloor(root) : 0,
           ),
         );
       }
@@ -446,6 +469,7 @@ class _PathScreenState extends State<PathScreen> {
       mannyKey: _mannyKey,
       extraBottom: _transient.hintUnitId == null ? 0 : CuraDim.hintReserve,
       notice: notice,
+      headerKey: _headKey,
     );
     final bool schedule =
         DisplayScope.maybeOf(context)?.settings.pathView ==
@@ -458,7 +482,10 @@ class _PathScreenState extends State<PathScreen> {
       child: Stack(
         key: _rootKey,
         fit: StackFit.expand,
-        children: <Widget>[view, ..._overlays(model, data.week)],
+        children: <Widget>[
+          view,
+          ..._overlays(model, data.week, iceberg: !schedule),
+        ],
       ),
     );
   }

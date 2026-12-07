@@ -28,6 +28,7 @@ import '../theme/cura_metrics.dart';
 import '../theme/cura_motion.dart';
 import '../theme/cura_theme.dart';
 import '../ui/components/probe_keys.dart';
+import 'preview_backend.dart';
 import 'preview_script.dart';
 import 'preview_stores.dart';
 import 'preview_texts.dart';
@@ -213,22 +214,30 @@ class _AppRuntime {
     this.startup,
     this.display, [
     this._clock,
+    this.backend,
   ]);
+
+  /// Sitzung eines gebundenen Szenarios (`AppSeed.bound`); sonst `null`.
+  final PreviewBackendStack? backend;
 
   /// Szenario-Uhr (veränderlich für Zeitsprünge); `null` bei `live`.
   final _PreviewClock? _clock;
 
-  PathSource get pathSource => switch (seed.pathMode) {
-    PathSeedMode.ready => const ImmediatePathSource(),
-    PathSeedMode.loading => const PendingPathSource(),
-    PathSeedMode.error => const FailingPathSource(),
-  };
+  PathSource get pathSource =>
+      backend?.pathSource ??
+      switch (seed.pathMode) {
+        PathSeedMode.ready => const ImmediatePathSource(),
+        PathSeedMode.loading => const PendingPathSource(),
+        PathSeedMode.error => const FailingPathSource(),
+      };
 
-  TodaySource get todaySource => switch (seed.todayMode) {
-    TodaySeedMode.ready => const ImmediateTodaySource(),
-    TodaySeedMode.loading => const PendingTodaySource(),
-    TodaySeedMode.error => const FailingTodaySource(),
-  };
+  TodaySource get todaySource =>
+      backend?.todaySource ??
+      switch (seed.todayMode) {
+        TodaySeedMode.ready => const ImmediateTodaySource(),
+        TodaySeedMode.loading => const PendingTodaySource(),
+        TodaySeedMode.error => const FailingTodaySource(),
+      };
 
   /// Verschiebt die Uhr des Szenarios (nur Szenarien mit Seed): Zeitsprung
   /// nach den Tipps (`today-newday-snackbar`).
@@ -268,6 +277,27 @@ class _AppRuntime {
             DeleteSeedMode.failing => FailingDeleteStateStore(seed.state),
           };
     final _PreviewClock clock = _PreviewClock(now);
+    final BoundSeed? bound = seed.bound;
+    if (bound != null) {
+      // Backend-Modus: Sitzung und Quellen über einem Fake-Backend.
+      final PreviewBackendStack stack = PreviewBackendStack.create(
+        clock: () => clock.now,
+        store: store,
+        seed: bound,
+      );
+      stack.controller.transient.todayBubbleSuppressed = !seed.todayBubble;
+      return _AppRuntime._(
+        stack.controller,
+        seed,
+        stack.startup,
+        DisplayController(
+          worldClock: WorldClock(() => clock.now),
+          initial: DisplaySettings(world: config.sky, theme: config.theme),
+        ),
+        clock,
+        stack,
+      );
+    }
     final AppController controller = _controller(() => clock.now, store, store);
     controller.transient.todayBubbleSuppressed = !seed.todayBubble;
     return _AppRuntime._(
@@ -307,7 +337,12 @@ class _AppRuntime {
   final DisplayController display;
 
   void dispose() {
-    controller.dispose();
+    final PreviewBackendStack? stack = backend;
+    if (stack == null) {
+      controller.dispose();
+    } else {
+      stack.dispose();
+    }
     display.dispose();
   }
 }
@@ -387,6 +422,7 @@ class _PreviewAppState extends State<PreviewApp> {
         controller: runtime.controller,
         display: runtime.display,
         startup: runtime.startup,
+        session: runtime.backend?.session,
         pathSource: runtime.pathSource,
         todaySource: runtime.todaySource,
         previewWrapper: (BuildContext context, Widget child) {
