@@ -71,6 +71,8 @@ AppState undoTraining(AppState s, TrainingSnapshot snap) {
     prefs: s.prefs,
     manny: s.manny,
     celebration: snap.celebration,
+    mannyLook: s.mannyLook,
+    account: s.account,
   );
 }
 

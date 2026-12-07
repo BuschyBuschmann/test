@@ -5,6 +5,7 @@ import 'package:curaone/data/manny_chat_source.dart';
 import 'package:curaone/state/app_controller.dart';
 import 'package:curaone/state/backend_session.dart';
 import 'package:curaone/state/display_controller.dart';
+import 'package:curaone/state/session_sources.dart';
 import 'package:curaone/ui/path/path_source.dart';
 import 'package:curaone/ui/today/today_source.dart';
 import 'package:flutter/material.dart';
@@ -51,8 +52,17 @@ Future<void> pumpCura(
       navigatorKey: navigatorKey,
       startup: startup,
       chatSource: chatSource ?? const ExampleMannyChatSource(),
-      pathSource: pathSource ?? const ImmediatePathSource(),
-      todaySource: todaySource ?? const ImmediateTodaySource(),
+      // Im Backend-Modus die Quellen der Produktion (`buildProductionBackend`).
+      pathSource:
+          pathSource ??
+          (session == null
+              ? const ImmediatePathSource()
+              : SessionPathSource(session)),
+      todaySource:
+          todaySource ??
+          (session == null
+              ? const ImmediateTodaySource()
+              : SessionTodaySource(session)),
       // Overrides wirken nur im `MaterialApp.builder` (Plan 8.1).
       previewWrapper:
           (textScale != 1 ||

@@ -32,7 +32,10 @@ import '../../logic/date_format.dart';
 import '../../logic/injury_type.dart';
 import '../../logic/profile.dart';
 import '../../state/app_controller.dart';
+import '../../logic/framework.dart';
 import '../../state/app_scope.dart';
+import '../../state/backend_session.dart';
+import '../../state/session_scope.dart';
 import '../../theme/cura_colors.dart';
 import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
@@ -195,11 +198,131 @@ class _DataSheetState extends State<DataSheet> {
     );
   }
 
+  /// Abschnitt „Daten löschen“ samt Trennlinie. `Offstage` statt `if`: die
+  /// Struktur bleibt gleich, die Felder darüber behalten Element, Fokus und
+  /// Eingabeverbindung, wenn die Tastatur erscheint. Ausgeblendet nimmt der
+  /// Abschnitt weder Platz, noch Fokus, noch Semantik.
+  Widget _deleteSection({required bool showDelete, String? text}) {
+    final CuraColors colors = CuraColors.of(context);
+    final CuraTypography type = CuraTypography.of(context);
+    return Offstage(
+      offstage: !showDelete,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const SizedBox(height: CuraSpace.s6),
+          SizedBox(
+            height: CuraSize.hairline,
+            child: ColoredBox(color: colors.hair),
+          ),
+          const SizedBox(height: CuraSpace.s6),
+          _section(S.dataDeleteLabel),
+          const SizedBox(height: CuraSpace.s2),
+          Text(
+            text ?? S.dataDeleteText,
+            style: type.body.copyWith(color: colors.text2),
+          ),
+          const SizedBox(height: CuraSpace.s3),
+          SecondaryButton(
+            label: S.dataDeleteButton,
+            icon: CuraIcons.trash,
+            focusNode: _deleteFocus,
+            onPressed: _openDelete,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Eine lesbare Angabe unter ihrer Abschnittsüberschrift.
+  Widget _readOnly(String? value) {
+    final CuraColors colors = CuraColors.of(context);
+    final CuraTypography type = CuraTypography.of(context);
+    return Text(
+      value ?? S.dataValueMissing,
+      style: type.body.copyWith(color: colors.text1),
+    );
+  }
+
+  /// Backend-Modus (A11): Name, Verletzung und Datum kommen vom Physio und
+  /// sind nur lesbar; es gibt weder Entwurf noch „Speichern“. Löschen und
+  /// Datenschutz bleiben.
+  Widget _buildBound(BuildContext context, BackendSession session) {
+    final CuraColors colors = CuraColors.of(context);
+    final CuraTypography type = CuraTypography.of(context);
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final Framework? framework = session.framework;
+    final String first = framework?.patient.firstName.trim() ?? '';
+    final String last = framework?.patient.lastName?.trim() ?? '';
+    final String name = <String>[
+      if (first.isNotEmpty) first,
+      if (last.isNotEmpty) last,
+    ].join(' ');
+    final Injury? injury = framework?.injury;
+    final String label = injury?.label.trim() ?? '';
+    final bool largeText =
+        scaler.scale(CuraSize.textScaleUnit) >= CuraSize.textScaleScrollAlong;
+    final bool compact = largeText || CuraSheetScope.compactOf(context);
+    final bool showDelete =
+        !(CuraSheetScope.compactOf(context) &&
+            CuraSheetScope.keyboardVisibleOf(context));
+    return CuraSheetFrame(
+      header: SheetTitleBar(
+        title: S.dataSheetTitle,
+        subtitle: compact ? null : S.dataSheetSubtitleBackend,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.only(bottom: CuraSpace.s2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (compact)
+              Text(
+                S.dataSheetSubtitleBackend,
+                style: type.secondary.copyWith(color: colors.text2),
+              )
+            else
+              const SizedBox.shrink(),
+            SizedBox(height: compact ? CuraSpace.s4 : CuraSpace.s2),
+            _section(S.dataProfileLabel),
+            const SizedBox(height: CuraSpace.s2),
+            _readOnly(name.isEmpty ? null : name),
+            const SizedBox(height: CuraSpace.s6),
+            _section(S.dataInjuryLabel),
+            const SizedBox(height: CuraSpace.s2),
+            _readOnly(label.isEmpty ? null : label),
+            const SizedBox(height: CuraSpace.s6),
+            _section(S.dataDateLabel),
+            const SizedBox(height: CuraSpace.s2),
+            _readOnly(
+              injury == null ? null : formatDateFull(injury.referenceDate),
+            ),
+            _deleteSection(
+              showDelete: showDelete,
+              text: S.dataDeleteTextBackend,
+            ),
+            const SizedBox(height: CuraSpace.s4),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: CuraTextButton(
+                label: S.dataPrivacyEntry,
+                focusNode: _privacyFocus,
+                onPressed: _openPrivacy,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppController c = AppScope.of(context);
     final CuraColors colors = CuraColors.of(context);
     final CuraTypography type = CuraTypography.of(context);
+    final BackendSession? session = SessionScope.maybeOf(context);
+    if (session != null) return _buildBound(context, session);
     final bool dirty = _draft.isDirty(c.state);
     final bool canSave = _draft.canSave(c.state, c.today);
     final LocalDay? date = _draft.injuryDate;
@@ -322,37 +445,7 @@ class _DataSheetState extends State<DataSheet> {
                       ],
                     ),
                   ),
-                  // `Offstage` statt `if`: die Struktur bleibt gleich, die Felder
-                  // darüber behalten Element, Fokus und Eingabeverbindung, wenn
-                  // die Tastatur erscheint. Ausgeblendet nimmt der Abschnitt
-                  // weder Platz, noch Fokus, noch Semantik.
-                  Offstage(
-                    offstage: !showDelete,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        const SizedBox(height: CuraSpace.s6),
-                        SizedBox(
-                          height: CuraSize.hairline,
-                          child: ColoredBox(color: colors.hair),
-                        ),
-                        const SizedBox(height: CuraSpace.s6),
-                        _section(S.dataDeleteLabel),
-                        const SizedBox(height: CuraSpace.s2),
-                        Text(
-                          S.dataDeleteText,
-                          style: type.body.copyWith(color: colors.text2),
-                        ),
-                        const SizedBox(height: CuraSpace.s3),
-                        SecondaryButton(
-                          label: S.dataDeleteButton,
-                          icon: CuraIcons.trash,
-                          focusNode: _deleteFocus,
-                          onPressed: _openDelete,
-                        ),
-                      ],
-                    ),
-                  ),
+                  _deleteSection(showDelete: showDelete),
                   const SizedBox(height: CuraSpace.s4),
                   Align(
                     alignment: AlignmentDirectional.centerStart,

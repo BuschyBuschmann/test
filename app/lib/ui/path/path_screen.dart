@@ -34,6 +34,7 @@ import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
 import '../../state/backend_session.dart';
 import '../../state/display_scope.dart';
+import '../../state/session_scope.dart';
 import '../../state/transient_ui.dart';
 import '../../theme/cura_component_metrics.dart';
 import '../../theme/cura_metrics.dart';
@@ -136,6 +137,9 @@ class _PathScreenState extends State<PathScreen> {
     if (widget.load != PathLoadState.ready) return;
     final HomeShellState shell = HomeShellScope.of(context);
     if (shell.activeTab != HomeTab.path) return;
+    // Backend-Modus: keine Beispielblasen (Tagessatz, Feier) für einen
+    // gebundenen Patienten; Manny-Anlässe aus dem Plan folgen mit F2-4b2.
+    if (SessionScope.read(context) != null) return;
     // Liegt eine Route über Home (Sheet, Chat), erscheint keine Blase darunter:
     // sie zählte sonst unbemerkt als gezeigt.
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;

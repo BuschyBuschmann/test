@@ -4,6 +4,7 @@ import 'package:curaone/logic/app_state.dart';
 import 'package:curaone/logic/clock.dart';
 import 'package:curaone/logic/day_program.dart';
 import 'package:curaone/logic/day_rollover.dart';
+import 'package:curaone/logic/manny_look.dart';
 import 'package:curaone/logic/manny_state.dart';
 import 'package:curaone/logic/path_generator.dart';
 import 'package:curaone/logic/streak.dart';
@@ -22,6 +23,21 @@ void main() {
       final RolloverResult r = rollover(s, kToday);
       expect(r.changed, isFalse);
       expect(identical(r.state, s), isTrue);
+    });
+
+    test('Konto und Manny-Look überleben den Tageswechsel (Backend-Modus)', () {
+      final AccountState account = AccountState(
+        patientId: 'patient-1',
+        boundAt: DateTime.utc(2026, 10, 1, 8),
+      );
+      final AppState s = onboardedState().copyWith(
+        account: account,
+        mannyLook: MannyLook.ohne,
+      );
+      final RolloverResult r = rollover(s, next);
+      expect(r.changed, isTrue);
+      expect(r.state.account, account);
+      expect(r.state.mannyLook, MannyLook.ohne);
     });
 
     test('setzt Tagesänderungen und done zurück, behält Zeitwahl (N-8)', () {

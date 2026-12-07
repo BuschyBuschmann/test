@@ -16,12 +16,17 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/strings_de.dart';
+import '../../logic/framework.dart';
 import '../../logic/manny_look.dart';
+import '../../logic/path_derivation.dart';
+import '../../logic/path_view_model.dart';
 import '../../logic/path_generator.dart';
 import '../../logic/profile_summary.dart';
 import '../../logic/streak.dart';
 import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
+import '../../state/backend_session.dart';
+import '../../state/session_scope.dart';
 import '../../theme/cura_colors.dart';
 import '../../theme/cura_component_metrics.dart';
 import '../../theme/cura_metrics.dart';
@@ -67,13 +72,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final AppController controller = AppScope.of(context);
     final state = controller.state;
-    final progress = computePathProgress(
-      injuryDate: state.onboarding.injuryDate,
-      today: controller.today,
-      completedUnitIds: state.path.completedUnitIds,
-    );
+    final BackendSession? session = SessionScope.maybeOf(context);
     final StreakView streak = StreakEngine.view(state.streak);
-    final String name = state.onboarding.firstName.trim();
+    final String name;
+    final String? subtitle;
+    final int trainingDays;
+    if (session == null) {
+      final progress = computePathProgress(
+        injuryDate: state.onboarding.injuryDate,
+        today: controller.today,
+        completedUnitIds: state.path.completedUnitIds,
+      );
+      name = state.onboarding.firstName.trim();
+      subtitle = S.profileSubtitle(
+        injuryShortName(state.onboarding.injuryType),
+        progress.phase,
+        progress.week,
+      );
+      trainingDays = trainingDaysDone(progress);
+    } else {
+      // Backend-Modus (F2-4b1-6): Name und Verletzung vom Physio, Phase und
+      // Woche aus dem Plan; nie Beispieldaten.
+      final DerivedPath derived = session.derivedPath();
+      final Framework? framework = session.framework;
+      name = framework?.patient.firstName.trim() ?? '';
+      final String label = framework?.injury?.label.trim() ?? '';
+      final bool hasPlan = derived.available && !derived.isEmpty;
+      subtitle = hasPlan
+          ? (label.isEmpty
+                ? S.profileSubtitleNoInjury(derived.phase, derived.week)
+                : S.profileSubtitle(label, derived.phase, derived.week))
+          : (label.isEmpty ? null : label);
+      trainingDays = derived.model.weeks.fold<int>(
+        0,
+        (int n, WeekView w) =>
+            n + w.days.where((UnitView u) => u.state == UnitState.done).length,
+      );
+    }
     final String initial = nameInitial(name);
     final MannyLook look = state.mannyLook;
     final String lookName = look == MannyLook.brille
@@ -82,11 +117,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final CuraColors colors = CuraColors.of(context);
     final Widget header = PageHeader(
       title: name.isEmpty ? S.navProfile : name,
-      subtitle: S.profileSubtitle(
-        injuryShortName(state.onboarding.injuryType),
-        progress.phase,
-        progress.week,
-      ),
+      subtitle: subtitle,
     );
     final List<SettingsRow> rows = <SettingsRow>[
       SettingsRow(
@@ -126,7 +157,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       children: <Widget>[
         _ProfileStats(
           streak: streak.count,
-          trainingDays: trainingDaysDone(progress),
+          trainingDays: trainingDays,
           freezes: streak.freezes,
         ),
         Semantics(

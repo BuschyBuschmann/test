@@ -9,6 +9,7 @@ import 'package:curaone/logic/clock.dart';
 import 'package:curaone/logic/framework.dart';
 import 'package:curaone/state/session_sources.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
+import 'package:curaone/ui/home/home_shell.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -40,9 +41,25 @@ void main() {
     });
   }
 
+  /// Nie Onboarding, nie Beispieldaten (Beispielpfad, Demo-Programm).
   void expectNoDemo() {
     expect(find.text('Schritt 1 von 5'), findsNothing);
+    expect(find.text(S.samplePathLabel), findsNothing);
+    expect(find.text(S.trainingLog), findsNothing);
+  }
+
+  /// Zusätzlich noch nicht Home (Laden, Fehler, Startsperre, Code-Start).
+  void expectNoHome() {
+    expectNoDemo();
     expect(find.byType(BottomNav), findsNothing);
+  }
+
+  /// Der Plan ist da: Home (Leiste), Heute als Platzhalter.
+  void expectBoundHome() {
+    expectNoDemo();
+    expect(find.byType(HomeShell), findsOneWidget);
+    expect(find.byType(BottomNav), findsOneWidget);
+    expect(find.text(S.planLoadedPlaceholder), findsOneWidget);
   }
 
   testWidgets('nicht gebunden: Code-Start, weder Onboarding noch Home', (
@@ -50,20 +67,18 @@ void main() {
   ) async {
     await pump(tester);
     expect(find.text(S.onboardingTitleLook), findsOneWidget);
-    expectNoDemo();
+    expectNoHome();
     expect(r.backend.calls, isNot(contains('fetchFramework')));
     await disposeApp(tester);
   });
 
-  testWidgets('gebunden: Plan geladen, nicht Home und nicht der Beispielpfad', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('gebunden: Plan geladen, Home mit Heute-Platzhalter, nie der '
+      'Beispielpfad', (WidgetTester tester) async {
     await boundAndRestarted(tester);
     await pump(tester);
-    expect(find.text(S.planLoadedPlaceholder), findsOneWidget);
+    expectBoundHome();
     expect(find.text(S.planStale), findsNothing);
     expect(find.text(S.planLoadError), findsNothing);
-    expectNoDemo();
     expect(r.backend.calls, contains('fetchFramework'));
     await disposeApp(tester);
   });
@@ -78,7 +93,7 @@ void main() {
       // Der Plan ist entweder noch im Laden oder schon da; nie Demo.
       expectNoDemo();
       await tester.pumpAndSettle();
-      expect(find.text(S.planLoadedPlaceholder), findsOneWidget);
+      expectBoundHome();
       await disposeApp(tester);
     },
   );
@@ -94,13 +109,13 @@ void main() {
       expect(find.text(S.planLoadError), findsOneWidget);
       expect(find.text(S.retry), findsOneWidget);
       expect(find.text(S.planLoadedPlaceholder), findsNothing);
-      expectNoDemo();
+      expectNoHome();
 
       r.backend.fetchFrameworkError = null;
       await tester.tap(find.text(S.retry));
       await tester.pumpAndSettle();
       expect(find.text(S.planLoadError), findsNothing);
-      expect(find.text(S.planLoadedPlaceholder), findsOneWidget);
+      expectBoundHome();
       await disposeApp(tester);
     },
   );
@@ -111,7 +126,7 @@ void main() {
     await boundAndRestarted(tester);
     r.backend.fetchFrameworkError = netFail;
     await pump(tester);
-    expect(find.text(S.planLoadedPlaceholder), findsOneWidget);
+    expectBoundHome();
     expect(find.text(S.planStale), findsOneWidget);
     expect(find.text(S.planLoadError), findsNothing);
     await disposeApp(tester);
@@ -158,7 +173,7 @@ void main() {
     await pump(tester);
     expect(find.text(S.startDeletionPending), findsOneWidget);
     expect(find.text(S.planLoadedPlaceholder), findsNothing);
-    expectNoDemo();
+    expectNoHome();
 
     r.backend
       ..fetchAccountError = null
@@ -179,7 +194,7 @@ void main() {
       'gelöscht', (WidgetTester tester) async {
     await boundAndRestarted(tester);
     await pump(tester);
-    expect(find.text(S.planLoadedPlaceholder), findsOneWidget);
+    expectBoundHome();
     r.backend.bound = false;
     await tester.runAsync(() async {
       try {

@@ -34,6 +34,10 @@ RolloverResult rollover(AppState s, LocalDay today) {
       prefs: s.prefs,
       manny: s.manny,
       celebration: keepCelebration ? celebration : null,
+      // Look und Konto überleben den Tageswechsel (ohne `account` fiele ein
+      // gebundener Patient um Mitternacht zurück zum Code-Start).
+      mannyLook: s.mannyLook,
+      account: s.account,
     ),
     changed: true,
   );

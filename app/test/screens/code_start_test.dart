@@ -11,6 +11,7 @@ import 'package:curaone/logic/manny_look.dart';
 import 'package:curaone/ui/components/code_field.dart';
 import 'package:curaone/ui/components/notice_card.dart';
 import 'package:curaone/ui/data_sheet/delete_dialog.dart';
+import 'package:curaone/ui/home/home_shell.dart';
 import 'package:curaone/ui/routes/app_routes.dart';
 import 'package:curaone/ui/start/code_start_flow.dart';
 import 'package:curaone/ui/start/start_loading_screen.dart';
@@ -36,6 +37,36 @@ void main() {
 
   Future<void> pump(WidgetTester tester) =>
       pumpCura(tester, r.controller, session: r.session);
+
+  /// Der Plan ist da und Home steht (Heute-Platzhalter, auch wenn ein anderes
+  /// Ziel aktiv ist).
+  void expectBoundHome() {
+    expect(find.byType(HomeShell), findsOneWidget);
+    expect(
+      find.text(S.planLoadedPlaceholder, skipOffstage: false),
+      findsOneWidget,
+    );
+  }
+
+  void expectNoBoundHome() {
+    expect(find.byType(HomeShell), findsNothing);
+    expect(
+      find.text(S.planLoadedPlaceholder, skipOffstage: false),
+      findsNothing,
+    );
+  }
+
+  /// Der Weg des Nutzers zum Lösch-Dialog: Profil, „Deine Daten“, „Alle Daten
+  /// löschen und neu starten“.
+  Future<void> openDeleteFromProfile(WidgetTester tester) async {
+    await openTab(tester, S.navProfile);
+    await tester.tap(find.text(S.profileRowData));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(S.dataDeleteButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.dataDeleteButton));
+    await tester.pumpAndSettle();
+  }
 
   /// Echte Zeit für Speicher und Netz der Prüfumgebung, dann einschwingen.
   Future<void> work(WidgetTester tester) async {
@@ -339,7 +370,7 @@ void main() {
       await tapText(tester, S.csConsentAgree);
       expect(r.backend.consents, <String>['physio_sharing:physio_sharing-2']);
       expect(r.controller.state.consent, isNotNull);
-      expect(find.text(S.planLoadedPlaceholder), findsOneWidget);
+      expectBoundHome();
       await disposeApp(tester);
     });
 
@@ -359,7 +390,7 @@ void main() {
 
       r.backend.consentError = null;
       await tapText(tester, S.retry);
-      expect(find.text(S.planLoadedPlaceholder), findsOneWidget);
+      expectBoundHome();
       await disposeApp(tester);
     });
 
@@ -376,7 +407,7 @@ void main() {
       expect(find.text(S.csTitleConsent), findsOneWidget);
       // Die Zählung bleibt auch nach dem Neustart „3 von 3“ (R-NITPICK-1).
       expect(find.text(S.stepOf(3, 3)), findsOneWidget);
-      expect(find.text(S.planLoadedPlaceholder), findsNothing);
+      expectNoBoundHome();
       await disposeApp(tester);
     });
 
@@ -475,7 +506,7 @@ void main() {
         await r.restart();
       });
       await pump(tester);
-      expect(find.text(S.planLoadedPlaceholder), findsOneWidget);
+      expectBoundHome();
       await tester.runAsync(
         () => r.session.handleBindingLost(cause: BindingLostCause.accessEnded),
       );
@@ -494,9 +525,8 @@ void main() {
         await r.restart();
       });
       await pump(tester);
-      final BuildContext ctx = tester.element(find.byType(NoticeCard).first);
-      Navigator.of(ctx).push<void>(DeleteDialog.route(ctx));
-      await tester.pumpAndSettle();
+      await openDeleteFromProfile(tester);
+      expect(find.byType(DeleteDialog), findsOneWidget);
     }
 
     testWidgets('unklar: Text, „Schließen“, Wiederholung gelingt', (
@@ -526,7 +556,7 @@ void main() {
       expect(find.text(S.deleteErrorOffline), findsOneWidget);
       await tapText(tester, S.cancel);
       expect(find.byType(DeleteDialog), findsNothing);
-      expect(find.text(S.planLoadedPlaceholder), findsOneWidget);
+      expectBoundHome();
       await disposeApp(tester);
     });
 
@@ -564,7 +594,7 @@ void main() {
       expect(find.byType(DeleteDialog), findsNothing);
       expect(find.text(S.startDeletionPending), findsOneWidget);
       expect(find.text(S.onboardingTitleLook), findsNothing);
-      expect(find.text(S.planLoadedPlaceholder), findsNothing);
+      expectNoBoundHome();
 
       // Auch ein direkt geöffneter Code-Start führt zurück zur Startsperre.
       final BuildContext ctx = tester.element(find.byType(NoticeCard).first);
@@ -623,7 +653,7 @@ void main() {
       expect(find.text(S.deleteErrorOffline), findsOneWidget);
       await tapText(tester, S.cancel);
       expect(find.byType(DeleteDialog), findsNothing);
-      expect(find.text(S.planLoadedPlaceholder), findsOneWidget);
+      expectBoundHome();
 
       await lose(tester, BindingLostCause.accessEnded);
       await tester.pumpAndSettle();

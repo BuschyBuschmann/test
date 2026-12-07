@@ -11,7 +11,7 @@ import '../messages/example_chat_screen.dart';
 import '../messages/example_contacts.dart';
 import '../onboarding/onboarding_flow.dart';
 import '../onboarding/privacy_placeholder_page.dart';
-import '../start/bound_start_placeholder.dart';
+import '../start/bound_start_gate.dart';
 import '../start/code_start_flow.dart';
 import '../start/start_gate.dart';
 import 'cura_page_route.dart';
@@ -39,10 +39,10 @@ abstract final class AppRoutes {
     (BuildContext context) => const CodeStartFlow(),
   );
 
-  /// Backend-Modus, gebunden: Plan laden (Platzhalter bis F2-4b1/F2-4b2).
+  /// Backend-Modus, gebunden: Plan laden, dann Home.
   static Route<void> boundStart(BuildContext context) => curaPageRoute<void>(
     context,
-    (BuildContext context) => const BoundStartPlaceholder(),
+    (BuildContext context) => const BoundStartGate(),
   );
 
   /// Ersetzt den Navigationsstapel durch den Code-Start (gelöste Bindung,

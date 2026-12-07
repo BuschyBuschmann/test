@@ -1,11 +1,10 @@
-// Platzhalter des Zweigs „gebunden“ im Backend-Modus (F2-4a1): zeigt den
-// Zustand des Plan-Ladens (Plan 8.2) und die gehaltenen Einträge der
-// Warteschlange (Plan 8.11).
+// Der Zweig „gebunden“ im Backend-Modus (F2-4a1, F2-4b1-6): wacht über den
+// Zustand des Plan-Ladens (Plan 8.2) und zeigt, sobald der Plan da ist, die
+// echte `HomeShell` (Pfad aus dem Plan, Heute als Platzhalter ohne Demo-Daten,
+// Chats, Profil). Laden und Fehler des Plans, der Besitz des Navigations-
+// stapels beim Löschen und der Bindungsverlust sind unverändert.
 //
-// Bewusst **nicht** Home: Pfad, Heute und Profil sind noch nicht aus dem Plan
-// gebaut (F2-4b1, F2-4b2). Home würde einem gebundenen Patienten den
-// Beispielpfad zeigen und `PathTabState.skipped` als „geschafft“ (TODO
-// F2-4b1). Fällt die Bindung weg, führt die Seite zurück zum Start.
+// Fällt die Bindung weg, führt die Seite zurück zum Start.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -15,22 +14,20 @@ import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
 import '../../state/backend_session.dart';
 import '../../state/session_scope.dart';
-import '../../theme/cura_metrics.dart';
-import '../components/notice_card.dart';
 import '../components/screen_frame.dart';
+import '../home/home_shell.dart';
 import '../routes/app_routes.dart';
 import 'start_error_view.dart';
 import 'start_loading_screen.dart';
 
-// TODO(F2-4b1, F2-4b2): durch Home mit Pfad, Heute und Profil aus dem Plan ersetzen.
-class BoundStartPlaceholder extends StatefulWidget {
-  const BoundStartPlaceholder({super.key});
+class BoundStartGate extends StatefulWidget {
+  const BoundStartGate({super.key});
 
   @override
-  State<BoundStartPlaceholder> createState() => _BoundStartPlaceholderState();
+  State<BoundStartGate> createState() => _BoundStartGateState();
 }
 
-class _BoundStartPlaceholderState extends State<BoundStartPlaceholder> {
+class _BoundStartGateState extends State<BoundStartGate> {
   bool _leaving = false;
 
   /// „Alles löschen“ läuft oder lief: der Lösch-Dialog ersetzt den Stapel.
@@ -57,10 +54,10 @@ class _BoundStartPlaceholderState extends State<BoundStartPlaceholder> {
     // gehört der Navigationsstapel dem Lösch-Dialog (er ersetzt ihn genau
     // einmal, R-MAJOR-1; bei `localFailure` bleibt er stehen, R-MAJOR-2).
     // Der Besitz bleibt nach dem Erfolg bestehen, auch nachdem der Code-Start
-    // `completeDeletion()` gerufen hat und dieser Platzhalter noch bis zum
+    // `completeDeletion()` gerufen hat und dieses Tor noch bis zum
     // Ende der Überblendung im Baum steht. Er fällt, sobald die Bindung wieder
     // besteht (die Löschung scheiterte ohne `dataGone`) oder ein Bindungs-
-    // verlust gemeldet ist (dann führt der Platzhalter selbst zum Code-Start).
+    // verlust gemeldet ist (dann führt das Tor selbst zum Code-Start).
     final bool deleting = controller.isDeleting || controller.isDataGone;
     final bool lost = session?.lostNotice != BindingLostNotice.none;
     // Erfolg erkennt man am Hinweis „gelöscht“ im selben Frame; danach hat der
@@ -110,33 +107,6 @@ class _BoundStartPlaceholderState extends State<BoundStartPlaceholder> {
       case FrameworkStatus.ready:
         break;
     }
-    final int blocked = session.blockedCount;
-    return ScreenFrame(
-      child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(CuraSpace.pageMargin),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              const NoticeCard(
-                kind: NoticeKind.info,
-                message: S.planLoadedPlaceholder,
-              ),
-              if (session.frameworkStale) ...<Widget>[
-                const SizedBox(height: CuraSpace.s3),
-                const NoticeCard(kind: NoticeKind.stale, message: S.planStale),
-              ],
-              if (blocked > 0) ...<Widget>[
-                const SizedBox(height: CuraSpace.s3),
-                NoticeCard(
-                  kind: NoticeKind.sync,
-                  message: S.outboxBlocked(blocked),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
+    return const HomeShell();
   }
 }

@@ -178,6 +178,16 @@ abstract final class S {
   static const String dataDeleteButton = 'Alle Daten löschen und neu starten';
   static const String dataSave = 'Speichern';
 
+  /// „Deine Daten“ im Backend-Modus (A11): nur lesbar, Angaben vom Physio.
+  static const String dataSheetSubtitleBackend =
+      'Deine Angaben liegen bei deinem Physio-Zugang. Hier kannst du sie '
+      'ansehen oder alles löschen.';
+  static const String dataDeleteTextBackend =
+      'Löscht dein Konto und deinen Verlauf auf diesem Gerät und bei deinem '
+      'Physio-Zugang. Was dein Physio selbst eingetragen hat, bleibt in der '
+      'Praxis, ohne Verbindung zu dir. Danach startest du neu.';
+  static const String dataValueMissing = 'Noch nicht eingetragen';
+
   /// Ansagen nach dem Speichern (kein Snackbar auf dem Pfad, K2).
   static const String dataSaved = 'Gespeichert';
   static const String dataSavedRecomputed = 'Gespeichert. Pfad neu berechnet.';
@@ -780,6 +790,8 @@ abstract final class S {
   // Profil (Brief 7.6).
   static String profileSubtitle(String injury, int phase, int week) =>
       '$injury · Phase $phase · Woche $week';
+  static String profileSubtitleNoInjury(int phase, int week) =>
+      'Phase $phase · Woche $week';
   static const String profileTileStreak = 'Streak';
   static const String profileTileDays = 'Trainingstage';
   static const String profileTileFreezes = 'Freezes';

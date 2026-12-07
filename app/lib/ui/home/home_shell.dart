@@ -57,6 +57,7 @@ import 'package:flutter/services.dart';
 import '../../l10n/strings_de.dart';
 import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
+import '../../state/session_scope.dart';
 import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/tokens.dart';
@@ -71,6 +72,7 @@ import '../messages/chats_screen.dart';
 import '../path/path_screen.dart';
 import '../path/path_source.dart';
 import '../routes/route_focus.dart';
+import '../today/bound_today_placeholder.dart';
 import '../today/today_screen.dart';
 import '../today/today_source.dart';
 import 'today_route_registry.dart';
@@ -276,6 +278,9 @@ class HomeShellState extends State<HomeShell> {
     final bool visible =
         _tab == HomeTab.today && (ModalRoute.of(context)?.isCurrent ?? false);
     if (!visible) return;
+    // Backend-Modus: kein Beispielprogramm, also auch kein „Neues Programm“
+    // (Heute aus dem Plan: F2-4b2).
+    if (SessionScope.read(context) != null) return;
     // (4) Snackbar und Ansage.
     snackbar.show(
       CuraSnackbarMessage(
@@ -548,7 +553,12 @@ class HomeShellState extends State<HomeShell> {
   /// Die Seite eines Ziels.
   Widget _page(HomeDestination d) => switch (d) {
     HomeDestination.path => PathScreen(load: _pathLoad, onRetry: retryPath),
-    HomeDestination.today => TodayScreen(load: _todayLoad, onRetry: retryToday),
+    // Backend-Modus: Platzhalter ohne Demo-Programm, bis Heute aus dem Plan
+    // gebaut ist (F2-4b2).
+    HomeDestination.today =>
+      SessionScope.maybeOf(context) != null
+          ? const BoundTodayPlaceholder()
+          : TodayScreen(load: _todayLoad, onRetry: retryToday),
     HomeDestination.chats => const ChatsScreen(),
     HomeDestination.profile => const ProfileScreen(),
   };
