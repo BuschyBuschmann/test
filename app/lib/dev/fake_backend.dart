@@ -63,6 +63,10 @@ class FakePatientBackend implements PatientBackend {
   /// Hält `redeemInvitation` an, bis es abgeschlossen wird (Tests der
   /// Prüfungs-Anzeige).
   Completer<void>? redeemGate;
+
+  /// Hält `deleteMyData` an, bis es abgeschlossen wird (Tests, bei denen
+  /// zwischen Start und Ausgang der Löschung ein Frame entsteht).
+  Completer<void>? deleteGate;
   Object? fetchAccountError;
   Object? fetchFrameworkError;
   Object? fetchLookError;
@@ -200,6 +204,7 @@ class FakePatientBackend implements PatientBackend {
   @override
   Future<DeleteResult> deleteMyData() async {
     calls.add('deleteMyData');
+    await deleteGate?.future;
     if (deleteError != null) throw deleteError!;
     deleted = true;
     accountLook = null;

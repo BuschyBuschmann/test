@@ -557,6 +557,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> _runDelete() async {
     _deleting = true;
+    final bool wasDataGone = _dataGone;
     // Ein neuer Versuch nach `dataGone`: gelingt er, gilt nichts mehr als
     // „Konto weg, Aufräumen offen“ (sonst leitete der Code-Start danach zur
     // Startsperre um und verlöre die Snackbar); scheitert er wieder mit
@@ -576,6 +577,11 @@ class AppController extends ChangeNotifier {
         _dataGone = true;
         _state = AppState.initial(today);
         _transient.reset();
+      } else if (wasDataGone) {
+        // Abbruch vor einem Ergebnis (z. B. der Speicher ließ sich nicht
+        // lesen): das Konto ist weiter gelöscht, das Aufräumen steht aus. Das
+        // Merkmal und die Schreibsperre bleiben.
+        _dataGone = true;
       } else {
         _enqueueWrite(); // RAM und Speicher wieder angleichen
       }

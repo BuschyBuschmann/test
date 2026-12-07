@@ -21,13 +21,16 @@ const String kGoldensRemovedV3 =
     'Goldens entfallen mit V3-1 (Plan 5.1: v2-Optik); Neuerzeugung als '
     'Kandidaten in V3-3 bis V3-7, Freigabe nach V3-K';
 
-/// Ein Szenario-Golden: [name] ist die Bilddatei ohne Endung. [loops]: das
+/// Ein Szenario-Golden: [name] ist die Bilddatei ohne Endung. [reveal]: Finder
+/// des Elements, das vor dem Bild in den sichtbaren Bereich gescrollt wird. [loops]: das
 /// Szenario enthält eine dauerhafte Animation (`Scenario.loops`).
 void scenarioGolden(
   String name,
   PreviewConfig config, {
   Size size = Viewports.phone,
   bool loops = false,
+  Finder Function()? reveal,
+  bool revealAtTop = false,
 }) {
   testWidgets('scenario_$name', (WidgetTester tester) async {
     setViewport(tester, size);
@@ -40,6 +43,23 @@ void scenarioGolden(
     }
     // Manny-Bilder laden, bevor das Bild entsteht.
     await precacheImages(tester, loops: loops);
+    if (reveal != null) {
+      // Bei großer Schrift zum gemeinten Element scrollen, damit es im Bild
+      // steht (Fehlerblock, Knöpfe).
+      if (revealAtTop) {
+        await Scrollable.ensureVisible(
+          tester.element(reveal().first),
+          alignment: 0,
+        );
+      } else {
+        await tester.ensureVisible(reveal().first);
+      }
+      if (loops) {
+        await tester.pump(const Duration(milliseconds: 500));
+      } else {
+        await tester.pumpAndSettle();
+      }
+    }
     await expectLater(
       find.byType(PreviewApp),
       matchesGoldenFile('goldens/scenario_$name.png'),

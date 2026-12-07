@@ -53,11 +53,18 @@ class _BoundStartPlaceholderState extends State<BoundStartPlaceholder> {
     // Während „Alles löschen“ läuft, nach seinem Erfolg und nach `dataGone`
     // gehört der Navigationsstapel dem Lösch-Dialog (er ersetzt ihn genau
     // einmal, R-MAJOR-1; bei `localFailure` bleibt er stehen, R-MAJOR-2).
-    // Gilt auch, nachdem der Code-Start `completeDeletion()` gerufen hat und
-    // dieser Platzhalter noch bis zum Ende der Überblendung im Baum steht.
+    // Der Besitz bleibt nach dem Erfolg bestehen, auch nachdem der Code-Start
+    // `completeDeletion()` gerufen hat und dieser Platzhalter noch bis zum
+    // Ende der Überblendung im Baum steht. Er fällt, sobald die Bindung wieder
+    // besteht (die Löschung scheiterte ohne `dataGone`) oder ein Bindungs-
+    // verlust gemeldet ist (dann führt der Platzhalter selbst zum Code-Start).
     final bool deleting = controller.isDeleting || controller.isDataGone;
     final bool lost = session?.lostNotice != BindingLostNotice.none;
-    if (deleting && !lost) _dialogOwnsStack = true;
+    if (bound || lost) {
+      _dialogOwnsStack = false;
+    } else if (deleting) {
+      _dialogOwnsStack = true;
+    }
     if (session == null || !bound) {
       if (_dialogOwnsStack) {
         return const ScreenFrame(child: StartLoadingScreen());

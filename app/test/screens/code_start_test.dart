@@ -581,6 +581,92 @@ void main() {
       await disposeApp(tester);
     });
 
+    /// Meldet den Bindungsverlust und treibt Frames und echte Zeit, bis das
+    /// Aufräumen fertig ist (die Schreibschlange läuft in der Frame-Zone).
+    Future<void> lose(WidgetTester tester, BindingLostCause cause) async {
+      bool done = false;
+      unawaited(
+        r.session.handleBindingLost(cause: cause).then((_) => done = true),
+      );
+      for (int i = 0; i < 40 && !done; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(done, isTrue);
+      await tester.pumpAndSettle();
+    }
+
+    /// Tippt „Ja, alles löschen“ bei angehaltenem `deleteMyData`: zwischen
+    /// Start und Ausgang entsteht ein Frame.
+    Future<Completer<void>> startGatedDelete(WidgetTester tester) async {
+      final Completer<void> gate = Completer<void>();
+      r.backend.deleteGate = gate;
+      await tester.tap(find.text(S.deleteConfirm));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(r.controller.isDeleting, isTrue);
+      return gate;
+    }
+
+    testWidgets('gescheitert (offline), Abbrechen, später Bindungsverlust: '
+        'Code-Start mit „Zugang beendet“ (K2-1a)', (WidgetTester tester) async {
+      await openDelete(tester);
+      r.backend.deleteError = netFail;
+      final Completer<void> gate = await startGatedDelete(tester);
+      gate.complete();
+      await work(tester);
+      expect(find.text(S.deleteErrorOffline), findsOneWidget);
+      await tapText(tester, S.cancel);
+      expect(find.byType(DeleteDialog), findsNothing);
+      expect(find.text(S.planLoadedPlaceholder), findsOneWidget);
+
+      await lose(tester, BindingLostCause.accessEnded);
+      await tester.pumpAndSettle();
+      expect(find.text(S.csLostEndedTitle), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('Bindungsverlust während der Löschung, Ausgang unklar: '
+        'Code-Start nach Schließen (K2-1b)', (WidgetTester tester) async {
+      await openDelete(tester);
+      r.backend.deleteError = const BackendFailure(FailureKind.timeout);
+      final Completer<void> gate = await startGatedDelete(tester);
+      gate.complete();
+      await lose(tester, BindingLostCause.accessEnded);
+      await work(tester);
+      if (find.byType(DeleteDialog).evaluate().isNotEmpty) {
+        await tapText(tester, S.deleteClose);
+      }
+      expect(find.byType(DeleteDialog), findsNothing);
+      expect(find.text(S.csLostEndedTitle), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('Abbruch vor dem Ergebnis nach dataGone: Merkmal und Sperre '
+        'bleiben (K2-2)', (WidgetTester tester) async {
+      await openDelete(tester);
+      r.kv.failRemoveKey = kFrameworkStorageKey;
+      await tapText(tester, S.deleteConfirm);
+      expect(r.controller.isDataGone, isTrue);
+      // Der Speicher lässt sich nicht lesen: kein Ergebnis, `deleteAll` wirft.
+      r.kv.failRemoveKey = null;
+      r.kv.failReadKey = kDeletionStorageKey;
+      await tester.tap(find.text(S.retry));
+      await workWithSnackbar(tester);
+      expect(r.controller.isDataGone, isTrue);
+      expect(find.byType(DeleteDialog), findsOneWidget);
+      // Danach gelingt es.
+      r.kv.failReadKey = null;
+      await tapText(tester, S.retry);
+      expect(find.text(S.onboardingTitleLook), findsOneWidget);
+      expect(r.controller.isDataGone, isFalse);
+      await disposeApp(tester);
+    });
+
     testWidgets('Erfolg: genau ein Code-Start, die Snackbar geht nicht '
         'verloren (R-MAJOR-1)', (WidgetTester tester) async {
       await openDelete(tester);

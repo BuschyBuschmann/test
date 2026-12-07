@@ -6,6 +6,8 @@ library;
 
 import 'package:curaone/dev/preview_app.dart';
 import 'package:curaone/logic/display_settings.dart';
+import 'package:curaone/l10n/strings_de.dart';
+import 'package:curaone/ui/components/code_field.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/pump_app.dart';
@@ -76,11 +78,19 @@ void main() {
         PreviewConfig(scenarioId: id, highContrast: true),
         loops: loops,
       );
-      scenarioGolden(
-        '${id}_scale2',
-        PreviewConfig(scenarioId: id, textScale: 2),
-        loops: loops,
-      );
+      // Diese vier stehen unten mit gescrolltem Ende.
+      if (!<String>{
+        'cs-consent-error',
+        'cs-consent-offline',
+        'cs-consent-sending',
+        'cs-delete-dialog',
+      }.contains(id)) {
+        scenarioGolden(
+          '${id}_scale2',
+          PreviewConfig(scenarioId: id, textScale: 2),
+          loops: loops,
+        );
+      }
       scenarioGolden(
         '${id}_320',
         PreviewConfig(scenarioId: id),
@@ -89,7 +99,7 @@ void main() {
       );
     }
 
-    // Code-Fehler bei 320 dp und 200 % (M-8).
+    // Code-Fehler bei 320 dp und 200 % (M-8): zum Fehlerblock gescrollt.
     for (final String id in <String>[
       'cs-code-already-used',
       'cs-code-expired',
@@ -101,7 +111,29 @@ void main() {
         '${id}_320_scale2',
         PreviewConfig(scenarioId: id, textScale: 2),
         size: Viewports.small,
+        // Das Feld steht oben, der Fehlerblock darunter.
+        reveal: () => find.byType(CodeField),
+        revealAtTop: true,
       );
     }
+
+    // 200 %: gescrollt bis zu Fehlerblock bzw. Knöpfen.
+    for (final String id in <String>[
+      'cs-consent-error',
+      'cs-consent-offline',
+      'cs-consent-sending',
+    ]) {
+      scenarioGolden(
+        '${id}_scale2',
+        PreviewConfig(scenarioId: id, textScale: 2),
+        loops: id == 'cs-consent-sending',
+        reveal: () => find.text(S.csConsentDecline),
+      );
+    }
+    scenarioGolden(
+      'cs-delete-dialog_scale2',
+      const PreviewConfig(scenarioId: 'cs-delete-dialog', textScale: 2),
+      reveal: () => find.text(S.cancel),
+    );
   });
 }

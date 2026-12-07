@@ -25,6 +25,15 @@ class TestKeyValueStore extends MemoryKeyValueStore {
   /// `write` dieses Schlüssels wirft.
   String? failWriteKey;
 
+  /// `read` dieses Schlüssels wirft.
+  String? failReadKey;
+
+  @override
+  Future<String?> read(String key) async {
+    if (key == failReadKey) throw StateError('read $key');
+    return super.read(key);
+  }
+
   @override
   Future<void> write(String key, String value) async {
     if (key == failWriteKey) throw StateError('write $key');
