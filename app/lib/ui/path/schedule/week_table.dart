@@ -3,7 +3,9 @@
 // Kästchen, darunter eine Karte mit je einer Zeile je Woche und dem
 // Phasen-Abschluss (`MilestoneRow`) nach der letzten Woche jeder Phase.
 //
-// - Erledigte Wochen gedämpft (Label `text2`, „erledigt“), gesperrte mit
+// - Erledigte Wochen gedämpft (Label `text2`, „erledigt“), ausgelassene bzw.
+//   teilweise (↷ plus Wort, Label `text1`; Vorrang erledigt, heute, gesperrt),
+//   gesperrte mit
 //   Schloss und „gesperrt“, die Woche der heutigen Einheit mit Fläche `raised`,
 //   Balken 4 dp links, „Tag N heute“ bzw. „Ziel heute“ und Manny rechts.
 // - Die Spalte „Ziel“ ist das Ziel-Training: ein normales Kästchen mit den
@@ -200,6 +202,24 @@ class WeekTable extends StatelessWidget {
           Text(S.statusLocked, style: t.secondary.copyWith(color: c.text2)),
         ],
       );
+    } else {
+      // Ausgelassenes vor der aktuellen Woche (E-V3-7, UI-V3-95): Vorrang
+      // erledigt, heute, gesperrt; das Wochenlabel bleibt `text1`.
+      final String? markText = switch (w.mark) {
+        WeekMark.skipped => S.statusSkipped,
+        WeekMark.partial => S.statusPartial,
+        WeekMark.none => null,
+      };
+      if (markText != null) {
+        status = Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: CuraSpace.s1,
+          children: <Widget>[
+            CuraIcon(CuraIcons.skip, color: c.text2, size: CuraDim.lockIcon),
+            Text(markText, style: t.secondary.copyWith(color: c.text2)),
+          ],
+        );
+      }
     }
 
     final Text weekText = Text(
