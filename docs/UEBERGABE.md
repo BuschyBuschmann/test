@@ -1,6 +1,6 @@
 # Übergabe an die nächste Sitzung
 
-Stand: 2026-12-06 · Branch: `claude/festive-gates-14nhzf` · Letzter verifizierter Commit: `df31504` (V3-K3), danach `fddfb61` (KONVENTIONEN 9–13) und `308d6b9` (Pitch-Screenshots).
+Stand: 2026-12-07 · Branch: `claude/festive-gates-14nhzf` · Letzter verifizierter Commit: `fbe3d5b` (F2-4a2-K3). Redesign-Stand `df31504` (V3-K3).
 
 ## Wo wir stehen
 
@@ -31,6 +31,12 @@ Projekt: Reha-Begleiter-App **CuraOne** (Physio, erster Typ Kreuzband/ACL), Flut
 - Spielplan-Geometrie 56 dp (Erratum E-V3-5). Sprechblase auf Heute nachgerüstet. Vorige/Nächste bleiben sichtbar (E-V3-6). Eingabefelder Regular 400 und einheitlich. Dunkles `text3` `#918E85`. Darstellung bleibt ein Sheet.
 - Dunkles `lead` auf `#5C6E22` aufgehellt, damit der Schalter „an“ 3:1 gegen die Karte erreicht (global, 20 Dunkel-Goldens geändert). Messausnahme „Rand = eigene Füllung“ gestrichen.
 - Pitch-Format: Screenshots, kein Live-Prototyp.
+
+## L3-Stand (Plan Ausschnitt 2 v2.3, Erratum E-V3-7)
+
+Fertig und geprüft: F2-3 (Datenschicht, Hold-Regel), F2-3b (Logik Pfad/Wochenziel), F2-4a1 (Verdrahtung, Demo-Modus bleibt ohne Konfiguration), F2-4a2 (Code-Start-Oberfläche inkl. Einwilligung `physio_sharing-2`, Neuanmeldung, Lösch-Dialog mit `dataGone`-Startsperre). Review/Abnahme: drei Korrekturrunden (K, K2, K3), Re-Review Freigabe. 86 `scenario_cs-*`-Goldens vom Nutzer freigegeben (Stand `fbe3d5b`).
+Offen in L3: F2-4b1 (Pfad aus Phasen, „ausgelassen“-UI), F2-4b2 (Heute aus dem Plan), F2-4b3 (Akte), F2-L3R.
+Bekannte kleine Punkte F2-4a2: Spinner in `cs-consent-sending_scale2` wirkt abgeschnitten, Umbruch „Datenschutzerklär/ung“, kein Auto-Scroll des Fehlerblocks bei 320 dp, Fokus auf Überschrift nur im Test belegt (Screenreader am Gerät prüfen), Annahmen `physio_sharing`/`-2` und `rejected`→„unerwartet“ nicht mit dem Backend abgeglichen, Matrix zuletzt bei Commit `90ed905` voll gelaufen, `nav_checks`/`web_checks` nicht gelaufen.
 
 ## Offene Punkte
 
