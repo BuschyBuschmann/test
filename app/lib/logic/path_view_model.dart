@@ -24,6 +24,23 @@ enum UnitState { open, today, done, skipped }
 /// Der Reiter „Ziel“ ist nie `skipped`.
 enum PathTabState { done, current, locked, skipped }
 
+/// Ergebnis einer Phase (E-V3-7, Abschnitt 1): geschafft (alles erledigt),
+/// teilweise erledigt, ausgelassen oder offen (noch nichts zu sagen: gesperrte
+/// Phase, aktuelle Phase ohne erledigte Einheit).
+///
+/// „Geschafft“ gilt nur für eine Phase, die nicht gesperrt ist; eine
+/// vollständig erledigte Phase nach der aktiven bleibt `open` (Reiter
+/// `locked`). Grundlage für jedes Wort „Phase N geschafft/ausgelassen/
+/// teilweise erledigt“ in der Oberfläche.
+enum PhaseOutcome { done, partial, skipped, open }
+
+/// Markierung einer Woche vor der aktuellen (E-V3-7, 3.6, UI-V3-95): keine,
+/// ausgelassen (keine Einheit erledigt) oder teilweise (mindestens eine
+/// erledigt, Wochenziel nicht erreicht). Den Vorrang von erledigt, heute und
+/// gesperrt regelt die Wochenzeile; hier steht nur, was die Daten über
+/// Ausgelassenes sagen.
+enum WeekMark { none, skipped, partial }
+
 /// Zustand des Reiters „Ziel“ (Return to Sport): gesperrt, heute, geschafft.
 enum GoalTabState { locked, today, done }
 
@@ -115,6 +132,19 @@ class WeekView {
   bool get hasToday =>
       trainings.any((UnitView u) => u.state == UnitState.today);
 
+  /// Ausgelassenes in dieser Woche: `skipped`, wenn keine Einheit erledigt und
+  /// mindestens eine ausgelassen ist; `partial`, wenn mindestens eine erledigt
+  /// und mindestens eine ausgelassen ist; sonst `none`. Eine Woche mit
+  /// erreichtem Wochenziel oder mit heutiger Einheit hat nie eine Markierung
+  /// (Vorrang erledigt, heute).
+  WeekMark get mark {
+    if (goalReached || hasToday) return WeekMark.none;
+    if (!trainings.any((UnitView u) => u.state == UnitState.skipped)) {
+      return WeekMark.none;
+    }
+    return doneCount > 0 ? WeekMark.partial : WeekMark.skipped;
+  }
+
   /// Zustand des Wochenknotens (Saisonstreifen, Eisberg): erledigt nur mit
   /// erledigtem Ziel-Training; ausgelassen, wenn das Ziel-Training es ist;
   /// heute, wenn eine Einheit der Woche dran ist; sonst offen.
@@ -186,6 +216,19 @@ class PhaseView {
   /// `S.phaseDoneWeeks`).
   bool get isComplete => units.every((UnitView u) => u.state == UnitState.done);
 
+  /// Ergebnis der Phase (E-V3-7): `done` nur bei vollständiger Erledigung und
+  /// nicht gesperrt; im Reiter `skipped` `partial` oder `skipped`; im aktuellen
+  /// Reiter `partial`, sobald eine Einheit erledigt ist; sonst `open`.
+  PhaseOutcome get outcome {
+    if (tabState == PathTabState.locked) return PhaseOutcome.open;
+    if (isComplete) return PhaseOutcome.done;
+    final bool any = units.any((UnitView u) => u.state == UnitState.done);
+    if (tabState == PathTabState.skipped) {
+      return any ? PhaseOutcome.partial : PhaseOutcome.skipped;
+    }
+    return any ? PhaseOutcome.partial : PhaseOutcome.open;
+  }
+
   /// „Teilweise erledigt“ statt „ausgelassen“ (E-V3-7): nur bei
   /// `tabState == skipped`; mindestens eine, aber nicht alle Einheiten sind
   /// erledigt. Bei „ausgelassen“ ist keine Einheit erledigt.
@@ -196,11 +239,19 @@ class PhaseView {
 
 /// Ein Reiter der Eisberg-Ansicht: Phase 1…n, dann „Ziel“.
 class PathTab {
-  const PathTab({required this.phase, required this.state});
+  const PathTab({
+    required this.phase,
+    required this.state,
+    this.partial = false,
+  });
 
   /// Phasennummer; `null` beim Reiter „Ziel“.
   final int? phase;
   final PathTabState state;
+
+  /// „Teilweise erledigt“ statt „ausgelassen“ (nur bei `state == skipped`,
+  /// gleich [PhaseView.partlyDone]); der Reiter „Ziel“ ist nie `partial`.
+  final bool partial;
 
   bool get isGoal => phase == null;
 }
@@ -384,6 +435,28 @@ class PathViewModel {
     return null;
   }
 
+  /// Hinweistext beim Tippen auf eine ausgelassene Einheit (E-V3-7, Abschnitt
+  /// 5): Tag, Woche (Ziel-Training des Knotens) oder Phase (Abschluss;
+  /// „teilweise“ bei teilweise erledigter Phase). `null`, wenn [u] nicht
+  /// ausgelassen ist.
+  String? skippedHintFor(UnitView u) {
+    if (u.state != UnitState.skipped) return null;
+    switch (u.kind) {
+      case UnitKind.trainingDay:
+        return S.hintSkippedDay;
+      case UnitKind.weekGoal:
+        return S.hintSkippedWeek;
+      case UnitKind.phaseEnd:
+        final bool partial = phases.any(
+          (PhaseView p) =>
+              p.number == u.unit.phase && p.outcome == PhaseOutcome.partial,
+        );
+        return partial ? S.hintPartialPhase : S.hintSkippedPhase;
+      case UnitKind.boss:
+        return null;
+    }
+  }
+
   /// Belohnung für das Training [id] (Brief 7.8); `null`, wenn unbekannt.
   RewardView? rewardFor(String id) {
     final UnitView? u = unitById(id);
@@ -525,7 +598,7 @@ class PathViewModel {
 
     final List<PathTab> tabs = <PathTab>[
       for (final PhaseView p in phases)
-        PathTab(phase: p.number, state: p.tabState),
+        PathTab(phase: p.number, state: p.tabState, partial: p.partlyDone),
       PathTab(
         phase: null,
         state: switch (goalState) {

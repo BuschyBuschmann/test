@@ -632,6 +632,78 @@ void main() {
       expect(v.goalState, GoalTabState.locked);
     });
 
+    test('Phase nach der aktiven bleibt locked, auch wenn vollständig erledigt '
+        '(UI-V3-85)', () {
+      final List<Phase> ph = phasesOf(<int>[2, 2, 2]);
+      final PathViewModel v = phased(
+        ph,
+        current: 'p1',
+        done: phaseIdsOf(ph, 'p3'),
+      );
+      expect(v.today!.id, 'p1-w1-d1');
+      expect(v.phases[2].isComplete, isTrue);
+      expect(v.phases[2].tabState, PathTabState.locked);
+      expect(v.tabs[2].state, PathTabState.locked);
+      expect(v.phases[2].outcome, PhaseOutcome.open);
+      expect(v.phases[2].partlyDone, isFalse);
+      expect(v.tabs[1].state, PathTabState.locked);
+      expect(v.tabs.last.state, PathTabState.locked);
+      expect(v.allPhasesDone, isFalse);
+      _expectTabInvariants(v);
+    });
+
+    test('PhaseOutcome: geschafft, teilweise, ausgelassen, offen', () {
+      final List<Phase> ph = phasesOf(<int>[1, 1, 1, 1]);
+      final PathViewModel v = phased(
+        ph,
+        current: 'p4',
+        done: <String>['p2-w1-d1', ...phaseIdsOf(ph, 'p3')],
+      );
+      expect(v.phases.map((PhaseView p) => p.outcome), <PhaseOutcome>[
+        PhaseOutcome.skipped,
+        PhaseOutcome.partial,
+        PhaseOutcome.done,
+        PhaseOutcome.open,
+      ]);
+      // Aktuelle Phase mit erledigter Einheit: teilweise, nie „ausgelassen“.
+      final PathViewModel w = phased(
+        ph,
+        current: 'p1',
+        done: <String>['p1-w1-d1'],
+      );
+      expect(w.phases[0].outcome, PhaseOutcome.partial);
+      expect(w.phases[0].partlyDone, isFalse);
+    });
+
+    test(
+      'Wochenmarkierung: ausgelassen, teilweise, Vorrang erledigt/heute',
+      () {
+        final List<Phase> ph = phasesOf(<int>[3, 1]);
+        // Phase 1: Woche 1 nichts, Woche 2 zwei Tage, Woche 3 alles erledigt;
+        // Phase 2 aktiv.
+        final PathViewModel v = phased(
+          ph,
+          current: 'p2',
+          done: <String>[
+            'p1-w2-d1',
+            'p1-w2-d2',
+            'p1-w3-d1',
+            'p1-w3-d2',
+            'p1-w3-d3',
+            'p1-w3-goal',
+          ],
+        );
+        final List<WeekView> w = v.phases[0].weeks;
+        expect(w[0].mark, WeekMark.skipped);
+        expect(w[1].mark, WeekMark.partial);
+        expect(w[2].goalReached, isTrue);
+        expect(w[2].mark, WeekMark.none);
+        // Heutige Woche: nie markiert.
+        expect(v.phases[1].weeks.single.hasToday, isTrue);
+        expect(v.phases[1].weeks.single.mark, WeekMark.none);
+      },
+    );
+
     test('Ziel-Reiter nie skipped; RTS startbar trotz ausgelassener Phase', () {
       final List<Phase> ph = phasesOf(<int>[1, 1]);
       // Phase 2 aktuell und vollständig erledigt, Phase 1 übersprungen.
@@ -682,6 +754,11 @@ void main() {
       expect(v.phases[0].tabState, PathTabState.current);
       expect(v.startTabIndex, 0);
       expect(v.tabs.last.state, PathTabState.done);
+      // Phase 2 ist vollständig erledigt, liegt aber nach der aktiven Phase:
+      // sie bleibt gesperrt und sagt nichts über ein Ergebnis.
+      expect(v.phases[1].isComplete, isTrue);
+      expect(v.tabs[1].state, PathTabState.locked);
+      expect(v.phases[1].outcome, PhaseOutcome.open);
       expect(v.weekGoalWeek, v.today!.week);
       _expectTabInvariants(v);
     });

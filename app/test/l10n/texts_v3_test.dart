@@ -200,6 +200,137 @@ void main() {
     });
   });
 
+  group('Ausgelassene Phase (E-V3-7, Abschnitt 5)', () {
+    final Map<String, String> texts = <String, String>{
+      'statusSkipped': S.statusSkipped,
+      'statusPartial': S.statusPartial,
+      'phaseTabSkipped': S.phaseTabSkipped,
+      'phaseTabPartial': S.phaseTabPartial,
+      'phaseSkipped': S.phaseSkipped(2),
+      'phasePartial': S.phasePartial(2),
+      'phaseEndDone': S.phaseEndDone,
+      'phaseEndSkipped': S.phaseEndSkipped,
+      'skippedCardLine': S.skippedCardLine,
+      'hintSkippedDay': S.hintSkippedDay,
+      'hintSkippedWeek': S.hintSkippedWeek,
+      'hintSkippedPhase': S.hintSkippedPhase,
+      'hintPartialPhase': S.hintPartialPhase,
+      'phasesDoneOf': S.phasesDoneOf(2, 3),
+      'tabSkipped': S.phaseTabLabel(1, S.phaseTabSkipped, 1, 4),
+      'tabPartial': S.phaseTabLabel(1, S.phaseTabPartial, 1, 4),
+      'goalTabPartial': S.goalTabLabel(S.phaseTabPartial, 4, 4),
+    };
+
+    test('Wortlaut', () {
+      expect(S.statusPartial, 'teilweise');
+      expect(S.phaseTabSkipped, 'ausgelassen');
+      expect(S.phaseTabPartial, 'teilweise erledigt');
+      expect(S.phaseSkipped(2), 'Phase 2 ausgelassen');
+      expect(S.phasePartial(3), 'Phase 3 teilweise erledigt');
+      expect(S.phaseEndDone, 'Abschluss erledigt');
+      expect(S.phaseEndSkipped, 'Abschluss ausgelassen');
+      expect(
+        S.skippedCardLine,
+        'Das ist okay. Mach mit der aktuellen Einheit weiter.',
+      );
+      expect(
+        S.hintSkippedDay,
+        'Diesen Tag hast du ausgelassen. Das ist okay. '
+        'Mach mit der aktuellen Einheit weiter.',
+      );
+      expect(
+        S.hintSkippedWeek,
+        'Diese Woche hast du ausgelassen. Das ist okay. '
+        'Mach mit der aktuellen Einheit weiter.',
+      );
+      expect(
+        S.hintSkippedPhase,
+        'Diese Phase hast du ausgelassen. Das ist okay. '
+        'Mach mit der aktuellen Einheit weiter.',
+      );
+      expect(
+        S.hintPartialPhase,
+        'Diese Phase hast du nur teilweise erledigt. Das ist okay. '
+        'Mach mit der aktuellen Einheit weiter.',
+      );
+      expect(S.phasesDoneOf(2, 3), '2 von 3 Phasen geschafft');
+      expect(
+        S.phaseTabLabel(1, S.phaseTabSkipped, 1, 4),
+        'Phase 1, ausgelassen, Reiter 1 von 4',
+      );
+      expect(
+        S.phaseTabLabel(1, S.phaseTabPartial, 1, 4),
+        'Phase 1, teilweise erledigt, Reiter 1 von 4',
+      );
+    });
+
+    test('Satzzeichen: Hinweise mit Punkt, Kurztexte ohne', () {
+      for (final String k in <String>[
+        'skippedCardLine',
+        'hintSkippedDay',
+        'hintSkippedWeek',
+        'hintSkippedPhase',
+        'hintPartialPhase',
+      ]) {
+        expect(texts[k]!.endsWith('.'), isTrue, reason: k);
+      }
+      for (final String k in <String>[
+        'statusPartial',
+        'phaseTabSkipped',
+        'phaseTabPartial',
+        'phaseSkipped',
+        'phasePartial',
+        'phaseEndDone',
+        'phaseEndSkipped',
+        'phasesDoneOf',
+      ]) {
+        expect(texts[k]!.endsWith('.'), isFalse, reason: k);
+      }
+    });
+
+    test('Textsuche: kein Ausrufezeichen, kein Emoji, kein Haken', () {
+      final RegExp emoji = RegExp(
+        r'[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]',
+        unicode: true,
+      );
+      for (final MapEntry<String, String> e in texts.entries) {
+        expect(e.value, isNot(contains('!')), reason: e.key);
+        expect(emoji.hasMatch(e.value), isFalse, reason: e.key);
+        expect(e.value, isNot(contains('✓')), reason: e.key);
+      }
+    });
+
+    test('Textsuche: keine Zahl verpasster Einheiten, kein Schuldton', () {
+      // Einzige Zahl in diesen Texten ist die Phasennummer bzw. „N von M
+      // Phasen“; nie „N Tage/Wochen/Einheiten/Trainings“ im Zusammenhang mit
+      // Ausgelassenem.
+      final RegExp missedCount = RegExp(
+        r'\d+\s*(Tage|Tagen|Wochen|Einheiten|Trainings|Übungen)',
+      );
+      final RegExp blame = RegExp(
+        r'verpass|versäum|leider|schuld|Rückstand|aufgegeben|nicht geschafft|'
+        r'zu wenig|nachholen|fehl',
+        caseSensitive: false,
+      );
+      for (final MapEntry<String, String> e in texts.entries) {
+        expect(missedCount.hasMatch(e.value), isFalse, reason: e.key);
+        expect(blame.hasMatch(e.value), isFalse, reason: e.key);
+      }
+      // Auch kein neuer Quelltext-Eintrag mit Schuldton.
+      final String source = File('lib/l10n/strings_de.dart').readAsStringSync();
+      final List<String> hits = <String>[
+        for (final String line in source.split('\n'))
+          if (!line.trimLeft().startsWith('//') &&
+              RegExp(
+                r'verpass|versäum|leider|schuld',
+                caseSensitive: false,
+              ).hasMatch(line))
+            line.trim(),
+      ];
+      expect(hits, isEmpty, reason: hits.join('\n'));
+    });
+  });
+
   group('Textregeln (UI-V3-64)', () {
     final String source = File('lib/l10n/strings_de.dart').readAsStringSync();
 

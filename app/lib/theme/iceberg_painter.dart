@@ -293,11 +293,17 @@ class FloePainter extends CustomPainter {
       old.seaLine != seaLine || old.centerX != centerX;
 }
 
-/// Aussehen eines Wochenknotens (Brief 4, E-V3-1).
-enum NodeLook { done, current, open }
+/// Aussehen eines Wochenknotens (Brief 4, E-V3-1); `skipped` ist „ausgelassen“
+/// (E-V3-7, 3.2).
+// TODO(F2-4b1-3): `skipped` wird im Painter noch wie `open` gezeichnet
+// (gestrichelter Rand, ↷ statt Zahl folgen mit der Geometrie).
+enum NodeLook { done, current, open, skipped }
 
-/// Aussehen der Gipfelfahne (E-V3-2, E-V3-4).
-enum FlagLook { open, today, done }
+/// Aussehen der Gipfelfahne (E-V3-2, E-V3-4); `skipped`: Abschluss
+/// ausgelassen (E-V3-7, 3.3).
+// TODO(F2-4b1-3): `skipped` wird im Painter noch wie `open` gezeichnet
+// (weißes Tuch mit gestricheltem Rand folgt mit der Geometrie).
+enum FlagLook { open, today, done, skipped }
 
 /// Route, Knoten und Gipfelfahne (E-V3-1): erledigte Route 4 dp `#4B5A1C` auf
 /// 8 dp weißer Unterlage, kommende gestrichelt 2,5 dp (2/7) auf 6 dp weißer
@@ -335,8 +341,11 @@ class RoutePainter extends CustomPainter {
   final bool highContrast;
   final TextStyle numberStyle;
 
-  bool _reached(int i) =>
-      i < looks.length ? looks[i] != NodeLook.open : flag != FlagLook.open;
+  // `skipped` gilt wie `open` als nicht begangen (E-V3-7, 3.2: ein
+  // ausgelassenes Stück ist nie durchgezogen).
+  bool _reached(int i) => i < looks.length
+      ? looks[i] != NodeLook.open && looks[i] != NodeLook.skipped
+      : flag != FlagLook.open && flag != FlagLook.skipped;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -426,6 +435,7 @@ class RoutePainter extends CustomPainter {
         edge = SkyTokens.nodeCurrentBorder;
         text = SkyTokens.underlay;
       case NodeLook.open:
+      case NodeLook.skipped: // TODO(F2-4b1-3): eigene Darstellung
         fill = SkyTokens.underlay;
         edge = highContrast
             ? IcebergColors.hcEdge
@@ -469,7 +479,7 @@ class RoutePainter extends CustomPainter {
       ..lineTo(top.dx + w, top.dy + h)
       ..lineTo(top.dx, top.dy + h)
       ..close();
-    final Color fill = flag == FlagLook.open
+    final Color fill = flag == FlagLook.open || flag == FlagLook.skipped
         ? SkyTokens.underlay
         : SkyTokens.routeDone;
     final Color edge = flag == FlagLook.done

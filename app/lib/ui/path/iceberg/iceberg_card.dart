@@ -4,11 +4,13 @@
 //
 // - Reiter der aktuellen Phase: Titel = Einheit („Trainingstag 3“), Zeile
 //   „Woche 5 · Wochenziel 2 von 4“, rechts „Starten“ (Fläche `lead`).
-// - Vergangene Phase: „Phase 1 geschafft · 4 Wochen“; kommende Phase:
-//   „Phase 3 · kommt in Woche 9“; beide ohne Startknopf, mit „Zur aktuellen
-//   Phase“.
-// - Reiter „Ziel“: „Return to Sport“ mit „Alle N Phasen geschafft“ und
-//   „Starten“, sobald Return to Sport heute dran ist; geschafft:
+// - Vergangene Phase: „Phase 1 geschafft · 4 Wochen“ (nur bei vollständiger
+//   Erledigung), sonst „Phase 1 ausgelassen“ bzw. „… teilweise erledigt“ mit
+//   „Das ist okay. …“ (E-V3-7); kommende Phase: „Phase 3 · kommt in Woche 9“;
+//   alle ohne Startknopf, mit „Zur aktuellen Phase“.
+// - Reiter „Ziel“: „Return to Sport“ mit „Alle N Phasen geschafft“ (nur bei
+//   vollständiger Erledigung, sonst „N von M Phasen geschafft“ oder keine
+//   Zeile) und „Starten“, sobald Return to Sport heute dran ist; geschafft:
 //   „Return to Sport geschafft“; gesperrt: „Return to Sport kommt in Woche N“
 //   mit „Zur aktuellen Phase“.
 import 'package:flutter/widgets.dart';
@@ -42,23 +44,27 @@ class IcebergCardContent {
   /// Textknopf „Zur aktuellen Phase“.
   final bool toCurrent;
 
+  /// Zeile der Ziel-Karte (E-V3-7, 3.5): „Alle N Phasen geschafft“ nur bei
+  /// vollständiger Erledigung, sonst „N von M Phasen geschafft“; ohne
+  /// geschaffte Phase keine Zeile.
+  static String? _phasesLine(PathViewModel m) {
+    if (m.allPhasesDone) return S.allPhasesDone(m.phases.length);
+    final int done = m.phasesDoneCount;
+    return done > 0 ? S.phasesDoneOf(done, m.phases.length) : null;
+  }
+
   /// Inhalt für den Reiter [index] (0-basiert; Phasenzahl = „Ziel“).
   factory IcebergCardContent.of(PathViewModel m, int index) {
     if (index >= m.phases.length) {
-      final int n = m.phases.length;
       return switch (m.goalState) {
-        // TODO(F2-4b1): `S.allPhasesDone(n)` ist falsch, wenn RTS nach einer
-        // ausgelassenen Phase kommt; stattdessen `PathViewModel.allPhasesDone`
-        // bzw. `phasesDoneCount` auswerten.
         GoalTabState.today => IcebergCardContent(
           title: S.unitBoss,
-          line: S.allPhasesDone(n),
+          line: _phasesLine(m),
           start: true,
         ),
-        // TODO(F2-4b1): wie oben (`allPhasesDone`/`phasesDoneCount`).
         GoalTabState.done => IcebergCardContent(
           title: S.bossDone,
-          line: S.allPhasesDone(n),
+          line: _phasesLine(m),
         ),
         GoalTabState.locked => IcebergCardContent(
           title: S.unitBoss,
@@ -69,14 +75,19 @@ class IcebergCardContent {
     }
     final PhaseView p = m.phases[index];
     switch (p.tabState) {
-      // TODO(F2-4b1): Zwischenlösung (F2-3b). `skipped` („ausgelassen“ bzw.
-      // „teilweise erledigt“, E-V3-7) zeigt vorerst das bisherige Aussehen von
-      // `done`; „Phase N geschafft“ und `S.allPhasesDone` gelten fachlich nur
-      // bei `PhaseView.isComplete` bzw. `PathViewModel.allPhasesDone`.
       case PathTabState.done:
-      case PathTabState.skipped:
         return IcebergCardContent(
           title: S.phaseDoneWeeks(p.number, p.weekCount),
+          toCurrent: true,
+        );
+      case PathTabState.skipped:
+        // Ausgelassen oder teilweise erledigt (E-V3-7, 3.4): Ergebnis ohne
+        // Wochenzahl, tröstende Zeile, kein Startknopf.
+        return IcebergCardContent(
+          title: p.outcome == PhaseOutcome.partial
+              ? S.phasePartial(p.number)
+              : S.phaseSkipped(p.number),
+          line: S.skippedCardLine,
           toCurrent: true,
         );
       case PathTabState.locked:
@@ -87,8 +98,15 @@ class IcebergCardContent {
       case PathTabState.current:
         final UnitView? today = m.today;
         if (today == null) {
+          // Aktueller Reiter ohne heutige Einheit: das Ergebnis nennen, nicht
+          // pauschal „geschafft“ (E-V3-7, 3.4).
           return IcebergCardContent(
-            title: S.phaseDoneWeeks(p.number, p.weekCount),
+            title: switch (p.outcome) {
+              PhaseOutcome.done => S.phaseDoneWeeks(p.number, p.weekCount),
+              PhaseOutcome.partial => S.phasePartial(p.number),
+              PhaseOutcome.skipped => S.phaseSkipped(p.number),
+              PhaseOutcome.open => S.icebergPhaseTab(p.number),
+            },
           );
         }
         return IcebergCardContent(

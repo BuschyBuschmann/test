@@ -203,6 +203,8 @@ class _PathScreenState extends State<PathScreen> {
     if (id == kPathOutlookHintId) return S.outlookHint;
     final UnitView? u = m.unitById(id);
     if (u == null) return null;
+    final String? skipped = m.skippedHintFor(u);
+    if (skipped != null) return skipped;
     if (u.kind == UnitKind.weekGoal && u.state != UnitState.done) {
       return S.goalTrainingHint;
     }

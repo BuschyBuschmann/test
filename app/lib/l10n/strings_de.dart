@@ -857,6 +857,40 @@ abstract final class S {
   static String phaseTabLabel(int n, String status, int i, int total) =>
       'Phase $n, $status, Reiter $i von $total';
   static const String phaseTabDone = 'geschafft';
+
+  /// Zustandswörter eines Reiters vor der aktiven Phase (E-V3-7, Abschnitt 5).
+  static const String phaseTabSkipped = 'ausgelassen';
+  static const String phaseTabPartial = 'teilweise erledigt';
+
+  /// Ergebnis einer Phase vor der aktiven (Karte, Label, Phasenzeile).
+  static String phaseSkipped(int n) => 'Phase $n ausgelassen';
+  static String phasePartial(int n) => 'Phase $n teilweise erledigt';
+
+  /// Zustand des Phasen-Abschlusses in der Phasenzeile (Spielplan, 3.6).
+  static const String phaseEndDone = 'Abschluss erledigt';
+  static const String phaseEndSkipped = 'Abschluss ausgelassen';
+
+  /// Zeile der Karte unten bei ausgelassener oder teilweiser Phase.
+  static const String skippedCardLine =
+      'Das ist okay. Mach mit der aktuellen Einheit weiter.';
+
+  /// Hinweisblasen auf Ausgelassenes (E-V3-7, Abschnitt 5).
+  static const String hintSkippedDay =
+      'Diesen Tag hast du ausgelassen. Das ist okay. '
+      'Mach mit der aktuellen Einheit weiter.';
+  static const String hintSkippedWeek =
+      'Diese Woche hast du ausgelassen. Das ist okay. '
+      'Mach mit der aktuellen Einheit weiter.';
+  static const String hintSkippedPhase =
+      'Diese Phase hast du ausgelassen. Das ist okay. '
+      'Mach mit der aktuellen Einheit weiter.';
+  static const String hintPartialPhase =
+      'Diese Phase hast du nur teilweise erledigt. Das ist okay. '
+      'Mach mit der aktuellen Einheit weiter.';
+
+  /// „2 von 3 Phasen geschafft“ (Ziel-Karte, wenn nicht alle Phasen geschafft
+  /// sind).
+  static String phasesDoneOf(int n, int m) => '$n von $m Phasen geschafft';
   static String phaseEndAfterWeek(int n) => 'nach Woche $n';
   static const String toCurrentPhase = 'Zur aktuellen Phase';
   static String phaseDoneWeeks(int n, int w) =>
@@ -904,6 +938,10 @@ abstract final class S {
 
   /// Status einer ausgelassenen Einheit (Phasenpfad, Brief 4 `DayBox`).
   static const String statusSkipped = 'ausgelassen';
+
+  /// Status einer Woche mit erledigten und ausgelassenen Einheiten (E-V3-7,
+  /// 3.6).
+  static const String statusPartial = 'teilweise';
 
   /// „Woche 5, erledigt“; [status] kommt aus `statusDone` und Verwandten.
   static String nodeLabel(int week, String status) => 'Woche $week, $status';

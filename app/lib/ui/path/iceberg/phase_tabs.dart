@@ -4,8 +4,10 @@
 // - `Segmented`-Optik: Rahmen `card` 90 % mit Haarlinie über dem Himmel
 //   (Hoher Kontrast: deckend mit Rand), Reiter 40 dp sichtbar, Treffer 48 dp,
 //   8 dp zwischen den Treffern; der gewählte Reiter `ink`/`onInk`.
-// - Geschaffte Phasen tragen ✓, gesperrte ein Schloss; der Zustand steht auch
-//   im Screenreader-Label („Phase 2, aktuell, Reiter 2 von 4“).
+// - Geschaffte Phasen tragen ✓, gesperrte ein Schloss, ausgelassene oder
+//   teilweise erledigte ↷ mit gestricheltem Rand 1,5 dp (E-V3-7; gewählt ohne
+//   Rand); der Zustand steht auch im Screenreader-Label („Phase 2, aktuell,
+//   Reiter 2 von 4“, „Phase 1, teilweise erledigt, Reiter 1 von 4“).
 // - Tab-Gruppe für den Screenreader (Rolle `SemanticsRole.tab` mit Zustand
 //   „ausgewählt“; die Rolle `tabBar` verlangt Tabs als direkte Kinder und
 //   verträgt keine Zwischenknoten der Leiste), jeder Reiter
@@ -28,6 +30,7 @@ import '../../../theme/cura_metrics.dart';
 import '../../../theme/cura_motion.dart';
 import '../../../theme/cura_typography.dart';
 import '../../components/cura_pressable.dart';
+import '../schedule/dashed_border.dart';
 
 /// Schrift der Reiter: `secondary` (14/20), gewählt 600 (Mockup h6: 15 px;
 /// so passen vier Reiter mit 8 dp Abstand in 390 dp).
@@ -48,11 +51,12 @@ const int kTabsWrapMax = 5;
 String phaseTabTitle(PathTab tab) =>
     tab.isGoal ? S.icebergGoalTab : S.icebergPhaseTab(tab.phase!);
 
-/// Zustandswort: geschafft, aktuell, gesperrt.
-// TODO(F2-4b1): Zwischenlösung (F2-3b). `skipped` zeigt vorerst Wort und
-// Zeichen von `done`; „ausgelassen“ bzw. „teilweise“ kommt mit F2-4b1 (E-V3-7).
-String phaseTabStatus(PathTabState s) => switch (s) {
-  PathTabState.done || PathTabState.skipped => S.phaseTabDone,
+/// Zustandswort: geschafft, aktuell, gesperrt, ausgelassen, teilweise erledigt
+/// (E-V3-7). [partial] trennt „teilweise erledigt“ von „ausgelassen“ und gilt
+/// nur bei `skipped`.
+String phaseTabStatus(PathTabState s, {bool partial = false}) => switch (s) {
+  PathTabState.done => S.phaseTabDone,
+  PathTabState.skipped => partial ? S.phaseTabPartial : S.phaseTabSkipped,
   PathTabState.current => S.statusCurrent,
   PathTabState.locked => S.statusLocked,
 };
@@ -60,7 +64,12 @@ String phaseTabStatus(PathTabState s) => switch (s) {
 /// Screenreader-Label eines Reiters ([index] 0-basiert).
 String phaseTabSemantics(PathTab tab, int index, int total) => tab.isGoal
     ? S.goalTabLabel(phaseTabStatus(tab.state), index + 1, total)
-    : S.phaseTabLabel(tab.phase!, phaseTabStatus(tab.state), index + 1, total);
+    : S.phaseTabLabel(
+        tab.phase!,
+        phaseTabStatus(tab.state, partial: tab.partial),
+        index + 1,
+        total,
+      );
 
 class PhaseTabs extends StatefulWidget {
   const PhaseTabs({
@@ -339,11 +348,15 @@ class _Tab extends StatelessWidget {
     final bool sel = selected;
     final Color ink = sel ? c.onInk : c.text2;
     final CuraIconData? icon = switch (tab.state) {
-      // TODO(F2-4b1): Zwischenlösung (F2-3b), siehe [phaseTabStatus].
-      PathTabState.done || PathTabState.skipped => CuraIcons.check,
+      PathTabState.done => CuraIcons.check,
+      PathTabState.skipped => CuraIcons.skip,
       PathTabState.locked => CuraIcons.lock,
       PathTabState.current => null,
     };
+    // Ausgelassen oder teilweise erledigt (E-V3-7, 3.1): nicht gewählt mit
+    // gestricheltem Rand 1,5 dp `control`; gewählt ohne Rand (die Füllung zeigt
+    // die Wahl, das Symbol den Zustand).
+    final bool dashed = tab.state == PathTabState.skipped && !sel;
     // Ein Knoten mit Tab-Rolle: `CuraPressable` trägt Rolle, Label, Zustand
     // „ausgewählt“, Tipp und Fokus.
     return CuraPressable(
@@ -359,38 +372,42 @@ class _Tab extends StatelessWidget {
           padding: const EdgeInsets.symmetric(
             vertical: CuraRadius.segmentPadding,
           ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: sel ? c.ink : null,
-              borderRadius: BorderRadius.circular(CuraRadius.segmentInner),
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: CuraDim.segmentVisible,
+          child: _DashedIf(
+            dashed: dashed,
+            color: c.control,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: sel ? c.ink : null,
+                borderRadius: BorderRadius.circular(CuraRadius.segmentInner),
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: CuraDim.tabPaddingH,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: CuraDim.segmentVisible,
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    if (icon != null) ...<Widget>[
-                      CuraIcon(icon, color: ink, size: CuraDim.tabIcon),
-                      const SizedBox(width: CuraSpace.s1),
-                    ],
-                    Flexible(
-                      child: Text(
-                        phaseTabTitle(tab),
-                        textAlign: TextAlign.center,
-                        style: tabTextStyle(
-                          t,
-                          sel,
-                          compact: compact,
-                        ).copyWith(color: ink),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: CuraDim.tabPaddingH,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      if (icon != null) ...<Widget>[
+                        CuraIcon(icon, color: ink, size: CuraDim.tabIcon),
+                        const SizedBox(width: CuraSpace.s1),
+                      ],
+                      Flexible(
+                        child: Text(
+                          phaseTabTitle(tab),
+                          textAlign: TextAlign.center,
+                          style: tabTextStyle(
+                            t,
+                            sel,
+                            compact: compact,
+                          ).copyWith(color: ink),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -399,4 +416,28 @@ class _Tab extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Gestrichelter Rand 1,5 dp um die sichtbare Fläche eines ausgelassenen
+/// Reiters (E-V3-7, 3.1); sonst unverändert das Kind.
+class _DashedIf extends StatelessWidget {
+  const _DashedIf({
+    required this.dashed,
+    required this.color,
+    required this.child,
+  });
+
+  final bool dashed;
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => dashed
+      ? DashedBorder(
+          color: color,
+          radius: CuraRadius.segmentInner,
+          strokeWidth: CuraSize.controlBorder,
+          child: child,
+        )
+      : child;
 }

@@ -322,52 +322,77 @@ final Listenable _noImage = ValueNotifier<int>(0);
 // Szene einer Phase
 // ---------------------------------------------------------------------------
 
-/// Darstellung eines Knotens nach Reiterzustand (E-V3-4: vergangene Phasen
-/// alles erledigt, kommende alles offen).
-// TODO(F2-4b1): Zwischenlösung (F2-3b). `PathTabState.skipped` („ausgelassen“
-// bzw. „teilweise erledigt“, Erratum E-V3-7) zeigt vorerst das bisherige
-// Aussehen von `done`; die eigene Darstellung kommt mit F2-4b1.
+/// Darstellung eines Knotens nach Reiterzustand (E-V3-4, E-V3-7, 3.2): im
+/// Reiter `done` alles erledigt, im Reiter `skipped` jede nicht erledigte
+/// Woche ausgelassen (nie offen), im Reiter `locked` alles offen, im aktuellen
+/// Reiter Wochen vor der heutigen mit ausgelassenem Ziel-Training ausgelassen.
 NodeLook nodeLookOf(PathTabState tab, WeekView w) => switch (tab) {
-  PathTabState.done || PathTabState.skipped => NodeLook.done,
+  PathTabState.done => NodeLook.done,
+  PathTabState.skipped =>
+    w.nodeState == UnitState.done ? NodeLook.done : NodeLook.skipped,
   PathTabState.locked => NodeLook.open,
   PathTabState.current => switch (w.nodeState) {
     UnitState.done => NodeLook.done,
     UnitState.today => NodeLook.current,
-    _ => NodeLook.open,
+    UnitState.skipped => NodeLook.skipped,
+    UnitState.open => NodeLook.open,
   },
 };
 
-// TODO(F2-4b1): Zwischenlösung (F2-3b), siehe [nodeLookOf].
+/// Aussehen der Fahne: folgt dem Zustand des Phasen-Abschlusses (E-V3-7, 3.3).
 FlagLook flagLookOf(PathTabState tab, PhaseView p) => switch (tab) {
-  PathTabState.done || PathTabState.skipped => FlagLook.done,
+  PathTabState.done => FlagLook.done,
+  PathTabState.skipped =>
+    p.end.state == UnitState.done ? FlagLook.done : FlagLook.skipped,
   PathTabState.locked => FlagLook.open,
   PathTabState.current => switch (p.end.state) {
     UnitState.done => FlagLook.done,
     UnitState.today => FlagLook.today,
-    _ => FlagLook.open,
+    UnitState.skipped => FlagLook.skipped,
+    UnitState.open => FlagLook.open,
   },
 };
 
-/// Screenreader-Label eines Knotens (Brief 9, 7.1a).
+/// Screenreader-Label eines Knotens (Brief 9, 7.1a, E-V3-7).
 String nodeSemantics(NodeLook look, WeekView w) => switch (look) {
   NodeLook.done => S.nodeLabel(w.week, S.statusDone),
   NodeLook.current => S.nodeWeekProgress(w.week, w.doneCount, kWeekGoalTotal),
-  NodeLook.open =>
-    w.nodeState == UnitState.skipped
-        ? S.nodeLabel(w.week, S.statusSkipped)
-        : S.nodeLabel(w.week, S.statusLocked),
+  NodeLook.open => S.nodeLabel(w.week, S.statusLocked),
+  NodeLook.skipped => S.nodeLabel(w.week, S.statusSkipped),
 };
 
-/// Label der Gipfelfahne: Titel und Zeile (E-V3-4).
+/// Titel der Phase nach ihrem Ergebnis, wenn der Abschluss erledigt oder
+/// ausgelassen ist: „Phase N geschafft“, „… teilweise erledigt“, „… ausgelassen“.
+String _phaseResultTitle(PhaseView p) => switch (p.outcome) {
+  PhaseOutcome.done => S.phaseDone(p.number),
+  PhaseOutcome.partial => S.phasePartial(p.number),
+  PhaseOutcome.skipped => S.phaseSkipped(p.number),
+  // Abschluss erledigt, Ergebnis noch offen: kann nicht vorkommen; sicher
+  // formuliert.
+  PhaseOutcome.open => S.phaseDone(p.number),
+};
+
+/// Label der Gipfelfahne: Titel und Zeile (E-V3-4, E-V3-7). Ein ausgelassener
+/// Abschluss nennt das Ergebnis der Phase, nie „geschafft“.
 (String, String?) summitLabelText(FlagLook look, PhaseView p) => switch (look) {
-  FlagLook.done => (S.phaseDone(p.number), null),
+  FlagLook.done => (_phaseResultTitle(p), null),
+  FlagLook.skipped => (
+    p.outcome == PhaseOutcome.partial
+        ? S.phasePartial(p.number)
+        : S.phaseSkipped(p.number),
+    null,
+  ),
   FlagLook.today => (S.unitPhaseEnd, S.todayWord),
   FlagLook.open => (S.unitPhaseEnd, S.phaseEndAfterWeek(p.endAfterWeek)),
 };
 
 /// Screenreader-Label der Fahne.
 String flagSemantics(FlagLook look, PhaseView p) => switch (look) {
-  FlagLook.done => S.phaseDone(p.number),
+  FlagLook.done => _phaseResultTitle(p),
+  FlagLook.skipped =>
+    p.outcome == PhaseOutcome.partial
+        ? S.phasePartial(p.number)
+        : S.phaseSkipped(p.number),
   FlagLook.today => S.labelWithValue(S.unitPhaseEnd, S.todayWord),
   FlagLook.open => S.hintPhaseEndComesInWeek(p.endAfterWeek),
 };
@@ -459,7 +484,12 @@ class _IcebergSceneState extends State<IcebergScene> {
       h.onOpenToday();
       return;
     }
-    final String id = w.days.isNotEmpty ? w.days.first.id : w.goal.id;
+    // Ein ausgelassener Knoten nennt die Woche (Ziel-Training), nicht den
+    // ersten Tag der Woche.
+    final String id =
+        nodeLookOf(widget.tabState, w) == NodeLook.skipped || w.days.isEmpty
+        ? w.goal.id
+        : w.days.first.id;
     h.onHint(id, _global(l.nodeHits[target]));
   }
 
