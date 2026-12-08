@@ -263,6 +263,61 @@ void main() {
     });
   });
 
+  group('Heute D: Wahl der Karte und Markierung (Korrektur K3)', () {
+    Finder cardTitle(String name) => find.descendant(
+      of: find.byType(ExerciseCard),
+      matching: find.text(name),
+    );
+
+    Future<void> tick(WidgetTester tester, String name) async {
+      await tester.ensureVisible(box(name, checked: false));
+      await tester.pump();
+      await tester.tap(box(name, checked: false));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('neuer Tag: die Wahl des Nutzers verfällt, Karte startet bei '
+        'der ersten offenen Übung', (WidgetTester tester) async {
+      await pumpToday(
+        tester,
+        display: DisplayController()..setTodayView(ds.TodayView.cards),
+      );
+      await tester.ensureVisible(find.text(S.nextExercise));
+      await tap(tester, find.text(S.nextExercise));
+      expect(cardTitle('Übung b'), findsOneWidget);
+
+      r.clock.set(DateTime(2026, 10, 8, 9));
+      await openTab(tester, S.navPath);
+      await openTab(tester, S.navToday);
+      expect(r.controller.state.day.dayKey, d0.addDays(1));
+      expect(cardTitle('Übung a'), findsOneWidget);
+      expect(cardTitle('Übung b'), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('alle abgehakt, Tag offen: keine Zeile trägt „nächste“', (
+      WidgetTester tester,
+    ) async {
+      await pumpToday(
+        tester,
+        display: DisplayController()..setTodayView(ds.TodayView.cards),
+      );
+      await tick(tester, 'Übung a');
+      await tick(tester, 'Übung b');
+      expect(r.controller.state.day.checked.length, 2);
+      final List<ExerciseRow> rows = tester
+          .widgetList<ExerciseRow>(find.byType(ExerciseRow))
+          .toList();
+      expect(rows, isNotEmpty);
+      expect(rows.where((ExerciseRow x) => x.next), isEmpty);
+      await closeLater(tester);
+    });
+  });
+
   group('Tauschen (B2-A17)', () {
     testWidgets('Sheet bleibt offen und zeigt die eingetauschte Übung; die '
         'Liste ersetzt an gleicher Stelle; Haken und Streak bleiben; Fokus '

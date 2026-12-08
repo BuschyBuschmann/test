@@ -138,6 +138,11 @@ class _TodayScreenState extends State<TodayScreen> {
   /// Karte im Backend-Modus die erste noch offene Übung (UI-V3-26/-27).
   int? _cardPick;
 
+  /// Tag und Ansicht, für die [_cardPick] gilt; ein Wechsel setzt die Wahl
+  /// zurück (neuer Tag: die Karte startet wieder bei der ersten offenen Übung).
+  LocalDay? _pickDay;
+  bool? _pickCards;
+
   /// Gemessene Höhe der festen Leiste mit dem Startknopf (Heute A).
   double _barHeight = 0;
 
@@ -585,7 +590,10 @@ class _TodayScreenState extends State<TodayScreen> {
       meta: S.exerciseMeta(e.reps, e.minutes),
       semanticLabel: S.exerciseLabel(e.name, e.reps, e.minutes),
       done: d.bound ? checked : d.dayDone,
-      next: next && !d.dayDone,
+      next:
+          next &&
+          !d.dayDone &&
+          !(d.bound && d.checkedCount == d.exercises.length),
       focusNode: _rowNode(e.id),
       onPressed: onTap,
       check: d.bound
@@ -1291,6 +1299,11 @@ class _TodayScreenState extends State<TodayScreen> {
     final bool cards =
         DisplayScope.maybeOf(context)?.settings.todayView ==
         settings.TodayView.cards;
+    if (_pickDay != day || _pickCards != cards) {
+      _cardPick = null;
+      _pickDay = day;
+      _pickCards = cards;
+    }
     return cards
         ? _cardsView(context, data, day)
         : _boardView(context, data, day);
