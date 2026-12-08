@@ -22,8 +22,10 @@ import '../../../logic/framework.dart' show PlanItem;
 import '../../../state/app_scope.dart';
 import '../../../state/backend_session.dart';
 import '../../../state/session_scope.dart';
+import '../../../theme/cura_colors.dart';
 import '../../../theme/cura_icons.dart';
 import '../../../theme/cura_metrics.dart';
+import '../../../theme/cura_typography.dart';
 import '../../components/cura_buttons.dart';
 import '../../components/sheet_title_bar.dart';
 import '../../routes/cura_sheet_route.dart';
@@ -167,6 +169,8 @@ class _PlanExerciseDetailSheetState extends State<PlanExerciseDetailSheet> {
     final DisplayedExercise e = exercise;
     final bool checked = data.checked.contains(e.id);
     final PlanItem? target = checked ? null : session.swapTargetFor(e.id);
+    final CuraColors c = CuraColors.of(context);
+    final CuraTypography t = CuraTypography.of(context);
     return CuraSheetFrame(
       header: SheetTitleBar(
         title: e.name,
@@ -177,6 +181,12 @@ class _PlanExerciseDetailSheetState extends State<PlanExerciseDetailSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            // Abgehakt: weder Tauschen noch Entfernen; eine Zeile sagt, warum.
+            if (checked)
+              Text(
+                S.exerciseCheckedHint,
+                style: t.body.copyWith(color: c.text2),
+              ),
             if (target != null) ...<Widget>[
               SecondaryButton(
                 label: S.exerciseSwap,

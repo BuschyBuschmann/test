@@ -742,6 +742,11 @@ abstract final class S {
   static const String categoryExercise = 'Übung';
   static const String exerciseSwap = 'Tauschen';
   static const String exerciseRemove = 'Entfernen';
+
+  /// Hinweis im Detail einer abgehakten Übung (weder Tauschen noch Entfernen)
+  /// [Vorschlag].
+  static const String exerciseCheckedHint =
+      'Zum Tauschen oder Entfernen erst den Haken zurücknehmen';
   static String exerciseSwapLabel(String name) => '$name tauschen';
   static String exerciseRemoveLabel(String name) => '$name entfernen';
 

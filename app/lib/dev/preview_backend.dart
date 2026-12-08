@@ -7,6 +7,8 @@
 // Der Start entspricht dem Neustart eines gebundenen Geräts: Konto und
 // Einwilligung stehen im Zustand, die Sitzung lädt den Plan (frisch oder, bei
 // [BoundSeed.stale], aus dem Zwischenspeicher bei unerreichbarem Server).
+import 'dart:async';
+
 import '../backend/outbox_sender.dart';
 import '../data/account_deleter.dart';
 import '../data/account_repository.dart';
@@ -19,6 +21,7 @@ import '../logic/app_state.dart';
 import '../logic/backend_failure.dart';
 import '../logic/clock.dart';
 import '../logic/manny_text_source.dart';
+import '../logic/outbox.dart';
 import '../state/app_controller.dart';
 import '../state/backend_session.dart';
 import '../state/session_sources.dart';
@@ -61,6 +64,24 @@ class PreviewBackendStack {
       framework: seed.framework,
       patientId: kPreviewPatientId,
     );
+    if (seed.rejectFirstSend) {
+      // Ein Eintrag scheitert beim Server (A10); danach, mit [holdRetry],
+      // hängt jeder weitere Versuch.
+      backend.scriptedFailures.add(
+        const BackendFailure(
+          FailureKind.rejected,
+          sqlState: '22023',
+          message: 'invalid_local_day',
+        ),
+      );
+      if (seed.holdRetry) {
+        bool failed = false;
+        backend.onSend = (OutboxEntry _) async {
+          if (failed) await Completer<void>().future;
+          failed = backend.scriptedFailures.isNotEmpty || failed;
+        };
+      }
+    }
     final MemoryKeyValueStore kv = MemoryKeyValueStore();
     final StoreOutboxStore outboxStore = StoreOutboxStore(kv);
     final StoreFrameworkCache cache = StoreFrameworkCache(kv);

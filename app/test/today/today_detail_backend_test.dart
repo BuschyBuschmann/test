@@ -171,6 +171,7 @@ void main() {
       await openDetail(tester, 'a', 'Übung a');
       expect(find.text(S.exerciseSwap), findsNothing);
       expect(find.text(S.exerciseRemove), findsOneWidget);
+      expect(find.text(S.exerciseCheckedHint), findsNothing);
       await closeSheet(tester);
       await disposeApp(tester);
     });
@@ -190,9 +191,75 @@ void main() {
       expect(sheet(), findsOneWidget);
       expect(find.text(S.exerciseSwap), findsNothing);
       expect(find.text(S.exerciseRemove), findsNothing);
+      // Eine Zeile sagt, warum (ohne Aktion, ohne Punkt).
+      expect(
+        find.descendant(
+          of: sheet(),
+          matching: find.text(S.exerciseCheckedHint),
+        ),
+        findsOneWidget,
+      );
       await closeSheet(tester);
       expect(r.controller.state.day.checked, <String>['a']);
       await disposeApp(tester);
+    });
+  });
+
+  group('Heute D: Karte folgt dem ersten offenen Haken (UI-V3-26/-27)', () {
+    Finder cardTitle(String name) => find.descendant(
+      of: find.byType(ExerciseCard),
+      matching: find.text(name),
+    );
+
+    Future<void> tick(WidgetTester tester, String name) async {
+      await tester.tap(box(name, checked: false));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('nach dem Haken zeigt die Karte die nächste offene Übung; '
+        'nach „Vorige“ bleibt die Wahl des Nutzers', (
+      WidgetTester tester,
+    ) async {
+      await pumpToday(
+        tester,
+        display: DisplayController()..setTodayView(ds.TodayView.cards),
+      );
+      expect(cardTitle('Übung a'), findsOneWidget);
+      await tick(tester, 'Übung a');
+      expect(r.controller.state.day.checked, <String>['a']);
+      expect(cardTitle('Übung b'), findsOneWidget);
+      expect(cardTitle('Übung a'), findsNothing);
+      // Der Nutzer geht selbst zurück: die Karte bleibt dort.
+      await tester.ensureVisible(find.text(S.prevExercise));
+      await tap(tester, find.text(S.prevExercise));
+      expect(cardTitle('Übung a'), findsOneWidget);
+      await tick(tester, 'Übung b');
+      expect(cardTitle('Übung a'), findsOneWidget);
+      await closeLater(tester);
+    });
+
+    testWidgets('Haken zurücknehmen: die Karte springt auf die erste offene', (
+      WidgetTester tester,
+    ) async {
+      await pumpToday(
+        tester,
+        display: DisplayController()..setTodayView(ds.TodayView.cards),
+      );
+      await tick(tester, 'Übung a');
+      expect(cardTitle('Übung b'), findsOneWidget);
+      await tester.tap(box('Übung a', checked: true));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+      expect(r.controller.state.day.checked, isEmpty);
+      expect(cardTitle('Übung a'), findsOneWidget);
+      await closeLater(tester);
     });
   });
 

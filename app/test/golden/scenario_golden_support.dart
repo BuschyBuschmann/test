@@ -22,7 +22,8 @@ const String kGoldensRemovedV3 =
     'Kandidaten in V3-3 bis V3-7, Freigabe nach V3-K';
 
 /// Ein Szenario-Golden: [name] ist die Bilddatei ohne Endung. [reveal]: Finder
-/// des Elements, das vor dem Bild in den sichtbaren Bereich gescrollt wird. [loops]: das
+/// des Elements, das vor dem Bild in den sichtbaren Bereich gescrollt wird
+/// ([revealAlignment]: Lage in der Sichtfläche, 0 oben, 0,5 Mitte). [loops]: das
 /// Szenario enthält eine dauerhafte Animation (`Scenario.loops`).
 void scenarioGolden(
   String name,
@@ -31,6 +32,7 @@ void scenarioGolden(
   bool loops = false,
   Finder Function()? reveal,
   bool revealAtTop = false,
+  double? revealAlignment,
 }) {
   testWidgets('scenario_$name', (WidgetTester tester) async {
     setViewport(tester, size);
@@ -46,7 +48,13 @@ void scenarioGolden(
     if (reveal != null) {
       // Bei großer Schrift zum gemeinten Element scrollen, damit es im Bild
       // steht (Fehlerblock, Knöpfe).
-      if (revealAtTop) {
+      if (revealAlignment != null) {
+        // Gegenstand an einer festen Stelle der Sichtfläche (0,5: Mitte).
+        await Scrollable.ensureVisible(
+          tester.element(reveal().first),
+          alignment: revealAlignment,
+        );
+      } else if (revealAtTop) {
         await Scrollable.ensureVisible(
           tester.element(reveal().first),
           alignment: 0,

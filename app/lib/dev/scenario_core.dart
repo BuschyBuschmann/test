@@ -149,7 +149,12 @@ class AppSeed {
 /// Fake-Backend im Arbeitsspeicher (`preview_backend.dart`); die App startet
 /// wie nach einem Neustart eines gebundenen Geräts (Plan laden, dann Home).
 class BoundSeed {
-  const BoundSeed({required this.framework, this.stale = false});
+  const BoundSeed({
+    required this.framework,
+    this.stale = false,
+    this.rejectFirstSend = false,
+    this.holdRetry = false,
+  });
 
   /// Der Plan des Patienten (Server und, bei [stale], Zwischenspeicher).
   final Framework framework;
@@ -157,6 +162,14 @@ class BoundSeed {
   /// Der Server ist nicht erreichbar: der Plan stammt aus dem
   /// Zwischenspeicher („Nicht aktuell“, A8).
   final bool stale;
+
+  /// Der Server lehnt das erste Senden ab (`sh-sync-notice`): der Eintrag
+  /// bleibt zurück und „Eintrag nicht gesendet“ erscheint (A10).
+  final bool rejectFirstSend;
+
+  /// Alle Sendeversuche nach dem abgelehnten hängen (`sh-sync-busy`): bei
+  /// „Nochmal senden“ steht der Ring dauerhaft („Wird gesendet“).
+  final bool holdRetry;
 }
 
 typedef AppSeedBuilder = AppSeed Function(ScenarioEnv env);

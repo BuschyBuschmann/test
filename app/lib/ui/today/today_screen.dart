@@ -133,8 +133,10 @@ class _TodayScreenState extends State<TodayScreen> {
   /// Fokusknoten der Übungszeilen (Fokus nach „Entfernen“ und nach dem Sheet).
   final Map<String, FocusNode> _rowFocus = <String, FocusNode>{};
 
-  /// Gewählte Übung der Karte (Heute D), 0-basiert.
-  int _cardIndex = 0;
+  /// Vom Nutzer gewählte Übung der Karte (Heute D), 0-basiert; `null`, solange
+  /// er weder „Vorige“/„Nächste“ noch eine Zeile benutzt hat. Dann zeigt die
+  /// Karte im Backend-Modus die erste noch offene Übung (UI-V3-26/-27).
+  int? _cardPick;
 
   /// Gemessene Höhe der festen Leiste mit dem Startknopf (Heute A).
   double _barHeight = 0;
@@ -1021,13 +1023,25 @@ class _TodayScreenState extends State<TodayScreen> {
   // Heute D
   // -------------------------------------------------------------------------
 
+  /// Index der ersten noch offenen Übung (Backend-Modus); sonst 0 (Demo-Modus
+  /// ohne Haken, oder alle abgehakt).
+  int _firstOpen(TodayData d) {
+    if (!d.bound) return 0;
+    final int i = d.exercises.indexWhere(
+      (DisplayedExercise e) => !d.checked.contains(e.id),
+    );
+    return i < 0 ? 0 : i;
+  }
+
   Widget _cardsView(BuildContext context, TodayData d, LocalDay day) {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     final HomeShellState shell = HomeShellScope.of(context);
     _reportGroup(shell, 0);
     final List<DisplayedExercise> ex = d.exercises;
-    final int index = ex.isEmpty ? 0 : _cardIndex.clamp(0, ex.length - 1);
+    final int index = ex.isEmpty
+        ? 0
+        : (_cardPick ?? _firstOpen(d)).clamp(0, ex.length - 1);
     final double scale = MediaQuery.textScalerOf(context)
         .scale(CuraSize.textScaleUnit);
 
@@ -1099,7 +1113,7 @@ class _TodayScreenState extends State<TodayScreen> {
     } else {
       final DisplayedExercise e = ex[index];
       void swipe(int delta) => setState(() {
-        _cardIndex = (index + delta).clamp(0, ex.length - 1);
+        _cardPick = (index + delta).clamp(0, ex.length - 1);
       });
       final String? unitName = d.unitName;
       final String label = d.dayDone
@@ -1193,7 +1207,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   i,
                   d,
                   next: i == index,
-                  onTap: () => setState(() => _cardIndex = i),
+                  onTap: () => setState(() => _cardPick = i),
                 ),
             ],
           ),

@@ -18,6 +18,7 @@ import 'package:curaone/dev/scenarios_iceberg.dart';
 import 'package:curaone/dev/scenarios_path.dart';
 import 'package:curaone/dev/scenarios_path_plan.dart';
 import 'package:curaone/dev/scenarios_today.dart';
+import 'package:curaone/dev/scenarios_today_plan.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Kennungen des Standes vor V3-2, die ein späteres Paket bewusst entfernt hat.
@@ -78,6 +79,7 @@ void main() {
       kShellScenarios,
       kIcebergScenarios,
       kPathPlanScenarios,
+      kTodayPlanScenarios,
     ];
     final List<String> concatenated = <String>[
       for (final List<Scenario> a in areas) ..._ids(a),
