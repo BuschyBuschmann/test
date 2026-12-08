@@ -64,6 +64,7 @@ import '../../logic/framework.dart' as fw;
 import '../../logic/display_settings.dart' as settings show TodayView;
 import '../../logic/placeholder_pools.dart';
 import '../../logic/plural.dart';
+import '../../logic/record_view.dart' show AppointmentEntry;
 import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
 import '../../state/backend_session.dart';
@@ -661,8 +662,13 @@ class _TodayScreenState extends State<TodayScreen> {
     }
     return AppointmentsSection.lines(
       lines: appointmentLinesFor(
-        SessionScope.maybeOf(context)?.framework?.appointments ??
-            const <fw.Appointment>[],
+        // Dieselbe Sicht wie die Akte: Framework plus Warteschlange (R7).
+        <fw.Appointment>[
+          for (final AppointmentEntry e
+              in SessionScope.maybeOf(context)?.appointmentEntries() ??
+                  const <AppointmentEntry>[])
+            e.appointment,
+        ],
         day,
       ),
     );

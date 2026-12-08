@@ -26,14 +26,23 @@ import '../../theme/cura_typography.dart';
 import '../components/appointment_row.dart';
 import '../components/cura_icon_button.dart';
 import '../components/status_chip.dart';
+import 'record_origin.dart';
 
 class RecordAppointmentRow extends StatelessWidget {
-  const RecordAppointmentRow({super.key, required this.entry, this.onEdit});
+  const RecordAppointmentRow({
+    super.key,
+    required this.entry,
+    this.onEdit,
+    this.editFocusNode,
+  });
 
   final AppointmentEntry entry;
 
   /// Öffnet das Sheet zum Ändern; nur bei eigenen Terminen verwendet.
   final VoidCallback? onEdit;
+
+  /// Fokus des Bearbeiten-Knopfs (Fokusrückgabe nach dem Sheet).
+  final FocusNode? editFocusNode;
 
   /// Chip-Zustand eines Eintrags; `null` = kein Chip. Nur eigene, ausstehende
   /// Termine tragen einen (B3-A7).
@@ -102,7 +111,7 @@ class RecordAppointmentRow extends StatelessWidget {
                 if (hasLocation)
                   Text(location, style: t.secondary.copyWith(color: c.text2)),
                 const SizedBox(height: CuraSpace.s1),
-                _Origin(own: a.isOwn),
+                RecordOriginLine(own: a.isOwn),
                 if (status != null) ...<Widget>[
                   const SizedBox(height: CuraSpace.s2),
                   Align(
@@ -130,48 +139,12 @@ class RecordAppointmentRow extends StatelessWidget {
                 icon: CuraIcons.edit,
                 tooltip: S.appointmentEditLabel(a.title),
                 onPressed: onEdit,
+                focusNode: editFocusNode,
               ),
             ],
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Herkunftszeile: Physio mit Schloss („Von deinem Physio, nur lesen“), eigene
-/// als Text „Von dir“.
-class _Origin extends StatelessWidget {
-  const _Origin({required this.own});
-
-  final bool own;
-
-  @override
-  Widget build(BuildContext context) {
-    final CuraColors c = CuraColors.of(context);
-    final CuraTypography t = CuraTypography.of(context);
-    if (own) {
-      return Text(S.recordFromYou, style: t.secondary.copyWith(color: c.text2));
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.only(top: CuraSpace.s1),
-          child: CuraIcon(
-            CuraIcons.lock,
-            color: c.text2,
-            size: CuraDim.inlineStartIcon,
-          ),
-        ),
-        const SizedBox(width: CuraSpace.s1),
-        Expanded(
-          child: Text(
-            S.recordReadOnlyFromPhysio,
-            style: t.secondary.copyWith(color: c.text2),
-          ),
-        ),
-      ],
     );
   }
 }

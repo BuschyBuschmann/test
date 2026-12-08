@@ -1330,4 +1330,35 @@ abstract final class S {
     return 'Termin, $category, $title, $date, $time Uhr, $origin'
         '${status == null ? '' : ', $status'}';
   }
+
+  /// Screenreader-Label einer Phase im Plan-Überblick: „Phase, Aufbau,
+  /// 4 Wochen, 6 Übungen, aktuell“ [Vorschlag].
+  static String recordPhaseLabel({
+    required String title,
+    required int weeks,
+    required int exercises,
+    required bool current,
+  }) =>
+      'Phase, $title, ${recordWeeks(weeks)}, ${recordExercises(exercises)}'
+      '${current ? ', $recordCurrent' : ''}';
+
+  /// Screenreader-Label eines Behandlers: „Behandler, Dr. Muster, Physio,
+  /// 0711 123456“ [Vorschlag].
+  static String recordTreaterLabel({
+    required String name,
+    required String role,
+    required List<String> contact,
+  }) => 'Behandler, $name, $role${contact.map((String c) => ', $c').join()}';
+
+  /// Screenreader-Label eines Eintrags der Krankengeschichte: „Krankengeschichte,
+  /// Befund, Kniegelenk, 8. September 2026, Notiz, von deinem Physio, nur
+  /// lesen“ [Vorschlag].
+  static String recordHistoryLabel({
+    required String kind,
+    required String title,
+    required String date,
+    String? note,
+  }) =>
+      '$recordCardHistory, $kind, $title, $date'
+      '${note == null ? '' : ', $note'}, von deinem Physio, nur lesen';
 }

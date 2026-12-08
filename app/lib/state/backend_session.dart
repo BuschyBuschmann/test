@@ -949,6 +949,9 @@ class BackendSession extends ChangeNotifier {
   /// nichts eingelöst ([BackendFailure] `timeout`, Wiederholung gefahrlos).
   Future<BindOutcome> redeem(String rawCode) async {
     _redeeming = true;
+    // Das Schreibtor ([canWrite]) ist zu: Oberflächen, die es anzeigen (Akte),
+    // bauen neu (F2-4b3 B3-4).
+    _notify();
     bool paused = false;
     try {
       // Eine laufende Bereinigung nach gelöster Bindung erst abschließen.
@@ -999,6 +1002,7 @@ class BackendSession extends ChangeNotifier {
       return outcome;
     } finally {
       _redeeming = false;
+      _notify();
       if (paused) {
         sender.resume();
         // Nicht gebunden worden: die alte Bindung sendet weiter.
@@ -1035,8 +1039,13 @@ class BackendSession extends ChangeNotifier {
         : BindingLostNotice.otherDevice;
     final Future<void> run = _runBindingLost();
     _bindingLost = run;
+    // Schreibtor zu (siehe [redeem]).
+    _notify();
     return run.whenComplete(() {
-      if (identical(_bindingLost, run)) _bindingLost = null;
+      if (identical(_bindingLost, run)) {
+        _bindingLost = null;
+        _notify();
+      }
     });
   }
 

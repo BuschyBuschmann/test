@@ -11,6 +11,7 @@ import '../messages/example_chat_screen.dart';
 import '../messages/example_contacts.dart';
 import '../onboarding/onboarding_flow.dart';
 import '../onboarding/privacy_placeholder_page.dart';
+import '../record/record_screen.dart';
 import '../start/bound_start_gate.dart';
 import '../start/code_start_flow.dart';
 import '../start/start_gate.dart';
@@ -75,6 +76,14 @@ abstract final class AppRoutes {
   static Route<void> privacy(BuildContext context) => curaPageRoute<void>(
     context,
     (BuildContext context) => const PrivacyPlaceholderPage(),
+  );
+
+  /// Akte „Mein Plan und meine Verletzung“ (F2-4b3, R2): Vollbild über Home,
+  /// ohne Leiste, mit Zurück. Nur im Backend-Modus (Profil → Zeile); die Seite
+  /// braucht die Sitzung.
+  static Route<void> record(BuildContext context) => curaPageRoute<void>(
+    context,
+    (BuildContext context) => const RecordScreen(),
   );
 
   /// Vollbild-Route Manny-Chat (Ergänzung 2, 3.2): Beispielverlauf, ohne

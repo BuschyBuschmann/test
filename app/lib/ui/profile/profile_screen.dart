@@ -7,8 +7,10 @@
 //   im Pfad) und Freezes, Zahl in `leadText`. Alles wird aus dem Zustand
 //   abgeleitet, nichts neu gespeichert.
 // - Liste (`SettingsRow`, 56 dp, Pfeil): Deine Daten (bestehendes Sheet),
-//   Manny-Look, Darstellung, Hilfe und Datenschutz. „Mein Plan und meine
-//   Verletzung“, „Frage an meinen Physio“ kommen mit späteren Lieferungen;
+//   Manny-Look, Darstellung, Hilfe und Datenschutz. Im Backend-Modus steht
+//   „Mein Plan und meine Verletzung“ (Akte, F2-4b3) als erste Zeile; im
+//   Demo-Modus gibt es sie nicht. „Frage an meinen Physio“ kommt mit einer
+//   späteren Lieferung;
 //   „Erinnerungen“ entfällt, bis es eine Spezifikation gibt (Plan 3.4, O-23).
 //
 // Die Sheets „Manny-Look“ und „Darstellung“ öffnen über der Home-Route; der
@@ -51,6 +53,7 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  final FocusNode _recordFocus = FocusNode(debugLabel: 'Profil: Akte');
   final FocusNode _dataFocus = FocusNode(debugLabel: 'Profil: Deine Daten');
   final FocusNode _lookFocus = FocusNode(debugLabel: 'Profil: Manny-Look');
   final FocusNode _displayFocus = FocusNode(debugLabel: 'Profil: Darstellung');
@@ -58,6 +61,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   void dispose() {
+    _recordFocus.dispose();
     _dataFocus.dispose();
     _lookFocus.dispose();
     _displayFocus.dispose();
@@ -120,6 +124,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       subtitle: subtitle,
     );
     final List<SettingsRow> rows = <SettingsRow>[
+      // Akte „Mein Plan und meine Verletzung“: nur im Backend-Modus (F2-4b3);
+      // die Demo-Liste bleibt unverändert.
+      if (session != null)
+        SettingsRow(
+          title: S.recordTitle,
+          focusNode: _recordFocus,
+          onPressed: () => _open(AppRoutes.record(context), _recordFocus),
+        ),
       SettingsRow(
         title: S.profileRowData,
         focusNode: _dataFocus,
