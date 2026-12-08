@@ -1053,6 +1053,13 @@ void main() {
       expect(r(15, 'session.swapItem(id)', p), isNotEmpty);
       expect(r(15, 'session.removeItem(id)', p), isNotEmpty);
       expect(r(15, 'session.undoRemoveItem(t)', p), isNotEmpty);
+      // B3-2: eigene Termine der Sitzung.
+      expect(r(15, 'session.saveOwnAppointment(draft)', p), isNotEmpty);
+      expect(r(15, 'session.deleteOwnAppointment(id)', p), isNotEmpty);
+      expect(
+        r(15, 'onPressed: () => s.saveOwnAppointment(d, id: x)', p),
+        isNotEmpty,
+      );
       expect(r(15, 'final n = c.state.onboarding.name;', p), isEmpty);
     });
 

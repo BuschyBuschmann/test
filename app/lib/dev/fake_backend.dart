@@ -3,6 +3,14 @@
 // Tagesgrenzen für Check-ups (Plan 6.7 Nr. 3), Fremdschlüssel einer Session —
 // und lässt sich per Feldern und `scriptedFailures` zum Scheitern bringen.
 // Für Tests, Prüfumgebung und die Szenarien der Patienten-App.
+//
+// Eigene Termine (F2-4b3 B3-2): gesendete `appointment_upsert`/`_delete`
+// landen in [FakePatientBackend.framework] und kommen mit dem nächsten
+// `fetchFramework` zurück, wie am Server: Einfügen mit Autor `patient`
+// (doppelte ID ignoriert), Ändern und Löschen nur eigener Zeilen (Policy
+// `created_by_role = 'patient'`); eine Zeile des Physios (`physio`, `seed`)
+// bleibt unverändert, ohne Fehler (das Update/Delete trifft dort keine
+// Zeile). Nicht nachgebildet: Ablehnung einer fremden `patient_id` (42501).
 import 'dart:async';
 
 import '../backend/patient_backend.dart';
@@ -187,9 +195,9 @@ class FakePatientBackend implements PatientBackend {
       case OutboxKind.exerciseResultDelete:
         resultIds.remove('${p['id']}');
       case OutboxKind.appointmentUpsert:
-        appointmentIds.add('${p['id']}');
+        _upsertAppointment(p);
       case OutboxKind.appointmentDelete:
-        appointmentIds.remove('${p['id']}');
+        _deleteAppointment('${p['id']}');
       case OutboxKind.dailyCheckupSubmit:
         dailyCheckups['${p['id']}'] = p;
         checkupDays.add('${p['local_day']}');
@@ -200,6 +208,71 @@ class FakePatientBackend implements PatientBackend {
         break;
     }
   }
+
+  Appointment? _appointmentRow(String id) {
+    for (final Appointment a in framework?.appointments ?? <Appointment>[]) {
+      if (a.id == id) return a;
+    }
+    return null;
+  }
+
+  void _upsertAppointment(Map<String, Object?> p) {
+    final String id = '${p['id']}';
+    final Appointment? existing = _appointmentRow(id);
+    // Zeile des Physios: Einfügen ignoriert, Update trifft keine Zeile.
+    if (existing != null && !existing.isOwn) return;
+    appointmentIds.add(id);
+    final Framework? f = framework;
+    final DateTime? at = DateTime.tryParse('${p['starts_at']}');
+    if (f == null || at == null) return;
+    final Object? treater = p['treater_id'];
+    final Object? location = p['location'];
+    final Appointment row = Appointment(
+      id: id,
+      startsAt: at.toUtc(),
+      title: '${p['title']}',
+      author: AppointmentAuthor.patient,
+      treaterId: treater is String ? treater : null,
+      location: location is String ? location : null,
+    );
+    final List<Appointment> rows = <Appointment>[
+      for (final Appointment a in f.appointments)
+        if (a.id != id) a,
+      row,
+    ];
+    // Wie `order('starts_at')` des Servers (stabil).
+    final List<Appointment> sorted = List<Appointment>.of(rows)
+      ..sort(
+        (Appointment a, Appointment b) => a.startsAt.compareTo(b.startsAt) != 0
+            ? a.startsAt.compareTo(b.startsAt)
+            : rows.indexOf(a).compareTo(rows.indexOf(b)),
+      );
+    framework = _withAppointments(f, sorted);
+  }
+
+  void _deleteAppointment(String id) {
+    final Appointment? existing = _appointmentRow(id);
+    // Zeile des Physios: Delete trifft keine Zeile.
+    if (existing != null && !existing.isOwn) return;
+    appointmentIds.remove(id);
+    final Framework? f = framework;
+    if (f == null || existing == null) return;
+    framework = _withAppointments(f, <Appointment>[
+      for (final Appointment a in f.appointments)
+        if (a.id != id) a,
+    ]);
+  }
+
+  static Framework _withAppointments(Framework f, List<Appointment> rows) =>
+      Framework(
+        patient: f.patient,
+        injury: f.injury,
+        plan: f.plan,
+        exercises: f.exercises,
+        treaters: f.treaters,
+        appointments: rows,
+        history: f.history,
+      );
 
   @override
   Future<DeleteResult> deleteMyData() async {

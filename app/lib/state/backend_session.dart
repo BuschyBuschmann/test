@@ -22,6 +22,40 @@
 // - [swapItem]/[removeItem]/[undoRemoveItem] (F2-4b2 B2-6): Tauschen und
 //   Entfernen im Tagesprogramm hinter demselben Tor; nur lokal, nichts zum
 //   Server.
+// - [saveOwnAppointment]/[deleteOwnAppointment] (F2-4b3 B3-2): eigene
+//   Termine über `RecordRepository.saveAppointment/deleteAppointment` hinter
+//   demselben Tor; [appointmentEntries] ist die Terminsicht der Oberfläche.
+//
+// Terminsicht (B3-2, Plan „Sitzung“, Risiko „Überlagerung“): Framework, darüber
+// die schon gesendeten, noch nicht neu geladenen Termin-Einträge
+// ([_sentAppointments]), darüber die Warteschlange (`appointmentEntries` aus
+// `record_view.dart`, mit Zustand für den `StatusChip`). Der Sender meldet
+// einen gesendeten Eintrag synchron, **bevor** er die Warteschlange verlässt
+// ([OutboxSender.delivered]); so gibt es keinen Zwischenstand ohne den Termin.
+// Danach lädt die Sitzung still neu. Ein gesendeter Eintrag gilt, bis ein
+// frisches Framework-Laden übernommen ist, das **nach** dem Senden begonnen hat
+// (Zähler, keine Uhr); ein Zwischenspeicher-Stand (`stale`) zählt nicht. Ein
+// älteres Laden, das nach einem neueren frischen endet, wird nicht übernommen
+// (sonst verschwände der Termin bis zum nächsten Laden). Gleiche IDs ersetzen
+// sich (keine Duplikate); Termine des Physios (`physio`, `seed`) überschreibt
+// keine Ebene.
+//
+// Bekannte Grenzen:
+// - Wird die App nach dem Senden, aber vor einem frischen Laden neu gestartet
+//   und ist dann offline, fehlt der gesendete Termin bis zum nächsten
+//   gelungenen Laden: [_sentAppointments] steht nur im Arbeitsspeicher, der
+//   Zwischenspeicher wird nicht umgeschrieben (Plan, ohne echtes Backend
+//   unverifiziert).
+// - Ein vom Server dauerhaft abgelehnter Termin-Eintrag wird vom Sender
+//   verworfen (R9) und verschwindet ohne Meldung aus der Sicht (er war nie
+//   gesendet; beim Ändern erscheint wieder der Framework-Stand).
+// - Ein Doppeltipp beim **Anlegen** legt zwei Termine an (zwei IDs); die
+//   Oberfläche schließt das Sheet nach dem ersten Speichern. Ändern mit
+//   unverändertem Inhalt und Löschen eines nicht mehr sichtbaren Termins sind
+//   wirkungslos ([PlanWrite.unchanged]).
+// - Ein gesendeter Eintrag kann länger als nötig überlagern (das Neuladen nach
+//   dem Senden lief schon vorher an oder scheiterte); das ist harmlos, er
+//   entspricht dem Server, und das nächste frische Laden räumt ihn ab.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -36,10 +70,12 @@ import '../logic/account.dart';
 import '../logic/app_state.dart' show AccountState, AppState;
 import '../logic/clock.dart';
 import '../logic/framework.dart';
-import '../logic/outbox.dart' show Outbox;
+import '../logic/ids.dart' show newUuid;
+import '../logic/outbox.dart' show Outbox, OutboxEntry, OutboxKind;
 import '../logic/path_derivation.dart';
 import '../logic/plan_training.dart';
 import '../logic/backend_failure.dart';
+import '../logic/record_view.dart' as rv;
 import 'app_controller.dart';
 
 /// Ergebnis von [BackendSession.start].
@@ -129,6 +165,30 @@ class PlanEdit {
   final RemovalToken? token;
 }
 
+/// Ergebnis von [BackendSession.saveOwnAppointment] (wie [PlanWrite], dazu
+/// die ID des Termins).
+class AppointmentWrite {
+  const AppointmentWrite(this.write, {this.appointmentId});
+
+  final PlanWrite write;
+
+  /// Bei [PlanWrite.applied]: ID des angelegten bzw. geänderten Termins.
+  final String? appointmentId;
+}
+
+/// Ein gesendeter, noch nicht neu geladener Termin-Eintrag.
+class _SentAppointment {
+  const _SentAppointment(this.entry, this.seq, this.patientId);
+
+  final OutboxEntry entry;
+
+  /// Laufende Nummer der Meldung ([BackendSession._deliverySeq]).
+  final int seq;
+
+  /// Bindung, unter der er gesendet wurde.
+  final String patientId;
+}
+
 class BackendSession extends ChangeNotifier {
   BackendSession({
     required this.backend,
@@ -142,6 +202,7 @@ class BackendSession extends ChangeNotifier {
     // Änderungen der Warteschlange (gehaltene Einträge) erreichen die
     // Oberfläche über die Sitzung.
     _outboxChanges = sender.changes.listen((_) => _notify());
+    _deliveries = sender.delivered.listen(_onDelivered);
   }
 
   final PatientBackend backend;
@@ -184,6 +245,24 @@ class BackendSession extends ChangeNotifier {
   RecordRepository? _records;
   bool _disposed = false;
   late final StreamSubscription<Outbox> _outboxChanges;
+  late final StreamSubscription<OutboxEntry> _deliveries;
+
+  /// Gesendete, noch nicht neu geladene Termin-Einträge in Sendereihenfolge
+  /// (Plan „Nach dem Senden“). Nur im Arbeitsspeicher; geleert mit dem
+  /// Framework ([_clearMemory]: Aufräumen, Neubindung, „Alles löschen“).
+  final List<_SentAppointment> _sentAppointments = <_SentAppointment>[];
+
+  /// Zählt gesendete Termin-Einträge (Reihenfolge, ohne Uhr).
+  int _deliverySeq = 0;
+
+  /// Zählt begonnene Framework-Ladevorgänge; [_appliedFreshSeq] ist der
+  /// jüngste übernommene frische (nicht `stale`).
+  int _fetchSeq = 0;
+  int _appliedFreshSeq = 0;
+
+  /// Neuladen nach dem Senden läuft bzw. soll danach noch einmal laufen.
+  bool _sendRefreshRunning = false;
+  bool _sendRefreshAgain = false;
 
   /// Geladenes Framework (auch aus dem Zwischenspeicher); `null` solange es
   /// lädt, fehlt oder nicht gebunden ist. **Nie** als Demo lesen.
@@ -464,6 +543,183 @@ class BackendSession extends ChangeNotifier {
     );
   }
 
+  // -------------------------------------------------------------------------
+  // Eigene Termine (Plan 8.9, F2-4b3 B3-2; B3-A5, B3-A6, B3-A8, B3-A11)
+  // -------------------------------------------------------------------------
+
+  /// Terminsicht der Oberfläche: Framework, gesendete noch nicht neu geladene
+  /// Einträge und Warteschlange (siehe Kopf der Datei). Leer ohne Framework
+  /// oder ohne Bindung. Die Sitzung benachrichtigt bei jeder Änderung der
+  /// Warteschlange und des Frameworks.
+  List<rv.AppointmentEntry> appointmentEntries() {
+    final Framework? fw = _framework;
+    final String? patientId = controller.state.account?.patientId;
+    if (fw == null || patientId == null) return const <rv.AppointmentEntry>[];
+    return rv.appointmentEntries(
+      _withSentAppointments(fw, patientId),
+      sender.outbox,
+      patientId,
+    );
+  }
+
+  /// Zahl der gesendeten, noch nicht neu geladenen Termin-Einträge (Tests).
+  @visibleForTesting
+  int get sentAppointmentCount => _sentAppointments.length;
+
+  /// Legt einen eigenen Termin an (ohne [id]) oder ändert den eigenen Termin
+  /// [id] (stabile ID: ersetzt, legt nicht neu an).
+  ///
+  /// Reihenfolge wie [swapItem]: (1) Schreibtor [canWrite] (zu:
+  /// [PlanWrite.blocked], nichts eingereiht), (2) Prüfungen gegen die
+  /// Terminsicht, (3) `RecordRepository.saveAppointment` (prüft das Tor vor
+  /// dem Einreihen noch einmal, gebunden an die `patientId`), ohne `await`
+  /// zwischen (1) und dem Einreihen. Der Termin steht danach sofort in
+  /// [appointmentEntries].
+  ///
+  /// [PlanWrite.unchanged]: Entwurf unvollständig, [id] nicht in der Sicht
+  /// oder nicht eigen (Physio/`seed`), Inhalt unverändert (Doppeltipp).
+  /// [PlanWrite.unavailable]: kein Framework. Scheitert nur das Speichern der
+  /// Warteschlange, bleibt der Eintrag im Arbeitsspeicher und wird gesendet
+  /// (`debugPrint` ohne Inhalt, B3-A16); Ergebnis [PlanWrite.applied].
+  /// Ein bestehender `treater_id` bleibt erhalten (R1: kein Feld dafür).
+  Future<AppointmentWrite> saveOwnAppointment(
+    rv.AppointmentDraft draft, {
+    String? id,
+  }) async {
+    if (!canWrite) return const AppointmentWrite(PlanWrite.blocked);
+    final RecordRepository? repo = records;
+    if (_framework == null || repo == null) {
+      return const AppointmentWrite(PlanWrite.unavailable);
+    }
+    final DateTime? startsAt = draft.startsAtUtc;
+    if (!draft.canSave || startsAt == null) {
+      return const AppointmentWrite(PlanWrite.unchanged);
+    }
+    final String title = draft.titleTrimmed;
+    final String? location = draft.locationOrNull;
+    String? treaterId;
+    if (id != null) {
+      final Appointment? current = _ownAppointment(id);
+      if (current == null) return const AppointmentWrite(PlanWrite.unchanged);
+      if (current.startsAt.isAtSameMomentAs(startsAt) &&
+          current.title == title &&
+          current.location == location) {
+        return const AppointmentWrite(PlanWrite.unchanged);
+      }
+      treaterId = current.treaterId;
+    }
+    final String appointmentId = id ?? newUuid();
+    final Future<String?> queued = repo.saveAppointment(
+      appointmentId: appointmentId,
+      startsAt: startsAt,
+      title: title,
+      treaterId: treaterId,
+      location: location,
+    );
+    try {
+      final String? saved = await queued;
+      if (saved == null) return const AppointmentWrite(PlanWrite.blocked);
+    } on Object catch (e) {
+      debugPrint('Termin nicht gespeichert (bleibt lokal): ${e.runtimeType}');
+    }
+    return AppointmentWrite(PlanWrite.applied, appointmentId: appointmentId);
+  }
+
+  /// Löscht den eigenen Termin [id] (auch einen noch nicht gesendeten: am
+  /// Server dann Anlage, danach Löschung, FIFO). Tor und Reihenfolge wie
+  /// [saveOwnAppointment]; [PlanWrite.unchanged], wenn [id] nicht (mehr) in
+  /// der Sicht steht oder nicht eigen ist (Doppeltipp, Physio-Termin).
+  Future<PlanWrite> deleteOwnAppointment(String id) async {
+    if (!canWrite) return PlanWrite.blocked;
+    final RecordRepository? repo = records;
+    if (_framework == null || repo == null) return PlanWrite.unavailable;
+    if (_ownAppointment(id) == null) return PlanWrite.unchanged;
+    final Future<bool> queued = repo.deleteAppointment(id);
+    try {
+      if (!await queued) return PlanWrite.blocked;
+    } on Object catch (e) {
+      debugPrint('Löschen nicht gespeichert (bleibt lokal): ${e.runtimeType}');
+    }
+    return PlanWrite.applied;
+  }
+
+  /// Eigener Termin [id] der aktuellen Sicht; `null`, wenn nicht da oder
+  /// nicht eigen.
+  Appointment? _ownAppointment(String id) {
+    for (final rv.AppointmentEntry e in appointmentEntries()) {
+      if (e.appointment.id == id) {
+        return e.appointment.isOwn ? e.appointment : null;
+      }
+    }
+    return null;
+  }
+
+  /// Framework mit den gesendeten, noch nicht neu geladenen Einträgen dieser
+  /// Bindung (Reihenfolge des Sendens; dieselbe Regel wie die Warteschlange:
+  /// Physio-Termine bleiben).
+  Framework _withSentAppointments(Framework fw, String patientId) {
+    final List<OutboxEntry> sent = <OutboxEntry>[
+      for (final _SentAppointment s in _sentAppointments)
+        if (s.patientId == patientId) s.entry,
+    ];
+    if (sent.isEmpty) return fw;
+    return Framework(
+      patient: fw.patient,
+      injury: fw.injury,
+      plan: fw.plan,
+      exercises: fw.exercises,
+      treaters: fw.treaters,
+      appointments: <Appointment>[
+        for (final rv.AppointmentEntry e in rv.appointmentEntries(
+          fw,
+          Outbox(sent),
+          patientId,
+        ))
+          e.appointment,
+      ],
+      history: fw.history,
+    );
+  }
+
+  /// Der Sender meldet einen gesendeten Eintrag (synchron, er steht noch in
+  /// der Warteschlange). Termin-Einträge der aktuellen Bindung werden bis zum
+  /// nächsten frischen Laden überlagert; danach still neu laden.
+  void _onDelivered(OutboxEntry entry) {
+    if (entry.kind != OutboxKind.appointmentUpsert &&
+        entry.kind != OutboxKind.appointmentDelete) {
+      return;
+    }
+    if (_disposed || _redeeming || _bindingLost != null) return;
+    final String? patientId = controller.state.account?.patientId;
+    if (patientId == null) return;
+    if (entry.kind == OutboxKind.appointmentUpsert &&
+        entry.payload['patient_id'] != patientId) {
+      return;
+    }
+    _sentAppointments.add(_SentAppointment(entry, ++_deliverySeq, patientId));
+    _refreshAfterSend();
+  }
+
+  /// Stilles Neuladen nach dem Senden; mehrere Meldungen während eines
+  /// Ladens ergeben genau ein weiteres.
+  void _refreshAfterSend() {
+    if (_sendRefreshRunning) {
+      _sendRefreshAgain = true;
+      return;
+    }
+    _sendRefreshRunning = true;
+    unawaited(() async {
+      try {
+        do {
+          _sendRefreshAgain = false;
+          await _ensureFrameworkQuietlyRefresh();
+        } while (_sendRefreshAgain && !_disposed && isBound);
+      } finally {
+        _sendRefreshRunning = false;
+      }
+    }());
+  }
+
   /// Liste und Einheit des angezeigten Tages aus dem geladenen Plan.
   _PlanDay? _planDay() {
     final Framework? fw = _framework;
@@ -554,6 +810,8 @@ class BackendSession extends ChangeNotifier {
       throw const BindingLostException('nicht gebunden');
     }
     final int generation = _generation;
+    final int seq = ++_fetchSeq;
+    final int sentMark = _deliverySeq;
     bool current() =>
         !_disposed &&
         generation == _generation &&
@@ -569,10 +827,26 @@ class BackendSession extends ChangeNotifier {
       );
       // Inzwischen gelöscht, aufgeräumt oder neu gebunden: nichts übernehmen.
       if (!current()) return;
+      // Ein neueres frisches Laden ist schon übernommen: dieses ältere nicht
+      // (B3-2; es kennt eben gesendete Termine womöglich nicht).
+      if (seq < _appliedFreshSeq) {
+        if (_status == FrameworkStatus.loading && _framework != null) {
+          _status = FrameworkStatus.ready;
+          _notify();
+        }
+        return;
+      }
       _framework = load.framework;
       _stale = load.stale;
       _loadedAt = load.loadedAt;
       _status = FrameworkStatus.ready;
+      if (!load.stale) {
+        _appliedFreshSeq = seq;
+        // Vor dem Laden gesendete Termin-Einträge stehen jetzt im Framework.
+        _sentAppointments.removeWhere(
+          (_SentAppointment s) => s.seq <= sentMark,
+        );
+      }
       _notify();
     } on BindingLostException catch (e) {
       if (current() && !_redeeming) {
@@ -837,6 +1111,7 @@ class BackendSession extends ChangeNotifier {
     _status = FrameworkStatus.none;
     _frameworkFuture = null;
     _records = null;
+    _sentAppointments.clear();
     _notify();
   }
 
@@ -850,6 +1125,7 @@ class BackendSession extends ChangeNotifier {
     _disposed = true;
     _retryTimer?.cancel();
     unawaited(_outboxChanges.cancel());
+    unawaited(_deliveries.cancel());
     super.dispose();
   }
 }

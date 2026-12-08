@@ -80,6 +80,14 @@ class OutboxSender {
 
   final StreamController<Outbox> _changes =
       StreamController<Outbox>.broadcast();
+
+  /// Synchron: meldet jeden erfolgreich gesendeten Eintrag **bevor** er die
+  /// Warteschlange verlässt (F2-4b3 B3-2). Wer ihn übernimmt (Überlagerung
+  /// „gesendet, aber noch nicht neu geladen“ der Sitzung), hat ihn so schon,
+  /// wenn ihn die Warteschlange nicht mehr zeigt: kein Zwischenstand ohne den
+  /// Eintrag. Zuhörer dürfen hier nichts einreihen.
+  final StreamController<OutboxEntry> _delivered =
+      StreamController<OutboxEntry>.broadcast(sync: true);
   Outbox _outbox = Outbox();
   Future<void> _writeChain = Future<void>.value();
   Future<DrainReport>? _running;
@@ -99,6 +107,10 @@ class OutboxSender {
 
   /// Jede Änderung der Warteschlange.
   Stream<Outbox> get changes => _changes.stream;
+
+  /// Erfolgreich gesendete Einträge (auch `23505`, gilt als Erfolg), synchron
+  /// vor dem Entfernen aus der Warteschlange.
+  Stream<OutboxEntry> get delivered => _delivered.stream;
 
   /// Liest die gespeicherte Warteschlange (beim Start).
   Future<void> load() async {
@@ -177,6 +189,7 @@ class OutboxSender {
 
   Future<void> dispose() async {
     await _changes.close();
+    await _delivered.close();
   }
 
   /// Speichert den aktuellen Stand nach allen vorherigen Schreibvorgängen.
@@ -263,6 +276,7 @@ class OutboxSender {
       switch (verdict) {
         case OutboxVerdict.success:
           sent++;
+          if (!_delivered.isClosed) _delivered.add(entry);
           _outbox = _outbox.remove(entry.id);
           final String? session = entry.upsertSessionId;
           if (session != null) _outbox = _outbox.releaseSession(session);

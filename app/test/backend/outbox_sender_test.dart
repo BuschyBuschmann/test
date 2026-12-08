@@ -782,4 +782,28 @@ void _regressionF23K() {
       expect(kv.values.containsKey(kOutboxStorageKey), isFalse);
     });
   });
+
+  test('B3-2: `delivered` meldet nur Erfolge (auch 23505), synchron und '
+      'solange der Eintrag noch in der Warteschlange steht', () async {
+    final Rig r = Rig();
+    final List<String> delivered = <String>[];
+    final List<bool> stillQueued = <bool>[];
+    final StreamSubscription<OutboxEntry> sub = r.sender.delivered.listen((
+      OutboxEntry e,
+    ) {
+      delivered.add(e.id);
+      stillQueued.add(r.sender.outbox.byId(e.id) != null);
+    });
+    addTearDown(sub.cancel);
+    r.backend.scriptedFailures.addAll(<Object?>[null, forbidden, duplicate]);
+    await r.sender.enqueue(look('ok'));
+    await r.sender.enqueue(look('denied'));
+    await r.sender.enqueue(look('dup'));
+    final DrainReport report = await r.sender.drain();
+    expect(report.sent, 2);
+    expect(report.discarded, 1);
+    expect(delivered, <String>['ok', 'dup']);
+    expect(stillQueued, <bool>[true, true]);
+    expect(r.sender.outbox.isEmpty, isTrue);
+  });
 }
