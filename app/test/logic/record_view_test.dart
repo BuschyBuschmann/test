@@ -252,6 +252,17 @@ void main() {
       expect(r.single.sync, AppointmentSync.waiting);
     });
 
+    test('früherer Eintrag mit Versuchen, späterer frisch: waiting', () {
+      final List<AppointmentEntry> r = _overlay(_fw(), <OutboxEntry>[
+        _upsert('n1', entry: 'e1', title: 'Eins', attempts: 2),
+        _upsert('n1', entry: 'e2', title: 'Zwei'),
+      ]);
+      expect(r.length, 1);
+      expect(r.single.appointment.title, 'Zwei');
+      expect(r.single.sync, AppointmentSync.waiting);
+      expect(r.single.attempts, 2);
+    });
+
     test('Löschen entfernt einen eigenen Termin ohne Chip', () {
       final List<AppointmentEntry> r = _overlay(
         _fw(appointments: <Appointment>[physio, own]),

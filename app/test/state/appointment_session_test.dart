@@ -618,11 +618,11 @@ void main() {
         ],
       );
       expect(only(id).appointment.title, 'Arzt neu');
-      // Persistiert: der erste Eintrag hat Versuche. Der Chip folgt R9
-      // wörtlich den Versuchen des **letzten** Eintrags der ID (die Änderung,
-      // hinter dem gescheiterten Eintrag noch nie versucht): `sending`.
+      // Persistiert: der erste Eintrag hat Versuche. Hat irgendein Eintrag
+      // der ID Versuche, wartet der Termin (B3-3-Korrektur), auch wenn die
+      // Änderung dahinter noch nie versucht wurde.
       expect(queued().first.attempts, greaterThan(0));
-      expect(only(id).sync, AppointmentSync.sending);
+      expect(only(id).sync, AppointmentSync.waiting);
       expect(withId(gone), isEmpty);
 
       offline = false;

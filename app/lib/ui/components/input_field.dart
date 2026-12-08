@@ -57,6 +57,8 @@ class DateField extends StatelessWidget {
     this.valueText,
     this.placeholder = S.datePlaceholder,
     this.focusNode,
+    this.icon,
+    this.semanticLabel,
   });
 
   /// Gewähltes Datum, z. B. „3. September 2026“; `null` = noch keines.
@@ -65,6 +67,13 @@ class DateField extends StatelessWidget {
   final VoidCallback? onPressed;
   final FocusNode? focusNode;
 
+  /// Symbol vorn; `null` = Kalender (Uhrzeit-Feld: Uhr).
+  final CuraIconData? icon;
+
+  /// Label für den Screenreader; `null` = der angezeigte Text. Felder mit
+  /// eigener Beschriftung (Termin: „Datum, Mi, 14. Okt.“) setzen es.
+  final String? semanticLabel;
+
   @override
   Widget build(BuildContext context) {
     final CuraColors c = CuraColors.of(context);
@@ -72,7 +81,7 @@ class DateField extends StatelessWidget {
     final String text = valueText ?? placeholder;
     return CuraPressable(
       onPressed: onPressed,
-      semanticLabel: text,
+      semanticLabel: semanticLabel ?? text,
       focusNode: focusNode,
       ringRadius: CuraRadius.control,
       builder: (BuildContext context, bool pressed) {
@@ -93,7 +102,7 @@ class DateField extends StatelessWidget {
               ),
               child: Row(
                 children: <Widget>[
-                  CuraIcon(CuraIcons.calendar, color: c.text2),
+                  CuraIcon(icon ?? CuraIcons.calendar, color: c.text2),
                   const SizedBox(width: CuraSpace.s3),
                   Expanded(
                     child: Text(

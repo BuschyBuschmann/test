@@ -1283,6 +1283,9 @@ abstract final class S {
   static const String appointmentFieldDate = 'Datum';
   static const String appointmentFieldTime = 'Uhrzeit';
   static const String appointmentFieldLocation = 'Ort (freiwillig)';
+
+  /// Platzhalter des Uhrzeit-Feldes [Vorschlag].
+  static const String appointmentTimePlaceholder = 'Uhrzeit wählen';
   static const String appointmentErrorTitle = 'Gib einen Titel ein.';
   static const String appointmentErrorDate = 'Wähle ein Datum.';
   static const String appointmentErrorTime = 'Wähle eine Uhrzeit.';

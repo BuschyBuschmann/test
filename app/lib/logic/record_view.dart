@@ -146,7 +146,8 @@ class AppointmentEntry {
   final Appointment appointment;
   final AppointmentSync sync;
 
-  /// Versuche des letzten Warteschlangeneintrags; 0 ohne Eintrag.
+  /// Höchste Zahl der Versuche unter den Einträgen dieses Termins; 0 ohne
+  /// Eintrag.
   final int attempts;
 
   bool get pending => sync != AppointmentSync.none;
@@ -179,12 +180,15 @@ List<AppointmentEntry> appointmentEntries(
       if (a == null) continue;
       final AppointmentEntry? existing = byId[a.id];
       if (existing != null && !existing.appointment.isOwn) continue;
+      // Mehrere Einträge derselben ID (Anlegen, dann Ändern): Hat irgendeiner
+      // schon Versuche, wartet der Termin auf die Verbindung, nicht nur der
+      // letzte.
+      final int before = existing?.attempts ?? 0;
+      final int attempts = e.attempts > before ? e.attempts : before;
       byId[a.id] = AppointmentEntry(
         appointment: a,
-        sync: e.attempts > 0
-            ? AppointmentSync.waiting
-            : AppointmentSync.sending,
-        attempts: e.attempts,
+        sync: attempts > 0 ? AppointmentSync.waiting : AppointmentSync.sending,
+        attempts: attempts,
       );
     } else if (e.kind == OutboxKind.appointmentDelete) {
       final Object? id = e.payload['id'];
