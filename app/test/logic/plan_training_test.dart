@@ -334,6 +334,30 @@ void main() {
       }
     });
 
+    test('zwei getauschte Plätze: die übrigen Basis-Positionen sind kein '
+        'Tausch-Ziel (nur die des eigenen Platzes)', () {
+      final AppState s0 = s10();
+      expect(ids(s0, p()), <String>['a', 'b', 'c']);
+      // a → z, b → y: die Basis-Positionen a und b sind nicht mehr gelistet.
+      final AppState s = s0.copyWith(
+        day: s0.day.copyWith(
+          swapped: const <String, String>{'a': 'z', 'b': 'y'},
+        ),
+      );
+      expect(ids(s, p()), <String>['z', 'y', 'c']);
+      // Platz von b: Ziel ist b selbst (Zurücktauschen), nicht a (hat seinen
+      // eigenen Platz; es stünde sonst als erster Kandidat da).
+      expect(
+        planSwapTarget(plan: p(), day: s.day, timeChoice: 10, itemId: 'y')?.id,
+        'b',
+      );
+      // Platz von a: nur a selbst, nie b.
+      expect(
+        planSwapTarget(plan: p(), day: s.day, timeChoice: 10, itemId: 'z')?.id,
+        'a',
+      );
+    });
+
     test('Tauschen nur über `swapCandidates`: ohne Kandidaten kein Ziel und '
         'wirkungslos', () {
       final AppState s0 = s10();

@@ -72,6 +72,7 @@ class TodayData {
     this.stale = false,
     this.staleSince,
     this.unsentCount = 0,
+    this.allRemoved = false,
   });
 
   /// Aus dem Zustand. [today] ist der Kalendertag der Uhr.
@@ -154,6 +155,18 @@ class TodayData {
             day: state.day,
             timeChoice: state.prefs.timeChoice,
           );
+    // „Alles entfernt“: Die Liste ist leer, weil der Nutzer die offenen
+    // Übungen entfernt hat (ohne Entfernen stünde etwas darauf).
+    final bool allRemoved =
+        listed.isEmpty &&
+        plan != null &&
+        !model.isEmpty &&
+        state.day.removed.isNotEmpty &&
+        planItemsForDay(
+          plan: plan,
+          day: state.day.copyWith(removed: const <String>[]),
+          timeChoice: state.prefs.timeChoice,
+        ).isNotEmpty;
     final Set<String> listedIds = <String>{
       for (final PlanItem i in listed) i.id,
     };
@@ -235,6 +248,7 @@ class TodayData {
       stale: stale,
       staleSince: staleSince,
       unsentCount: unsentCount,
+      allRemoved: allRemoved,
     );
   }
 
@@ -276,6 +290,10 @@ class TodayData {
   /// Der Plan stammt aus dem Zwischenspeicher (A8).
   final bool stale;
   final DateTime? staleSince;
+
+  /// Plan mit Inhalt für heute, aber alle offenen Übungen wurden entfernt
+  /// (Rückgängig bleibt in der Snackbar erreichbar).
+  final bool allRemoved;
 
   /// Nicht gesendete Einträge: `deferredCount + blockedCount` (A10).
   final int unsentCount;

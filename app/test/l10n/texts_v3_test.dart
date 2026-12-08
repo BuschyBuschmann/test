@@ -368,13 +368,14 @@ void main() {
       'syncSentAnnouncement': S.syncSentAnnouncement,
       'syncDismiss': S.syncDismiss,
       'todayNothingPlanned': S.todayNothingPlanned,
+      'todayAllRemoved': S.todayAllRemoved,
+      'planPendingBodyToday': S.planPendingBodyToday,
       'exerciseCheckLabelOff': S.exerciseCheckLabel('Brücke', false),
       'exerciseCheckLabelOn': S.exerciseCheckLabel('Brücke', true),
       'exerciseCheckHintOn': S.exerciseCheckHintOn,
       'exerciseCheckHintOff': S.exerciseCheckHintOff,
       'finishedTodayEarlyLabel': S.finishedTodayEarlyLabel(2),
       'finishedTodayHint': S.finishedTodayHint,
-      'summaryTitle': S.summaryTitle,
       'summaryDone': S.summaryDone(3, 4),
       'summaryStreak1': S.summaryStreak(1),
       'summaryStreak5': S.summaryStreak(5),
@@ -392,6 +393,12 @@ void main() {
       expect(S.syncRetry, 'Nochmal senden');
       expect(S.syncSentAnnouncement, 'Gesendet.');
       expect(S.todayNothingPlanned, 'Heute noch nichts geplant.');
+      expect(S.todayAllRemoved, 'Du hast alle Übungen für heute entfernt.');
+      expect(
+        S.planPendingBodyToday,
+        'Sobald er fertig ist, siehst du hier deine Übungen für heute. Schau '
+        'später noch einmal vorbei.',
+      );
       expect(S.exerciseCheckLabel('Brücke', true), 'Übung Brücke, erledigt');
       expect(S.exerciseCheckLabel('Brücke', false), 'Übung Brücke, offen');
       expect(S.finishedToday, 'Fertig für heute');

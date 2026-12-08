@@ -7,9 +7,12 @@ import 'dart:async';
 import 'package:curaone/backend/outbox_sender.dart';
 import 'package:curaone/data/account_deleter.dart';
 import 'package:curaone/data/account_repository.dart';
+import 'package:curaone/data/record_repository.dart';
 import 'package:curaone/data/state_store.dart';
 import 'package:curaone/logic/account.dart';
 import 'package:curaone/logic/backend_failure.dart';
+import 'package:curaone/logic/clock.dart';
+import 'package:curaone/logic/framework.dart';
 import 'package:curaone/logic/outbox.dart';
 import 'package:curaone/state/backend_session.dart';
 import 'package:curaone/state/session_sources.dart';
@@ -21,6 +24,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../support/backend_rig.dart';
+import '../support/framework_builders.dart';
 
 Future<void> settle([int rounds = 5]) async {
   for (int i = 0; i < rounds; i++) {
@@ -144,6 +148,38 @@ void main() {
         expect(r.backend.calls, isNot(contains('signOut')));
       },
     );
+
+    test('Schreibtor eines alten Repositorys: nach Neubindung an einen '
+        'anderen Patienten zu, auch wenn die Sitzung wieder schreibbar ist '
+        '(R-MINOR 2)', () async {
+      await r.bind();
+      final RecordRepository old = r.session.records!;
+      expect(old.writable(), isTrue);
+      r.backend.patientId = 'patient-2';
+      await r.session.redeem('ABCDE-FGHJK');
+      await settle();
+      await r.controller.idle;
+      // Die Sitzung ist wieder schreibbar, das neue Repository auch.
+      expect(r.session.canWrite, isTrue);
+      expect(r.session.records!.patientId, 'patient-2');
+      expect(r.session.records!.writable(), isTrue);
+      // Das alte gehört zum früheren Patienten: Tor zu, nichts wird
+      // eingereiht (ein wartender Schritt desselben Repositorys stünde sonst
+      // unter dem neuen Konto in der Warteschlange).
+      expect(old.writable(), isFalse);
+      final Framework f = sampleFramework();
+      final int before = r.session.sender.outbox.length;
+      final String? id = await old.markDone(
+        plan: f.plan!,
+        item: f.plan!.items.first,
+        exercise: null,
+        localDay: const LocalDay(2026, 10, 7),
+        todayItems: <PlanItem>[f.plan!.items.first],
+        framework: f,
+      );
+      expect(id, isNull);
+      expect(r.session.sender.outbox.length, before);
+    });
 
     test('derselbe Patient: die Warteschlange bleibt und wird danach '
         'gesendet', () async {

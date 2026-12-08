@@ -1,6 +1,7 @@
 import 'package:curaone/l10n/strings_de.dart';
 import 'package:curaone/logic/clock.dart';
 import 'package:curaone/logic/day_program.dart';
+import 'package:curaone/logic/app_state.dart';
 import 'package:curaone/logic/manny_context.dart';
 import 'package:curaone/logic/manny_occasions.dart';
 import 'package:curaone/logic/manny_text_source.dart';
@@ -165,6 +166,19 @@ void main() {
         'Dein Gewebe baut sich gerade aktiv um. Heute zählt.',
       );
       expect(source.fact(ctx), kExampleFact);
+    });
+
+    test('Feier ohne Vornamen (Backend-Modus): kein Komma-Rest', () {
+      final AppState noName = onboardedState().copyWith(
+        streak: onboardedState().streak.copyWith(count: 1),
+        onboarding: onboardedState().onboarding.copyWith(name: '  '),
+      );
+      final MannyContext c = MannyContext.from(noName, kToday);
+      expect(c.firstName, isEmpty);
+      expect(
+        source.bubbleText(MannyOccasion.celebration, c),
+        'Stark. Das war Tag 1.',
+      );
     });
 
     test('Plural in der Streak-Gefahr-Blase: „1 Tag“', () {

@@ -223,7 +223,10 @@ class BackendSession extends ChangeNotifier {
       sender: sender,
       clock: clock,
       patientId: account.patientId,
-      writable: () => canWrite,
+      // Zusätzlich: Das Repository gehört zu genau diesem Patienten. Wurde
+      // inzwischen ein anderer gebunden, wartende Schritte einreihen nichts.
+      writable: () =>
+          canWrite && controller.state.account?.patientId == account.patientId,
     );
   }
 

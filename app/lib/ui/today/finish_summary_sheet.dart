@@ -1,6 +1,6 @@
 // `FinishSummarySheet` (F2-4b2 B2-5, Nutzerentscheidung F1): die minimale
 // Zusammenfassung nach „Fertig für heute“. Nur vorhandene Bausteine:
-// `SheetTitleBar` („Training geschafft“), Manny feiernd, „N von M Übungen
+// `SheetTitleBar` („Heute erledigt“), Manny feiernd, „N von M Übungen
 // erledigt“, die Streak-Zeile und „Fertig“. Die Ausgestaltung übernimmt die
 // Design-Abnahme des `ui-designer`.
 //
@@ -25,6 +25,8 @@ class FinishSummarySheet extends StatelessWidget {
     required this.done,
     required this.total,
     required this.streak,
+    required this.weekDone,
+    required this.weekTotal,
     required this.onClose,
   });
 
@@ -34,6 +36,10 @@ class FinishSummarySheet extends StatelessWidget {
 
   /// Streak in Tagen.
   final int streak;
+
+  /// Wochenziel: erledigte Trainings dieser Woche und Ziel (Momentaufnahme).
+  final int weekDone;
+  final int weekTotal;
   final VoidCallback onClose;
 
   /// Die Sheet-Route (Fokus und Register der Heute-Routen besorgt der
@@ -43,14 +49,18 @@ class FinishSummarySheet extends StatelessWidget {
     required int done,
     required int total,
     required int streak,
+    required int weekDone,
+    required int weekTotal,
   }) {
     return CuraSheetRoute<void>(
       context: context,
-      routeLabel: S.summaryTitle,
+      routeLabel: S.trainingDone,
       builder: (BuildContext sheetContext) => FinishSummarySheet(
         done: done,
         total: total,
         streak: streak,
+        weekDone: weekDone,
+        weekTotal: weekTotal,
         onClose: () => Navigator.of(sheetContext).maybePop(),
       ),
     );
@@ -61,7 +71,7 @@ class FinishSummarySheet extends StatelessWidget {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     return CuraSheetFrame(
-      header: const SheetTitleBar(title: S.summaryTitle),
+      header: const SheetTitleBar(title: S.trainingDone),
       body: Padding(
         padding: const EdgeInsets.only(bottom: CuraSpace.s2),
         child: Column(
@@ -81,6 +91,11 @@ class FinishSummarySheet extends StatelessWidget {
             const SizedBox(height: CuraSpace.s1),
             Text(
               S.summaryStreak(streak),
+              textAlign: TextAlign.center,
+              style: t.body.copyWith(color: c.text2),
+            ),
+            Text(
+              S.weekGoalCount(weekDone, weekTotal),
               textAlign: TextAlign.center,
               style: t.body.copyWith(color: c.text2),
             ),

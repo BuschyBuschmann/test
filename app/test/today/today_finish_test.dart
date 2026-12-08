@@ -159,9 +159,31 @@ void main() {
       await act(tester, () => tester.tap(primary()));
       // Genau eine Zusammenfassung, keine Rückfrage.
       expect(find.byType(FinishSummarySheet), findsOneWidget);
-      expect(find.text(S.summaryTitle), findsWidgets);
+      expect(find.text(S.trainingDone), findsWidgets);
       expect(find.text(S.summaryDone(2, 2)), findsOneWidget);
       expect(find.text(S.summaryStreak(streak)), findsOneWidget);
+      // Titel „Heute erledigt“ (kein eigener Titel), Wochenziel als
+      // Momentaufnahme unter der Streak-Zeile.
+      expect(
+        find.descendant(
+          of: find.byType(FinishSummarySheet),
+          matching: find.text(S.trainingDone),
+        ),
+        findsWidgets,
+      );
+      final Finder goal = find.descendant(
+        of: find.byType(FinishSummarySheet),
+        matching: find.textContaining('Wochenziel'),
+      );
+      expect(goal, findsOneWidget);
+      expect(
+        tester.widget<Text>(goal).data,
+        matches(RegExp(r'^Wochenziel · \d von 4 Trainings$')),
+      );
+      expect(
+        tester.getTopLeft(goal).dy,
+        greaterThan(tester.getTopLeft(find.text(S.summaryStreak(streak))).dy),
+      );
       expect(r.controller.state.day.done, isTrue);
       // Der Abschluss schreibt nichts zum Server.
       expect(r.session.sender.outbox.length, outbox);
@@ -187,6 +209,22 @@ void main() {
       await disposeApp(tester);
     });
 
+    testWidgets('nach der Zusammenfassung wird „Heute erledigt“ angesagt '
+        '(R-MINOR 4)', (WidgetTester tester) async {
+      await pumpToday(tester);
+      await check(tester, 'Übung a');
+      await check(tester, 'Übung b');
+      await act(tester, () => tester.tap(primary()));
+      expect(find.byType(FinishSummarySheet), findsOneWidget);
+      tester.takeAnnouncements();
+      await closeSheet(tester);
+      final List<String> said = <String>[
+        for (final a in tester.takeAnnouncements()) a.message,
+      ];
+      expect(said, contains(S.trainingDone));
+      await disposeApp(tester);
+    });
+
     testWidgets('Sekundärknopf: dieselbe Zusammenfassung mit „1 von 2“; die '
         'offene Übung bleibt offen', (WidgetTester tester) async {
       await pumpToday(tester);
@@ -196,6 +234,9 @@ void main() {
       await act(tester, () => tester.tap(secondary()));
       expect(find.byType(FinishSummarySheet), findsOneWidget);
       expect(find.text(S.summaryDone(1, 2)), findsOneWidget);
+      // Bei „1 von 2“ steht nichts von „teilweise“ oder „unvollständig“.
+      expect(find.textContaining('teilweise'), findsNothing);
+      expect(find.textContaining('unvollständig'), findsNothing);
       expect(r.controller.state.day.done, isTrue);
       expect(r.controller.state.day.checked, <String>['a']);
 

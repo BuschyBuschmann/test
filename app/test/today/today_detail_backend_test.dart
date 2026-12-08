@@ -11,7 +11,9 @@ import 'package:curaone/logic/exercise_duration.dart';
 import 'package:curaone/logic/framework.dart';
 import 'package:curaone/logic/plan_today_view.dart';
 import 'package:curaone/state/display_controller.dart';
+import 'package:curaone/ui/components/segmented.dart';
 import 'package:curaone/ui/today/components/exercise_card.dart';
+import 'package:curaone/ui/today/components/time_fields.dart';
 import 'package:curaone/ui/today/components/exercise_detail_sheet.dart';
 import 'package:curaone/ui/today/components/exercise_row.dart';
 import 'package:curaone/ui/today/today_screen.dart';
@@ -300,6 +302,92 @@ void main() {
       // Jetzt ist alles abgehakt: der Primärknopf steht (keiner zusätzlich).
       expect(find.text(S.finishedToday), findsOneWidget);
       await closeLater(tester);
+    });
+
+    for (final bool asCards in <bool>[false, true]) {
+      testWidgets(
+        'alle offenen Übungen entfernt (${asCards ? 'Heute D' : 'Heute A'}): '
+        'eigener Text, Fokus auf dem Hinweis, keine Zeitwahl, Rückgängig '
+        'erreichbar (R-MINOR 6, F5)',
+        (WidgetTester tester) async {
+          await pumpToday(
+            tester,
+            display: asCards
+                ? (DisplayController()..setTodayView(ds.TodayView.cards))
+                : null,
+          );
+          expect(
+            find.byType(asCards ? TimeFields : Segmented<int>),
+            findsOneWidget,
+          );
+          Future<void> removeShown(String name, String id) async {
+            if (asCards) {
+              await tap(
+                tester,
+                find.descendant(
+                  of: find.byType(ExerciseCard),
+                  matching: find.text(name),
+                ),
+              );
+            } else {
+              await openDetail(tester, id, name);
+            }
+            await tap(tester, find.text(S.exerciseRemove));
+          }
+
+          await removeShown('Übung a', 'a');
+          await removeShown('Übung b', 'b');
+          expect(r.controller.state.day.removed, <String>['a', 'b']);
+          expect(find.byType(ExerciseRow), findsNothing);
+          // Ehrlicher Text, nicht „noch nichts geplant“.
+          expect(find.text(S.todayAllRemoved), findsOneWidget);
+          expect(find.text(S.todayNothingPlanned), findsNothing);
+          expect(find.text(S.customAdd), findsNothing);
+          // Die Zeitwahl hat nichts zu wählen.
+          expect(
+            find.byType(asCards ? TimeFields : Segmented<int>),
+            findsNothing,
+          );
+          // Fokusziel: der Hinweis.
+          expect(
+            FocusManager.instance.primaryFocus?.debugLabel,
+            'Alles entfernt',
+          );
+          // „Rückgängig“ in der Snackbar stellt die letzte Übung wieder her.
+          expect(find.text(S.removedSnackbar), findsOneWidget);
+          await tap(tester, find.text(S.undo));
+          expect(find.text(S.todayAllRemoved), findsNothing);
+          expect(row('b'), findsOneWidget);
+          expect(
+            find.byType(asCards ? TimeFields : Segmented<int>),
+            findsOneWidget,
+          );
+          await closeLater(tester);
+        },
+      );
+    }
+
+    testWidgets('Plan ohne Freigegebenes bleibt „Heute noch nichts geplant.“ '
+        '(kein „alles entfernt“)', (WidgetTester tester) async {
+      await pumpToday(
+        tester,
+        fw: sampleFramework(
+          plan0: plan(
+            items: <PlanItem>[
+              item(
+                'c',
+                position: 0,
+                release: Release.prepared,
+                releaseOn: const LocalDay(2026, 10, 20),
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(find.text(S.todayNothingPlanned), findsOneWidget);
+      expect(find.text(S.todayAllRemoved), findsNothing);
+      expect(find.byType(Segmented<int>), findsNothing);
+      await disposeApp(tester);
     });
 
     testWidgets('Schreibtor zu (Neubindung läuft): Entfernen ändert nichts, '

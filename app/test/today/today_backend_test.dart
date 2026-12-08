@@ -2,11 +2,14 @@
 // A10, A11, A13 (Backend-Anteil), A15 (Oberfläche)): die echte `CuraApp` mit
 // Sitzung und `FakePatientBackend`. Ziele erreichen die Tests über die
 // Navigationsleiste oder den Start der App (KONVENTIONEN 11).
+import 'dart:async';
+
 import 'package:curaone/l10n/strings_de.dart';
 import 'package:curaone/logic/clock.dart';
 import 'package:curaone/logic/backend_failure.dart';
 import 'package:curaone/logic/display_settings.dart' as ds;
 import 'package:curaone/logic/framework.dart';
+import 'package:curaone/logic/outbox.dart';
 import 'package:curaone/state/display_controller.dart';
 import 'package:curaone/ui/components/notice_card.dart';
 import 'package:curaone/ui/components/plan_pending_card.dart';
@@ -327,6 +330,132 @@ void main() {
     });
   });
 
+  group('Reihenfolge von Hinweisen und Liste (F1)', () {
+    /// „Nicht aktuell“ und „Eintrag nicht gesendet“ zugleich, ein Haken.
+    Future<void> staleAndUnsent(
+      WidgetTester tester, {
+      DisplayController? display,
+    }) async {
+      await pumpToday(
+        tester,
+        display: display,
+        size: const Size(390, 1600),
+        before: () async {
+          r.backend.fetchFrameworkError = const BackendFailure(
+            FailureKind.unreachable,
+          );
+          await r.session.start();
+          await r.session.ensureFramework();
+        },
+      );
+      r.backend.scriptedFailures.add(
+        const BackendFailure(
+          FailureKind.rejected,
+          sqlState: '22023',
+          message: 'invalid_local_day',
+        ),
+      );
+      await tapCheck(tester, 'Übung a', checked: false);
+      await tester.runAsync(() async {
+        await r.session.sender.drain();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(StaleNotice), findsOneWidget);
+      expect(find.byType(SyncNotice), findsOneWidget);
+    }
+
+    double y(WidgetTester tester, Finder f) => tester.getTopLeft(f).dy;
+
+    Finder row(String id) => find.byKey(ValueKey<String>('exercise:$id'));
+
+    testWidgets('Heute A: Nicht aktuell oben, dann die Zeile „Übungen“ '
+        'direkt über der Liste, die Sendekarte hinter der Liste', (
+      WidgetTester tester,
+    ) async {
+      await staleAndUnsent(tester);
+      final double stale = y(tester, find.byType(StaleNotice));
+      final double heading = y(tester, find.text(S.countOfTotal(1, 2)));
+      final double rowA = y(tester, row('a'));
+      final double rowB = y(tester, row('b'));
+      final double sync = y(tester, find.byType(SyncNotice));
+      final double dates = y(tester, find.text(S.noAppointments));
+      expect(stale, lessThan(heading));
+      expect(heading, lessThan(rowA));
+      // Zwischen Überschrift und Liste steht nur die Zeitwahl, keine Karte.
+      expect(heading, greaterThan(stale + 40));
+      expect(rowA, lessThan(rowB));
+      expect(rowB, lessThan(sync));
+      expect(sync, lessThan(dates));
+      await disposeApp(tester);
+    });
+
+    testWidgets('Heute A ohne Hinweis „Nicht aktuell“: die Zeile „Übungen“ '
+        'steht neben Manny, die Sendekarte hinter der Liste', (
+      WidgetTester tester,
+    ) async {
+      await pumpToday(tester, size: const Size(390, 1600));
+      r.backend.scriptedFailures.add(
+        const BackendFailure(
+          FailureKind.rejected,
+          sqlState: '22023',
+          message: 'invalid_local_day',
+        ),
+      );
+      await tapCheck(tester, 'Übung a', checked: false);
+      await tester.runAsync(() async {
+        await r.session.sender.drain();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(StaleNotice), findsNothing);
+      final double heading = y(tester, find.text(S.countOfTotal(1, 2)));
+      expect(heading, lessThan(y(tester, row('a'))));
+      expect(
+        y(tester, find.byType(SyncNotice)),
+        greaterThan(y(tester, row('b'))),
+      );
+      expect(
+        y(tester, find.byType(SyncNotice)),
+        lessThan(y(tester, find.text(S.noAppointments))),
+      );
+      await disposeApp(tester);
+    });
+
+    testWidgets('Heute D: Nicht aktuell oben, die Sendekarte hinter der Liste '
+        'und vor „Termine“', (WidgetTester tester) async {
+      await staleAndUnsent(tester, display: cards());
+      final double stale = y(tester, find.byType(StaleNotice));
+      final double heading = y(tester, find.text(S.allExercises));
+      final double rowB = y(tester, row('b'));
+      final double sync = y(tester, find.byType(SyncNotice));
+      final double dates = y(tester, find.text(S.noAppointments));
+      expect(stale, lessThan(heading));
+      expect(heading, lessThan(y(tester, row('a'))));
+      expect(rowB, lessThan(sync));
+      expect(sync, lessThan(dates));
+      await disposeApp(tester);
+    });
+
+    testWidgets(
+      'Plan ohne Phasen (A5): der Text spricht von „heute“, nicht vom Pfad',
+      (WidgetTester tester) async {
+        await pumpToday(
+          tester,
+          fw: _with(
+            sampleFramework(),
+            plan: plan(phases: <Phase>[], items: <PlanItem>[]),
+          ),
+        );
+        expect(find.byType(PlanPendingCard), findsOneWidget);
+        // Text für Heute, nicht der des Pfads.
+        expect(find.text(S.planPendingBodyToday), findsOneWidget);
+        expect(find.text(S.planPendingBody), findsNothing);
+        await disposeApp(tester);
+      },
+    );
+  });
+
   group('Termine lesend (N8)', () {
     testWidgets('Termin des Tages aus der Akte, ohne „Beispiel“', (
       WidgetTester tester,
@@ -424,6 +553,96 @@ void main() {
       await disposeApp(tester);
     });
 
+    testWidgets('X bei 3, Zahl sinkt auf 1, dann ein neuer Eintrag: die Karte '
+        'kehrt zurück (R-MINOR 3)', (WidgetTester tester) async {
+      await pumpToday(tester);
+      Future<void> failingTap(
+        String name, {
+        required bool checked,
+        String sqlState = '22023',
+        String message = 'invalid_local_day',
+      }) async {
+        r.backend.scriptedFailures.add(
+          BackendFailure(
+            FailureKind.rejected,
+            sqlState: sqlState,
+            message: message,
+          ),
+        );
+        await tapCheck(tester, name, checked: checked);
+        await tester.runAsync(() async {
+          await r.session.sender.drain();
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pumpAndSettle();
+      }
+
+      int unsent() => r.session.deferredCount + r.session.blockedCount;
+      await failingTap('Übung a', checked: false);
+      await failingTap('Übung b', checked: false);
+      final int atDismiss = unsent();
+      expect(atDismiss, greaterThanOrEqualTo(3));
+      await tester.ensureVisible(find.byTooltip(S.syncDismiss));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(S.syncDismiss));
+      await tester.pumpAndSettle();
+      expect(find.byType(SyncNotice), findsNothing);
+
+      // Die zurückgestellten Einträge gehen jetzt durch: es bleibt weniger
+      // als beim Ausblenden (der gehaltene bleibt).
+      // (Wie „Nochmal senden“: im Takt der Oberfläche anstoßen, die
+      // Warteschlange braucht echte Zeit.)
+      // Beim Wiederholen scheitert nur das zweite Ergebnis erneut.
+      int results = 0;
+      r.backend.onSend = (OutboxEntry e) async {
+        if (e.kind == OutboxKind.exerciseResultInsert && ++results == 2) {
+          throw const BackendFailure(
+            FailureKind.rejected,
+            sqlState: '22023',
+            message: 'invalid_local_day',
+          );
+        }
+      };
+      unawaited(r.session.drainNow(retryDeferred: true));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      r.backend.onSend = null;
+      final int lowered = unsent();
+      expect(lowered, lessThan(atDismiss));
+      expect(lowered, greaterThan(0));
+      expect(find.byType(SyncNotice), findsNothing);
+
+      // Ein neuer Eintrag über der gesunkenen Zahl: die Karte kehrt zurück,
+      // obwohl die Zahl die beim Ausblenden noch nicht wieder erreicht.
+      r.backend.scriptedFailures.add(
+        const BackendFailure(
+          FailureKind.rejected,
+          sqlState: '22023',
+          message: 'invalid_local_day',
+        ),
+      );
+      await tester.runAsync(() async {
+        await r.session.sender.enqueue(
+          questionEntry(
+            entryId: 'new-q',
+            now: DateTime.utc(2026, 10, 7),
+            questionId: 'q-new',
+            text: 'Frage',
+          ),
+        );
+        await r.session.sender.drain();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(unsent(), lowered + 1);
+      expect(unsent(), lessThanOrEqualTo(atDismiss));
+      expect(find.byType(SyncNotice), findsOneWidget);
+      await disposeApp(tester);
+    });
+
     testWidgets('„Nochmal senden“ stößt `drainNow(retryDeferred)` an; '
         'Erfolg: Karte weg, Ansage „Gesendet.“', (WidgetTester tester) async {
       await pumpToday(tester);
@@ -444,6 +663,9 @@ void main() {
       expect(find.byType(SyncNotice), findsOneWidget);
 
       tester.takeAnnouncements();
+      // Die Karte steht hinter der Liste: erst in den Blick scrollen.
+      await tester.ensureVisible(find.byKey(ProbeKeys.syncRetry));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(ProbeKeys.syncRetry));
       await tester.pump();
       await tester.runAsync(

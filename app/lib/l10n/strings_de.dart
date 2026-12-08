@@ -75,6 +75,9 @@ abstract final class S {
       'Dein Streak von $daysText wartet auf dich. Heute noch eine Runde?';
   static String bubbleCelebration(String name, int day) =>
       'Stark, $name. Das war Tag $day.';
+
+  /// Feier ohne Namen (Backend-Modus: kein Vorname im Gerät) [Vorschlag].
+  static String bubbleCelebrationNoName(int day) => 'Stark. Das war Tag $day.';
   static String bubbleRestart(String name) =>
       'Neuer Anlauf, $name. Dein Pfad bleibt, der Streak startet heute neu.';
   static const String factTissueId = 'fact-gewebe-umbau';
@@ -468,6 +471,11 @@ abstract final class S {
   static const String planPendingBody =
       'Sobald er fertig ist, siehst du hier deinen Pfad. Schau später noch '
       'einmal vorbei.';
+
+  /// Dasselbe auf Heute (A5) [Vorschlag].
+  static const String planPendingBodyToday =
+      'Sobald er fertig ist, siehst du hier deine Übungen für heute. Schau '
+      'später noch einmal vorbei.';
   static const String planLoadingAnnouncement = 'Plan wird geladen';
   static const String planNoneAnnouncement = 'Noch kein Plan';
 
@@ -532,6 +540,11 @@ abstract final class S {
   /// Der Demo-Text `emptyExercises` (ohne Punkt) bleibt unverändert.
   static const String todayNothingPlanned = 'Heute noch nichts geplant.';
 
+  /// Alle offenen Übungen von heute wurden entfernt [Vorschlag]; „Rückgängig“
+  /// steht in der Snackbar.
+  static const String todayAllRemoved =
+      'Du hast alle Übungen für heute entfernt.';
+
   /// Kästchen einer Übung (B2-A16): „Übung Kniebeuge am Stuhl, erledigt“.
   static String exerciseCheckLabel(String name, bool checked) =>
       '$categoryExercise $name, ${checked ? statusDone : statusOpen}';
@@ -556,10 +569,9 @@ abstract final class S {
   /// Hinweis der beiden „Fertig für heute“-Knöpfe [Vorschlag].
   static const String finishedTodayHint = 'Öffnet die Zusammenfassung';
 
-  /// Zusammenfassung nach „Fertig für heute“ (F1: minimal, danach
-  /// ui-designer-Abnahme). Titel, Zählzeile, Streak-Zeile und „Fertig“ sind
-  /// [Vorschlag] (Titel) bzw. aus Plan und Tafel abgeleitet.
-  static const String summaryTitle = 'Training geschafft';
+  /// Zusammenfassung nach „Fertig für heute“ (F1: minimal; Titel ist
+  /// `trainingDone`). Zählzeile, Streak-Zeile und „Fertig“ sind aus Plan und
+  /// Tafel abgeleitet.
   static String summaryDone(int done, int total) =>
       '$done von $total Übungen erledigt';
   static String summaryStreak(int n) =>

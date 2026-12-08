@@ -24,6 +24,12 @@
 // wenn der vorige vollständig eingereiht (und gespeichert bzw. gescheitert)
 // ist; ohne laufenden Schritt beginnt er sofort, synchron wie bisher. Das
 // Schreibtor wird weiter unmittelbar vor jedem Einreihen geprüft.
+//
+// Bekanntes Restrisiko: Hängt ein Speichern der Session dauerhaft (nie
+// fertig, nie fehlgeschlagen), blockiert es die Kette [_inTurn] dieses
+// Repositorys bis zum Neustart der App; spätere Haken und Rücknahmen werden
+// dann nicht mehr eingereiht. Ein Zeitlimit ist bewusst nicht eingebaut (ein
+// zu früh abgebrochener Schritt würde die Reihenfolge brechen).
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show debugPrint;

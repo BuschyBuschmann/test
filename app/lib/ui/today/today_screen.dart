@@ -43,10 +43,11 @@
 // Karte öffnet das Übungsdetail aus dem Plan (`PlanExerciseDetailSheet`, B2-6):
 // Tauschen über `BackendSession.swapItem`, Entfernen über `removeItem` mit
 // „Entfernt“ und „Rückgängig“ (`undoRemoveItem`); beides nur für offene
-// Übungen, Haken und Streak bleiben. Unter dem Kopf stehen der Hinweis „Nicht aktuell“
-// (A8) und die Karte „Eintrag nicht gesendet“ (A10); Plan ohne Phasen (A5)
+// Übungen, Haken und Streak bleiben. Der Hinweis „Nicht aktuell“ (A8) steht oben, die Karte „Eintrag nicht
+// gesendet“ (A10) hinter der Liste (vor „Termine“); Plan ohne Phasen (A5)
 // zeigt `PlanPendingCard`, Plan ohne Heute-Inhalt „Heute noch nichts
-// geplant.“.
+// geplant.“, alle offenen Übungen entfernt „Du hast alle Übungen für heute
+// entfernt.“ (Rückgängig bleibt erreichbar).
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -127,6 +128,7 @@ class _TodayScreenState extends State<TodayScreen> {
   final FocusNode _startFocus = FocusNode(debugLabel: 'Training eintragen');
   final FocusNode _customFocus = FocusNode(debugLabel: 'Eigene Übung');
   final FocusNode _finishFocus = FocusNode(debugLabel: 'Fertig für heute');
+  final FocusNode _emptyFocus = FocusNode(debugLabel: 'Alles entfernt');
 
   /// Fokusknoten der Übungszeilen (Fokus nach „Entfernen“ und nach dem Sheet).
   final Map<String, FocusNode> _rowFocus = <String, FocusNode>{};
@@ -163,6 +165,15 @@ class _TodayScreenState extends State<TodayScreen> {
     _controllerRef!.transient.addListener(_onTransient);
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final BackendSession? session = SessionScope.maybeOf(context);
+    if (session != null) {
+      _trackSyncDismissal(session.deferredCount + session.blockedCount);
+    }
+  }
+
   /// Die Blase (Tagessatz) wurde gezeigt oder geschlossen.
   void _onTransient() {
     if (!mounted) return;
@@ -183,6 +194,7 @@ class _TodayScreenState extends State<TodayScreen> {
     _startFocus.dispose();
     _customFocus.dispose();
     _finishFocus.dispose();
+    _emptyFocus.dispose();
     for (final FocusNode n in _rowFocus.values) {
       n.dispose();
     }
@@ -260,11 +272,15 @@ class _TodayScreenState extends State<TodayScreen> {
       return;
     }
     if (result != PlanWrite.applied) return;
+    // Wochenziel nach dem Abschluss (die heutige Einheit zählt jetzt mit).
+    final TodayData after = resolveTodayData(context);
     final Route<void> route = FinishSummarySheet.route(
       context,
       done: done,
       total: total,
       streak: c.state.streak.count,
+      weekDone: after.weekDone,
+      weekTotal: after.weekTotal,
     );
     shell.todayRoutes.register(route);
     await pushReturningFocus<void>(Navigator.of(context), route);
@@ -382,6 +398,9 @@ class _TodayScreenState extends State<TodayScreen> {
         _customFocus.requestFocus();
       } else if (now.isNotEmpty) {
         _rowNode(now.last.id).requestFocus();
+      } else if (_emptyFocus.context?.mounted ?? false) {
+        // Letzte offene Übung entfernt: der Fokus geht auf den Hinweis.
+        _emptyFocus.requestFocus();
       }
     });
   }
@@ -579,55 +598,51 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
-  /// Hinweise unter dem Kopf (Backend-Modus): „Nicht aktuell“ (A8) und
-  /// „Eintrag nicht gesendet“ (A10). Leer im Demo-Modus.
-  List<Widget> _notices(TodayData d, BackendSession? session) {
-    if (!d.bound || session == null) return const <Widget>[];
-    final List<Widget> out = <Widget>[];
-    if (d.stale) {
-      out.add(
-        StaleNotice(
-          savedAt: d.staleSince ?? session.clock(),
-          clock: session.clock,
-          onRefresh: () => refreshPlan(session),
-        ),
-      );
-    }
-    final int unsent = d.unsentCount;
+  /// „Nicht aktuell“ (A8, Backend-Modus): steht oben, vor der Übungsliste.
+  Widget? _staleNotice(TodayData d, BackendSession? session) {
+    if (!d.bound || session == null || !d.stale) return null;
+    return StaleNotice(
+      savedAt: d.staleSince ?? session.clock(),
+      clock: session.clock,
+      onRefresh: () => refreshPlan(session),
+    );
+  }
+
+  /// Merkt sich außerhalb von `build`, ab welcher Zahl nicht gesendeter
+  /// Einträge die Karte (A10) ausgeblendet ist: bei 0 wird es vergessen, bei
+  /// weniger Einträgen als beim Ausblenden sinkt die Marke mit (ein späterer
+  /// neuer Eintrag bringt die Karte zurück). Läuft bei jeder Änderung der
+  /// Sitzung (`didChangeDependencies`).
+  void _trackSyncDismissal(int unsent) {
     final int? dismissed = _syncDismissedAt;
     if (unsent == 0) {
       _syncDismissedAt = null;
     } else if (dismissed != null && unsent < dismissed) {
       _syncDismissedAt = unsent;
     }
-    final int? hiddenAt = _syncDismissedAt;
-    if (unsent > 0 && (hiddenAt == null || unsent > hiddenAt)) {
-      out.add(
-        SyncNotice(
-          count: unsent,
-          onRetry: () async {
-            try {
-              await session.drainNow(retryDeferred: true);
-            } on Object catch (err) {
-              debugPrint('Nochmal senden gescheitert: $err');
-              return false;
-            }
-            return session.deferredCount + session.blockedCount == 0;
-          },
-          onDismiss: () => setState(() => _syncDismissedAt = unsent),
-        ),
-      );
-    }
-    return out;
   }
 
-  /// Notizen untereinander mit 12 dp Abstand, jeweils mit Abstand danach.
-  List<Widget> _spaced(List<Widget> items) => <Widget>[
-    for (final Widget w in items) ...<Widget>[
-      w,
-      const SizedBox(height: CuraSpace.s3),
-    ],
-  ];
+  /// „Eintrag nicht gesendet“ (A10, Backend-Modus): steht hinter der Liste
+  /// (nach „Fertig für heute“, vor „Termine“).
+  Widget? _syncNotice(TodayData d, BackendSession? session) {
+    if (!d.bound || session == null) return null;
+    final int unsent = d.unsentCount;
+    final int? hiddenAt = _syncDismissedAt;
+    if (unsent == 0 || (hiddenAt != null && unsent <= hiddenAt)) return null;
+    return SyncNotice(
+      count: unsent,
+      onRetry: () async {
+        try {
+          await session.drainNow(retryDeferred: true);
+        } on Object catch (err) {
+          debugPrint('Nochmal senden gescheitert: $err');
+          return false;
+        }
+        return session.deferredCount + session.blockedCount == 0;
+      },
+      onDismiss: () => setState(() => _syncDismissedAt = unsent),
+    );
+  }
 
   /// Termine: Beispieltermine im Demo-Modus, sonst die der Akte (lesend, N8).
   Widget _appointments(TodayData d, LocalDay day) {
@@ -644,9 +659,26 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 
   /// Leerzustand der Liste: „Eigene Übung“ nur im Demo-Modus.
-  Widget _emptyExercises(TodayData d) => d.bound
-      ? const NoticeCard(kind: NoticeKind.info, message: S.todayNothingPlanned)
-      : EmptyExercises(onCustom: _addCustom, focusNode: _customFocus);
+  Widget _emptyExercises(TodayData d) {
+    if (!d.bound) {
+      return EmptyExercises(onCustom: _addCustom, focusNode: _customFocus);
+    }
+    if (d.allRemoved) {
+      // Alles entfernt: eigener Text; die Karte nimmt den Fokus nach dem
+      // Entfernen der letzten Übung auf.
+      return Focus(
+        focusNode: _emptyFocus,
+        child: const NoticeCard(
+          kind: NoticeKind.info,
+          message: S.todayAllRemoved,
+        ),
+      );
+    }
+    return const NoticeCard(
+      kind: NoticeKind.info,
+      message: S.todayNothingPlanned,
+    );
+  }
 
   /// Plan ohne Phasen (A5): Kopf „Heute“ mit Datum, die Hinweise und die
   /// Karte „Dein Physio stellt deinen Plan noch zusammen“; kein Knopf zum
@@ -672,8 +704,10 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
             extraReserve: snack > 0 ? CuraSpace.snackbarGap + snack : 0,
             children: <Widget>[
-              ..._notices(d, session),
+              ?_staleNotice(d, session),
+              ?_syncNotice(d, session),
               PlanPendingCard(
+                body: S.planPendingBodyToday,
                 onRefresh: () => session == null
                     ? Future<bool>.value(false)
                     : refreshPlan(session),
@@ -827,6 +861,12 @@ class _TodayScreenState extends State<TodayScreen> {
       _scheduleBubble(day);
     }
     final bool bubbleOpen = decision != null && tu.todayBubbleVisible && active;
+    final BackendSession? session = SessionScope.maybeOf(context);
+    final Widget? stale = _staleNotice(d, session);
+    final Widget? sync = _syncNotice(d, session);
+    // Steht der Hinweis „Nicht aktuell“ oder die Blase zwischen Zone und
+    // Liste, rückt die Zeile „Übungen“ direkt über die Liste.
+    final bool headerBelow = bubbleOpen || stale != null;
     final Widget header = TodaySectionHeader(
       title: exercisesHeading(ex),
       trailing: ex.isNotEmpty && d.bound
@@ -837,30 +877,33 @@ class _TodayScreenState extends State<TodayScreen> {
     );
     // Neben Manny steht die Blase; ist sie zu oder gibt es keinen Anlass,
     // rückt die Zeile „Übungen“ dorthin, damit kein leeres Band bleibt.
-    final Widget zone = bubbleOpen
+    final Widget? zone = bubbleOpen
         ? MannyBubble(
             text: _controller.bubbleText(decision),
             onClose: tu.dismissTodayBubble,
             arrowOffset: CuraSpace.s3,
           )
-        : header;
+        : (headerBelow ? null : header);
     final Widget exercises = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (bubbleOpen) ...<Widget>[
+        if (headerBelow) ...<Widget>[
           header,
           const SizedBox(height: CuraSpace.s3),
         ],
-        Segmented<int>(
-          groupLabel: S.timeChoiceGroup,
-          options: <SegmentedOption<int>>[
-            for (final int m in kTimeChoices)
-              SegmentedOption<int>(value: m, label: S.timeChoiceText(m)),
-          ],
-          value: _controller.state.prefs.timeChoice,
-          onChanged: _selectTime,
-        ),
-        const SizedBox(height: CuraSpace.s3),
+        // Ohne Übungen im Backend-Modus hat die Zeitwahl nichts zu wählen.
+        if (!(d.bound && ex.isEmpty)) ...<Widget>[
+          Segmented<int>(
+            groupLabel: S.timeChoiceGroup,
+            options: <SegmentedOption<int>>[
+              for (final int m in kTimeChoices)
+                SegmentedOption<int>(value: m, label: S.timeChoiceText(m)),
+            ],
+            value: _controller.state.prefs.timeChoice,
+            onChanged: _selectTime,
+          ),
+          const SizedBox(height: CuraSpace.s3),
+        ],
         if (ex.isEmpty)
           _emptyExercises(d)
         else ...<Widget>[
@@ -883,6 +926,10 @@ class _TodayScreenState extends State<TodayScreen> {
           ],
           ..._earlyFinish(d),
         ],
+        if (sync != null) ...<Widget>[
+          const SizedBox(height: CuraSpace.s3),
+          sync,
+        ],
       ],
     );
 
@@ -898,7 +945,10 @@ class _TodayScreenState extends State<TodayScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          ..._spaced(_notices(d, SessionScope.maybeOf(context))),
+          if (stale != null) ...<Widget>[
+            stale,
+            const SizedBox(height: CuraSpace.s3),
+          ],
           exercises,
           const SizedBox(height: CuraSpace.s6),
           _appointments(d, day),
@@ -1176,16 +1226,19 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
             extraReserve: snack > 0 ? CuraSpace.snackbarGap + snack : 0,
             children: <Widget>[
-              ..._notices(d, SessionScope.maybeOf(context)),
+              ?_staleNotice(d, SessionScope.maybeOf(context)),
               goalLine,
               stage,
-              TimeFields(
-                choices: kTimeChoices,
-                selected: _controller.state.prefs.timeChoice,
-                onSelected: _selectTime,
-              ),
-              const SizedBox(height: CuraSpace.s2),
+              if (!(d.bound && ex.isEmpty)) ...<Widget>[
+                TimeFields(
+                  choices: kTimeChoices,
+                  selected: _controller.state.prefs.timeChoice,
+                  onSelected: _selectTime,
+                ),
+                const SizedBox(height: CuraSpace.s2),
+              ],
               all,
+              ?_syncNotice(d, SessionScope.maybeOf(context)),
               const SizedBox(height: CuraSpace.s2),
               _appointments(d, day),
             ],

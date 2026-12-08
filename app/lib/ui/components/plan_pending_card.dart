@@ -18,10 +18,13 @@ import 'manny.dart';
 import 'probe_keys.dart';
 
 class PlanPendingCard extends StatefulWidget {
-  const PlanPendingCard({super.key, required this.onRefresh});
+  const PlanPendingCard({super.key, required this.onRefresh, this.body});
 
   /// Lädt den Plan neu; `true`, wenn der Server geantwortet hat.
   final Future<bool> Function() onRefresh;
+
+  /// Text unter dem Titel; ohne Angabe der Text für den Pfad.
+  final String? body;
 
   @override
   State<PlanPendingCard> createState() => _PlanPendingCardState();
@@ -85,7 +88,10 @@ class _PlanPendingCardState extends State<PlanPendingCard> {
             ),
           ),
           const SizedBox(height: CuraSpace.s2),
-          Text(S.planPendingBody, style: t.body.copyWith(color: c.text2)),
+          Text(
+            widget.body ?? S.planPendingBody,
+            style: t.body.copyWith(color: c.text2),
+          ),
           const SizedBox(height: CuraSpace.s4),
           PrimaryButton(
             key: ProbeKeys.planRefresh,

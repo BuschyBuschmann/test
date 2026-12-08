@@ -21,7 +21,10 @@ class PlaceholderMannyTextSource implements MannyTextSource {
   String bubbleText(MannyOccasion occasion, MannyContext ctx) {
     switch (occasion) {
       case MannyOccasion.celebration:
-        return S.bubbleCelebration(ctx.firstName, ctx.streak);
+        // Im Backend-Modus kann der Vorname fehlen: dann ohne Namen.
+        return ctx.firstName.trim().isEmpty
+            ? S.bubbleCelebrationNoName(ctx.streak)
+            : S.bubbleCelebration(ctx.firstName, ctx.streak);
       case MannyOccasion.restart:
         return S.bubbleRestart(ctx.firstName);
       case MannyOccasion.greeting:

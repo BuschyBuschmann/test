@@ -63,6 +63,10 @@ List<_Pair> _pairs(CuraColors c) => <_Pair>[
   _Pair('Modus Titel text1/raised', c.text1, c.raised, 4.5),
   _Pair('Modus „Folgt“ text2/raised', c.text2, c.raised, 4.5),
   _Pair('Sheet-Text text1/card', c.text1, c.card, 4.5),
+  // Abhakfeld (`DayBox`, B2-4) auf `card`: Rand, gefüllte Fläche, Haken.
+  _Pair('Abhakfeld Rand control/card', c.control, c.card, 3),
+  _Pair('Abhakfeld gefüllt ink/card', c.ink, c.card, 3),
+  _Pair('Abhakfeld Haken onInk/ink', c.onInk, c.ink, 4.5),
   // Bedienränder (UI-V3-7): Rand der Zeitfelder im Hohen Kontrast.
   if (c.highContrast) _Pair('Rand control/card', c.control, c.card, 3),
 ];
