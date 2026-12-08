@@ -32,8 +32,13 @@ const Set<String> kAccentTextAllowlist = <String>{};
 /// Regel 10: `Sie` am Satzanfang ist mehrdeutig; erlaubte Texte mit Begründung
 /// (derzeit leer).
 /// Texte, die einen Begriff der Beobachtungsliste (Regel 10, Stufe 2) enthalten
-/// dürfen, mit Begründung. Derzeit leer.
-const Map<String, String> kToneWatchAllowlist = <String, String>{};
+/// dürfen, mit Begründung.
+const Map<String, String> kToneWatchAllowlist = <String, String>{
+  'Befund':
+      'F2-4b3 R4: Art-Wort der Krankengeschichte (Datenwert `befund` aus '
+      'history_entries, Seed). Nur Beschriftung der vom Physio angelegten '
+      'Art, keine Bewertung durch die App; vom Nutzer im Plan freigegeben.',
+};
 
 const Map<String, String> kSieAllowlist = <String, String>{};
 

@@ -459,4 +459,119 @@ void main() {
       }
     });
   });
+  group('F2-4b3 Akte (B3-A14)', () {
+    final Map<String, String> texts = <String, String>{
+      'recordTitle': S.recordTitle,
+      'recordCardPlan': S.recordCardPlan,
+      'recordCardTreaters': S.recordCardTreaters,
+      'recordCardAppointments': S.recordCardAppointments,
+      'recordCardHistory': S.recordCardHistory,
+      'recordCurrent': S.recordCurrent,
+      'recordPlanUpdated': S.recordPlanUpdated('3. September 2026'),
+      'recordWeeks1': S.recordWeeks(1),
+      'recordWeeks4': S.recordWeeks(4),
+      'recordExercises1': S.recordExercises(1),
+      'recordExercises6': S.recordExercises(6),
+      'recordNoInjury': S.recordNoInjury,
+      'recordPlanPendingBody': S.recordPlanPendingBody,
+      'recordNoTreaters': S.recordNoTreaters,
+      'recordNoAppointments': S.recordNoAppointments,
+      'recordNoHistory': S.recordNoHistory,
+      'recordLoadError': S.recordLoadError,
+      'recordReadOnlyFromPhysio': S.recordReadOnlyFromPhysio,
+      'recordFromYou': S.recordFromYou,
+      'recordUpcoming': S.recordUpcoming,
+      'recordPast': S.recordPast,
+      'historyKindOp': S.historyKindOp,
+      'historyKindFinding': S.historyKindFinding,
+      'historyKindAccident': S.historyKindAccident,
+      'historyNoDate': S.historyNoDate,
+      'appointmentAdd': S.appointmentAdd,
+      'appointmentSheetNew': S.appointmentSheetNew,
+      'appointmentSheetEdit': S.appointmentSheetEdit,
+      'appointmentFieldTitle': S.appointmentFieldTitle,
+      'appointmentFieldDate': S.appointmentFieldDate,
+      'appointmentFieldTime': S.appointmentFieldTime,
+      'appointmentFieldLocation': S.appointmentFieldLocation,
+      'appointmentErrorTitle': S.appointmentErrorTitle,
+      'appointmentErrorDate': S.appointmentErrorDate,
+      'appointmentErrorTime': S.appointmentErrorTime,
+      'appointmentSave': S.appointmentSave,
+      'appointmentDelete': S.appointmentDelete,
+      'appointmentDeleteTitle': S.appointmentDeleteTitle,
+      'appointmentDeleteBody': S.appointmentDeleteBody,
+      'appointmentSavedSnackbar': S.appointmentSavedSnackbar,
+      'appointmentDeletedSnackbar': S.appointmentDeletedSnackbar,
+      'appointmentSavedAnnouncement': S.appointmentSavedAnnouncement,
+      'appointmentDeletedAnnouncement': S.appointmentDeletedAnnouncement,
+      'appointmentEditLabel': S.appointmentEditLabel('Kontrolle'),
+      'appointmentDate': S.appointmentDate('Mi', 14, 'Okt.'),
+      'rowLabelPhysio': S.recordAppointmentLabel(
+        category: 'Physio',
+        title: 'Kontrolle',
+        date: 'Mi, 14. Okt.',
+        time: '14:30',
+        fromPhysio: true,
+      ),
+      'rowLabelOwn': S.recordAppointmentLabel(
+        category: 'Termin',
+        title: 'Arzt',
+        date: 'Mi, 14. Okt.',
+        time: '14:30',
+        fromPhysio: false,
+        status: S.statusWaiting,
+      ),
+    };
+
+    test('kein Emoji, kein Ausrufezeichen, kein „Beispiel“, nicht leer', () {
+      final RegExp emoji = RegExp(
+        r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]',
+        unicode: true,
+      );
+      for (final MapEntry<String, String> e in texts.entries) {
+        expect(e.value, isNotEmpty, reason: e.key);
+        expect(e.value.contains('!'), isFalse, reason: e.key);
+        expect(emoji.hasMatch(e.value), isFalse, reason: e.key);
+        expect(
+          e.value.toLowerCase(),
+          isNot(contains('beispiel')),
+          reason: e.key,
+        );
+      }
+    });
+
+    test('Snackbars ohne Punkt, Ansagen mit Punkt (Brief 8)', () {
+      expect(S.appointmentSavedSnackbar.endsWith('.'), isFalse);
+      expect(S.appointmentDeletedSnackbar.endsWith('.'), isFalse);
+      expect(S.appointmentSavedAnnouncement.endsWith('.'), isTrue);
+      expect(S.appointmentDeletedAnnouncement.endsWith('.'), isTrue);
+    });
+
+    test('Wortlaut nach Plan und Freigabe', () {
+      expect(S.recordTitle, 'Mein Plan und meine Verletzung');
+      expect(S.recordWeeks(1), '1 Woche');
+      expect(S.recordWeeks(4), '4 Wochen');
+      expect(S.recordExercises(1), '1 Übung');
+      expect(S.recordExercises(6), '6 Übungen');
+      expect(S.recordReadOnlyFromPhysio, 'Von deinem Physio, nur lesen');
+      expect(S.appointmentDeleteTitle, 'Termin löschen?');
+      expect(
+        texts['rowLabelPhysio'],
+        'Termin, Physio, Kontrolle, Mi, 14. Okt., 14:30 Uhr, '
+        'von deinem Physio, nur lesen',
+      );
+      expect(
+        texts['rowLabelOwn'],
+        'Termin, Termin, Arzt, Mi, 14. Okt., 14:30 Uhr, von dir, '
+        'Wartet auf Verbindung',
+      );
+    });
+
+    test('Regel 10: kein Satz beginnt mit „Sie“', () {
+      final RegExp sie = RegExp(r'(^|[.!?]\s+)Sie\b');
+      for (final MapEntry<String, String> e in texts.entries) {
+        expect(sie.hasMatch(e.value), isFalse, reason: e.key);
+      }
+    });
+  });
 }

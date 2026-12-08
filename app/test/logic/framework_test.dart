@@ -22,6 +22,36 @@ void main() {
     expect(back.patient.boundAt, DateTime.utc(2026, 10, 1, 8));
   });
 
+  test(
+    'Plan.updatedAt: Roundtrip; alter Zwischenspeicher ohne Feld bleibt lesbar',
+    () {
+      final Plan base = plan();
+      final Plan withDate = Plan(
+        id: base.id,
+        injuryId: base.injuryId,
+        version: base.version,
+        currentPhaseId: base.currentPhaseId,
+        closed: base.closed,
+        phases: base.phases,
+        items: base.items,
+        updatedAt: DateTime.utc(2026, 9, 3, 12, 30),
+      );
+      final Json j = _roundtrip(withDate.toJson());
+      expect(j['updatedAt'], '2026-09-03T12:30:00.000Z');
+      expect(Plan.fromJson(j).updatedAt, DateTime.utc(2026, 9, 3, 12, 30));
+      // Ohne Wert steht das Feld nicht im JSON (alter Zwischenspeicher).
+      final Json old = _roundtrip(base.toJson());
+      expect(old.containsKey('updatedAt'), isFalse);
+      expect(Plan.fromJson(old).updatedAt, isNull);
+      // Altes Format mit explizitem null bleibt lesbar.
+      old['updatedAt'] = null;
+      expect(Plan.fromJson(old).updatedAt, isNull);
+      // Unlesbarer Zeitpunkt ist unlesbar.
+      old['updatedAt'] = 'gestern';
+      expect(() => Plan.fromJson(old), throwsA(isA<UnreadableDataException>()));
+    },
+  );
+
   test('ohne Verletzung und Plan: Leerzustand', () {
     final Framework f = Framework(
       patient: const PatientInfo(id: 'p', firstName: 'A'),

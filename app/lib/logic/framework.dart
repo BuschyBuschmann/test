@@ -253,6 +253,7 @@ class Plan {
     required this.closed,
     required List<Phase> phases,
     required List<PlanItem> items,
+    this.updatedAt,
   }) : phases = List<Phase>.unmodifiable(
          List<Phase>.of(phases)
            ..sort((Phase a, Phase b) => a.position.compareTo(b.position)),
@@ -268,6 +269,7 @@ class Plan {
     version: reqInt(j, 'version'),
     currentPhaseId: optStringOrNull(j, 'currentPhaseId'),
     closed: optBool(j, 'closed', false),
+    updatedAt: optInstant(j, 'updatedAt'),
     phases: <Phase>[
       for (final Json p in reqJsonList(j, 'phases')) Phase.fromJson(p),
     ],
@@ -283,6 +285,10 @@ class Plan {
   final int version;
   final String? currentPhaseId;
   final bool closed;
+
+  /// Zeitpunkt der letzten Planänderung durch den Physio (Spalte
+  /// `plans.updated_at`, F2-4b3 R3); `null` in einem älteren Zwischenspeicher.
+  final DateTime? updatedAt;
 
   /// Nach `position` sortiert.
   final List<Phase> phases;
@@ -326,6 +332,7 @@ class Plan {
     'version': version,
     'currentPhaseId': currentPhaseId,
     'closed': closed,
+    if (updatedAt != null) 'updatedAt': updatedAt!.toUtc().toIso8601String(),
     'phases': <Json>[for (final Phase p in phases) p.toJson()],
     'items': <Json>[for (final PlanItem i in items) i.toJson()],
   };

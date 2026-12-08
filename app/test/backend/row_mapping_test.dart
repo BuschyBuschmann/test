@@ -61,6 +61,7 @@ void main() {
         'current_phase_id': 'ph2',
         'version': 4,
         'closed': false,
+        'updated_at': '2026-09-03T12:30:00+00:00',
       },
       <Json>[
         <String, Object?>{
@@ -112,6 +113,8 @@ void main() {
       ],
     );
     expect(plan.version, 4);
+    expect(plan.updatedAt, DateTime.utc(2026, 9, 3, 12, 30));
+    expect(kPlanColumns.split(','), contains('updated_at'));
     expect(plan.phases.map((Phase p) => p.id), <String>['ph1', 'ph2']);
     expect(plan.currentPhase!.id, 'ph2');
     expect(plan.items[0].weightKg, 2.5);
@@ -119,6 +122,21 @@ void main() {
     expect(plan.items[1].durationSec, 45);
     expect(plan.items[1].releaseOn, const LocalDay(2026, 11, 1));
     expect(plan.items[1].easierVariantOf, 'it1');
+  });
+
+  test('Plan-Zeile ohne updated_at bleibt lesbar', () {
+    final Plan plan = planFromRows(
+      <String, Object?>{
+        'id': 'pl',
+        'injury_id': 'i',
+        'current_phase_id': null,
+        'version': 1,
+        'closed': false,
+      },
+      const <Json>[],
+      const <Json>[],
+    );
+    expect(plan.updatedAt, isNull);
   });
 
   test('Übung: Material, Orte (unbekannte Orte fallen weg)', () {

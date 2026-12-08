@@ -7,7 +7,8 @@ import '../logic/json_support.dart';
 // Spaltenlisten für die Abfragen (`select`), je Tabelle genau die gelesenen.
 const String kPatientColumns = 'id,first_name,last_name,status,bound_at';
 const String kInjuryColumns = 'id,label,reference_date,started_on,closed_on';
-const String kPlanColumns = 'id,injury_id,current_phase_id,version,closed';
+const String kPlanColumns =
+    'id,injury_id,current_phase_id,version,closed,updated_at';
 const String kPhaseColumns = 'id,position,title,planned_weeks';
 const String kPlanItemColumns =
     'id,phase_id,exercise_id,position,sets,reps,duration_sec,weight_kg,'
@@ -75,6 +76,7 @@ Plan planFromRows(Json planRow, List<Json> phaseRows, List<Json> itemRows) =>
       version: reqInt(planRow, 'version'),
       currentPhaseId: optStringOrNull(planRow, 'current_phase_id'),
       closed: optBool(planRow, 'closed', false),
+      updatedAt: optInstant(planRow, 'updated_at'),
       phases: <Phase>[for (final Json p in phaseRows) phaseFromRow(p)],
       items: <PlanItem>[for (final Json i in itemRows) planItemFromRow(i)],
     );

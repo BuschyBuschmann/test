@@ -1222,4 +1222,109 @@ abstract final class S {
   /// Untertitel der Karte Return to Sport im Reiter „Ziel“, solange gesperrt:
   /// „Nach Phase 3“ (E-V3-4).
   static String rtsAfterPhase(int n) => 'Nach Phase $n';
+
+  // -------------------------------------------------------------------------
+  // Akte „Mein Plan und meine Verletzung“ (F2-4b3, Plan A7/A8/A9, Brief v3
+  // 7.12); alle Wörter [Vorschlag] bis zur Freigabe durch den Nutzer.
+  // -------------------------------------------------------------------------
+  /// Titel der Seite und Beschriftung der Profil-Zeile [Vorschlag].
+  static const String recordTitle = 'Mein Plan und meine Verletzung';
+
+  /// Kartenüberschriften (Ebene 2) [Vorschlag].
+  static const String recordCardPlan = 'Verletzung und Plan';
+  static const String recordCardTreaters = 'Behandler';
+  static const String recordCardAppointments = 'Termine';
+  static const String recordCardHistory = 'Krankengeschichte';
+
+  /// Marke der aktuellen Phase im Plan-Überblick (neben dem Symbol) [Vorschlag].
+  static const String recordCurrent = 'aktuell';
+
+  /// „Zuletzt von deinem Physio geändert: 3. September 2026“ [Vorschlag].
+  static String recordPlanUpdated(String date) =>
+      'Zuletzt von deinem Physio geändert: $date';
+
+  /// Plan-Überblick: „1 Woche“ / „4 Wochen“, „1 Übung“ / „6 Übungen“
+  /// [Vorschlag].
+  static String recordWeeks(int n) => n == 1 ? '1 Woche' : '$n Wochen';
+  static String recordExercises(int n) => n == 1 ? '1 Übung' : '$n Übungen';
+
+  /// Leerzustände der Karten [Vorschlag].
+  static const String recordNoInjury = 'Noch keine Verletzung eingetragen.';
+  static const String recordPlanPendingBody =
+      'Sobald dein Physio den Plan fertig hat, steht er hier.';
+  static const String recordNoTreaters = 'Noch kein Behandler eingetragen.';
+  static const String recordNoAppointments = 'Noch keine Termine.';
+  static const String recordNoHistory =
+      'Dein Physio hat noch nichts eingetragen.';
+
+  /// Fehlerzustand ohne Zwischenspeicher [Vorschlag].
+  static const String recordLoadError =
+      'Deine Akte konnte nicht geladen werden.';
+
+  /// Herkunft von Einträgen [Vorschlag].
+  static const String recordReadOnlyFromPhysio = 'Von deinem Physio, nur lesen';
+  static const String recordFromYou = 'Von dir';
+
+  /// Gruppen der Terminliste (Ebene 3) [Vorschlag].
+  static const String recordUpcoming = 'Kommende';
+  static const String recordPast = 'Vergangene';
+
+  /// Krankengeschichte: Art als Wort, sonst der gespeicherte Text [Vorschlag].
+  static const String historyKindOp = 'OP';
+  static const String historyKindFinding = 'Befund';
+  static const String historyKindAccident = 'Unfall';
+  static const String historyNoDate = 'ohne Datum';
+
+  /// Termin hinzufügen, Sheet, Felder und Fehlerhinweise [Vorschlag].
+  static const String appointmentAdd = 'Termin hinzufügen';
+  static const String appointmentSheetNew = 'Neuer Termin';
+  static const String appointmentSheetEdit = 'Termin bearbeiten';
+  static const String appointmentFieldTitle = 'Titel';
+  static const String appointmentFieldDate = 'Datum';
+  static const String appointmentFieldTime = 'Uhrzeit';
+  static const String appointmentFieldLocation = 'Ort (freiwillig)';
+  static const String appointmentErrorTitle = 'Gib einen Titel ein.';
+  static const String appointmentErrorDate = 'Wähle ein Datum.';
+  static const String appointmentErrorTime = 'Wähle eine Uhrzeit.';
+  static const String appointmentSave = 'Speichern';
+
+  /// Löschen: Knopf im Sheet, Titel und Text des Dialogs [Vorschlag].
+  static const String appointmentDelete = 'Termin löschen';
+  static const String appointmentDeleteTitle = 'Termin löschen?';
+  static const String appointmentDeleteBody =
+      'Der Termin wird aus deiner Akte entfernt. Das lässt sich nicht '
+      'rückgängig machen.';
+
+  /// Rückmeldungen: Snackbar ohne Punkt (Brief 8), Ansage mit Punkt
+  /// [Vorschlag].
+  static const String appointmentSavedSnackbar = 'Termin gespeichert';
+  static const String appointmentDeletedSnackbar = 'Termin gelöscht';
+  static const String appointmentSavedAnnouncement = 'Termin gespeichert.';
+  static const String appointmentDeletedAnnouncement = 'Termin gelöscht.';
+
+  /// Label des Bearbeiten-Knopfs: „Bearbeiten: Kontrolle“ [Vorschlag].
+  static String appointmentEditLabel(String title) => 'Bearbeiten: $title';
+
+  /// Datum eines Termins: „Mi, 14. Okt.“; mit Uhrzeit „Mi, 14. Okt., 14:30“
+  /// [Vorschlag].
+  static String appointmentDate(String weekday, int day, String month) =>
+      '$weekday, $day. $month';
+
+  /// Screenreader-Label einer Termin-Zeile: „Termin, Physio, Kontrolle,
+  /// Mi, 14. Okt., 14:30 Uhr, von deinem Physio, nur lesen“ bzw.
+  /// „…, von dir, Wartet auf Verbindung“ [Vorschlag].
+  static String recordAppointmentLabel({
+    required String category,
+    required String title,
+    required String date,
+    required String time,
+    required bool fromPhysio,
+    String? status,
+  }) {
+    final String origin = fromPhysio
+        ? 'von deinem Physio, nur lesen'
+        : 'von dir';
+    return 'Termin, $category, $title, $date, $time Uhr, $origin'
+        '${status == null ? '' : ', $status'}';
+  }
 }
