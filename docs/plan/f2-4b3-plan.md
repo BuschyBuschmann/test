@@ -181,3 +181,14 @@ Review (opus, frischer Aufruf) und Design-Abnahme (`ui-designer`, sonnet) der ga
 | B3-5 | `flutter-developer` | sonnet | Szenarien, Goldens, Matrix |
 | F2-L3R | `reviewer` ∥ `ui-designer` | opus ∥ sonnet | wie Plan 2.4.3 |
 Eskalation nach opus nur bei begründetem Scheitern (Matrix-Befund des Wählers, Rennen im Rig).
+
+
+## Freigabe (2026-12-08)
+
+Der Nutzer hat den Plan freigegeben ("Ja, ausführen"). Entscheidungen zu den blockierenden Rückfragen:
+
+- **R1:** Keine Art-Auswahl; die Kategorie ergibt sich aus dem Autor (Physio-Termin "Physio", eigener Termin "Termin"). Eine echte Art kommt später mit der Akte-Pflege (L6).
+- **R2:** Akte als Vollbild-Route ohne untere Leiste, mit Zurück (Brief v3 5.1 gilt vor Ergänzung v2-E2).
+- **R3:** `Plan.updatedAt` aus `plans.updated_at` wird in B3-1 ergänzt (alter Zwischenspeicher bleibt lesbar).
+- **R4 bis R12:** Annahmen wie im Plan.
+- Status: **freigegeben**. Commit und Push nach jedem geprüften Paket; neue Goldens nur mit Nutzerfreigabe.
