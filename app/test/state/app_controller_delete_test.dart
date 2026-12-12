@@ -208,6 +208,7 @@ void main() {
       kFrameworkStorageKey,
       kOutboxStorageKey,
       kDeletionStorageKey,
+      kSessionStorageKey,
     });
   });
 }

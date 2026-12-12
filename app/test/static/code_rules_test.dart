@@ -1060,6 +1060,13 @@ void main() {
         r(15, 'onPressed: () => s.saveOwnAppointment(d, id: x)', p),
         isNotEmpty,
       );
+      // F2-5b1: geführte Session (Controller und Sitzung).
+      expect(r(15, 'c.checkSessionItem(startDay: d)', p), isNotEmpty);
+      expect(r(15, 'session.startSession()', p), isNotEmpty);
+      expect(r(15, 'session.sessionEvent(SessionEvent.tick)', p), isNotEmpty);
+      expect(r(15, 'session.finishSession()', p), isNotEmpty);
+      expect(r(15, 'onPressed: session.endSession', p), isNotEmpty);
+      expect(r(15, 'session.swapPackingItem(id)', p), isNotEmpty);
       expect(r(15, 'final n = c.state.onboarding.name;', p), isEmpty);
     });
 

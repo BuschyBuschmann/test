@@ -229,6 +229,59 @@ PlanTrainingStep applyCheck(
   );
 }
 
+/// Erledigte Übung einer geführten Session nach Mitternacht (Plan F2-5,
+/// Abschnitt 3, Risiko 1; RF-3, N-11): Der Zustand ist schon auf einen
+/// späteren Tag gewechselt, die Session gehört aber zum Starttag [forDay].
+/// Das Programm des Starttags gibt es nicht mehr; nachgetragen wird nur, was
+/// über den Tag hinaus gilt:
+///
+/// - Streak: Hat der Starttag schon gezählt (`lastTrainingDay == forDay`),
+///   nichts. Sonst wird der Streak aus [streakAtStart] (Stand beim Start der
+///   Session) neu berechnet — Training am Starttag, danach ausgewertet bis
+///   zum aktuellen Tag —, aber nur, wenn sich der Streak seit dem Start
+///   ausschließlich durch die Auswertung des Tageswechsels geändert hat
+///   (`current == evaluate(streakAtStart, heute)`). Hat inzwischen etwas
+///   anderes gezählt (z. B. ein Haken am neuen Tag), bleibt alles, wie es
+///   ist (das Ergebnis geht trotzdem zum Server).
+/// - Einheit: [unitToComplete] des Starttags wird erledigt (ohne Puls und
+///   Feier; die verfallen mit dem Tag, wie bei `rollover`).
+///
+/// Wirkungslos, wenn der Zustand nicht nach [forDay] liegt.
+PlanTrainingStep applyLateSessionCheck(
+  AppState s, {
+  required LocalDay forDay,
+  required StreakState streakAtStart,
+  required String? unitToComplete,
+}) {
+  final LocalDay today = s.day.dayKey;
+  if (!today.isAfter(forDay) || s.streak.lastTrainingDay == forDay) {
+    return PlanTrainingStep(state: s, applied: false);
+  }
+  if (s.streak != StreakEngine.evaluate(streakAtStart, today)) {
+    return PlanTrainingStep(state: s, applied: false);
+  }
+  final StreakState counted = StreakEngine.logTraining(streakAtStart, forDay);
+  if (counted.lastTrainingDay != forDay) {
+    // S25: Der Starttag zählt nicht (Uhr zurückgestellt).
+    return PlanTrainingStep(state: s, applied: false);
+  }
+  return PlanTrainingStep(
+    state: s.copyWith(
+      streak: StreakEngine.evaluate(counted, today),
+      path: unitToComplete == null
+          ? s.path
+          : s.path.copyWith(
+              completedUnitIds: withUnitCompleted(
+                s.path.completedUnitIds,
+                unitToComplete,
+              ),
+            ),
+    ),
+    applied: true,
+    countedForStreak: true,
+  );
+}
+
 /// Nimmt den Haken [itemId] am Tag [forDay] zurück und öffnet den Tag wieder
 /// (`done = false`). Wirkungslos, wenn [forDay] nicht der Tag des Programms
 /// ist, die Position nicht abgehakt oder nicht (mehr) gelistet ist.

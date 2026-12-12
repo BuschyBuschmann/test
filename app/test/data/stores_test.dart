@@ -110,13 +110,15 @@ void main() {
         PrefsStateStore(clock: FakeClock().call, prefs: prefs);
 
     test('Schlüsselliste: Zustand, Darstellung (B-21), Framework, '
-        'Warteschlange und Merkzeichen der Löschung (Plan 8.1)', () {
+        'Warteschlange, Merkzeichen der Löschung (Plan 8.1) und geführte '
+        'Session (F2-5b1)', () {
       expect(kAllStorageKeys, <String>{
         'curaone.state.v1',
         'curaone.display.v1',
         'curaone.framework.v1',
         'curaone.outbox.v1',
         'curaone.deletion.v1',
+        'curaone.session.v1',
       });
     });
 

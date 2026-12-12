@@ -878,6 +878,13 @@ const List<String> kMutatingControllerMethods = <String>[
   // Eigene Termine der Sitzung (BackendSession, F2-4b3 B3-2).
   'saveOwnAppointment',
   'deleteOwnAppointment',
+  // Geführte Session (F2-5b1): Controller und Sitzung.
+  'checkSessionItem',
+  'startSession',
+  'sessionEvent',
+  'finishSession',
+  'endSession',
+  'swapPackingItem',
 ];
 final RegExp _r15Storage = RegExp(
   r'\b(?:StateStore|PrefsStateStore|SharedPreferences\w*|DataEraser)\b',

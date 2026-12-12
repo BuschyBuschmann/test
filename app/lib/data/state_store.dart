@@ -19,6 +19,11 @@ const String kOutboxStorageKey = 'curaone.outbox.v1';
 /// damit eine unterbrochene Löschung beim nächsten Start erkannt wird.
 const String kDeletionStorageKey = 'curaone.deletion.v1';
 
+/// Laufende bzw. zuletzt abgeschlossene geführte Session (Plan F2-5,
+/// Abschnitt 3; RF-2): `lib/data/session_store.dart`. „Alles löschen“ entfernt
+/// ihn (8.10).
+const String kSessionStorageKey = 'curaone.session.v1';
+
 /// Alle Speicherschlüssel der App. Wächst mit jeder neuen Einführung eines
 /// Schlüssels; `deleteAll` löscht genau diese (exakte Schlüssel, keine
 /// Präfixe). Chat und Nachrichten speichern nichts (UI-82).
@@ -28,6 +33,7 @@ const Set<String> kAllStorageKeys = <String>{
   kFrameworkStorageKey,
   kOutboxStorageKey,
   kDeletionStorageKey,
+  kSessionStorageKey,
 };
 
 /// Die Schlüssel, die der lokale Löscher des Zustands mit entfernt: alle außer

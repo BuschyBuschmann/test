@@ -26,6 +26,10 @@
 //   Termine über `RecordRepository.saveAppointment/deleteAppointment` hinter
 //   demselben Tor; [appointmentEntries] ist die Terminsicht der Oberfläche.
 //
+// - [startSession]/[sessionEvent]/[finishSession]/[endSession]/
+//   [swapPackingItem] (F2-5b1): geführte Session (`session_machine.dart`)
+//   hinter demselben Tor, siehe Abschnitt „Geführte Session“ unten.
+//
 // Terminsicht (B3-2, Plan „Sitzung“, Risiko „Überlagerung“): Framework, darüber
 // die schon gesendeten, noch nicht neu geladenen Termin-Einträge
 // ([_sentAppointments]), darüber die Warteschlange (`appointmentEntries` aus
@@ -66,14 +70,20 @@ import '../data/account_deleter.dart';
 import '../data/account_repository.dart';
 import '../data/framework_repository.dart';
 import '../data/record_repository.dart';
+import '../data/session_store.dart';
 import '../logic/account.dart';
 import '../logic/app_state.dart' show AccountState, AppState;
 import '../logic/clock.dart';
 import '../logic/framework.dart';
 import '../logic/ids.dart' show newUuid;
+import '../logic/json_support.dart' show Json;
 import '../logic/outbox.dart' show Outbox, OutboxEntry, OutboxKind;
+import '../logic/packing_list.dart';
 import '../logic/path_derivation.dart';
+import '../logic/plan_today.dart' show releasedEasierVariantOf;
 import '../logic/plan_training.dart';
+import '../logic/session_cues.dart';
+import '../logic/session_machine.dart';
 import '../logic/backend_failure.dart';
 import '../logic/record_view.dart' as rv;
 import 'app_controller.dart';
@@ -198,7 +208,9 @@ class BackendSession extends ChangeNotifier {
     required this.deleter,
     required this.accounts,
     required this.clock,
-  }) {
+    SessionStore? sessionStore,
+    this.cues,
+  }) : sessionStore = sessionStore ?? MemorySessionStore() {
     // Änderungen der Warteschlange (gehaltene Einträge) erreichen die
     // Oberfläche über die Sitzung.
     _outboxChanges = sender.changes.listen((_) => _notify());
@@ -212,6 +224,14 @@ class BackendSession extends ChangeNotifier {
   final AccountDeleter deleter;
   final AccountRepository accounts;
   final Clock clock;
+
+  /// Speicher der geführten Session (`curaone.session.v1`). Ohne Angabe nur
+  /// im Arbeitsspeicher (keine Wiederherstellung nach einem Neustart).
+  final SessionStore sessionStore;
+
+  /// Ton und Vibration der Session (die Oberfläche setzt die Ausgabe, F2-5b2);
+  /// `null`: keine Signale.
+  SessionCues? cues;
 
   Framework? _framework;
   bool _stale = false;
@@ -358,6 +378,7 @@ class BackendSession extends ChangeNotifier {
       case DeletionResume.unknown:
       case DeletionResume.localFailure:
         _clearMemory();
+        _guided = null;
         return SessionStart.deletionPending;
     }
 
@@ -372,6 +393,9 @@ class BackendSession extends ChangeNotifier {
       if (!sender.outbox.isEmpty) await sender.discardAll();
       return SessionStart.ready;
     }
+    // Gespeicherte Session (F2-5b1): vor dem ersten Senden, damit ein
+    // Ende-Upsert einer älteren Session mit der nächsten Runde geht.
+    await _restoreSession();
     unawaited(_drainQuietly(retryDeferred: true));
     unawaited(_ensureFrameworkQuietly());
     return SessionStart.ready;
@@ -541,6 +565,462 @@ class BackendSession extends ChangeNotifier {
       dayChanged: r.dayChanged,
       itemId: r.applied ? token.exerciseId : null,
     );
+  }
+
+  // -------------------------------------------------------------------------
+  // Geführte Session (Plan F2-5, Abschnitt 3 und 4; 8.5, RF-2, RF-3, E2)
+  // -------------------------------------------------------------------------
+  //
+  // Jeder Schritt: (1) Schreibtor [canWrite] (zu: [PlanWrite.blocked], kein
+  // Zustand geändert, nichts eingereiht); (2) Automat (`stepSession`) und
+  // Controller-Weg (erledigte Übung wie ein Haken, `checkSessionItem`; Ende
+  // der letzten Übung wie „Fertig für heute“), ohne `await` dazwischen;
+  // (3) Einreihen in der Kette des Repositorys: Session-Upsert (beim Verlassen
+  // der Packliste) vor Ergebnissen vor Ende-Upsert; (4) Speichern des
+  // Zustands (`curaone.session.v1`). Eingereiht wird vor dem Speichern: Bricht
+  // die App dazwischen ab, wiederholt die wiederhergestellte Session höchstens
+  // einen Schritt, dessen Ergebnis dieselbe ID trägt (am Server ignoriert).
+  //
+  // Tag: Die Session trägt ihren Starttag; Ergebnisse, Ende-Upsert und
+  // Abschluss gelten für ihn, auch nach Mitternacht. Der Tageswechsel schließt
+  // die laufende Session nicht.
+  //
+  // „Beenden“ (E2) ist kein Abschluss: Ende-Upsert mit `ended_early = true`,
+  // Erledigtes bleibt, der Tag bleibt offen, kein Wochenziel, kein Check-up.
+
+  SessionState? _guided;
+
+  /// Speicherschlange des Session-Dokuments (schreibt immer den jüngsten
+  /// Stand, in Aufrufreihenfolge).
+  Future<void> _sessionWrites = Future<void>.value();
+
+  /// Aktuelle geführte Session dieser Bindung (laufend bzw. zuletzt
+  /// abgeschlossen); `null` ohne Session.
+  SessionState? get guided {
+    final SessionState? g = _guided;
+    if (g == null || g.patientId != controller.state.account?.patientId) {
+      return null;
+    }
+    return g;
+  }
+
+  /// Eine Session läuft noch (Heute: „Training fortsetzen“ statt „Training
+  /// starten“).
+  bool get hasResumableSession => guided?.isActive ?? false;
+
+  /// Startet die geführte Session ab der nächsten offenen Übung des
+  /// angezeigten Tages (8.4): alle offenen Positionen in der Reihenfolge von
+  /// Heute, mit Material zuerst die Packliste (A3). Liegt der Tag des
+  /// Programms vor dem heutigen, gilt zuerst der Tageswechsel.
+  ///
+  /// [PlanWrite.unchanged]: Es läuft schon eine Session (fortsetzen) oder es
+  /// gibt keine offene Übung. [PlanWrite.blocked]: Tor zu.
+  /// [PlanWrite.unavailable]: kein Plan.
+  Future<PlanWrite> startSession() async {
+    if (!canWrite) return PlanWrite.blocked;
+    if (hasResumableSession) return PlanWrite.unchanged;
+    if (controller.state.day.dayKey != controller.today) {
+      controller.checkDayChange();
+    }
+    final _PlanDay? ctx = _planDay();
+    final String? patientId = controller.state.account?.patientId;
+    if (ctx == null || patientId == null) return PlanWrite.unavailable;
+    final List<String> checked = controller.state.day.checked;
+    final List<SessionItem> items = <SessionItem>[
+      for (final PlanItem i in ctx.listed)
+        if (!checked.contains(i.id)) _sessionItem(ctx, i),
+    ];
+    if (items.isEmpty) return PlanWrite.unchanged;
+    final bool withPacking = packingList(
+      items: <({String itemId, String exerciseId})>[
+        for (final SessionItem i in items)
+          (itemId: i.itemId, exerciseId: i.exerciseId),
+      ],
+      exerciseById: ctx.framework.exerciseById,
+    ).isNotEmpty;
+    final SessionState created = SessionState.create(
+      sessionId: newUuid(),
+      patientId: patientId,
+      startDay: ctx.day,
+      now: clock(),
+      streakAtStart: controller.state.streak,
+      planId: ctx.plan.id,
+      planVersion: ctx.plan.version,
+      phaseId: ctx.plan.currentPhase?.id,
+      items: items,
+      withPacking: withPacking,
+    );
+    _guided = created;
+    _notify();
+    await _afterStep(null, created, const <SessionCue>[]);
+    return PlanWrite.applied;
+  }
+
+  /// Ein Ereignis der laufenden Session (Zähler, Timer, Pause, Überspringen,
+  /// Schmerz melden, `tick` …). `end` geht an [endSession].
+  /// [PlanWrite.unchanged]: das Ereignis bewirkt nichts (Doppeltipp, `tick`
+  /// ohne Übergang). Erreicht die Session das Ende der letzten Übung, folgt
+  /// [finishSession] im selben Schritt.
+  Future<PlanWrite> sessionEvent(SessionEvent event) async {
+    if (event.kind == SessionEventKind.end) return endSession();
+    if (!canWrite) return PlanWrite.blocked;
+    final SessionState? current = guided;
+    if (current == null) return PlanWrite.unavailable;
+    final SessionStep step = stepSession(current, event, clock());
+    if (identical(step.state, current)) return PlanWrite.unchanged;
+    _guided = step.state;
+    _notify();
+    await _afterStep(current, step.state, step.cues);
+    return PlanWrite.applied;
+  }
+
+  /// Abschluss einer zu Ende geführten Session (letzte Übung erledigt oder
+  /// übersprungen): wie „Fertig für heute“ für den Starttag (nur, wenn das
+  /// Programm noch dieser Tag ist; nach Mitternacht zählt der Tag über die
+  /// nachgetragenen Haken) und Ende-Upsert mit `streak_after`. Idempotent:
+  /// der Ende-Upsert wird genau einmal eingereiht.
+  Future<PlanWrite> finishSession() async {
+    if (!canWrite) return PlanWrite.blocked;
+    final SessionState? current = guided;
+    if (current == null) return PlanWrite.unavailable;
+    if (current.phase != SessionPhase.finished || current.endQueued) {
+      return PlanWrite.unchanged;
+    }
+    final GuidedSession head = _guidedHead(current);
+    _finishLocally(current);
+    final SessionState closed = current.copyWith(endQueued: true);
+    _guided = closed;
+    _notify();
+    await _queueEnd(head, closed, endedEarly: false);
+    await _persistSession();
+    return PlanWrite.applied;
+  }
+
+  /// „Beenden“ (E2): Ende-Upsert mit `ended_early = true`, Erledigtes bleibt,
+  /// kein Abschluss; die Session wird verworfen (Heute zeigt wieder „Training
+  /// starten“). In der Packliste (noch nichts am Server) wird nur verworfen.
+  Future<PlanWrite> endSession() async {
+    if (!canWrite) return PlanWrite.blocked;
+    final SessionState? current = guided;
+    if (current == null || !current.isActive) return PlanWrite.unchanged;
+    final SessionState ended = reduceSession(
+      current,
+      SessionEvent.end,
+      clock(),
+    );
+    final bool started = current.phase != SessionPhase.packing;
+    _guided = null;
+    _notify();
+    if (started) {
+      await _queueEnd(_guidedHead(ended), ended, endedEarly: true);
+    }
+    await _persistSession();
+    return PlanWrite.applied;
+  }
+
+  /// Packliste: tauscht die Übung [itemId], weil ihr Material fehlt (V2-45),
+  /// wie Tauschen auf Heute ([swapItem]: Tor, nur freigegebene Positionen
+  /// derselben Phase, Haken und Streak unberührt) und ersetzt sie in der
+  /// Session an derselben Stelle. Nur im Abschnitt Packliste und am Starttag.
+  PlanEdit swapPackingItem(String itemId) {
+    if (!canWrite) return const PlanEdit(PlanWrite.blocked);
+    final SessionState? current = guided;
+    if (current == null) return const PlanEdit(PlanWrite.unavailable);
+    final int index = current.items.indexWhere(
+      (SessionItem i) => i.itemId == itemId,
+    );
+    if (current.phase != SessionPhase.packing || index < 0) {
+      return const PlanEdit(PlanWrite.unchanged);
+    }
+    final PlanEdit edit = swapItem(itemId, forDay: current.startDay);
+    final String? newId = edit.itemId;
+    if (edit.write != PlanWrite.applied || newId == null) return edit;
+    final _PlanDay? ctx = _planDay();
+    final PlanItem? swapped = ctx?.plan.itemById(newId);
+    if (ctx == null || swapped == null) return edit;
+    _guided = reduceSession(
+      current,
+      SessionEvent.replaceItem(index, _sessionItem(ctx, swapped)),
+      clock(),
+    );
+    _notify();
+    unawaited(_persistSession());
+    return edit;
+  }
+
+  /// Packliste der laufenden Session (leer ohne Session oder Framework).
+  List<PackingEntry> packingEntries() {
+    final SessionState? g = guided;
+    final Framework? fw = _framework;
+    if (g == null || fw == null) return const <PackingEntry>[];
+    return packingList(
+      items: <({String itemId, String exerciseId})>[
+        for (final SessionItem i in g.items)
+          (itemId: i.itemId, exerciseId: i.exerciseId),
+      ],
+      exerciseById: fw.exerciseById,
+    );
+  }
+
+  /// Tausch-Ziel einer Übung der Packliste; `null`: kein Kandidat.
+  PlanItem? packingSwapTargetFor(String itemId) {
+    final SessionState? g = guided;
+    if (g == null || g.startDay != controller.state.day.dayKey) return null;
+    return swapTargetFor(itemId);
+  }
+
+  SessionItem _sessionItem(_PlanDay ctx, PlanItem i) {
+    final PlanItem? v = releasedEasierVariantOf(
+      plan: ctx.plan,
+      localDay: ctx.day,
+      itemId: i.id,
+    );
+    SessionItem of(PlanItem p, {SessionItem? variant}) => SessionItem.fromPlan(
+      itemId: i.id,
+      exerciseId: p.exerciseId,
+      exerciseName: ctx.framework.exerciseById(p.exerciseId)?.name,
+      sets: p.sets,
+      reps: p.reps,
+      durationSec: p.durationSec,
+      pauseSec: p.pauseSec,
+      variant: variant,
+    );
+    return of(i, variant: v == null ? null : of(v));
+  }
+
+  GuidedSession _guidedHead(SessionState s) => GuidedSession(
+    sessionId: s.sessionId,
+    planId: s.planId,
+    planVersion: s.planVersion,
+    phaseId: s.phaseId,
+    localDay: s.startDay,
+    startedAt: s.startedAt,
+    items: <Json>[
+      for (final SessionItem i in s.items)
+        <String, Object?>{
+          'plan_item_id': i.itemId,
+          'exercise_id': i.exerciseId,
+          'name': i.exerciseName,
+          'sets': i.sets,
+          'reps': i.reps,
+          'duration_sec': i.durationSec,
+        },
+    ],
+  );
+
+  /// Gelistete Positionen des Starttags plus die der Session (die Session ist
+  /// eine Momentaufnahme; eine inzwischen anders gefüllte Liste nimmt ihr
+  /// nichts weg).
+  List<String> _sessionListed(SessionState s, _PlanDay? ctx) => <String>{
+    ...?ctx?.listedIds,
+    for (final SessionItem i in s.items) i.itemId,
+  }.toList();
+
+  /// Controller-Weg einer erledigten Übung (synchron, vor jedem `await`).
+  void _checkSessionItem(SessionState s, String itemId) {
+    final Framework? fw = _framework;
+    if (fw == null) return;
+    final AppState st = controller.state;
+    if (st.day.dayKey == s.startDay) {
+      final _PlanDay? ctx = _planDay();
+      controller.checkSessionItem(
+        startDay: s.startDay,
+        itemId: itemId,
+        listedItemIds: _sessionListed(s, ctx),
+        unitToComplete: ctx?.unitToComplete,
+        streakAtStart: s.streakAtStart,
+      );
+      return;
+    }
+    controller.checkSessionItem(
+      startDay: s.startDay,
+      itemId: itemId,
+      listedItemIds: const <String>[],
+      unitToComplete: derivePath(
+        demo: false,
+        framework: fw,
+        injuryDate: null,
+        completedUnitIds: st.path.completedUnitIds,
+        today: s.startDay,
+      ).unitToComplete,
+      streakAtStart: s.streakAtStart,
+    );
+  }
+
+  /// Abschluss am Starttag (wie „Fertig für heute“); nach einem Tageswechsel
+  /// wirkungslos (das Programm des Starttags gibt es nicht mehr).
+  void _finishLocally(SessionState s) {
+    if (controller.state.day.dayKey != s.startDay) return;
+    controller.finishToday(
+      forDay: s.startDay,
+      listedItemIds: _sessionListed(s, _planDay()),
+    );
+  }
+
+  /// Folgen eines Schritts von [before] (`null`: neu angelegt) nach [after].
+  Future<void> _afterStep(
+    SessionState? before,
+    SessionState after,
+    List<SessionCue> stepCues,
+  ) async {
+    cues?.emitAll(stepCues);
+    final List<SessionResult> results = before == null
+        ? const <SessionResult>[]
+        : newResults(before, after);
+    // Controller zuerst, synchron (wie `checkItem`).
+    for (final SessionResult r in results) {
+      if (r.outcome == ItemOutcome.done) _checkSessionItem(after, r.itemId);
+    }
+    final bool finishedNow =
+        after.phase == SessionPhase.finished &&
+        !after.endQueued &&
+        before?.phase != SessionPhase.finished;
+    if (finishedNow) {
+      _finishLocally(after);
+      _guided = after.copyWith(endQueued: true);
+      _notify();
+    }
+    final bool startedNow =
+        after.phase != SessionPhase.packing &&
+        (before == null || before.phase == SessionPhase.packing);
+
+    final RecordRepository? repo = records;
+    final GuidedSession head = _guidedHead(after);
+    final List<Future<Object?>> queued = <Future<Object?>>[
+      if (repo != null && startedNow) repo.startGuided(head),
+      if (repo != null)
+        for (final SessionResult r in results)
+          repo.recordExercise(
+            session: head,
+            planItemId: r.itemId,
+            done: r.outcome == ItemOutcome.done,
+            exerciseId: r.exerciseId,
+            exerciseName: r.exerciseName,
+            setsDone: r.setsDone,
+            repsDone: r.repsDone,
+          ),
+    ];
+    for (final Future<Object?> f in queued) {
+      try {
+        await f;
+      } on Object catch (e) {
+        debugPrint('Session-Eintrag nicht gespeichert: ${e.runtimeType}');
+      }
+    }
+    if (finishedNow) await _queueEnd(head, after, endedEarly: false);
+    await _persistSession();
+  }
+
+  Future<void> _queueEnd(
+    GuidedSession head,
+    SessionState s, {
+    required bool endedEarly,
+    bool withStreak = true,
+  }) async {
+    final RecordRepository? repo = records;
+    if (repo == null) return;
+    try {
+      await repo.endGuided(
+        session: head,
+        endedAt: s.updatedAt,
+        activeSeconds: s.activeMs ~/ 1000,
+        endedEarly: endedEarly,
+        streakAfter: withStreak ? controller.state.streak.count : null,
+      );
+    } on Object catch (e) {
+      debugPrint('Session-Ende nicht gespeichert: ${e.runtimeType}');
+    }
+  }
+
+  /// Speichert den aktuellen Stand der Session (ohne Session: entfernt das
+  /// Dokument). Bei geschlossenem Tor wird nichts geschrieben (nach „Alles
+  /// löschen“ darf kein Dokument zurückkommen), nur entfernt.
+  Future<void> _persistSession() {
+    final Future<void> run = _sessionWrites.then((_) async {
+      final SessionState? g = guided;
+      try {
+        if (g == null) {
+          await sessionStore.clear();
+        } else if (canWrite) {
+          await sessionStore.save(g);
+        }
+      } on Object catch (e) {
+        debugPrint('Session nicht gespeichert: ${e.runtimeType}');
+      }
+    });
+    _sessionWrites = run;
+    return run;
+  }
+
+  /// Verwirft die Session im Arbeitsspeicher und im Speicher (Löschen,
+  /// gelöste Bindung, Neubindung an einen anderen Patienten).
+  Future<void> _dropSession() {
+    _guided = null;
+    return _persistSession();
+  }
+
+  /// Beim Start (Plan 8.5, A6, L4-A13): gespeicherte Session desselben
+  /// Patienten und desselben Tages pausiert wiederherstellen; eine laufende
+  /// eines älteren Tages mit `ended_early` beenden (Ende-Upsert zur Zeit der
+  /// letzten Änderung, kein Abschluss) und verwerfen; anderes Konto:
+  /// verwerfen. Eine abgeschlossene Session desselben Tages bleibt (Abschluss
+  /// und Check-up, F2-5c1), ältere werden verworfen.
+  Future<void> _restoreSession() async {
+    SessionState? stored;
+    try {
+      stored = await sessionStore.load();
+    } on Object catch (e) {
+      debugPrint('Session nicht gelesen: ${e.runtimeType}');
+    }
+    if (stored == null) return;
+    final String? patientId = controller.state.account?.patientId;
+    if (patientId == null || stored.patientId != patientId) {
+      await _dropSession();
+      return;
+    }
+    final LocalDay today = controller.state.day.dayKey;
+    final bool sameDay = stored.startDay == today;
+    if (stored.isActive) {
+      if (sameDay) {
+        _guided = restorePaused(stored);
+        _notify();
+        await _persistSession();
+        return;
+      }
+      if (stored.phase != SessionPhase.packing) {
+        final SessionState ended = reduceSession(
+          stored,
+          SessionEvent.end,
+          stored.updatedAt,
+        );
+        await _queueEnd(
+          _guidedHead(ended),
+          ended,
+          endedEarly: true,
+          withStreak: false,
+        );
+      }
+      await _dropSession();
+      return;
+    }
+    if (stored.phase == SessionPhase.finished && !stored.endQueued) {
+      // Abgebrochen zwischen Abschluss und Ende-Upsert.
+      if (sameDay) _finishLocally(stored);
+      await _queueEnd(
+        _guidedHead(stored),
+        stored,
+        endedEarly: false,
+        withStreak: sameDay,
+      );
+      stored = stored.copyWith(endQueued: true);
+    }
+    if (stored.phase == SessionPhase.finished && sameDay) {
+      _guided = stored;
+      _notify();
+      await _persistSession();
+      return;
+    }
+    await _dropSession();
   }
 
   // -------------------------------------------------------------------------
@@ -983,6 +1463,7 @@ class BackendSession extends ChangeNotifier {
         // eingereiht (der Sender bleibt bis zur Übernahme pausiert).
         _invalidateLoads();
         await sender.discardAll(resume: !paused);
+        await _dropSession();
         look = await accounts.syncLookAfterBinding(
           result: outcome.result,
           localLook: controller.state.mannyLook,
@@ -1067,6 +1548,7 @@ class BackendSession extends ChangeNotifier {
       debugPrint('Warteschlange nicht verworfen: $e');
     }
     _clearMemory();
+    await _dropSession();
     await controller.resetAfterBindingLost();
   }
 
@@ -1101,6 +1583,7 @@ class BackendSession extends ChangeNotifier {
       case DeletionOutcome.done:
       case DeletionOutcome.localFailure:
         _clearMemory();
+        await _dropSession();
       case DeletionOutcome.notDeleted:
       case DeletionOutcome.unclear:
         if (isBound && !isFrameworkReady) {

@@ -11,6 +11,19 @@
 // `created_by_role = 'patient'`); eine Zeile des Physios (`physio`, `seed`)
 // bleibt unverändert, ohne Fehler (das Update/Delete trifft dort keine
 // Zeile). Nicht nachgebildet: Ablehnung einer fremden `patient_id` (42501).
+//
+// Sessions und Ergebnisse (F2-5b1): [FakePatientBackend.sessionRows] und
+// [FakePatientBackend.resultRows] bilden die Zeilen nach — Einfügen mit
+// doppelter ID ignoriert, danach bei einer Session nur die vier
+// Ende-Spalten (Spalten-Grant, wie `SupabasePatientBackend`).
+// `session_checkup_submit` folgt `submit_session_checkup` (Migration 08):
+// Session muss da sein (`foreign_training_session`, 42501, die Warteschlange
+// hält), Tag der Session (`local_day_mismatch`, 22023), Bewertung 1 bis 5,
+// nur bekannte Schlüssel je Position, Wertelisten, `plan_item_id` je
+// Check-up einmal, `skip_reason` nur bei einem
+// `skipped`-Ergebnis dieser Session; gleiche ID erneut = Erfolg ohne Wirkung,
+// zweiter Check-up derselben Session mit anderer ID = 23505. Nicht
+// nachgebildet: UUID-Form der IDs.
 import 'dart:async';
 
 import '../backend/patient_backend.dart';
@@ -49,6 +62,16 @@ class FakePatientBackend implements PatientBackend {
 
   final Set<String> sessionIds = <String>{};
   final Set<String> resultIds = <String>{};
+
+  /// Zeilen `training_sessions` bzw. `exercise_results` nach ID.
+  final Map<String, Map<String, Object?>> sessionRows =
+      <String, Map<String, Object?>>{};
+  final Map<String, Map<String, Object?>> resultRows =
+      <String, Map<String, Object?>>{};
+
+  /// `session_checkups` nach ID (Nutzlast des ersten Aufrufs).
+  final Map<String, Map<String, Object?>> sessionCheckups =
+      <String, Map<String, Object?>>{};
   final Set<String> appointmentIds = <String>{};
   final Map<String, Map<String, Object?>> dailyCheckups =
       <String, Map<String, Object?>>{};
@@ -163,6 +186,8 @@ class FakePatientBackend implements PatientBackend {
             message: 'foreign key',
           );
         }
+      case OutboxKind.sessionCheckupSubmit:
+        _checkSessionCheckup(p);
       case OutboxKind.dailyCheckupSubmit:
         final LocalDay? day = LocalDay.tryParse('${p['local_day']}');
         if (day == null || !isQueueDayAccepted(day, boundAt, _serverNow())) {
@@ -185,15 +210,132 @@ class FakePatientBackend implements PatientBackend {
     }
   }
 
+  static const List<String> _sessionEndColumns = <String>[
+    'ended_at',
+    'active_seconds',
+    'ended_early',
+    'streak_after',
+  ];
+
+  static const Set<String> _difficulties = <String>{
+    'easy',
+    'right',
+    'hard',
+    'pain',
+  };
+
+  /// Schlüssel einer Position (Migration 08, nur diese).
+  static const Set<String> _checkupItemKeys = <String>{
+    'plan_item_id',
+    'exercise_id',
+    'difficulty',
+    'weight_increased',
+    'skip_reason',
+  };
+
+  static const Set<String> _skipReasons = <String>{
+    'time',
+    'pain',
+    'material',
+    'other',
+  };
+
+  static BackendFailure _invalid(String message) =>
+      BackendFailure(FailureKind.rejected, sqlState: '22023', message: message);
+
+  void _checkSessionCheckup(Map<String, Object?> p) {
+    final String sessionId = '${p['training_session_id']}';
+    final Map<String, Object?>? session = sessionRows[sessionId];
+    if (session == null) {
+      throw const BackendFailure(
+        FailureKind.rejected,
+        sqlState: '42501',
+        message: 'foreign_training_session',
+      );
+    }
+    if ('${p['local_day']}' != '${session['local_day']}') {
+      throw _invalid('local_day_mismatch');
+    }
+    final Object? rating = p['rating'];
+    if (rating is! int || rating < 1 || rating > 5) {
+      throw _invalid('invalid_rating');
+    }
+    final Object? items = p['items'];
+    if (items is! List) throw _invalid('invalid_payload');
+    final Set<String> seen = <String>{};
+    for (final Object? raw in items) {
+      if (raw is! Map) throw _invalid('invalid_payload');
+      if (raw.keys.any((Object? k) => !_checkupItemKeys.contains(k))) {
+        throw _invalid('invalid_payload');
+      }
+      final Object? itemId = raw['plan_item_id'];
+      if (itemId is! String || !seen.add(itemId)) {
+        throw _invalid('invalid_payload');
+      }
+      final Object? difficulty = raw['difficulty'];
+      if (difficulty != null && !_difficulties.contains(difficulty)) {
+        throw _invalid('invalid_payload');
+      }
+      final Object? weight = raw['weight_increased'];
+      if (weight != null && weight is! bool) throw _invalid('invalid_payload');
+      final Object? reason = raw['skip_reason'];
+      if (reason != null) {
+        if (!_skipReasons.contains(reason)) throw _invalid('invalid_payload');
+        final bool skipped = resultRows.values.any(
+          (Map<String, Object?> r) =>
+              r['training_session_id'] == sessionId &&
+              r['plan_item_id'] == itemId &&
+              r['status'] == 'skipped',
+        );
+        if (!skipped) throw _invalid('skip_reason_not_allowed');
+      }
+    }
+    final String id = '${p['id']}';
+    final Map<String, Object?>? existing = sessionCheckups[id];
+    if (existing != null) {
+      if (existing['training_session_id'] != sessionId) {
+        throw const BackendFailure(
+          FailureKind.rejected,
+          sqlState: 'P0001',
+          message: 'idempotency_mismatch',
+        );
+      }
+      return; // gleiche ID erneut: Erfolg ohne Wirkung
+    }
+    if (sessionCheckups.values.any(
+      (Map<String, Object?> c) => c['training_session_id'] == sessionId,
+    )) {
+      throw const BackendFailure(
+        FailureKind.rejected,
+        sqlState: '23505',
+        message: 'duplicate key',
+      );
+    }
+  }
+
   void _record(OutboxEntry entry) {
     final Map<String, Object?> p = entry.payload;
     switch (entry.kind) {
       case OutboxKind.trainingSessionUpsert:
-        sessionIds.add('${p['id']}');
+        final String id = '${p['id']}';
+        sessionIds.add(id);
+        final Map<String, Object?> row = sessionRows.putIfAbsent(
+          id,
+          () => <String, Object?>{
+            for (final MapEntry<String, Object?> e in p.entries)
+              if (!_sessionEndColumns.contains(e.key)) e.key: e.value,
+          },
+        );
+        for (final String c in _sessionEndColumns) {
+          if (p[c] != null) row[c] = p[c];
+        }
       case OutboxKind.exerciseResultInsert:
-        resultIds.add('${p['id']}');
+        final String id = '${p['id']}';
+        resultIds.add(id);
+        resultRows.putIfAbsent(id, () => Map<String, Object?>.of(p));
       case OutboxKind.exerciseResultDelete:
         resultIds.remove('${p['id']}');
+        resultRows.remove('${p['id']}');
       case OutboxKind.appointmentUpsert:
         _upsertAppointment(p);
       case OutboxKind.appointmentDelete:
@@ -204,6 +346,9 @@ class FakePatientBackend implements PatientBackend {
       case OutboxKind.mannyLookSet:
         accountLook = MannyLook.fromJson(p['look']);
       case OutboxKind.sessionCheckupSubmit:
+        final String id = '${p['id']}';
+        // Ohne Kopf (Fehlerskript statt Serverregeln) nur aufzeichnen.
+        sessionCheckups.putIfAbsent(id, () => Map<String, Object?>.of(p));
       case OutboxKind.questionSubmit:
         break;
     }

@@ -263,6 +263,203 @@ class RecordRepository {
       },
   ];
 
+  // -------------------------------------------------------------------------
+  // Geführte Session (Plan F2-5, Abschnitt 3; 8.5, 8.11)
+  // -------------------------------------------------------------------------
+  //
+  // Reihenfolge je Gerät: Session-Upsert vor Ergebnissen vor Ende-Upsert
+  // (FIFO der Warteschlange, Aufrufe in derselben Kette [_inTurn] wie Haken).
+  // Das Tor [writable] wird unmittelbar vor **jedem** Einreihen geprüft.
+
+  /// ID eines übersprungenen Ergebnisses: eigene ID je Session und Position,
+  /// damit ein späteres Häkchen am selben Tag (stabile ID [resultId]) nicht
+  /// am `ON CONFLICT DO NOTHING` scheitert. Ohne Gesundheitsdaten (A14).
+  String skippedResultId(String sessionId, String planItemId) =>
+      uuidFromSeed('result-skipped|$patientId|$sessionId|$planItemId');
+
+  /// Start der geführten Session: Einfügen mit `mode: 'guided'` (ohne
+  /// Ende-Spalten). `false`, wenn das Tor zu ist (nichts eingereiht). Schon
+  /// eingereiht (und nicht gehalten): wirkungslos, `true`.
+  Future<bool> startGuided(GuidedSession session) =>
+      _inTurn<bool>(() => _startGuided(session));
+
+  Future<bool> _startGuided(GuidedSession session) async {
+    if (!writable()) return false;
+    try {
+      return await _ensureGuided(session);
+    } finally {
+      _drain();
+    }
+  }
+
+  /// `false`: das Tor war zu (nichts eingereiht).
+  Future<bool> _ensureGuided(GuidedSession session) async {
+    final String sessionId = session.sessionId;
+    if (sender.outbox.sessionNeedsRebuild(sessionId)) {
+      _sessionsQueued.remove(sessionId);
+    }
+    if (_sessionsQueued.contains(sessionId)) return true;
+    if (!writable()) return false;
+    final bool pending = sender.outbox.entries.any(
+      (OutboxEntry e) => !e.isBlocked && e.upsertSessionId == sessionId,
+    );
+    _sessionsQueued.add(sessionId);
+    if (pending) return true;
+    await sender.enqueue(_guidedEntry(session));
+    return true;
+  }
+
+  OutboxEntry _guidedEntry(
+    GuidedSession session, {
+    DateTime? endedAt,
+    int? activeSeconds,
+    bool? endedEarly,
+    int? streakAfter,
+  }) => trainingSessionEntry(
+    entryId: _newId(),
+    now: clock(),
+    sessionId: session.sessionId,
+    patientId: patientId,
+    planId: session.planId,
+    localDay: session.localDay,
+    mode: 'guided',
+    phaseId: session.phaseId,
+    planVersion: session.planVersion,
+    items: session.items,
+    startedAt: session.startedAt,
+    endedAt: endedAt,
+    activeSeconds: activeSeconds,
+    endedEarly: endedEarly,
+    streakAfter: streakAfter,
+  );
+
+  /// Ergebnis einer Übung der geführten Session: `done` mit den tatsächlichen
+  /// Werten (stabile ID [resultId] am Starttag, damit „Rückgängig“ auf Heute
+  /// es findet) bzw. `skipped` (eigene ID [skippedResultId]). Baut eine
+  /// gehaltene bzw. in dieser Sitzung noch nicht eingereihte Session vorher
+  /// (neu) auf. Liefert die Ergebnis-ID; `null`, wenn das Tor zu ist. Ein
+  /// Speicherfehler der Session wird wie bei [markDone] nach dem Einreihen
+  /// des Ergebnisses geworfen.
+  Future<String?> recordExercise({
+    required GuidedSession session,
+    required String planItemId,
+    required bool done,
+    String? exerciseId,
+    String? exerciseName,
+    int? setsDone,
+    int? repsDone,
+  }) => _inTurn<String?>(
+    () => _recordExercise(
+      session: session,
+      planItemId: planItemId,
+      done: done,
+      exerciseId: exerciseId,
+      exerciseName: exerciseName,
+      setsDone: setsDone,
+      repsDone: repsDone,
+    ),
+  );
+
+  Future<String?> _recordExercise({
+    required GuidedSession session,
+    required String planItemId,
+    required bool done,
+    String? exerciseId,
+    String? exerciseName,
+    int? setsDone,
+    int? repsDone,
+  }) async {
+    if (!writable()) return null;
+    Object? sessionError;
+    StackTrace? sessionStack;
+    try {
+      await _ensureGuided(session);
+    } on Object catch (e, stack) {
+      sessionError = e;
+      sessionStack = stack;
+    }
+    if (!writable()) return null;
+    final String id = done
+        ? resultId(session.localDay, planItemId)
+        : skippedResultId(session.sessionId, planItemId);
+    try {
+      await sender.enqueue(
+        exerciseResultInsertEntry(
+          entryId: _newId(),
+          now: clock(),
+          resultId: id,
+          patientId: patientId,
+          trainingSessionId: session.sessionId,
+          localDay: session.localDay,
+          status: done ? 'done' : 'skipped',
+          planItemId: planItemId,
+          exerciseId: exerciseId,
+          exerciseName: exerciseName,
+          setsDone: setsDone,
+          repsDone: repsDone,
+        ),
+      );
+    } finally {
+      _drain();
+    }
+    if (sessionError != null) {
+      Error.throwWithStackTrace(sessionError, sessionStack!);
+    }
+    return id;
+  }
+
+  /// Ende der geführten Session: Upsert mit **allen** Spalten und den
+  /// Ende-Spalten (`ended_at`, `active_seconds`, `ended_early`,
+  /// `streak_after`). So ersetzt er eine gehaltene frühere Fassung vollständig
+  /// (`Outbox.enqueue`) und legt die Zeile an, falls der Start nie ankam.
+  /// `ended_at` ist nie vor `started_at` (Datenbank-Prüfung, Uhr
+  /// zurückgestellt). `false`, wenn das Tor zu ist (nichts eingereiht).
+  Future<bool> endGuided({
+    required GuidedSession session,
+    required DateTime endedAt,
+    required int activeSeconds,
+    required bool endedEarly,
+    int? streakAfter,
+  }) => _inTurn<bool>(
+    () => _endGuided(
+      session: session,
+      endedAt: endedAt,
+      activeSeconds: activeSeconds,
+      endedEarly: endedEarly,
+      streakAfter: streakAfter,
+    ),
+  );
+
+  Future<bool> _endGuided({
+    required GuidedSession session,
+    required DateTime endedAt,
+    required int activeSeconds,
+    required bool endedEarly,
+    int? streakAfter,
+  }) async {
+    if (!writable()) return false;
+    final DateTime end = endedAt.isBefore(session.startedAt)
+        ? session.startedAt
+        : endedAt;
+    try {
+      await sender.enqueue(
+        _guidedEntry(
+          session,
+          endedAt: end,
+          activeSeconds: activeSeconds < 0 ? 0 : activeSeconds,
+          endedEarly: endedEarly,
+          streakAfter: streakAfter == null || streakAfter < 0
+              ? null
+              : streakAfter,
+        ),
+      );
+      _sessionsQueued.add(session.sessionId);
+    } finally {
+      _drain();
+    }
+    return true;
+  }
+
   /// Eigener Termin (Plan 8.9): neu (ohne [appointmentId]) oder ändern.
   /// Liefert die ID; `null`, wenn das Schreibtor zu ist (nichts eingereiht).
   Future<String?> saveAppointment({
@@ -309,4 +506,30 @@ class RecordRepository {
     }
     return true;
   }
+}
+
+/// Kopf einer geführten Session für die Schreibwege (Momentaufnahme beim
+/// Start; die Sitzung baut ihn aus dem `SessionState`).
+class GuidedSession {
+  const GuidedSession({
+    required this.sessionId,
+    required this.planId,
+    this.planVersion,
+    this.phaseId,
+    required this.localDay,
+    required this.startedAt,
+    this.items = const <Json>[],
+  });
+
+  final String sessionId;
+  final String planId;
+  final int? planVersion;
+  final String? phaseId;
+
+  /// Tag des Starts (auch nach Mitternacht, RF-3).
+  final Object localDay;
+  final DateTime startedAt;
+
+  /// Momentaufnahme der Übungen (`training_sessions.items`).
+  final List<Json> items;
 }

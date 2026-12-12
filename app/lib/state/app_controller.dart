@@ -21,6 +21,7 @@ import '../logic/manny_text_source.dart';
 import '../logic/placeholder_pools.dart';
 import '../logic/plan_training.dart' as plan_training;
 import '../logic/profile.dart' as profile_logic;
+import '../logic/streak.dart' show StreakState;
 import '../logic/training.dart' as training_logic;
 import '../logic/undo.dart' as undo_logic;
 import 'transient_ui.dart';
@@ -577,6 +578,43 @@ class AppController extends ChangeNotifier {
       listedItemIds: listedItemIds,
     ),
   );
+
+  /// Erledigte Übung der geführten Session (Plan F2-5, Abschnitt 3): zählt
+  /// für den Starttag [startDay] der Session, auch über Mitternacht (RF-3).
+  ///
+  /// - Programm noch am Starttag: wie [checkPlanItem] (Haken, erster Haken
+  ///   zählt Streak und Einheit genau einmal, T-5), danach der Tageswechsel.
+  /// - Programm schon auf einem späteren Tag (der Tageswechsel lief während
+  ///   der Session): `plan_training.applyLateSessionCheck` trägt Streak und
+  ///   Einheit für den Starttag nach (N-11); [streakAtStart] ist der Streak
+  ///   beim Start der Session, [unitToComplete] die Einheit des Starttags.
+  ///
+  /// Ohne Konto (Demo) wirkungslos; das Schreibtor prüft die Sitzung vorher.
+  PlanStepResult checkSessionItem({
+    required LocalDay startDay,
+    required String itemId,
+    required List<String> listedItemIds,
+    required String? unitToComplete,
+    required StreakState streakAtStart,
+  }) {
+    if (!_bound) return PlanStepResult.none;
+    if (_state.day.dayKey == startDay) {
+      return checkPlanItem(
+        forDay: startDay,
+        itemId: itemId,
+        listedItemIds: listedItemIds,
+        unitToComplete: unitToComplete,
+      );
+    }
+    return _planStep(
+      (AppState s) => plan_training.applyLateSessionCheck(
+        s,
+        forDay: startDay,
+        streakAtStart: streakAtStart,
+        unitToComplete: unitToComplete,
+      ),
+    );
+  }
 
   /// „Fertig für heute“ am angezeigten Tag [forDay]
   /// (`plan_training.applyFinish`); Reihenfolge wie [checkPlanItem].
