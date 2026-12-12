@@ -29,6 +29,9 @@
 // - [startSession]/[sessionEvent]/[finishSession]/[endSession]/
 //   [swapPackingItem] (F2-5b1): geführte Session (`session_machine.dart`)
 //   hinter demselben Tor, siehe Abschnitt „Geführte Session“ unten.
+// - [abschluss]/[checkupDraft]/[submitSessionCheckup]/[postponeCheckup]/
+//   [checkupEntry] (F2-5c1): Abschluss und Check-up nach der Einheit, beide
+//   Wege (Ende der Session, „Fertig für heute“), siehe „Geführte Session“.
 //
 // Terminsicht (B3-2, Plan „Sitzung“, Risiko „Überlagerung“): Framework, darüber
 // die schon gesendeten, noch nicht neu geladenen Termin-Einträge
@@ -71,6 +74,7 @@ import '../data/account_repository.dart';
 import '../data/framework_repository.dart';
 import '../data/record_repository.dart';
 import '../data/session_store.dart';
+import '../logic/abschluss_view.dart';
 import '../logic/account.dart';
 import '../logic/app_state.dart' show AccountState, AppState;
 import '../logic/clock.dart';
@@ -82,6 +86,7 @@ import '../logic/packing_list.dart';
 import '../logic/path_derivation.dart';
 import '../logic/plan_today.dart' show releasedEasierVariantOf;
 import '../logic/plan_training.dart';
+import '../logic/session_checkup_draft.dart';
 import '../logic/session_cues.dart';
 import '../logic/session_machine.dart';
 import '../logic/backend_failure.dart';
@@ -476,6 +481,11 @@ class BackendSession extends ChangeNotifier {
   /// „Fertig für heute“ am angezeigten Tag: Tor, dann Controller
   /// (`AppController.finishToday`). Schreibt nichts zum Server; die
   /// Wiederöffnung durch einen entfernten Haken bleibt lokal (O-47).
+  ///
+  /// Mit dem Abschluss entsteht der Träger für Abschluss und Check-up (ohne
+  /// Zeit, [SessionWay.checklist]; die Checklisten-Session des Tages ist die
+  /// Session des Check-ups, Plan A8/A9). Eine geführte Session desselben
+  /// Tages bleibt dabei bestehen.
   Future<PlanWrite> finishToday() async {
     if (!canWrite) return PlanWrite.blocked;
     final _PlanDay? ctx = _planDay();
@@ -484,7 +494,10 @@ class BackendSession extends ChangeNotifier {
       forDay: ctx.day,
       listedItemIds: ctx.listedIds,
     );
-    return step.applied ? PlanWrite.applied : PlanWrite.unchanged;
+    if (!step.applied) return PlanWrite.unchanged;
+    _openChecklistClosing(ctx);
+    await _persistSession();
+    return PlanWrite.applied;
   }
 
   // -------------------------------------------------------------------------
@@ -688,10 +701,15 @@ class BackendSession extends ChangeNotifier {
     }
     final GuidedSession head = _guidedHead(current);
     _finishLocally(current);
-    final SessionState closed = current.copyWith(endQueued: true);
+    SessionState closed = current.copyWith(endQueued: true);
+    if (closed.unitId == null &&
+        current.startDay == controller.state.day.dayKey) {
+      final String? unit = _unitCompletedToday();
+      if (unit != null) closed = closed.copyWith(unitId: unit);
+    }
     _guided = closed;
     _notify();
-    await _queueEnd(head, closed, endedEarly: false);
+    await _tracked<void>(() => _queueEnd(head, closed, endedEarly: false));
     await _persistSession();
     return PlanWrite.applied;
   }
@@ -712,7 +730,9 @@ class BackendSession extends ChangeNotifier {
     _guided = null;
     _notify();
     if (started) {
-      await _queueEnd(_guidedHead(ended), ended, endedEarly: true);
+      await _tracked<void>(
+        () => _queueEnd(_guidedHead(ended), ended, endedEarly: true),
+      );
     }
     await _persistSession();
     return PlanWrite.applied;
@@ -783,6 +803,7 @@ class BackendSession extends ChangeNotifier {
       reps: p.reps,
       durationSec: p.durationSec,
       pauseSec: p.pauseSec,
+      weightKg: p.weightKg,
       variant: variant,
     );
     return of(i, variant: v == null ? null : of(v));
@@ -817,9 +838,12 @@ class BackendSession extends ChangeNotifier {
   }.toList();
 
   /// Controller-Weg einer erledigten Übung (synchron, vor jedem `await`).
-  void _checkSessionItem(SessionState s, String itemId) {
+  /// Liefert nach Mitternacht die Einheit des Starttags, die der Schritt
+  /// nachgetragen hat; am Starttag `null` (dort liefert [_unitCompletedToday]
+  /// die Einheit).
+  String? _checkSessionItem(SessionState s, String itemId) {
     final Framework? fw = _framework;
-    if (fw == null) return;
+    if (fw == null) return null;
     final AppState st = controller.state;
     if (st.day.dayKey == s.startDay) {
       final _PlanDay? ctx = _planDay();
@@ -830,21 +854,35 @@ class BackendSession extends ChangeNotifier {
         unitToComplete: ctx?.unitToComplete,
         streakAtStart: s.streakAtStart,
       );
-      return;
+      return null;
     }
-    controller.checkSessionItem(
+    final String? unit = derivePath(
+      demo: false,
+      framework: fw,
+      injuryDate: null,
+      completedUnitIds: st.path.completedUnitIds,
+      today: s.startDay,
+    ).unitToComplete;
+    final PlanStepResult step = controller.checkSessionItem(
       startDay: s.startDay,
       itemId: itemId,
       listedItemIds: const <String>[],
-      unitToComplete: derivePath(
-        demo: false,
-        framework: fw,
-        injuryDate: null,
-        completedUnitIds: st.path.completedUnitIds,
-        today: s.startDay,
-      ).unitToComplete,
+      unitToComplete: unit,
       streakAtStart: s.streakAtStart,
     );
+    return step.applied ? unit : null;
+  }
+
+  /// Einheit, die der erste Haken des Tages am Tag des Programms erledigt hat
+  /// (gegenüber der Rücknahmebasis neu erledigt); `null`, wenn unbekannt.
+  String? _unitCompletedToday() {
+    final AppState st = controller.state;
+    final base = st.day.undoBase;
+    if (base == null) return null;
+    for (final String id in st.path.completedUnitIds) {
+      if (!base.completedUnitIds.contains(id)) return id;
+    }
+    return null;
   }
 
   /// Abschluss am Starttag (wie „Fertig für heute“); nach einem Tageswechsel
@@ -857,8 +895,45 @@ class BackendSession extends ChangeNotifier {
     );
   }
 
+  /// Laufende Schritte der Session (Einreihen von Start, Ergebnissen und
+  /// Ende). Der Check-up wartet darauf ([_stepsIdle]), damit er nie vor dem
+  /// Ende-Upsert eingereiht wird.
+  int _stepsRunning = 0;
+  final List<Completer<void>> _idleWaiters = <Completer<void>>[];
+
+  Future<void> _stepsIdle() {
+    if (_stepsRunning == 0) return Future<void>.value();
+    final Completer<void> c = Completer<void>();
+    _idleWaiters.add(c);
+    return c.future;
+  }
+
+  Future<T> _tracked<T>(Future<T> Function() body) async {
+    _stepsRunning++;
+    try {
+      return await body();
+    } finally {
+      _stepsRunning--;
+      if (_stepsRunning == 0) {
+        final List<Completer<void>> waiting = List<Completer<void>>.of(
+          _idleWaiters,
+        );
+        _idleWaiters.clear();
+        for (final Completer<void> c in waiting) {
+          c.complete();
+        }
+      }
+    }
+  }
+
   /// Folgen eines Schritts von [before] (`null`: neu angelegt) nach [after].
   Future<void> _afterStep(
+    SessionState? before,
+    SessionState after,
+    List<SessionCue> stepCues,
+  ) => _tracked<void>(() => _afterStepBody(before, after, stepCues));
+
+  Future<void> _afterStepBody(
     SessionState? before,
     SessionState after,
     List<SessionCue> stepCues,
@@ -868,16 +943,33 @@ class BackendSession extends ChangeNotifier {
         ? const <SessionResult>[]
         : newResults(before, after);
     // Controller zuerst, synchron (wie `checkItem`).
+    String? lateUnit;
+    bool anyDone = false;
     for (final SessionResult r in results) {
-      if (r.outcome == ItemOutcome.done) _checkSessionItem(after, r.itemId);
+      if (r.outcome != ItemOutcome.done) continue;
+      anyDone = true;
+      lateUnit ??= _checkSessionItem(after, r.itemId);
     }
     final bool finishedNow =
         after.phase == SessionPhase.finished &&
         !after.endQueued &&
         before?.phase != SessionPhase.finished;
+    if (finishedNow) _finishLocally(after);
+    // Einheit des Trainings für die Belohnung im Abschluss (einmal).
+    SessionState current = after;
+    if (current.unitId == null && (anyDone || finishedNow)) {
+      final String? unit =
+          lateUnit ??
+          (current.startDay == controller.state.day.dayKey
+              ? _unitCompletedToday()
+              : null);
+      if (unit != null) {
+        current = current.copyWith(unitId: unit);
+        _guided = current;
+      }
+    }
     if (finishedNow) {
-      _finishLocally(after);
-      _guided = after.copyWith(endQueued: true);
+      _guided = current.copyWith(endQueued: true);
       _notify();
     }
     final bool startedNow =
@@ -980,6 +1072,9 @@ class BackendSession extends ChangeNotifier {
     }
     final LocalDay today = controller.state.day.dayKey;
     final bool sameDay = stored.startDay == today;
+    // Ein abgeschlossenes Dokument bleibt auch nach Mitternacht, solange sein
+    // Check-up-Eintrag (Tag von „Später“ bzw. Speichern) auf Heute steht.
+    final bool checkupToday = stored.checkupDay == today;
     if (stored.isActive) {
       if (sameDay) {
         _guided = restorePaused(stored);
@@ -1005,7 +1100,11 @@ class BackendSession extends ChangeNotifier {
     }
     if (stored.phase == SessionPhase.finished && !stored.endQueued) {
       // Abgebrochen zwischen Abschluss und Ende-Upsert.
-      if (sameDay) _finishLocally(stored);
+      if (sameDay) {
+        _finishLocally(stored);
+        final String? unit = stored.unitId ?? _unitCompletedToday();
+        if (unit != null) stored = stored.copyWith(unitId: unit);
+      }
       await _queueEnd(
         _guidedHead(stored),
         stored,
@@ -1014,13 +1113,232 @@ class BackendSession extends ChangeNotifier {
       );
       stored = stored.copyWith(endQueued: true);
     }
-    if (stored.phase == SessionPhase.finished && sameDay) {
+    if (stored.phase == SessionPhase.finished && (sameDay || checkupToday)) {
+      // Der Abschluss war beim Beenden der App noch offen: der Check-up wird
+      // auf Heute angeboten (wie „Später“).
+      if (stored.checkupStage == CheckupStage.pending) {
+        stored = stored.copyWith(
+          checkupStage: CheckupStage.later,
+          checkupDay: today,
+        );
+      }
       _guided = stored;
       _notify();
       await _persistSession();
       return;
     }
     await _dropSession();
+  }
+
+  // -------------------------------------------------------------------------
+  // Abschluss und Check-up nach der Einheit (F2-5c1; Plan 8.6, A8, A9, A12)
+  // -------------------------------------------------------------------------
+  //
+  // Beide Wege (Ende der Session, „Fertig für heute“) lassen ein
+  // abgeschlossenes Session-Dokument zurück ([guided] mit Phase `finished`);
+  // es trägt den Check-up-Stand ([SessionState.checkupStage]/`checkupDay`,
+  // „Später“ bis Tagesende) und wird mit der Session gespeichert und
+  // gelöscht. Der Check-up geht über `RecordRepository.submitCheckup` (Tor,
+  // Kette `_inTurn`, stabile ID aus der Session-ID).
+
+  /// Der Abschluss ist offen (noch weder „Später“ noch gespeichert).
+  bool get hasPendingAbschluss {
+    final SessionState? g = guided;
+    return g != null &&
+        g.phase == SessionPhase.finished &&
+        g.checkupStage == CheckupStage.pending;
+  }
+
+  /// Sicht des Abschlusses der zuletzt abgeschlossenen Session (beide Wege);
+  /// `null` ohne abgeschlossene Session. Der Pfad ist der von heute
+  /// ([derivedPath]), die erledigte Einheit zählt darin schon mit.
+  AbschlussView? abschluss() {
+    final SessionState? g = guided;
+    if (g == null || g.phase != SessionPhase.finished) return null;
+    final DerivedPath path = derivedPath();
+    return AbschlussView.fromSession(
+      g,
+      model: path.model,
+      fallbackWeek: path.week,
+      streakDays: controller.state.streak.count,
+    );
+  }
+
+  /// Entwurf für das Sheet „Wie lief’s?“; `null` ohne abgeschlossene Session
+  /// oder wenn der Check-up dieser Session schon gespeichert ist (höchstens
+  /// einer je Session).
+  CheckupDraft? checkupDraft() {
+    final SessionState? g = guided;
+    if (g == null ||
+        g.phase != SessionPhase.finished ||
+        g.checkupStage == CheckupStage.submitted) {
+      return null;
+    }
+    return CheckupDraft.forSession(g);
+  }
+
+  /// Der Eintrag zur Einheit auf Heute (Brief 7): `null` ohne Eintrag (kein
+  /// Abschluss, Abschluss noch offen, anderer Tag als der von „Später“ bzw.
+  /// Speichern: Tagesende). Gespeichert: Zustand aus der Warteschlange
+  /// (`sending`, nach Fehlversuch oder gehalten `waiting`, danach `sent`).
+  CheckupEntry? checkupEntry() {
+    final SessionState? g = guided;
+    if (g == null ||
+        g.phase != SessionPhase.finished ||
+        g.checkupDay != controller.today) {
+      return null;
+    }
+    switch (g.checkupStage) {
+      case CheckupStage.pending:
+        return null;
+      case CheckupStage.later:
+        return CheckupEntry(
+          status: CheckupEntryStatus.offered,
+          sessionId: g.sessionId,
+        );
+      case CheckupStage.submitted:
+        final String id = checkupIdFor(g.sessionId);
+        OutboxEntry? queued;
+        for (final OutboxEntry e in sender.outbox.entries) {
+          if (e.kind == OutboxKind.sessionCheckupSubmit &&
+              e.payload['id'] == id) {
+            queued = e;
+          }
+        }
+        final CheckupEntryStatus status = queued == null
+            ? CheckupEntryStatus.sent
+            : (queued.attempts > 0 || queued.isBlocked || queued.deferred
+                  ? CheckupEntryStatus.waiting
+                  : CheckupEntryStatus.sending);
+        return CheckupEntry(status: status, sessionId: g.sessionId);
+    }
+  }
+
+  /// „Später“ (und Schließen des Abschlusses): der Check-up bleibt bis zum
+  /// Ende des heutigen Kalendertags auf Heute stehen (A12). Tor zuerst
+  /// ([PlanWrite.blocked]); [PlanWrite.unchanged]: kein offener Abschluss
+  /// (Doppeltipp, schon „Später“ oder gespeichert).
+  Future<PlanWrite> postponeCheckup() async {
+    if (!canWrite) return PlanWrite.blocked;
+    final SessionState? current = guided;
+    if (current == null) return PlanWrite.unavailable;
+    if (current.phase != SessionPhase.finished ||
+        current.checkupStage != CheckupStage.pending) {
+      return PlanWrite.unchanged;
+    }
+    _guided = current.copyWith(
+      checkupStage: CheckupStage.later,
+      checkupDay: controller.today,
+    );
+    _notify();
+    await _persistSession();
+    return PlanWrite.applied;
+  }
+
+  /// „Speichern“ im Sheet „Wie lief’s?“: reiht genau einen
+  /// `session_checkup_submit` ein (stabile ID aus der Session-ID, A8).
+  ///
+  /// Reihenfolge: (1) Schreibtor [canWrite] (zu: [PlanWrite.blocked], nichts
+  /// geändert); (2) Prüfungen ([PlanWrite.unchanged]: Entwurf ohne
+  /// Pflichtantwort, Entwurf einer anderen Session, Session nicht
+  /// abgeschlossen, Check-up schon gespeichert — ein Doppeltipp reiht nichts
+  /// doppelt ein); (3) Zustand `submitted` mit dem heutigen Tag, ohne `await`
+  /// davor; (4) Warten, bis Start, Ergebnisse und Ende der Session eingereiht
+  /// sind (der Check-up steht nie vor ihnen); (5) `RecordRepository` (Tor noch
+  /// einmal, Kette `_inTurn`); (6) Speichern des Dokuments. Scheitert nur das
+  /// Speichern der Warteschlange, bleibt der Eintrag im Arbeitsspeicher und
+  /// wird gesendet (`debugPrint` ohne Inhalt). Schließt das Tor zwischen (3)
+  /// und (5), wird der Zustand zurückgenommen ([PlanWrite.blocked]).
+  Future<PlanWrite> submitSessionCheckup(CheckupDraft draft) async {
+    if (!canWrite) return PlanWrite.blocked;
+    final SessionState? current = guided;
+    if (current == null) return PlanWrite.unavailable;
+    final int? rating = draft.rating;
+    final RecordRepository? repo = records;
+    if (repo == null) return PlanWrite.unavailable;
+    if (rating == null ||
+        draft.sessionId != current.sessionId ||
+        current.phase != SessionPhase.finished ||
+        current.checkupStage == CheckupStage.submitted) {
+      return PlanWrite.unchanged;
+    }
+    final CheckupStage before = current.checkupStage;
+    final LocalDay? beforeDay = current.checkupDay;
+    final List<Json> items = draft.toItems();
+    _guided = current.copyWith(
+      checkupStage: CheckupStage.submitted,
+      checkupDay: controller.today,
+    );
+    _notify();
+    await _stepsIdle();
+    bool queued = false;
+    try {
+      queued = await repo.submitCheckup(
+        sessionId: current.sessionId,
+        localDay: current.startDay,
+        rating: rating,
+        items: items,
+      );
+    } on Object catch (e) {
+      // Der Eintrag steht schon in der Warteschlange im Arbeitsspeicher.
+      queued = true;
+      debugPrint('Check-up nicht gespeichert (bleibt lokal): ${e.runtimeType}');
+    }
+    if (!queued) {
+      final SessionState? now = _guided;
+      if (now != null &&
+          now.sessionId == current.sessionId &&
+          now.checkupStage == CheckupStage.submitted) {
+        _guided = now.copyWith(
+          checkupStage: before,
+          checkupDay: beforeDay,
+          clearCheckupDay: beforeDay == null,
+        );
+        _notify();
+      }
+      await _persistSession();
+      return PlanWrite.blocked;
+    }
+    await _persistSession();
+    return PlanWrite.applied;
+  }
+
+  /// Träger von Abschluss und Check-up für „Fertig für heute“ (ohne Zeit):
+  /// die Checklisten-Session des Tages mit den abgehakten Positionen. Eine
+  /// geführte Session desselben Tages bleibt unangetastet; ein früheres
+  /// Dokument derselben Checklisten-Session (Haken zurück, erneut „Fertig“)
+  /// behält seinen Check-up-Stand.
+  void _openChecklistClosing(_PlanDay ctx) {
+    final String? patientId = controller.state.account?.patientId;
+    final RecordRepository? repo = records;
+    if (patientId == null || repo == null || ctx.listed.isEmpty) return;
+    final SessionState? existing = guided;
+    if (existing != null &&
+        existing.startDay == ctx.day &&
+        existing.way == SessionWay.guided) {
+      return;
+    }
+    final String sessionId = repo.checklistSessionId(ctx.day);
+    final bool same = existing != null && existing.sessionId == sessionId;
+    final Set<String> checked = controller.state.day.checked.toSet();
+    _guided = SessionState.closedChecklist(
+      sessionId: sessionId,
+      patientId: patientId,
+      startDay: ctx.day,
+      now: clock(),
+      streak: controller.state.streak,
+      planId: ctx.plan.id,
+      planVersion: ctx.plan.version,
+      phaseId: ctx.plan.currentPhase?.id,
+      items: <SessionItem>[
+        for (final PlanItem i in ctx.listed) _sessionItem(ctx, i),
+      ],
+      doneItemIds: checked,
+      unitId: _unitCompletedToday(),
+      checkupStage: same ? existing.checkupStage : CheckupStage.pending,
+      checkupDay: same ? existing.checkupDay : null,
+    );
+    _notify();
   }
 
   // -------------------------------------------------------------------------

@@ -50,6 +50,17 @@ enum ExerciseKind { reps, timed, setsOnly }
 
 enum ItemOutcome { open, done, skipped }
 
+/// Weg zum Abschluss (F2-5c1): geführte Session oder „Fertig für heute“
+/// (Checkliste, ohne Zeit; das Dokument ist dann ein abgeschlossener
+/// Träger für Abschluss und Check-up, nie eine laufende Session).
+enum SessionWay { guided, checklist }
+
+/// Stand des Check-ups nach der Einheit (Plan A12): `pending` (Abschluss
+/// offen), `later` („Später“ bzw. Abschluss geschlossen: Eintrag auf Heute bis
+/// Tagesende), `submitted` (gespeichert und eingereiht; höchstens einer je
+/// Session).
+enum CheckupStage { pending, later, submitted }
+
 /// Signale für Ton und Vibration (`session_cues.dart`).
 enum SessionCue { tenSecondsLeft, timerEnd, exerciseDone }
 
@@ -76,6 +87,7 @@ class SessionItem {
     this.reps,
     this.durationSec,
     this.pauseSec = kDefaultPauseSec,
+    this.weightKg,
     this.variant,
   });
 
@@ -89,6 +101,7 @@ class SessionItem {
     int? reps,
     int? durationSec,
     int? pauseSec,
+    double? weightKg,
     SessionItem? variant,
   }) => SessionItem(
     itemId: itemId,
@@ -98,6 +111,7 @@ class SessionItem {
     reps: (reps == null || reps < 1) ? null : reps,
     durationSec: (durationSec == null || durationSec < 1) ? null : durationSec,
     pauseSec: (pauseSec == null || pauseSec < 0) ? kDefaultPauseSec : pauseSec,
+    weightKg: (weightKg == null || weightKg <= 0) ? null : weightKg,
     variant: variant,
   );
 
@@ -116,6 +130,7 @@ class SessionItem {
         1 << 20,
         'pauseSec',
       ),
+      weightKg: optDoubleOrNull(j, 'weightKg'),
       variant: variant == null ? null : SessionItem.fromJson(variant),
     );
   }
@@ -128,6 +143,10 @@ class SessionItem {
   final int? reps;
   final int? durationSec;
   final int pauseSec;
+
+  /// Gewicht der Plan-Position (nur gesetzt, wenn der Plan eines vorgibt);
+  /// im Check-up erscheint „Gewicht erhöht“ nur dann (A11).
+  final double? weightKg;
   final SessionItem? variant;
 
   ExerciseKind get kind => durationSec != null
@@ -142,6 +161,7 @@ class SessionItem {
     'reps': reps,
     'durationSec': durationSec,
     'pauseSec': pauseSec,
+    if (weightKg != null) 'weightKg': weightKg,
     'variant': variant?.toJson(),
   };
 }
@@ -333,6 +353,10 @@ class SessionState {
     this.pausedForPain = false,
     this.packed = const <String>[],
     this.endQueued = false,
+    this.way = SessionWay.guided,
+    this.unitId,
+    this.checkupStage = CheckupStage.pending,
+    this.checkupDay,
     required this.updatedAt,
   });
 
@@ -368,6 +392,57 @@ class SessionState {
       updatedAt: now.toUtc(),
     );
     return withPacking ? s : reduceSession(s, SessionEvent.start, now);
+  }
+
+  /// Träger von Abschluss und Check-up für den Weg „Fertig für heute“
+  /// (F2-5c1): ein abgeschlossenes Dokument ohne Session-Ablauf. [sessionId]
+  /// ist die Checklisten-Session des Tages (die es am Server gibt),
+  /// [doneItemIds] die abgehakten Positionen; Zeit gibt es nicht
+  /// ([way] `checklist`, Abschluss ohne Zeit).
+  factory SessionState.closedChecklist({
+    required String sessionId,
+    required String patientId,
+    required LocalDay startDay,
+    required DateTime now,
+    required StreakState streak,
+    required String planId,
+    int? planVersion,
+    String? phaseId,
+    required List<SessionItem> items,
+    required Set<String> doneItemIds,
+    String? unitId,
+    CheckupStage checkupStage = CheckupStage.pending,
+    LocalDay? checkupDay,
+  }) {
+    if (items.isEmpty) throw ArgumentError.value(items, 'items', 'leer');
+    return SessionState(
+      sessionId: sessionId,
+      patientId: patientId,
+      startDay: startDay,
+      startedAt: now.toUtc(),
+      streakAtStart: streak,
+      planId: planId,
+      planVersion: planVersion,
+      phaseId: phaseId,
+      items: List<SessionItem>.unmodifiable(items),
+      progress: List<ItemProgress>.unmodifiable(<ItemProgress>[
+        for (final SessionItem i in items)
+          doneItemIds.contains(i.itemId)
+              ? ItemProgress(
+                  outcome: ItemOutcome.done,
+                  setsTarget: i.sets,
+                  setsDone: i.sets,
+                )
+              : ItemProgress(setsTarget: i.sets),
+      ]),
+      phase: SessionPhase.finished,
+      endQueued: true,
+      way: SessionWay.checklist,
+      unitId: unitId,
+      checkupStage: checkupStage,
+      checkupDay: checkupDay,
+      updatedAt: now.toUtc(),
+    );
   }
 
   /// Wirft [UnreadableDataException] bei unbrauchbarem Inhalt.
@@ -419,6 +494,14 @@ class SessionState {
       pausedForPain: optBool(j, 'pausedForPain', false),
       packed: optStringList(j, 'packed'),
       endQueued: optBool(j, 'endQueued', false),
+      way: j['way'] == null
+          ? SessionWay.guided
+          : _enumByName(SessionWay.values, j['way'], 'way'),
+      unitId: optStringOrNull(j, 'unitId'),
+      checkupStage: j['checkupStage'] == null
+          ? CheckupStage.pending
+          : _enumByName(CheckupStage.values, j['checkupStage'], 'checkupStage'),
+      checkupDay: optDay(j, 'checkupDay'),
       updatedAt: reqInstant(j, 'updatedAt'),
     );
   }
@@ -483,6 +566,18 @@ class SessionState {
 
   /// Der Ende-Upsert ist eingereiht (Abschluss bzw. Beenden; nie zweimal).
   final bool endQueued;
+
+  /// Weg zum Abschluss ([SessionWay.checklist]: „Fertig für heute“, ohne Zeit).
+  final SessionWay way;
+
+  /// Einheit, die dieses Training erledigt hat (Belohnung im Abschluss);
+  /// `null`, wenn unbekannt (z. B. Uhr zurückgestellt, S25).
+  final String? unitId;
+
+  /// Check-up nach der Einheit: Stand und der lokale Tag, an dem „Später“
+  /// gewählt bzw. gespeichert wurde (Tagesende des Eintrags auf Heute).
+  final CheckupStage checkupStage;
+  final LocalDay? checkupDay;
 
   /// Zeitpunkt der letzten Zustandsänderung (Wiederherstellung nach einem
   /// Neustart: pausiert an dieser Stelle).
@@ -585,6 +680,10 @@ class SessionState {
     bool? pausedForPain,
     List<String>? packed,
     bool? endQueued,
+    String? unitId,
+    CheckupStage? checkupStage,
+    LocalDay? checkupDay,
+    bool clearCheckupDay = false,
     DateTime? updatedAt,
   }) => SessionState(
     sessionId: sessionId,
@@ -616,6 +715,10 @@ class SessionState {
     pausedForPain: pausedForPain ?? this.pausedForPain,
     packed: packed ?? this.packed,
     endQueued: endQueued ?? this.endQueued,
+    way: way,
+    unitId: unitId ?? this.unitId,
+    checkupStage: checkupStage ?? this.checkupStage,
+    checkupDay: clearCheckupDay ? null : (checkupDay ?? this.checkupDay),
     updatedAt: updatedAt ?? this.updatedAt,
   );
 
@@ -644,6 +747,10 @@ class SessionState {
     'pausedForPain': pausedForPain,
     'packed': packed,
     'endQueued': endQueued,
+    'way': way.name,
+    'unitId': unitId,
+    'checkupStage': checkupStage.name,
+    'checkupDay': checkupDay?.toString(),
     'updatedAt': updatedAt.toUtc().toIso8601String(),
   };
 

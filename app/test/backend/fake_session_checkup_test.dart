@@ -3,6 +3,7 @@
 // `skip_reason` nur bei `skipped`, Idempotenz, ein Check-up je Session.
 import 'package:curaone/dev/fake_backend.dart';
 import 'package:curaone/logic/backend_failure.dart';
+import 'package:curaone/logic/framework.dart';
 import 'package:curaone/logic/json_support.dart';
 import 'package:curaone/logic/outbox.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,7 +61,7 @@ Matcher failsWith(String message, {String? sqlState}) => throwsA(
 void main() {
   late FakePatientBackend b;
   setUp(() async {
-    b = FakePatientBackend();
+    b = FakePatientBackend(patientId: 'p1');
     await b.send(session());
     await b.send(result('a', 'done'));
     await b.send(result('b', 'skipped'));
@@ -124,6 +125,74 @@ void main() {
       expect(b.sessionCheckups, isEmpty);
     },
   );
+
+  test(
+    'Aufrufer nicht gebunden, gelöscht oder nicht aktiv: not_allowed',
+    () async {
+      final FakePatientBackend gone = FakePatientBackend(patientId: 'p1');
+      await gone.send(session());
+      gone.status = PatientStatus.deleting;
+      await expectLater(
+        gone.send(checkup()),
+        failsWith('not_allowed', sqlState: '42501'),
+      );
+    },
+  );
+
+  test('Session eines anderen Patienten: foreign_training_session', () async {
+    final FakePatientBackend other = FakePatientBackend(patientId: 'p2');
+    other.sessionRows['s1'] = <String, Object?>{
+      'patient_id': 'p1',
+      'local_day': '2026-10-07',
+    };
+    await expectLater(
+      other.send(checkup()),
+      failsWith('foreign_training_session', sqlState: '42501'),
+    );
+  });
+
+  test('id_required und Typ von exercise_id', () async {
+    final OutboxEntry base = checkup();
+    await expectLater(
+      b.send(
+        OutboxEntry(
+          id: base.id,
+          kind: base.kind,
+          payload: <String, Object?>{...base.payload}..remove('id'),
+          createdAt: base.createdAt,
+        ),
+      ),
+      failsWith('id_required'),
+    );
+    await expectLater(
+      b.send(
+        checkup(
+          items: <Json>[
+            <String, Object?>{'plan_item_id': 'a', 'exercise_id': 5},
+          ],
+        ),
+      ),
+      failsWith('invalid_payload'),
+    );
+  });
+
+  test('strictIds: Nicht-UUID in plan_item_id ist ungültig', () async {
+    final FakePatientBackend s = FakePatientBackend(
+      patientId: 'p1',
+      strictIds: true,
+    );
+    await s.send(session());
+    await expectLater(
+      s.send(
+        checkup(
+          items: <Json>[
+            <String, Object?>{'plan_item_id': 'a'},
+          ],
+        ),
+      ),
+      failsWith('invalid_payload'),
+    );
+  });
 
   test('skip_reason nur bei einem skipped-Ergebnis dieser Session', () async {
     await expectLater(

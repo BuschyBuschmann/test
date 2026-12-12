@@ -22,8 +22,12 @@
 // nur bekannte Schlüssel je Position, Wertelisten, `plan_item_id` je
 // Check-up einmal, `skip_reason` nur bei einem
 // `skipped`-Ergebnis dieser Session; gleiche ID erneut = Erfolg ohne Wirkung,
-// zweiter Check-up derselben Session mit anderer ID = 23505. Nicht
-// nachgebildet: UUID-Form der IDs.
+// zweiter Check-up derselben Session mit anderer ID = 23505; Aufrufer nur der
+// gebundene, aktive Patient (`not_allowed`), Session nur die eigene
+// (`patient_id` der Session = [FakePatientBackend.patientId]), `exercise_id`
+// eine Zeichenkette oder null. Die UUID-Form der IDs prüft nur
+// [FakePatientBackend.strictIds] (Standard aus: die Testdaten nutzen kurze
+// IDs).
 import 'dart:async';
 
 import '../backend/patient_backend.dart';
@@ -31,6 +35,7 @@ import '../logic/account.dart';
 import '../logic/backend_failure.dart';
 import '../logic/clock.dart';
 import '../logic/framework.dart';
+import '../logic/ids.dart' show isUuid;
 import '../logic/manny_look.dart';
 import '../logic/outbox.dart';
 
@@ -40,6 +45,7 @@ class FakePatientBackend implements PatientBackend {
     this.patientId = 'patient-1',
     DateTime? boundAt,
     DateTime Function()? serverNow,
+    this.strictIds = false,
   }) : boundAt = boundAt ?? DateTime.utc(2026, 7, 1, 8),
        _serverNow = serverNow ?? (() => DateTime.now().toUtc());
 
@@ -56,6 +62,10 @@ class FakePatientBackend implements PatientBackend {
   /// `false`: es gibt keine Bindung ([BindingLostException]).
   bool bound = true;
   PatientStatus status = PatientStatus.active;
+
+  /// `true`: `submit_session_checkup` prüft die UUID-Form von `p_id`,
+  /// `plan_item_id` und `exercise_id` (`invalid_payload`) wie die Datenbank.
+  final bool strictIds;
 
   /// Manny-Look im Konto (`null` = nicht übertragen).
   MannyLook? accountLook;
@@ -244,9 +254,18 @@ class FakePatientBackend implements PatientBackend {
       BackendFailure(FailureKind.rejected, sqlState: '22023', message: message);
 
   void _checkSessionCheckup(Map<String, Object?> p) {
+    // (1) Aufrufer: nur der gebundene, aktive Patient.
+    if (!bound || deleted || status != PatientStatus.active) {
+      throw const BackendFailure(
+        FailureKind.rejected,
+        sqlState: '42501',
+        message: 'not_allowed',
+      );
+    }
     final String sessionId = '${p['training_session_id']}';
     final Map<String, Object?>? session = sessionRows[sessionId];
-    if (session == null) {
+    // (3) Besitz vor Tag und Werten (kein Orakel).
+    if (session == null || session['patient_id'] != patientId) {
       throw const BackendFailure(
         FailureKind.rejected,
         sqlState: '42501',
@@ -256,20 +275,28 @@ class FakePatientBackend implements PatientBackend {
     if ('${p['local_day']}' != '${session['local_day']}') {
       throw _invalid('local_day_mismatch');
     }
+    final Object? checkupId = p['id'];
+    if (checkupId == null) throw _invalid('id_required');
     final Object? rating = p['rating'];
     if (rating is! int || rating < 1 || rating > 5) {
       throw _invalid('invalid_rating');
     }
     final Object? items = p['items'];
     if (items is! List) throw _invalid('invalid_payload');
-    final Set<String> seen = <String>{};
+    final List<String> planItemIds = <String>[];
     for (final Object? raw in items) {
       if (raw is! Map) throw _invalid('invalid_payload');
       if (raw.keys.any((Object? k) => !_checkupItemKeys.contains(k))) {
         throw _invalid('invalid_payload');
       }
       final Object? itemId = raw['plan_item_id'];
-      if (itemId is! String || !seen.add(itemId)) {
+      if (itemId is! String || (strictIds && !isUuid(itemId))) {
+        throw _invalid('invalid_payload');
+      }
+      planItemIds.add(itemId);
+      final Object? exerciseId = raw['exercise_id'];
+      if (exerciseId != null &&
+          (exerciseId is! String || (strictIds && !isUuid(exerciseId)))) {
         throw _invalid('invalid_payload');
       }
       final Object? difficulty = raw['difficulty'];
@@ -290,6 +317,11 @@ class FakePatientBackend implements PatientBackend {
         if (!skipped) throw _invalid('skip_reason_not_allowed');
       }
     }
+    // `plan_item_id` je Check-up höchstens einmal (nach den Einzelprüfungen).
+    if (planItemIds.toSet().length != planItemIds.length) {
+      throw _invalid('invalid_payload');
+    }
+    if (strictIds && !isUuid('${p['id']}')) throw _invalid('invalid_payload');
     final String id = '${p['id']}';
     final Map<String, Object?>? existing = sessionCheckups[id];
     if (existing != null) {

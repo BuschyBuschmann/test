@@ -1053,6 +1053,8 @@ void main() {
       expect(r(15, 'session.swapItem(id)', p), isNotEmpty);
       expect(r(15, 'session.removeItem(id)', p), isNotEmpty);
       expect(r(15, 'session.undoRemoveItem(t)', p), isNotEmpty);
+      expect(r(15, 'session.submitSessionCheckup(draft)', p), isNotEmpty);
+      expect(r(15, 'onTap: session.postponeCheckup', p), isNotEmpty);
       // B3-2: eigene Termine der Sitzung.
       expect(r(15, 'session.saveOwnAppointment(draft)', p), isNotEmpty);
       expect(r(15, 'session.deleteOwnAppointment(id)', p), isNotEmpty);

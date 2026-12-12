@@ -40,6 +40,7 @@ import '../logic/framework.dart';
 import '../logic/ids.dart';
 import '../logic/json_support.dart';
 import '../logic/outbox.dart';
+import '../logic/session_checkup_draft.dart' show checkupIdFor;
 
 class RecordRepository {
   RecordRepository({
@@ -454,6 +455,64 @@ class RecordRepository {
         ),
       );
       _sessionsQueued.add(session.sessionId);
+    } finally {
+      _drain();
+    }
+    return true;
+  }
+
+  // -------------------------------------------------------------------------
+  // Check-up nach der Einheit (Plan F2-5, 8.6, A8; Migration 08)
+  // -------------------------------------------------------------------------
+
+  /// Reiht den Check-up der Session [sessionId] ein (`submit_session_checkup`):
+  /// ID aus der Session-ID abgeleitet ([checkupIdFor], A8), in derselben Kette
+  /// [_inTurn] wie Haken und Session-Schritte, also **nach** Session-Upsert,
+  /// Ergebnissen und Ende-Upsert, und mit dem Schreibtor unmittelbar vor dem
+  /// Einreihen. Idempotent: steht schon ein Eintrag mit dieser Check-up-ID in
+  /// der Warteschlange (auch ein gehaltener), wird nichts doppelt eingereiht
+  /// (`true`). `false`, wenn das Tor zu ist (nichts eingereiht). Der Server
+  /// nimmt einen zweiten Check-up derselben Session nicht an (`UNIQUE`; 23505
+  /// gilt in der Warteschlange als Erfolg).
+  Future<bool> submitCheckup({
+    required String sessionId,
+    required Object localDay,
+    required int rating,
+    required List<Json> items,
+  }) => _inTurn<bool>(
+    () => _submitCheckup(
+      sessionId: sessionId,
+      localDay: localDay,
+      rating: rating,
+      items: items,
+    ),
+  );
+
+  Future<bool> _submitCheckup({
+    required String sessionId,
+    required Object localDay,
+    required int rating,
+    required List<Json> items,
+  }) async {
+    if (!writable()) return false;
+    final String id = checkupIdFor(sessionId);
+    final bool queued = sender.outbox.entries.any(
+      (OutboxEntry e) =>
+          e.kind == OutboxKind.sessionCheckupSubmit && e.payload['id'] == id,
+    );
+    if (queued) return true;
+    try {
+      await sender.enqueue(
+        sessionCheckupEntry(
+          entryId: _newId(),
+          now: clock(),
+          checkupId: id,
+          trainingSessionId: sessionId,
+          localDay: localDay,
+          rating: rating,
+          items: items,
+        ),
+      );
     } finally {
       _drain();
     }
