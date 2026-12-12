@@ -226,7 +226,8 @@ BEGIN
   RETURN v;
 END $$;
 
--- Basis-Fixture: 2 Praxen, 3 Physios, Uebungen, Vorlagen, 4 Patienten (3 gebunden) mit Daten.
+-- Basis-Fixture: 2 Praxen, 3 Physios, Uebungen, Vorlagen, 4 Patienten (3 gebunden) mit Daten
+-- (Session, Ergebnis, Check-up samt Position je gebundenem Patienten).
 -- Nur Testdaten.
 CREATE OR REPLACE FUNCTION t.seed_base() RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
@@ -294,6 +295,9 @@ BEGIN
     VALUES (t.id('ts_' || v_pat), t.id(v_pat), v_plan, t.today(), v_phase, 1, 'checklist');
     INSERT INTO public.exercise_results (id, patient_id, training_session_id, local_day, plan_item_id, status)
     VALUES (t.id('er_' || v_pat), t.id(v_pat), t.id('ts_' || v_pat), t.today(), v_item, 'done');
+    -- Check-up nach der Einheit samt Position (nur ueber die RPC, L4)
+    PERFORM public.submit_session_checkup(t.id('sc_' || v_pat), t.id('ts_' || v_pat), t.today(), 4,
+      jsonb_build_array(jsonb_build_object('plan_item_id', v_item, 'difficulty', 'right')));
     INSERT INTO public.appointments (id, patient_id, starts_at, title)
     VALUES (t.id('apt_pat_' || v_pat), t.id(v_pat), now() + interval '2 days', 'eigener Termin');
     PERFORM public.accept_consent('physio_sharing', 'physio_sharing-2');

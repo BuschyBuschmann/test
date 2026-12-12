@@ -17,6 +17,10 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
 - `db/race/TSR_*` erzwingen die Verschränkung deterministisch mit einer zusätzlichen
   Torwächter-Verbindung, die eine Zeile kurz sperrt; geprüft wird das Zusammenspiel der beiden
   Aufrufe.
+- Seit F2-5a (Migration 08) gilt: `t.seed_base()` legt je gebundenem Patienten (`pat_a1`, `pat_a3`,
+  `pat_b1`) einen Check-up samt Position über `submit_session_checkup` an. Die Katalogtests T01, T04,
+  T05, T06, T08, T37, T60, T70 und T71 kennen `session_checkups` und `session_checkup_items`; ergänzt
+  wurden außerdem T21, T29, T43, T45, T61 und `race/T31` (RPC gegen `delete_my_data`).
 - Nicht hier prüfbar (Stack, X2-8): DB-T40 (Seed), DB-T68 und Storage-Teil von DB-T80, echtes
   Supabase-Auth/GoTrue, PostgREST-Exposition der Schemas (DB-T81 prüft nur `config.toml`).
 
@@ -24,7 +28,7 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
 
 | Test | Datei | Plan-Stelle |
 |---|---|---|
-| MIG-IDEM | `run_local_pg.sh` | Auftrag F2-1 (Migrationen idempotent, Reihenfolge 01–07) |
+| MIG-IDEM | `run_local_pg.sh` | Auftrag F2-1 (Migrationen idempotent, Reihenfolge 01–08) |
 | DB-T01 | `T01_defaults_revoked.sql` | 6.1 Nr. 2, 6.2, 6.4, 6.14 |
 | DB-T02 | `T02_no_force_rls_definer_sees_rows.sql` | 6.1 Nr. 1 (M-1) |
 | DB-T03 | `T03_anon_role_sees_nothing.sql` | 6.1 Nr. 2 |
@@ -61,6 +65,7 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
 | DB-T46 | `T46_save_plan_foreign_ids.sql` | 6.7 |
 | DB-T47 | `T47_redeem_attempts_cleanup.sql` | 6.2 |
 | DB-T59 | `T59_exercise_results_own.sql` | 6.2 |
+| DB-T60 | `T60_session_checkup_scope.sql` | 6.2, 6.4, 12.2 (L4, F2-5a): `submit_session_checkup`, `session_checkups`, `session_checkup_items` |
 | DB-T61 | `T61_injury_id_server_side.sql` | 6.3 (MINOR-4, MINOR-D), 6.14 |
 | DB-T63 | `T63_create_patient_from_template.sql` | 6.6, 6.7 Nr. 3/5 (d) |
 | DB-T64 | `T64_create_patient_minimal.sql` | 6.6 |
@@ -120,3 +125,30 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
   als `service_role` ohne Patienten-JWT, DB-T45) und keine Einwilligung (`consents`). Das ist
   beabsichtigt. Späterer App-Code darf „Verlauf vor Bindung/Einwilligung“ nicht als Fehler werten;
   nach dem Einlösen eines Codes sieht der Patient den vorhandenen Verlauf.
+
+## Hinweise für L4 (App, `submit_session_checkup`, Migration 08)
+
+- Parameter: `p_id`, `p_training_session_id`, `p_local_day`, `p_rating` (1 bis 5), `p_items`
+  (Array; je Position `plan_item_id` Pflicht, optional `exercise_id`, `difficulty`
+  `easy|right|hard|pain`, `weight_increased`, `skip_reason` `time|pain|material|other`; weitere
+  Schlüssel werden mit `invalid_payload` abgelehnt). `skip_reason` ist nur für Positionen erlaubt,
+  die in dieser Session als `skipped` gespeichert sind (sonst 22023 `skip_reason_not_allowed`).
+- Fehler: 42501 `not_allowed` (kein aktiver gebundener Patient; dauerhaft), 42501
+  `foreign_training_session` (Session fehlt oder gehört nicht dem Aufrufer; die App hält den Eintrag),
+  22023 `local_day_mismatch` (Tag weicht vom Tag der Session ab; dauerhaft, nicht `invalid_local_day`),
+  22023 `invalid_rating`/`invalid_payload`/`id_required`/`skip_reason_not_allowed`, P0001
+  `idempotency_mismatch` (gleiche ID, andere Session oder anderer Patient), 23505 (zweiter Check-up
+  derselben Session mit anderer ID; Erfolg in der Warteschlange).
+- Strenger Schlüsselvertrag: Eine Position darf nur `plan_item_id`, `exercise_id`, `difficulty`,
+  `weight_increased` und `skip_reason` enthalten; jeder andere Schlüssel (auch ein künftiger) wird mit
+  22023 `invalid_payload` abgelehnt. Die App muss genau diese Schlüssel senden, ein neues Feld braucht
+  zuerst eine Migration. `plan_item_id` darf je Check-up nur einmal vorkommen.
+- Check-up-ID (NITPICK-1): Die App leitet `p_id` aus der Session-ID ab (`uuidFromSeed('checkup|<sessionId>')`,
+  Plan A8), nicht aus erratbaren Werten wie Tag, Patient oder Zähler. Wer die ID einer fremden Zeile
+  trifft, bekommt nur `idempotency_mismatch`; die Zufälligkeit der Session-ID ist die Schutzgrenze.
+- Prüfreihenfolge ohne Orakel: Aufrufer, dann Besitz der Session, erst danach Tag und Werte. Eine
+  fremde oder unbekannte Session liefert immer 42501 `foreign_training_session`, nie `local_day_mismatch`
+  oder `invalid_rating` (T37, T60).
+- Gleiche ID erneut mit derselben Session: Erfolg ohne Wirkung (Werte der Wiederholung werden nicht
+  übernommen).
+- `delete_my_data()` löscht zusätzlich `session_checkup_items` und `session_checkups`.

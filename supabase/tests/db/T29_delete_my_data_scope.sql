@@ -1,5 +1,5 @@
 -- DB-T29 delete_my_data_scope (Plan 12.2, 6.13, O-9): loescht die Patientendaten (training_sessions,
--- exercise_results, eigene appointments, consents, account_events; manny_look = null); Physio-Eintraege
+-- exercise_results, session_checkups (+ Positionen), eigene appointments, consents, account_events; manny_look = null); Physio-Eintraege
 -- bleiben; status = access_deleted, auth_user_id = NULL, offene Einladungen widerrufen, Auth-Konto weg.
 \set ON_ERROR_STOP 1
 \o /dev/null
@@ -11,6 +11,8 @@ SELECT t.as_admin();
 CREATE TEMP TABLE other_before AS
   SELECT 'ts' k, count(*) n FROM public.training_sessions WHERE patient_id = t.id('pat_a3')
   UNION ALL SELECT 'er', count(*) FROM public.exercise_results WHERE patient_id = t.id('pat_a3')
+  UNION ALL SELECT 'sc', count(*) FROM public.session_checkups WHERE patient_id = t.id('pat_a3')
+  UNION ALL SELECT 'sci', count(*) FROM public.session_checkup_items WHERE patient_id = t.id('pat_a3')
   UNION ALL SELECT 'apt', count(*) FROM public.appointments WHERE patient_id = t.id('pat_a3')
   UNION ALL SELECT 'c', count(*) FROM public.consents WHERE patient_id = t.id('pat_a3');
 
@@ -19,6 +21,8 @@ SELECT t.is(public.delete_my_data(), 'ok', 'delete_my_data -> ok');
 SELECT t.as_admin();
 SELECT t.is((SELECT count(*) FROM public.training_sessions WHERE patient_id = t.id('pat_a1')), 0::bigint, 'training_sessions geloescht');
 SELECT t.is((SELECT count(*) FROM public.exercise_results WHERE patient_id = t.id('pat_a1')), 0::bigint, 'exercise_results geloescht');
+SELECT t.is((SELECT count(*) FROM public.session_checkups WHERE patient_id = t.id('pat_a1')), 0::bigint, 'session_checkups geloescht');
+SELECT t.is((SELECT count(*) FROM public.session_checkup_items WHERE patient_id = t.id('pat_a1')), 0::bigint, 'session_checkup_items geloescht');
 SELECT t.is((SELECT count(*) FROM public.appointments WHERE patient_id = t.id('pat_a1') AND created_by_role = 'patient'), 0::bigint, 'eigene Termine geloescht');
 SELECT t.is((SELECT count(*) FROM public.consents WHERE patient_id = t.id('pat_a1')), 0::bigint, 'consents geloescht');
 SELECT t.is((SELECT count(*) FROM public.account_events WHERE patient_id = t.id('pat_a1')), 0::bigint, 'account_events geloescht');
@@ -41,6 +45,8 @@ SELECT t.is((SELECT count(*) FROM auth.users WHERE id = t.id('anon_a1')), 0::big
 SELECT t.is((SELECT count(*) FROM (
   SELECT 'ts' k, count(*) n FROM public.training_sessions WHERE patient_id = t.id('pat_a3')
   UNION ALL SELECT 'er', count(*) FROM public.exercise_results WHERE patient_id = t.id('pat_a3')
+  UNION ALL SELECT 'sc', count(*) FROM public.session_checkups WHERE patient_id = t.id('pat_a3')
+  UNION ALL SELECT 'sci', count(*) FROM public.session_checkup_items WHERE patient_id = t.id('pat_a3')
   UNION ALL SELECT 'apt', count(*) FROM public.appointments WHERE patient_id = t.id('pat_a3')
   UNION ALL SELECT 'c', count(*) FROM public.consents WHERE patient_id = t.id('pat_a3')
   EXCEPT SELECT * FROM other_before) x), 0::bigint, 'Daten anderer Patienten unveraendert');

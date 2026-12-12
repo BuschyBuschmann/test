@@ -26,6 +26,8 @@ LATERAL (
   UNION ALL SELECT 'account_events', x.id FROM public.account_events x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
   UNION ALL SELECT 'training_sessions', x.id FROM public.training_sessions x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
   UNION ALL SELECT 'exercise_results', x.id FROM public.exercise_results x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
+  UNION ALL SELECT 'session_checkups', x.id FROM public.session_checkups x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
+  UNION ALL SELECT 'session_checkup_items', x.checkup_id FROM public.session_checkup_items x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
 ) x;
 GRANT SELECT ON t.practice_rows TO PUBLIC;
 
@@ -43,8 +45,8 @@ BEGIN
   FOR v_physio, v_me, v_other IN VALUES ('phys_a1', 'A', 'B'), ('phys_a2', 'A', 'B'), ('phys_b1', 'B', 'A') LOOP
     PERFORM t.as_user(t.id(v_physio));
     FOR r IN SELECT DISTINCT tbl FROM t.practice_rows ORDER BY 1 LOOP
-      PERFORM t.is(t.count(format('SELECT 1 FROM public.%I x WHERE x.id IN (SELECT id FROM t.practice_rows WHERE practice = %L AND tbl = %L)',
-                                  r.tbl, v_other, r.tbl)), 0::bigint,
+      PERFORM t.is(t.count(format('SELECT 1 FROM public.%I x WHERE x.%I IN (SELECT id FROM t.practice_rows WHERE practice = %L AND tbl = %L)',
+                                  r.tbl, CASE WHEN r.tbl = 'session_checkup_items' THEN 'checkup_id' ELSE 'id' END, v_other, r.tbl)), 0::bigint,
                    format('%s sieht 0 Zeilen der Praxis %s in %s', v_physio, v_other, r.tbl));
     END LOOP;
     -- Gegenprobe: eigene Praxis sichtbar

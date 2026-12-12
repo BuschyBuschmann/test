@@ -26,5 +26,9 @@ SELECT t.is(app.patient_can_see_exercise(t.id('ex_cat1')), false, 'patient_can_s
 -- Schreiben scheitert
 SELECT t.throws(format('INSERT INTO public.training_sessions (id, patient_id, plan_id, local_day, mode) VALUES (%L, %L, %L, current_date, ''checklist'')',
                 gen_random_uuid(), t.id('pat_a1'), :'plan_a1'), '42501', 'ungebunden: INSERT training_sessions (fremder Patient, echter Plan) verweigert');
+SELECT t.throws(format('SELECT public.submit_session_checkup(%L, %L, current_date, 3, ''[]'')', gen_random_uuid(), t.id('ts_pat_a1')),
+                '42501', 'ungebunden: submit_session_checkup verweigert', 'not_allowed');
+SELECT t.throws(format('INSERT INTO public.session_checkups (id, patient_id, training_session_id, local_day, rating) VALUES (%L, %L, %L, current_date, 3)',
+                gen_random_uuid(), t.id('pat_a1'), t.id('ts_pat_a1')), '42501', 'ungebunden: INSERT session_checkups verweigert');
 SELECT t.throws(format('INSERT INTO public.appointments (patient_id, starts_at, title) VALUES (%L, now(), ''x'')', t.id('pat_a1')),
                 '42501', 'ungebunden: INSERT appointments verweigert');

@@ -26,6 +26,7 @@ SELECT t.is(public.redeem_invitation('ABCDE-FGHJK'), 'not_allowed', 'Patient (ge
 SELECT t.as_user(t.id('phys_a1'));
 SELECT t.throws('SELECT public.accept_consent(''physio_sharing'', ''physio_sharing-2'')', '42501', 'Physio: accept_consent -> 42501');
 SELECT t.throws('SELECT public.delete_my_data()', '42501', 'Physio: delete_my_data -> 42501');
+SELECT t.throws(format('SELECT public.submit_session_checkup(%L, %L, %L, 3, ''[]'')', gen_random_uuid(), t.id('ts_pat_a1'), t.today()), '42501', 'Physio: submit_session_checkup -> 42501', 'not_allowed');
 SELECT t.throws('SELECT public.set_manny_look(''ohne'')', '42501', 'Physio: set_manny_look -> 42501');
 SELECT t.throws('SELECT public.get_my_manny_look()', '42501', 'Physio: get_my_manny_look -> 42501');
 SELECT t.is(public.redeem_invitation('ABCDE-FGHJK'), 'not_allowed', 'Physio: redeem_invitation -> not_allowed');
@@ -34,3 +35,8 @@ SELECT t.throws('SELECT public.set_manny_look(''pink'')', '42501', 'Physio mit u
 SELECT t.as_user(t.id('anon_a1'), true);
 SELECT t.throws(format('SELECT * FROM public.create_patient(%L, '''', NULL, NULL, NULL)', gen_random_uuid()), '42501', 'Patient mit ungueltigen Werten: create_patient zuerst 42501');
 SELECT t.throws(format('SELECT public.save_plan(%L, 1, NULL)', t.id('pat_a1')), '42501', 'Patient mit ungueltigem Payload: save_plan zuerst 42501');
+SELECT t.throws(format('SELECT public.submit_session_checkup(%L, %L, %L, 9, NULL)', gen_random_uuid(), t.id('ts_pat_a3'), t.today()), '42501', 'Patient, fremde Session, ungueltige Werte: submit_session_checkup zuerst 42501', 'foreign_training_session');
+SELECT t.throws(format('SELECT public.submit_session_checkup(%L, %L, %L, 0, ''{}'')', gen_random_uuid(), t.id('ts_pat_a3'), t.today() - 5), '42501', 'Patient, fremde Session, abweichender Tag und ungueltige Werte: zuerst foreign_training_session (kein Orakel)', 'foreign_training_session');
+SELECT t.throws(format('SELECT public.submit_session_checkup(%L, %L, %L, 0, ''{}'')', gen_random_uuid(), gen_random_uuid(), t.today() - 5), '42501', 'Patient, unbekannte Session, abweichender Tag und ungueltige Werte: zuerst foreign_training_session', 'foreign_training_session');
+SELECT t.as_anon();
+SELECT t.throws(format('SELECT public.submit_session_checkup(%L, %L, %L, 3, ''[]'')', gen_random_uuid(), t.id('ts_pat_a1'), t.today()), '42501', 'anon: submit_session_checkup -> 42501 (kein EXECUTE)');

@@ -40,6 +40,8 @@ INSERT INTO expected VALUES
   ('public.exercise_results', NULL, 'SELECT', 'authenticated'),
   ('public.exercise_results', NULL, 'INSERT', 'authenticated'),
   ('public.exercise_results', NULL, 'DELETE', 'authenticated'),
+  ('public.session_checkups', NULL, 'SELECT', 'authenticated'),          -- nur SELECT, Schreibweg ist die RPC
+  ('public.session_checkup_items', NULL, 'SELECT', 'authenticated'),
   ('public.plan_templates', NULL, 'SELECT', 'authenticated'),
   ('public.plan_templates', NULL, 'INSERT', 'authenticated'),
   ('public.plan_templates', NULL, 'DELETE', 'authenticated'),
@@ -93,6 +95,7 @@ INSERT INTO expected VALUES
   ('public.save_plan(uuid,integer,jsonb)', NULL, 'EXECUTE', 'authenticated'),
   ('public.set_current_phase(uuid,uuid)', NULL, 'EXECUTE', 'authenticated'),
   ('public.delete_my_data()', NULL, 'EXECUTE', 'authenticated'),
+  ('public.submit_session_checkup(uuid,uuid,date,integer,jsonb)', NULL, 'EXECUTE', 'authenticated'),
   ('public.set_manny_look(text)', NULL, 'EXECUTE', 'authenticated'),
   ('public.get_my_manny_look()', NULL, 'EXECUTE', 'authenticated'),
   -- Hilfsfunktionen fuer Policies (6.1 Nr. 5); nicht die internen

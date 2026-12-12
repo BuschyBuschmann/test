@@ -6,7 +6,8 @@
 \o /dev/null
 SELECT t.seed_base();
 CREATE TEMP TABLE locked (tbl text);
-INSERT INTO locked VALUES ('training_sessions'), ('exercise_results'), ('appointments'), ('consents');
+INSERT INTO locked VALUES ('training_sessions'), ('exercise_results'), ('session_checkups'), ('session_checkup_items'),
+  ('appointments'), ('consents');
 CREATE TEMP TABLE not_locked (tbl text, why text);
 INSERT INTO not_locked VALUES ('patients', 'nur RPCs und Physio'), ('injuries', 'nur Physio/RPC'), ('plans', 'nur RPC'),
   ('invitations', 'nur RPC'), ('treaters', 'nur Physio'), ('history_entries', 'nur Physio'), ('account_events', 'nur redeem_invitation');
@@ -34,6 +35,7 @@ SELECT t.as_user(t.id('anon_a1'), true);
 SELECT t.throws(format('INSERT INTO public.training_sessions (id, patient_id, plan_id, local_day, mode) VALUES (gen_random_uuid(), %L, %L, current_date, ''checklist'')', t.id('pat_a1'), :'plan_a1'), '42501', 'access_deleted: training_sessions');
 SELECT t.throws(format('INSERT INTO public.exercise_results (id, patient_id, training_session_id, local_day, status) VALUES (gen_random_uuid(), %L, %L, current_date, ''done'')', t.id('pat_a1'), t.id('ts_pat_a1')), '42501', 'access_deleted: exercise_results');
 SELECT t.throws(format('INSERT INTO public.appointments (patient_id, starts_at, title) VALUES (%L, now(), ''x'')', t.id('pat_a1')), '42501', 'access_deleted: appointments');
+SELECT t.throws(format('SELECT public.submit_session_checkup(%L, %L, %L, 3, ''[]'')', gen_random_uuid(), t.id('ts_pat_a1'), t.today()), '42501', 'access_deleted: session_checkups (submit_session_checkup)');
 SELECT t.throws('SELECT public.accept_consent(''physio_sharing'', ''physio_sharing-9'')', '42501', 'access_deleted: consents (accept_consent)');
 -- Trigger allein (ohne RLS): eine Definer-Funktion (nur in dieser Test-Datenbank) schreibt im Namen
 -- des Patienten, nachdem dessen Status gewechselt hat -> die Sperre verweigert
@@ -56,3 +58,6 @@ SELECT t.as_user(t.id('phys_a1'));
 SELECT t.lives(format('INSERT INTO public.appointments (patient_id, starts_at, title) VALUES (%L, now(), ''Physio'')', t.id('pat_a1')), 'Physio schreibt trotz access_deleted');
 SELECT t.as_service();
 SELECT t.lives(format('INSERT INTO public.training_sessions (id, patient_id, plan_id, local_day, mode) VALUES (gen_random_uuid(), %L, %L, current_date, ''checklist'')', t.id('pat_a1'), :'plan_a1'), 'Seed schreibt trotz access_deleted');
+SELECT t.lives(format('INSERT INTO public.training_sessions (id, patient_id, plan_id, local_day, mode) VALUES (%L, %L, %L, current_date, ''guided'')', t.id('ts_seed70'), t.id('pat_a1'), :'plan_a1'), 'Seed: Session fuer Check-up trotz access_deleted');
+SELECT t.lives(format('INSERT INTO public.session_checkups (id, patient_id, training_session_id, local_day, rating) VALUES (%L, %L, %L, current_date, 3)', t.id('sc_seed70'), t.id('pat_a1'), t.id('ts_seed70')), 'Seed schreibt session_checkups trotz access_deleted');
+SELECT t.lives(format('INSERT INTO public.session_checkup_items (checkup_id, patient_id, plan_item_id) VALUES (%L, %L, gen_random_uuid())', t.id('sc_seed70'), t.id('pat_a1')), 'Seed schreibt session_checkup_items trotz access_deleted');

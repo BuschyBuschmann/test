@@ -14,13 +14,24 @@ INSERT INTO public.exercise_results (id, patient_id, training_session_id, local_
   SELECT t.id('er_m' || i || j), t.id('pat_a1'), t.id('ts_m' || i), t.today() - i, 'done' FROM generate_series(1, 5) i, generate_series(1, 3) j;
 INSERT INTO public.appointments (patient_id, starts_at, title) SELECT t.id('pat_a1'), now() + i * interval '1 day', 'T' || i FROM generate_series(1, 3) i;
 SELECT public.accept_consent('physio_sharing', 'physio_sharing-1');
+-- Check-ups mit Positionen zu fuenf weiteren Sessions (Ergebnis als skipped fuer skip_reason)
+INSERT INTO public.exercise_results (id, patient_id, training_session_id, local_day, plan_item_id, status)
+  SELECT t.id('er_sk' || i), t.id('pat_a1'), t.id('ts_m' || i), t.today() - i, t.id('pi_m' || i), 'skipped' FROM generate_series(1, 5) i;
+SELECT public.submit_session_checkup(t.id('sc_m' || i), t.id('ts_m' || i), t.today() - i, 1 + (i % 5),
+         jsonb_build_array(jsonb_build_object('plan_item_id', t.id('pi_m' || i), 'skip_reason', 'time'),
+                           jsonb_build_object('plan_item_id', t.id('pi_n' || i), 'difficulty', 'hard', 'weight_increased', true)))
+  FROM generate_series(1, 5) i;
 SELECT t.as_admin();
-SELECT t.ok((SELECT count(*) FROM public.exercise_results WHERE patient_id = t.id('pat_a1')) = 16, 'vorher 16 Ergebnisse');
+SELECT t.ok((SELECT count(*) FROM public.session_checkups WHERE patient_id = t.id('pat_a1')) = 6
+        AND (SELECT count(*) FROM public.session_checkup_items WHERE patient_id = t.id('pat_a1')) = 11, 'vorher 6 Check-ups mit 11 Positionen');
+SELECT t.ok((SELECT count(*) FROM public.exercise_results WHERE patient_id = t.id('pat_a1')) = 21, 'vorher 21 Ergebnisse');
 SELECT t.as_user(t.id('anon_a1'), true);
 SELECT t.is(public.delete_my_data(), 'ok', 'delete_my_data mit vielen Daten -> ok');
 SELECT t.as_admin();
 SELECT t.is((SELECT count(*) FROM public.training_sessions WHERE patient_id = t.id('pat_a1'))
           + (SELECT count(*) FROM public.exercise_results WHERE patient_id = t.id('pat_a1'))
+          + (SELECT count(*) FROM public.session_checkups WHERE patient_id = t.id('pat_a1'))
+          + (SELECT count(*) FROM public.session_checkup_items WHERE patient_id = t.id('pat_a1'))
           + (SELECT count(*) FROM public.appointments WHERE patient_id = t.id('pat_a1') AND created_by_role = 'patient')
           + (SELECT count(*) FROM public.consents WHERE patient_id = t.id('pat_a1'))
           + (SELECT count(*) FROM public.account_events WHERE patient_id = t.id('pat_a1')), 0::bigint, 'alle Patientendaten geloescht');

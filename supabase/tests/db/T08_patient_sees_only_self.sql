@@ -9,7 +9,8 @@ DECLARE tbl text;
 BEGIN
   -- Tabellen mit patient_id: nur eigene Zeilen, und eigene sind sichtbar
   FOREACH tbl IN ARRAY ARRAY['injuries', 'plans', 'treaters', 'appointments', 'history_entries', 'consents',
-                             'account_events', 'training_sessions', 'exercise_results'] LOOP
+                             'account_events', 'training_sessions', 'exercise_results', 'session_checkups',
+                             'session_checkup_items'] LOOP
     PERFORM t.is(t.count(format('SELECT 1 FROM public.%I WHERE patient_id <> %L', tbl, t.id('pat_a1'))), 0::bigint,
                  format('Patient sieht keine fremden Zeilen in %s', tbl));
     PERFORM t.ok(t.count(format('SELECT 1 FROM public.%I WHERE patient_id = %L', tbl, t.id('pat_a1'))) > 0,
@@ -28,6 +29,6 @@ SELECT t.as_admin();
 SELECT t.is((SELECT string_agg(c.relname, ', ') FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
               WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v', 'p')
                 AND c.relname NOT IN ('injuries', 'plans', 'treaters', 'appointments', 'history_entries', 'consents',
-                  'account_events', 'training_sessions', 'exercise_results', 'practices', 'physios', 'invitations',
+                  'account_events', 'training_sessions', 'exercise_results', 'session_checkups', 'session_checkup_items', 'practices', 'physios', 'invitations',
                   'redeem_attempts', 'plan_templates', 'patients', 'phases', 'plan_items', 'exercises')),
             NULL, 'jede Tabelle in public ist in diesem Test eingeordnet');

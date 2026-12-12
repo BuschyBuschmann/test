@@ -5,7 +5,8 @@
 \o /dev/null
 SELECT t.seed_base();
 CREATE TEMP TABLE deleted_tbl (tbl text, cond text);
-INSERT INTO deleted_tbl VALUES ('training_sessions', 'true'), ('exercise_results', 'true'), ('consents', 'true'),
+INSERT INTO deleted_tbl VALUES ('training_sessions', 'true'), ('exercise_results', 'true'), ('session_checkups', 'true'),
+  ('session_checkup_items', 'true'), ('consents', 'true'),
   ('account_events', 'true'), ('appointments', 'created_by_role = ''patient''');
 CREATE TEMP TABLE kept_tbl (tbl text, cond text);
 INSERT INTO kept_tbl VALUES ('patients', 'true'), ('injuries', 'true'), ('plans', 'true'), ('treaters', 'true'),
