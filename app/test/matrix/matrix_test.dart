@@ -110,6 +110,14 @@ void main() {
         f.addAll(sweep.findings);
         _report.sweepCandidates += sweep.candidates;
         _report.sweepTapped += sweep.tapped;
+        // Ausgenommene Scrim-Ziele (Tippunkt auf einem Textfeld) ins Protokoll.
+        for (final String label in sweep.skipped) {
+          // ignore: avoid_print
+          print(
+            'Matrix: Scrim-Ziel "$label" über Textfeld ausgenommen '
+            '(${s.id})',
+          );
+        }
         f.addAll(takeLayoutExceptions(tester));
         await tester.pumpWidget(const SizedBox.shrink());
         semantics.dispose();

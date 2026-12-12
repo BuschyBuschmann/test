@@ -34,6 +34,7 @@ class RecordAppointmentRow extends StatelessWidget {
     required this.entry,
     this.onEdit,
     this.editFocusNode,
+    this.currentYear,
   });
 
   final AppointmentEntry entry;
@@ -43,6 +44,9 @@ class RecordAppointmentRow extends StatelessWidget {
 
   /// Fokus des Bearbeiten-Knopfs (Fokusrückgabe nach dem Sheet).
   final FocusNode? editFocusNode;
+
+  /// Laufendes Jahr: nur Termine in einem anderen Jahr nennen das Jahr.
+  final int? currentYear;
 
   /// Chip-Zustand eines Eintrags; `null` = kein Chip. Nur eigene, ausstehende
   /// Termine tragen einen (B3-A7).
@@ -71,7 +75,10 @@ class RecordAppointmentRow extends StatelessWidget {
     final Appointment a = entry.appointment;
     final StatusKind? status = statusFor(entry);
     final String category = appointmentCategoryLabel(a);
-    final String date = formatAppointmentDate(a.startsAt);
+    final String date = formatAppointmentDate(
+      a.startsAt,
+      currentYear: currentYear,
+    );
     final String time = formatAppointmentTime(a.startsAt);
     final String? location = a.location?.trim();
     final bool hasLocation = location != null && location.isNotEmpty;
@@ -105,7 +112,10 @@ class RecordAppointmentRow extends StatelessWidget {
               children: <Widget>[
                 Text(a.title, style: t.bodyStrong.copyWith(color: c.text1)),
                 Text(
-                  S.labelWithMeta(category, formatAppointmentWhen(a.startsAt)),
+                  S.labelWithMeta(
+                    category,
+                    formatAppointmentWhen(a.startsAt, currentYear: currentYear),
+                  ),
                   style: t.secondary.copyWith(color: c.text2),
                 ),
                 if (hasLocation)
@@ -140,6 +150,8 @@ class RecordAppointmentRow extends StatelessWidget {
                 tooltip: S.appointmentEditLabel(a.title),
                 onPressed: onEdit,
                 focusNode: editFocusNode,
+                // Tor zu: der Stift ist deaktiviert und sieht auch so aus.
+                color: onEdit == null ? c.text3 : null,
               ),
             ],
           ],

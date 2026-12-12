@@ -159,6 +159,121 @@ void main() {
     h.dispose();
   });
 
+  testWidgets('Ziel, dessen Tippunkt auf ein Textfeld fällt (Scrim unter einem '
+      'Sheet), ist kein Kandidat; Gegenprobe: ein Tipp in ein Textfeld lässt '
+      'unter RM eine Animation laufen', (WidgetTester tester) async {
+    final SemanticsHandle h = tester.ensureSemantics();
+    Widget page(Map<String, int> taps) => Stack(
+      children: <Widget>[
+        Semantics(
+          button: true,
+          label: 'Schließen',
+          onTap: () =>
+              taps.update('Schließen', (int n) => n + 1, ifAbsent: () => 1),
+          excludeSemantics: true,
+          child: const SizedBox.expand(),
+        ),
+        const Center(
+          child: SizedBox(width: 300, height: 60, child: TextField()),
+        ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: Semantics(
+            button: true,
+            label: 'Los',
+            onTap: () =>
+                taps.update('Los', (int n) => n + 1, ifAbsent: () => 1),
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () =>
+                  taps.update('Los', (int n) => n + 1, ifAbsent: () => 1),
+              child: const SizedBox(width: 120, height: 48),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    // Gegenprobe: der Tipp in das Feld allein lässt eine Animation laufen
+    // (ohne die Ausnahme wäre das der Befund „RM ohne laufende Animation“).
+    final Map<String, int> probe = <String, int>{};
+    await _pumpRm(tester, page(probe));
+    await tester.pumpAndSettle();
+    await pastReducedLimit(tester);
+    expect(tester.binding.transientCallbackCount, 0);
+    await tester.tap(find.byType(TextField));
+    await pastReducedLimit(tester);
+    expect(
+      checkReducedMotion(
+        tester,
+        allowProgress: false,
+      ).map((Finding f) => f.check),
+      contains('RM ohne laufende Animation'),
+    );
+
+    // Der Durchlauf zählt den Scrim über dem Feld nicht als Kandidaten; „Los“
+    // bleibt, und kein Befund entsteht.
+    final Map<String, int> taps = <String, int>{};
+    Future<void> rebuild() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pumpRm(tester, page(taps));
+      await tester.pumpAndSettle();
+    }
+
+    await rebuild();
+    final TapSweep sweep = await tapEveryTarget(
+      tester,
+      rebuild: rebuild,
+      allowProgress: false,
+    );
+    expect(sweep.candidates, 1);
+    expect(sweep.tapped, 1);
+    expect(sweep.findings, isEmpty);
+    expect(taps, <String, int>{'Los': 1});
+    // Die Ausnahme steht im Protokoll.
+    expect(sweep.skipped, <String>['Schließen']);
+    await tester.pumpWidget(const SizedBox.shrink());
+    h.dispose();
+  });
+
+  testWidgets('nur Barrieren sind ausgenommen: ein kleines Ziel über einem '
+      'Textfeld bleibt Kandidat', (WidgetTester tester) async {
+    final SemanticsHandle h = tester.ensureSemantics();
+    Widget page() => Stack(
+      children: <Widget>[
+        const Center(
+          child: SizedBox(width: 300, height: 60, child: TextField()),
+        ),
+        Center(
+          child: Semantics(
+            button: true,
+            label: 'Schließen',
+            onTap: () {},
+            excludeSemantics: true,
+            child: const SizedBox(width: 40, height: 40),
+          ),
+        ),
+      ],
+    );
+    Future<void> rebuild() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pumpRm(tester, page());
+      await tester.pumpAndSettle();
+    }
+
+    await rebuild();
+    final TapSweep sweep = await tapEveryTarget(
+      tester,
+      rebuild: rebuild,
+      allowProgress: false,
+    );
+    expect(sweep.candidates, 1);
+    expect(sweep.skipped, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+    h.dispose();
+  });
+
   testWidgets('settle: Szenario mit Dauer-Animation läuft 60 Frames, sonst '
       'pumpAndSettle', (WidgetTester tester) async {
     int frames = 0;

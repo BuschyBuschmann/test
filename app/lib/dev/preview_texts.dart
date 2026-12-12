@@ -23,6 +23,8 @@ abstract final class PreviewTexts {
   static const String dateValue = '3. September 2026';
   static const String yourData = 'Deine Daten';
   static const String boundInjury = 'Kreuzband';
+  static const String appointmentTitleSample = 'Massage';
+  static const String appointmentTitleChanged = 'Zahnarzt Dr. Weiß';
   static const String injuryOtherValue = 'Schulter ausgekugelt';
 
   static const String cardText = 'Karte: opake Fläche, Haarlinie, kein Blur.';

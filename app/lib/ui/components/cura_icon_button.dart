@@ -20,6 +20,7 @@ class CuraIconButton extends StatelessWidget {
     this.autofocus = false,
     this.focusNode,
     this.outlined = false,
+    this.color,
   });
 
   final CuraIconData icon;
@@ -32,6 +33,10 @@ class CuraIconButton extends StatelessWidget {
 
   /// Dauerhafter Rand `control` (Mikrofon-Knopf); sonst nur bei Hohem Kontrast.
   final bool outlined;
+
+  /// Symbolfarbe; `null` = `text1` (Standard). Ein deaktivierter Knopf kann so
+  /// leiser gezeichnet werden (`text3`).
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +62,7 @@ class CuraIconButton extends StatelessWidget {
             child: Center(
               child: CuraIcon(
                 icon,
-                color: c.text1,
+                color: color ?? c.text1,
                 size: CuraIconSize.nav,
                 semanticLabel: null,
               ),

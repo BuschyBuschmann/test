@@ -74,7 +74,11 @@ class RecordOverview {
     return RecordOverview(
       injuryLabel: framework.injury?.label,
       hasPlan: hasPlan,
-      week: hasPlan && path.available ? path.week : 0,
+      // Ohne Verletzungsdatum gibt es keine „Woche N“ (der Pfad zählt dann ab
+      // heute und lieferte immer Woche 1).
+      week: hasPlan && path.available && framework.injury != null
+          ? path.week
+          : 0,
       phase: hasPlan && path.available ? path.phase : 0,
       phaseTitle: hasPlan ? (path.phaseTitle ?? current?.title) : null,
       phaseLines: List<PlanPhaseLine>.unmodifiable(lines),
@@ -101,7 +105,8 @@ class RecordOverview {
   /// Plan mit mindestens einer Phase vorhanden.
   final bool hasPlan;
 
-  /// „Woche N“ und Phase P (1-basiert); 0 ohne Plan.
+  /// „Woche N“ und Phase P (1-basiert); 0 ohne Plan, `week` auch 0 ohne
+  /// Verletzungsdatum.
   final int week;
   final int phase;
   final String? phaseTitle;
@@ -111,11 +116,10 @@ class RecordOverview {
   /// Zwischenspeicher): der Satz „Zuletzt von deinem Physio geändert“ entfällt.
   final LocalDay? planUpdatedOn;
 
-  /// „Zuletzt von deinem Physio geändert: 3. September 2026“; `null` ohne
-  /// Angabe.
+  /// „Zuletzt von deinem Physio geändert: 3. Sept. 2026“; `null` ohne Angabe.
   String? get planUpdatedText {
     final LocalDay? d = planUpdatedOn;
-    return d == null ? null : S.recordPlanUpdated(formatDateFull(d));
+    return d == null ? null : S.recordPlanUpdated(formatDateShortYear(d));
   }
 }
 
@@ -290,19 +294,24 @@ String formatAppointmentTime(DateTime startsAt) {
   return '${_two(t.hour)}:${_two(t.minute)}';
 }
 
-/// „Mi, 14. Okt.“ in Ortszeit.
-String formatAppointmentDate(DateTime startsAt) {
+/// „Mi, 14. Okt.“ in Ortszeit; mit [currentYear] steht das Jahr dabei
+/// („Mi, 14. Okt. 2027“), sobald der Termin nicht in diesem Jahr liegt.
+String formatAppointmentDate(DateTime startsAt, {int? currentYear}) {
   final DateTime t = startsAt.toLocal();
-  return S.appointmentDate(
+  final String base = S.appointmentDate(
     S.weekdaysShort[t.weekday - 1],
     t.day,
     S.monthsShort[t.month - 1],
   );
+  return currentYear != null && t.year != currentYear
+      ? '$base ${t.year}'
+      : base;
 }
 
-/// „Mi, 14. Okt., 14:30“ in Ortszeit.
-String formatAppointmentWhen(DateTime startsAt) =>
-    '${formatAppointmentDate(startsAt)}, ${formatAppointmentTime(startsAt)}';
+/// „Mi, 14. Okt., 14:30“ in Ortszeit (Jahr wie [formatAppointmentDate]).
+String formatAppointmentWhen(DateTime startsAt, {int? currentYear}) =>
+    '${formatAppointmentDate(startsAt, currentYear: currentYear)}, '
+    '${formatAppointmentTime(startsAt)}';
 
 // ---------------------------------------------------------------------------
 // Entwurf (Sheet „Termin“)
@@ -341,17 +350,31 @@ class AppointmentDraft {
     this.date,
     this.time,
     this.location = '',
+  }) : _kept = null;
+
+  const AppointmentDraft._(
+    this._kept, {
+    required this.title,
+    required this.date,
+    required this.time,
+    required this.location,
   });
 
   const AppointmentDraft.empty() : this();
 
-  /// Entwurf zum Ändern: Datum und Uhrzeit in Ortszeit.
+  /// Entwurf zum Ändern: Datum und Uhrzeit in Ortszeit. Der gespeicherte
+  /// Zeitpunkt bleibt erhalten, solange Datum und Uhrzeit nicht geändert
+  /// werden (Doppelstunde beim Ende der Sommerzeit: 02:30 gibt es zweimal und
+  /// lässt sich aus der Ortszeit allein nicht zurückrechnen).
   factory AppointmentDraft.fromAppointment(Appointment a) {
     final DateTime t = a.startsAt.toLocal();
-    return AppointmentDraft(
+    final LocalDay day = LocalDay.from(t);
+    final DraftTime time = DraftTime(t.hour, t.minute);
+    return AppointmentDraft._(
+      _KeptStart(day, time, a.startsAt.toUtc()),
       title: a.title,
-      date: LocalDay.from(t),
-      time: DraftTime(t.hour, t.minute),
+      date: day,
+      time: time,
       location: a.location ?? '',
     );
   }
@@ -361,12 +384,17 @@ class AppointmentDraft {
   final DraftTime? time;
   final String location;
 
+  /// Ausgangszeitpunkt eines geänderten Termins (nur über
+  /// [AppointmentDraft.fromAppointment]).
+  final _KeptStart? _kept;
+
   AppointmentDraft copyWith({
     String? title,
     LocalDay? date,
     DraftTime? time,
     String? location,
-  }) => AppointmentDraft(
+  }) => AppointmentDraft._(
+    _kept,
     title: title ?? this.title,
     date: date ?? this.date,
     time: time ?? this.time,
@@ -398,6 +426,8 @@ class AppointmentDraft {
     final LocalDay? d = date;
     final DraftTime? t = time;
     if (d == null || t == null) return null;
+    final _KeptStart? k = _kept;
+    if (k != null && k.date == d && k.time == t) return k.startsAt;
     return DateTime(d.year, d.month, d.day, t.hour, t.minute).toUtc();
   }
 
@@ -408,6 +438,15 @@ class AppointmentDraft {
       date == other.date &&
       time == other.time &&
       locationOrNull == other.locationOrNull;
+}
+
+/// Ausgangszeitpunkt samt der Ortszeit, aus der er entstand.
+class _KeptStart {
+  const _KeptStart(this.date, this.time, this.startsAt);
+
+  final LocalDay date;
+  final DraftTime time;
+  final DateTime startsAt;
 }
 
 // ---------------------------------------------------------------------------
@@ -455,3 +494,46 @@ List<HistoryEntry> sortedHistory(Iterable<HistoryEntry> entries) =>
         return db.compareTo(da);
       }),
     );
+
+/// Anfangsbuchstabe für den Avatar eines Behandlers: Titel wie „Dr.“,
+/// „Prof.“ oder „Dr. med.“ am Anfang des Namens werden übersprungen
+/// („Dr. Muster“ → „M“). Besteht der Name nur aus Titeln, zählt der erste
+/// Buchstabe.
+String treaterInitial(String name) {
+  // Eindeutige Titel gelten auch ohne Punkt („prof Klein“), mehrdeutige Kürzel,
+  // die auch Vornamen sind („Phil“, „Nat“, „Mag“), nur mit Punkt („phil.“).
+  const Set<String> plain = <String>{'dr', 'prof', 'pd'};
+  const Set<String> dotted = <String>{
+    'med',
+    'dipl',
+    'ing',
+    'mag',
+    'rer',
+    'nat',
+    'phil',
+    'habil',
+  };
+  bool isTitle(String token) {
+    final List<String> parts = token
+        .toLowerCase()
+        .split(RegExp(r'[.\-]'))
+        .where((String p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return false;
+    final bool hasDot = token.contains('.');
+    return parts.every(
+      (String p) => plain.contains(p) || (hasDot && dotted.contains(p)),
+    );
+  }
+
+  final List<String> tokens = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((String t) => t.isNotEmpty)
+      .toList();
+  if (tokens.isEmpty) return '';
+  for (final String t in tokens) {
+    if (!isTitle(t)) return String.fromCharCode(t.runes.first).toUpperCase();
+  }
+  return String.fromCharCode(tokens.first.runes.first).toUpperCase();
+}

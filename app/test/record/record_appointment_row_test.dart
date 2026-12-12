@@ -139,7 +139,7 @@ void main() {
       );
       expect(
         find.bySemanticsLabel(
-          'Termin, Termin, Kontrolle, Mi, 14. Okt., 14:30 Uhr, von dir',
+          'Termin, Kontrolle, Mi, 14. Okt., 14:30 Uhr, von dir',
         ),
         findsOneWidget,
       );
@@ -169,7 +169,7 @@ void main() {
       expect(find.byWidgetPredicate(_hasIcon(CuraIcons.sync)), findsOneWidget);
       expect(
         find.bySemanticsLabel(
-          'Termin, Termin, Kontrolle, Mi, 14. Okt., 14:30 Uhr, von dir, '
+          'Termin, Kontrolle, Mi, 14. Okt., 14:30 Uhr, von dir, '
           'Wird gesendet',
         ),
         findsOneWidget,
@@ -191,7 +191,7 @@ void main() {
       expect(find.byWidgetPredicate(_hasIcon(CuraIcons.pause)), findsOneWidget);
       expect(
         find.bySemanticsLabel(
-          'Termin, Termin, Kontrolle, Mi, 14. Okt., 14:30 Uhr, von dir, '
+          'Termin, Kontrolle, Mi, 14. Okt., 14:30 Uhr, von dir, '
           'Wartet auf Verbindung, Praxis',
         ),
         findsOneWidget,

@@ -192,3 +192,12 @@ Der Nutzer hat den Plan freigegeben ("Ja, ausführen"). Entscheidungen zu den bl
 - **R3:** `Plan.updatedAt` aus `plans.updated_at` wird in B3-1 ergänzt (alter Zwischenspeicher bleibt lesbar).
 - **R4 bis R12:** Annahmen wie im Plan.
 - Status: **freigegeben**. Commit und Push nach jedem geprüften Paket; neue Goldens nur mit Nutzerfreigabe.
+
+## Abweichungen (Stand F2-4b3-K)
+
+- **Chip unter dem Text** (statt rechts neben dem Bearbeiten-Knopf): bei 320 dp und 200 % Schrift bleibt so die ganze Breite für den Text (`RecordAppointmentRow`). Entscheidung des Nutzers: bleibt.
+- **Überlagerung nur in `_clearMemory` abräumen**, nicht in `_invalidateLoads`: Grund ist eine abgebrochene Löschung („Alles löschen“ scheitert, der Plan und die gesendeten, noch nicht neu geladenen Termine bleiben sichtbar).
+- **19 statt 14 Szenarien** (`ak-*`): 18 nach B3-5, dazu `ak-record-empty-end` (leere Karten am Seitenende) aus der Design-Abnahme.
+- **Datei der Szenarien:** `lib/dev/scenarios_akte_plan.dart` (nicht in `scenarios.dart`).
+- **Zeit beim Ändern:** der gespeicherte Zeitpunkt bleibt erhalten, solange Datum und Uhrzeit im Formular nicht geändert werden (Doppelstunde beim Ende der Sommerzeit; `AppointmentDraft.fromAppointment`).
+- **Harness-Ausnahme** (`test/matrix/matrix_harness.dart`): nur Schließen-Ziele einer Barriere (Beschriftung „Schließen“, fast bildschirmfüllend), deren Tippunkt auf ein Textfeld fällt, sind keine Kandidaten des Tipp-Durchlaufs; jede Ausnahme steht im Protokoll (`TapSweep.skipped`, Ausgabe im Matrix-Lauf). KONVENTIONEN.md unverändert.

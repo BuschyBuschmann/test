@@ -10,9 +10,11 @@
 // - Datum: `showCuraDatePicker` von „heute minus 1 Jahr“ bis „heute plus 3
 //   Jahre“ (R10; ein vorhandener, weiter entfernter Termin bleibt wählbar).
 //   Uhrzeit: `showCuraTimePicker` im Eingabemodus Tastatur (R5).
-// - „Speichern“ ist nur bei `AppointmentDraft.canSave` aktiv. Fehlende
-//   Pflichtfelder nennt je ein Hinweis mit Symbol und Text, sobald der Nutzer
-//   etwas geändert hat.
+// - „Speichern“ ist nur bei `AppointmentDraft.canSave` aktiv. Ein fehlendes
+//   Pflichtfeld nennt ein Hinweis (eine Zeile aus Symbol und Text, kein
+//   Kasten: „Titel fehlt“), aber erst, wenn der Nutzer das Feld berührt und
+//   wieder verlassen hat (Fokus weg bzw. Datums-/Uhrzeitwähler geschlossen);
+//   wer gerade tippt, bekommt keinen Fehler vorgehalten.
 // - Das Sheet schließt nach dem ersten Speichern; ein zweiter Tipp (Doppeltipp)
 //   ruft [onSave] nicht noch einmal auf und legt so keinen zweiten Termin an.
 // - Schließen mit Änderungen (X, Zurück, Escape, Scrim, Wischen) fragt über den
@@ -32,8 +34,8 @@ import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
 import '../components/cura_buttons.dart';
+import '../components/field_hint.dart';
 import '../components/input_field.dart';
-import '../components/notice_card.dart';
 import '../components/sheet_title_bar.dart';
 import '../data_sheet/discard_dialog.dart';
 import '../routes/cura_date_picker.dart';
@@ -130,16 +132,17 @@ class _AppointmentSheetState extends State<AppointmentSheet> {
   late AppointmentDraft _draft;
   late final TextEditingController _title;
   late final TextEditingController _location;
+  final FocusNode _titleFocus = FocusNode(debugLabel: 'Termin-Titel');
   final FocusNode _dateFocus = FocusNode(debugLabel: 'Termin-Datum');
   final FocusNode _timeFocus = FocusNode(debugLabel: 'Termin-Uhrzeit');
   final FocusNode _deleteFocus = FocusNode(debugLabel: 'Termin löschen');
   bool _discardOpen = false;
   bool _deleteOpen = false;
 
-  /// Der Nutzer hat etwas eingegeben oder gewählt: ab dann nennen Hinweise die
-  /// fehlenden Pflichtfelder (auch wenn der Inhalt dem Ausgangswert gleicht,
-  /// z. B. ein Titel nur aus Leerzeichen).
-  bool _touched = false;
+  /// Felder, die der Nutzer berührt und wieder verlassen hat: nur für sie
+  /// nennt ein Hinweis, dass sie fehlen.
+  final Set<AppointmentDraftField> _left = <AppointmentDraftField>{};
+  final Map<FocusNode, bool> _hadFocus = <FocusNode, bool>{};
 
   /// Gespeichert oder gelöscht: das Sheet schließt, nichts wird wiederholt.
   bool _done = false;
@@ -156,12 +159,35 @@ class _AppointmentSheetState extends State<AppointmentSheet> {
     _draft = _initial;
     _title = TextEditingController(text: _draft.title);
     _location = TextEditingController(text: _draft.location);
+    _watch(_titleFocus, AppointmentDraftField.title);
+    _watch(_dateFocus, AppointmentDraftField.date);
+    _watch(_timeFocus, AppointmentDraftField.time);
+  }
+
+  /// Fokus war da und ist weg: das Feld gilt als verlassen.
+  void _watch(FocusNode node, AppointmentDraftField field) {
+    node.addListener(() {
+      final bool had = _hadFocus[node] ?? false;
+      _hadFocus[node] = node.hasFocus;
+      if (had && !node.hasFocus) {
+        _leave(field);
+      } else if (mounted) {
+        // Fokus gewonnen: ein Titel-Hinweis weicht, solange man tippt.
+        setState(() {});
+      }
+    });
+  }
+
+  void _leave(AppointmentDraftField field) {
+    if (!mounted || _left.contains(field)) return;
+    setState(() => _left.add(field));
   }
 
   @override
   void dispose() {
     _title.dispose();
     _location.dispose();
+    _titleFocus.dispose();
     _dateFocus.dispose();
     _timeFocus.dispose();
     _deleteFocus.dispose();
@@ -170,10 +196,7 @@ class _AppointmentSheetState extends State<AppointmentSheet> {
 
   bool get _dirty => !_draft.sameContentAs(_initial);
 
-  void _update(AppointmentDraft draft) => setState(() {
-    _draft = draft;
-    _touched = true;
-  });
+  void _update(AppointmentDraft draft) => setState(() => _draft = draft);
 
   Future<void> _pickDate() async {
     final AppointmentDateRange range = AppointmentDateRange.from(
@@ -188,6 +211,7 @@ class _AppointmentSheetState extends State<AppointmentSheet> {
     );
     if (!mounted) return;
     if (picked != null) _update(_draft.copyWith(date: LocalDay.from(picked)));
+    _leave(AppointmentDraftField.date);
     _dateFocus.requestFocus();
   }
 
@@ -203,6 +227,7 @@ class _AppointmentSheetState extends State<AppointmentSheet> {
     if (picked != null) {
       _update(_draft.copyWith(time: DraftTime(picked.hour, picked.minute)));
     }
+    _leave(AppointmentDraftField.time);
     _timeFocus.requestFocus();
   }
 
@@ -252,20 +277,19 @@ class _AppointmentSheetState extends State<AppointmentSheet> {
     );
   }
 
-  /// Hinweis zu einem fehlenden Pflichtfeld: `NoticeCard error` mit Symbol und
-  /// Text (nie nur Farbe), als Live-Region.
-  Widget _hint(String text) => Padding(
-    padding: const EdgeInsets.only(top: CuraSpace.s2),
-    child: NoticeCard(kind: NoticeKind.error, message: text),
-  );
+  Widget _hint(String text) => FieldHint(text: text);
 
   @override
   Widget build(BuildContext context) {
     final CuraColors colors = CuraColors.of(context);
     final bool dirty = _dirty;
-    final List<AppointmentDraftField> missing = _touched
-        ? _draft.missing
-        : const <AppointmentDraftField>[];
+    final List<AppointmentDraftField> missing = <AppointmentDraftField>[
+      for (final AppointmentDraftField f in _draft.missing)
+        // Der Titel zeigt keinen Hinweis, solange der Cursor darin steht.
+        if (_left.contains(f) &&
+            !(f == AppointmentDraftField.title && _titleFocus.hasFocus))
+          f,
+    ];
     final LocalDay? date = _draft.date;
     final DraftTime? time = _draft.time;
     final bool canDelete = _isEdit && widget.onDelete != null;
@@ -297,6 +321,7 @@ class _AppointmentSheetState extends State<AppointmentSheet> {
               InputField(
                 label: S.appointmentFieldTitle,
                 controller: _title,
+                focusNode: _titleFocus,
                 textInputAction: TextInputAction.next,
                 onChanged: (String v) => _update(_draft.copyWith(title: v)),
               ),

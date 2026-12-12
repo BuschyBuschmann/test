@@ -144,6 +144,17 @@ class AppSeed {
   final List<String> taps;
 }
 
+/// Zustand der Akte (F2-4b3 B3-5): sie lädt nie bzw. scheitert, obwohl Home
+/// steht (das Start-Gate zeigt Home nur mit Plan; die Prüfumgebung blendet den
+/// Plan für die Akte aus). Nur Prüfumgebung (`ak-record-loading`,
+/// `ak-record-error`).
+enum RecordSeedMode { ready, loading, error }
+
+/// Ein eigener Termin steht in der Warteschlange (`ak-appt-sending`,
+/// `ak-appt-waiting`): „Wird gesendet“ (Versand hängt) bzw. „Wartet auf
+/// Verbindung“ (ein Versuch scheiterte, jeder weitere hängt).
+enum PendingAppointmentSeed { none, sending, waiting }
+
 /// Backend-Modus eines App-Szenarios (F2-4b1-7): ein gebundener Patient mit
 /// diesem Plan. Die Prüfumgebung baut die echte Sitzung über einem
 /// Fake-Backend im Arbeitsspeicher (`preview_backend.dart`); die App startet
@@ -154,6 +165,9 @@ class BoundSeed {
     this.stale = false,
     this.rejectFirstSend = false,
     this.holdRetry = false,
+    this.record = RecordSeedMode.ready,
+    this.pendingAppointment = PendingAppointmentSeed.none,
+    this.writeGateClosed = false,
   });
 
   /// Der Plan des Patienten (Server und, bei [stale], Zwischenspeicher).
@@ -170,6 +184,17 @@ class BoundSeed {
   /// Alle Sendeversuche nach dem abgelehnten hängen (`sh-sync-busy`): bei
   /// „Nochmal senden“ steht der Ring dauerhaft („Wird gesendet“).
   final bool holdRetry;
+
+  /// Laden bzw. Fehler der Akte ([RecordSeedMode]); sonst steht sie bereit.
+  final RecordSeedMode record;
+
+  /// Ein eigener Termin in der Warteschlange (nach dem Start eingereiht).
+  final PendingAppointmentSeed pendingAppointment;
+
+  /// Das Schreibtor der Sitzung ist zu (`canWrite` false, wie bei „Alles
+  /// löschen“ oder Neubindung): „Termin hinzufügen“ und Bearbeiten sind
+  /// deaktiviert.
+  final bool writeGateClosed;
 }
 
 typedef AppSeedBuilder = AppSeed Function(ScenarioEnv env);

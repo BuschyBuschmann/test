@@ -258,17 +258,8 @@ class _RecordScreenState extends State<RecordScreen> {
   // Bau
   // -------------------------------------------------------------------------
 
-  static String? _subtitle(RecordOverview o) {
-    final String label = o.injuryLabel?.trim() ?? '';
-    if (o.hasPlan && o.phase > 0) {
-      return label.isEmpty
-          ? S.profileSubtitleNoInjury(o.phase, o.week)
-          : S.profileSubtitle(label, o.phase, o.week);
-    }
-    return label.isEmpty ? null : label;
-  }
-
-  /// Zurück (48 dp, Anfangsfokus), darunter der Titel mit Untertitel. Bei
+  /// Zurück (48 dp, Anfangsfokus), darunter der Titel (ohne Untertitel: die
+  /// Karte „Verletzung und Plan“ nennt Verletzung, Woche und Phase). Bei
   /// großer Schrift läuft der Titel mit dem Inhalt; der Zurück-Knopf bleibt
   /// stehen.
   Widget _backRow(BuildContext context) {
@@ -291,22 +282,23 @@ class _RecordScreenState extends State<RecordScreen> {
     );
   }
 
-  Widget _title(String? subtitle) => Padding(
-    padding: const EdgeInsets.only(left: CuraSpace.s2),
-    child: PageHeader(title: S.recordTitle, subtitle: subtitle),
+  Widget _title() => const Padding(
+    padding: EdgeInsets.only(left: CuraSpace.s2),
+    child: PageHeader(title: S.recordTitle),
   );
 
   Widget _heading(BuildContext context, String text, {int level = 2}) {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
+    // Gruppen (Ebene 3) sind leiser als die Zeilentitel darunter.
+    final TextStyle style = level == 2
+        ? t.heading.copyWith(color: c.text1)
+        : t.secondary.copyWith(color: c.text2);
     return Semantics(
       container: true,
       header: true,
       headingLevel: level,
-      child: Text(
-        text,
-        style: (level == 2 ? t.heading : t.bodyStrong).copyWith(color: c.text1),
-      ),
+      child: Text(text, style: style),
     );
   }
 
@@ -363,12 +355,13 @@ class _RecordScreenState extends State<RecordScreen> {
     final CuraTypography t = CuraTypography.of(context);
     final String injury = o.injuryLabel?.trim() ?? '';
     final String? phaseTitle = o.phaseTitle;
-    final String stage = S.labelWithMeta(
-      S.weekTitle(o.week),
-      phaseTitle == null || phaseTitle.trim().isEmpty
-          ? S.phaseLineNoInjury(o.phase)
-          : S.phaseLine(o.phase, phaseTitle),
-    );
+    final String phaseLine = phaseTitle == null || phaseTitle.trim().isEmpty
+        ? S.phaseLineNoInjury(o.phase)
+        : S.phaseLine(o.phase, phaseTitle);
+    // Ohne Verletzungsdatum gibt es keine „Woche N“.
+    final String stage = o.week > 0
+        ? S.labelWithMeta(S.weekTitle(o.week), phaseLine)
+        : phaseLine;
     final String? updated = o.planUpdatedText;
     final List<Widget> children = <Widget>[
       if (injury.isEmpty)
@@ -424,12 +417,16 @@ class _RecordScreenState extends State<RecordScreen> {
     String title,
     List<AppointmentEntry> entries,
     bool canWrite,
+    int currentYear,
   ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Padding(
-          padding: const EdgeInsets.only(top: CuraSpace.s2),
+          padding: const EdgeInsets.only(
+            top: CuraSpace.s4,
+            bottom: CuraSpace.s1,
+          ),
           child: _heading(context, title, level: 3),
         ),
         _list(context, <Widget>[
@@ -437,6 +434,7 @@ class _RecordScreenState extends State<RecordScreen> {
             RecordAppointmentRow(
               key: ValueKey<String>('appointment:${e.appointment.id}'),
               entry: e,
+              currentYear: currentYear,
               editFocusNode: e.appointment.isOwn
                   ? _editNode(e.appointment.id)
                   : null,
@@ -458,20 +456,22 @@ class _RecordScreenState extends State<RecordScreen> {
       session.appointmentEntries(),
       session.clock(),
     );
+    final int year = session.clock().toLocal().year;
     return _card(context, S.recordCardAppointments, <Widget>[
       if (groups.isEmpty)
         _emptyText(context, S.recordNoAppointments)
       else ...<Widget>[
         if (groups.upcoming.isNotEmpty)
-          _group(context, S.recordUpcoming, groups.upcoming, canWrite),
+          _group(context, S.recordUpcoming, groups.upcoming, canWrite, year),
         if (groups.past.isNotEmpty)
-          _group(context, S.recordPast, groups.past, canWrite),
+          _group(context, S.recordPast, groups.past, canWrite, year),
       ],
       const SizedBox(height: CuraSpace.s3),
       SecondaryButton(
         label: S.appointmentAdd,
         icon: CuraIcons.plus,
         focusNode: _addFocus,
+        quietWhenDisabled: true,
         onPressed: canWrite ? () => unawaited(_openSheet()) : null,
       ),
     ]);
@@ -493,15 +493,28 @@ class _RecordScreenState extends State<RecordScreen> {
     ]);
   }
 
+  /// Ab dieser Schrift läuft der Titel mit dem Inhalt (nur Zurück bleibt fest).
+  static bool _along(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(CuraSize.textScaleUnit) >=
+      CuraSize.textScaleScrollAlong;
+
+  /// Fester Kopf: Zurück und Titel stehen zusammen unter dem Marker `header`
+  /// (der Zurück-Pfeil gehört zum Kopf und liegt nicht „unter“ ihm).
+  Widget _header(BuildContext context) => KeyedSubtree(
+    key: ProbeKeys.header,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[_backRow(context), _title()],
+    ),
+  );
+
   Widget _ready(
     BuildContext context,
     BackendSession session,
     Framework fw,
     RecordOverview overview,
   ) {
-    final bool along =
-        MediaQuery.textScalerOf(context).scale(CuraSize.textScaleUnit) >=
-        CuraSize.textScaleScrollAlong;
+    final bool along = _along(context);
     final bool canWrite = session.canWrite;
     final List<Widget> blocks = <Widget>[
       if (session.frameworkStale)
@@ -516,8 +529,8 @@ class _RecordScreenState extends State<RecordScreen> {
       _historyCard(context, fw),
     ];
     final Widget title = KeyedSubtree(
-      key: along ? ProbeKeys.scrollHeader : ProbeKeys.header,
-      child: _title(_subtitle(overview)),
+      key: ProbeKeys.scrollHeader,
+      child: _title(),
     );
     final Widget content = ValueListenableBuilder<double>(
       valueListenable: _snackHeight,
@@ -548,7 +561,7 @@ class _RecordScreenState extends State<RecordScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (!along) title,
+        if (along) _backRow(context) else _header(context),
         Expanded(child: content),
       ],
     );
@@ -573,10 +586,48 @@ class _RecordScreenState extends State<RecordScreen> {
         RecordOverview.from(fw, session.derivedPath()),
       );
     } else if (session.frameworkStatus == FrameworkStatus.error) {
+      // Bei großer Schrift entfällt der Titel: er schöbe den Knopf aus dem Bild
+      // (320 × 568 bei 200 %), und die Karte nennt die Akte selbst.
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          KeyedSubtree(key: ProbeKeys.header, child: _title(null)),
+          if (_along(context))
+            // Der sichtbare Titel entfällt; die Überschrift Ebene 1 bleibt für
+            // den Screenreader (unsichtbar, 1 × 1 dp).
+            KeyedSubtree(
+              key: ProbeKeys.header,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _backRow(context),
+                  // Fläche 1 × 1 dp, aber Höhe 0 im Layout (keine Verschiebung):
+                  // ein Knoten ohne Fläche fiele aus dem Semantikbaum.
+                  SizedBox(
+                    height: 0,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: <Widget>[
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          width: CuraSize.hairline,
+                          height: CuraSize.hairline,
+                          child: Semantics(
+                            container: true,
+                            header: true,
+                            headingLevel: 1,
+                            label: S.recordTitle,
+                            child: const SizedBox.shrink(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            _header(context),
           Expanded(
             child: Focus(
               focusNode: _errorFocus,
@@ -592,7 +643,7 @@ class _RecordScreenState extends State<RecordScreen> {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          KeyedSubtree(key: ProbeKeys.header, child: _title(null)),
+          _header(context),
           const Expanded(child: RecordLoadingView()),
         ],
       );
@@ -611,10 +662,7 @@ class _RecordScreenState extends State<RecordScreen> {
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            _backRow(context),
-            Expanded(child: body),
-          ],
+          children: <Widget>[Expanded(child: body)],
         ),
       ),
     );

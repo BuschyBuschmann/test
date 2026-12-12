@@ -226,6 +226,55 @@ void main() {
       expect(session().sentAppointmentCount, 0);
     });
 
+    test('Doppelstunde (Sommerzeit-Ende): ändern erhält den gespeicherten '
+        'Zeitpunkt, unverändert gilt nicht als geändert', () async {
+      await ready();
+      // 2026-10-25 01:30Z ist in Europe/Berlin 02:30 (CET), die zweite
+      // „02:30“ der Nacht. Gegen feste UTC-Werte, in jeder Zeitzone gültig.
+      final DateTime at = DateTime.utc(2026, 10, 25, 1, 30);
+      final Framework base = r.backend.framework!;
+      r.backend.framework = Framework(
+        patient: base.patient,
+        injury: base.injury,
+        plan: base.plan,
+        exercises: base.exercises,
+        treaters: base.treaters,
+        appointments: <Appointment>[
+          ...base.appointments,
+          Appointment(
+            id: 'dz',
+            startsAt: at,
+            title: 'Arzt',
+            author: AppointmentAuthor.patient,
+          ),
+        ],
+        history: base.history,
+      );
+      await session().refreshFramework();
+      final Appointment stored = only('dz').appointment;
+      expect(stored.startsAt, at);
+
+      // Unverändert gespeichert: keine Änderung.
+      final AppointmentDraft same = AppointmentDraft.fromAppointment(stored);
+      expect(
+        (await session().saveOwnAppointment(same, id: 'dz')).write,
+        PlanWrite.unchanged,
+      );
+      expect(queued(), isEmpty);
+
+      // Nur den Titel geändert: `starts_at` bleibt der gespeicherte Wert.
+      final AppointmentWrite w = await session().saveOwnAppointment(
+        same.copyWith(title: 'Hausarzt'),
+        id: 'dz',
+      );
+      expect(w.write, PlanWrite.applied);
+      final OutboxEntry e = queued().single;
+      expect(e.payload['starts_at'], at.toIso8601String());
+      expect(e.payload['title'], 'Hausarzt');
+      await flush();
+      expect(serverRow('dz')!.startsAt, at);
+    });
+
     test('Löschen eines gesendeten Termins: genau ein Delete', () async {
       await ready();
       final String id = await ownSentAppointment();
@@ -371,6 +420,47 @@ void main() {
       gate.complete();
       await older;
       await settle();
+      expect(only(id).sync, AppointmentSync.none);
+      expect(
+        session().framework!.appointments.any((Appointment a) => a.id == id),
+        isTrue,
+      );
+    });
+
+    test('ein älteres frisches Laden A (begann vor dem Senden) endet VOR dem '
+        'Neuladen B; B hängt noch: der Termin steht genau einmal da', () async {
+      await ready();
+      // Die ersten beiden Ladevorgänge hängen einzeln: A (vor dem Senden) und
+      // B (das Neuladen nach dem Senden).
+      final List<Completer<void>> gates = <Completer<void>>[
+        Completer<void>(),
+        Completer<void>(),
+      ];
+      int started = 0;
+      r.backend.beforeFrameworkReturn = () async {
+        if (started < gates.length) await gates[started++].future;
+      };
+      final Future<void> older = session().refreshFramework();
+      await settle();
+      expect(started, 1, reason: 'A hängt');
+      final String id = (await session().saveOwnAppointment(draft('Arzt')))
+          .appointmentId!;
+      await settle();
+      expect(started, 2, reason: 'B (nach dem Senden) hängt');
+      expect(session().sentAppointmentCount, 1);
+      expect(only(id).sync, AppointmentSync.none);
+
+      // A endet zuerst und kennt den Termin nicht: er darf nicht verschwinden.
+      gates[0].complete();
+      await older;
+      await settle();
+      expect(session().sentAppointmentCount, 1, reason: 'Überlagerung bleibt');
+      expect(only(id).sync, AppointmentSync.none);
+
+      // B endet: der Termin steht im Framework, die Überlagerung ist weg.
+      gates[1].complete();
+      await settle();
+      expect(session().sentAppointmentCount, 0);
       expect(only(id).sync, AppointmentSync.none);
       expect(
         session().framework!.appointments.any((Appointment a) => a.id == id),

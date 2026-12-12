@@ -7,7 +7,11 @@ import 'package:curaone/dev/preview_app.dart';
 import 'package:curaone/dev/scenarios.dart';
 import 'package:curaone/dev/text_probe.dart';
 import 'package:curaone/logic/display_settings.dart' show ThemeChoice;
+import 'package:curaone/l10n/strings_de.dart' show S;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderEditable;
+import 'package:flutter/gestures.dart'
+    show HitTestEntry, HitTestResult, HitTestTarget;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/pump_app.dart';
@@ -126,7 +130,12 @@ Future<void> pastReducedLimit(WidgetTester tester) async {
 
 /// Ergebnis von [tapEveryTarget].
 class TapSweep {
-  const TapSweep(this.findings, this.candidates, this.tapped);
+  const TapSweep(
+    this.findings,
+    this.candidates,
+    this.tapped, [
+    this.skipped = const <String>[],
+  ]);
 
   final List<Finding> findings;
 
@@ -135,6 +144,37 @@ class TapSweep {
 
   /// Davon tatsächlich angetippt. Ein Unterschied ist immer auch ein Befund.
   final int tapped;
+
+  /// Protokoll der ausgenommenen Scrim-Ziele (Beschriftung), deren Tippunkt
+  /// auf ein Textfeld fiel ([_isScrimOverTextField]).
+  final List<String> skipped;
+}
+
+/// Fällt der Tippunkt (Mittelpunkt) von [t] auf ein bearbeitbares Textfeld?
+bool _tapLandsOnTextField(WidgetTester tester, TapTarget t) {
+  final HitTestResult result = tester.hitTestOnBinding(t.rect.center);
+  for (final HitTestEntry e in result.path) {
+    final HitTestTarget target = e.target;
+    if (target is RenderEditable) return true;
+  }
+  return false;
+}
+
+/// Ist [t] das Schließen-Ziel einer Barriere (Scrim eines Sheets oder Dialogs)
+/// und fällt sein Tippunkt auf ein Textfeld? Die Barriere trägt die Beschriftung
+/// „Schließen“ und füllt (fast) den ganzen Bildschirm; ein Sheet, dessen
+/// Fläche den Bildschirmmittelpunkt überdeckt (`ak-appt-sheet-new`), lässt
+/// den Tipp auf das Feld statt auf den Scrim treffen. Ein Tipp in ein Textfeld
+/// lässt unter „Bewegung reduzieren“ eine Animation des Frameworks laufen
+/// (auch in `ob1-name`; Gegenprobe in `matrix_harness_test.dart`); der
+/// Schließen-Knopf desselben Sheets bleibt Kandidat und deckt dieselbe Aktion
+/// ab. Nur diese Barrieren sind ausgenommen; jedes andere Ziel über einem Feld
+/// bleibt Kandidat, und jede Ausnahme steht im Protokoll ([TapSweep.skipped]).
+bool _isScrimOverTextField(WidgetTester tester, TapTarget t, Rect view) {
+  if (t.label != S.close) return false;
+  final double covered = t.rect.width * t.rect.height;
+  if (covered < 0.9 * view.width * view.height) return false;
+  return _tapLandsOnTextField(tester, t);
 }
 
 /// Tippt **jedes** sichtbare Tap-Ziel an (R-AB-1) und prüft nach jedem Tipp
@@ -148,22 +188,33 @@ class TapSweep {
 /// Zielen gesucht. Fehlt es dort oder liegt es nicht mehr auf dem Bildschirm,
 /// ist das ein harter Befund: ein übersprungenes Ziel darf nie still bleiben.
 ///
-/// Textfelder und als verdeckt markierte Ziele (außerhalb des Scrollfensters)
-/// sind keine Kandidaten; für diese gilt die Erreichbarkeitsprüfung.
+/// Textfelder, Barrieren-Schließen-Ziele, deren Tippunkt auf ein Textfeld fällt
+/// ([_isScrimOverTextField], protokolliert), und als verdeckt markierte Ziele
+/// (außerhalb des Scrollfensters) sind keine Kandidaten; für diese gilt die
+/// Erreichbarkeitsprüfung.
 Future<TapSweep> tapEveryTarget(
   WidgetTester tester, {
   required Future<void> Function() rebuild,
   required bool allowProgress,
 }) async {
   final Rect view = Offset.zero & viewSize(tester);
-  List<TapTarget> current() =>
-      tapTargets(tester)
-          .where((TapTarget t) => !t.isTextField && !t.hidden)
-          .toList();
+  final List<String> skipped = <String>[];
+  List<TapTarget> current({bool log = false}) {
+    final List<TapTarget> out = <TapTarget>[];
+    for (final TapTarget t in tapTargets(tester)) {
+      if (t.isTextField || t.hidden) continue;
+      if (_isScrimOverTextField(tester, t, view)) {
+        if (log) skipped.add(t.label);
+        continue;
+      }
+      out.add(t);
+    }
+    return out;
+  }
 
   final List<(String, int)> wanted = <(String, int)>[];
   final Map<String, int> seen = <String, int>{};
-  for (final TapTarget t in current()) {
+  for (final TapTarget t in current(log: true)) {
     final int nth = seen.update(t.label, (int n) => n + 1, ifAbsent: () => 0);
     if (view.contains(t.rect.center)) wanted.add((t.label, nth));
   }
@@ -210,5 +261,5 @@ Future<TapSweep> tapEveryTarget(
       ),
     );
   }
-  return TapSweep(out, wanted.length, tapped);
+  return TapSweep(out, wanted.length, tapped, skipped);
 }

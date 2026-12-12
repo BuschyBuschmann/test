@@ -39,7 +39,37 @@ class RecordPhaseRow extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(line.title, style: t.bodyStrong.copyWith(color: c.text1)),
+            // Titel und Marke „aktuell“ in einer Zeile (alle Phasen gleich
+            // hoch); bei großer Schrift darf die Marke darunter umbrechen.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.start,
+              spacing: CuraSpace.s2,
+              children: <Widget>[
+                Text(line.title, style: t.bodyStrong.copyWith(color: c.text1)),
+                if (line.isCurrent)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Padding(
+                        padding: const EdgeInsets.only(top: CuraSpace.s1),
+                        child: CuraIcon(
+                          CuraIcons.play,
+                          color: c.leadText,
+                          size: CuraDim.inlineStartIcon,
+                          filled: true,
+                        ),
+                      ),
+                      const SizedBox(width: CuraSpace.s1),
+                      Text(
+                        S.recordCurrent,
+                        style: t.bodyStrong.copyWith(color: c.text1),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
             Text(
               S.labelWithMeta(
                 S.recordWeeks(line.weeks),
@@ -47,31 +77,6 @@ class RecordPhaseRow extends StatelessWidget {
               ),
               style: t.secondary.copyWith(color: c.text2),
             ),
-            if (line.isCurrent)
-              Padding(
-                padding: const EdgeInsets.only(top: CuraSpace.s1),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.only(top: CuraSpace.s1),
-                      child: CuraIcon(
-                        CuraIcons.play,
-                        color: c.leadText,
-                        size: CuraDim.inlineStartIcon,
-                        filled: true,
-                      ),
-                    ),
-                    const SizedBox(width: CuraSpace.s1),
-                    Expanded(
-                      child: Text(
-                        S.recordCurrent,
-                        style: t.bodyStrong.copyWith(color: c.text1),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
           ],
         ),
       ),

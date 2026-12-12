@@ -2,6 +2,7 @@
 // Warteschlange, Gruppierung, Entwurf, Krankengeschichte.
 import 'package:curaone/l10n/strings_de.dart';
 import 'package:curaone/logic/clock.dart';
+import 'package:curaone/logic/date_format.dart';
 import 'package:curaone/logic/framework.dart';
 import 'package:curaone/logic/outbox.dart';
 import 'package:curaone/logic/path_derivation.dart';
@@ -120,6 +121,23 @@ void main() {
       expect(o.phaseTitle, 'Aufbau');
     });
 
+    test('ohne Verletzungsdatum keine „Woche N“ (week 0), Phase bleibt', () {
+      final DerivedPath path = DerivedPath(
+        model: DerivedPath.unavailable().model,
+        week: 1,
+        phase: 2,
+        phaseTitle: 'Aufbau',
+        unitToComplete: null,
+        fromPlan: true,
+      );
+      final RecordOverview o = RecordOverview.from(_fw(noInjury: true), path);
+      expect(o.hasPlan, isTrue);
+      expect(o.injuryLabel, isNull);
+      expect(o.week, 0);
+      expect(o.phase, 2);
+      expect(o.phaseTitle, 'Aufbau');
+    });
+
     test('kein Plan: hasPlan false, Verletzung bleibt', () {
       final RecordOverview o = RecordOverview.from(
         _fw(noPlan: true),
@@ -175,7 +193,7 @@ void main() {
         o.planUpdatedText,
         startsWith('Zuletzt von deinem Physio geändert: '),
       );
-      expect(o.planUpdatedText, contains('September 2026'));
+      expect(o.planUpdatedText, contains('3.\u00A0Sept.\u00A02026'));
     });
   });
 
@@ -593,6 +611,152 @@ void main() {
       expect(const DraftTime(9, 5), const DraftTime(9, 5));
       expect(const DraftTime(9, 5).hashCode, const DraftTime(9, 5).hashCode);
       expect(const DraftTime(9, 5).toString(), '09:05');
+    });
+  });
+
+  group('Datumsformate der Akte', () {
+    test('Monatskurzform mit Jahr, geschützte Leerzeichen', () {
+      expect(
+        formatDateShortYear(const LocalDay(2026, 9, 20)),
+        '20.\u00A0Sept.\u00A02026',
+      );
+      expect(
+        formatDateShortYear(const LocalDay(2026, 3, 3)),
+        '3.\u00A0März\u00A02026',
+      );
+      expect(
+        S.recordPlanUpdated(formatDateShortYear(const LocalDay(2026, 9, 3))),
+        'Zuletzt von deinem Physio geändert: 3.\u00A0Sept.\u00A02026',
+      );
+    });
+
+    test('Termine: das Jahr nur, wenn es nicht das laufende ist', () {
+      final DateTime a = DateTime(2026, 10, 14, 14, 30).toUtc();
+      final DateTime b = DateTime(2027, 1, 5, 9).toUtc();
+      expect(formatAppointmentDate(a, currentYear: 2026), 'Mi, 14. Okt.');
+      expect(formatAppointmentDate(b, currentYear: 2026), 'Di, 5. Jan. 2027');
+      expect(
+        formatAppointmentWhen(b, currentYear: 2026),
+        'Di, 5. Jan. 2027, 09:00',
+      );
+      // Ohne Angabe wie bisher.
+      expect(formatAppointmentDate(b), 'Di, 5. Jan.');
+    });
+  });
+
+  group('treaterInitial (Titel überspringen)', () {
+    test('Dr., Prof., Dr. med., Prof. Dr.', () {
+      expect(treaterInitial('Dr. Muster'), 'M');
+      expect(treaterInitial('Dr. Lang'), 'L');
+      expect(treaterInitial('Prof. Dr. med. Weiß'), 'W');
+      expect(treaterInitial('Dr.med. Anna Rot'), 'A');
+      expect(treaterInitial('Dipl.-Ing. Bauer'), 'B');
+      expect(treaterInitial('  prof Klein'), 'K');
+      expect(treaterInitial('Dr. rer. nat. Fuchs'), 'F');
+    });
+
+    test('ohne Titel, nur Titel, leer', () {
+      expect(treaterInitial('Muster'), 'M');
+      expect(treaterInitial('änne Koch'), 'Ä');
+      expect(treaterInitial('Dr.'), 'D');
+      expect(treaterInitial('   '), '');
+      expect(treaterInitial(''), '');
+      // „Drees“ ist ein Name, kein Titel.
+      expect(treaterInitial('Drees'), 'D');
+      // Mehrdeutige Kürzel ohne Punkt sind Vornamen und bleiben stehen.
+      expect(treaterInitial('Phil Becker'), 'P');
+      expect(treaterInitial('Nat Schulz'), 'N');
+      expect(treaterInitial('Mag Lang'), 'M');
+      expect(treaterInitial('Med Yilmaz'), 'M');
+      // Mit Punkt sind sie Titel.
+      expect(treaterInitial('Dr. phil. Becker'), 'B');
+      expect(treaterInitial('Mag. Lang'), 'L');
+    });
+  });
+
+  group('Doppelstunde (Ende der Sommerzeit)', () {
+    // 2026-10-25: in Europe/Berlin liegen 00:30Z und 01:30Z beide auf 02:30
+    // Ortszeit (CEST und CET). Aus der Ortszeit allein ließe sich der
+    // gespeicherte Zeitpunkt nicht zurückrechnen. Die Erwartung steht gegen
+    // feste UTC-Werte und gilt in jeder Zeitzone; unter `TZ=Europe/Berlin`
+    // trennt sie erst wirklich (ohne die Erhaltung wäre ein Wert falsch).
+    for (final DateTime at in <DateTime>[
+      DateTime.utc(2026, 10, 25, 0, 30),
+      DateTime.utc(2026, 10, 25, 1, 30),
+    ]) {
+      test('ändern ohne Datum/Uhrzeit zu berühren erhält $at', () {
+        final Appointment a = _appt(
+          'x',
+          at,
+          author: AppointmentAuthor.patient,
+          title: 'Arzt',
+        );
+        final AppointmentDraft d = AppointmentDraft.fromAppointment(a);
+        expect(d.startsAtUtc, at);
+        // Titel oder Ort ändern berührt den Zeitpunkt nicht.
+        expect(d.copyWith(title: 'Anderer').startsAtUtc, at);
+        expect(d.copyWith(location: 'Praxis').startsAtUtc, at);
+        expect(d.sameContentAs(AppointmentDraft.fromAppointment(a)), isTrue);
+      });
+    }
+
+    test('nur das Datum oder nur die Uhrzeit geändert: neu gerechnet, der '
+        'andere Teil bleibt', () {
+      final Appointment a = _appt(
+        'x',
+        DateTime.utc(2026, 10, 25, 1, 30),
+        author: AppointmentAuthor.patient,
+      );
+      final AppointmentDraft d = AppointmentDraft.fromAppointment(a);
+      final DateTime l = a.startsAt.toLocal();
+      // Nur das Datum: gleiche Uhrzeit am Folgetag (Ortszeit).
+      final AppointmentDraft dateOnly = d.copyWith(
+        date: LocalDay.from(l).addDays(1),
+      );
+      expect(dateOnly.time, d.time);
+      expect(
+        dateOnly.startsAtUtc,
+        DateTime(l.year, l.month, l.day + 1, l.hour, l.minute).toUtc(),
+      );
+      // Nur die Uhrzeit: gleicher Tag, neue Uhrzeit.
+      final AppointmentDraft timeOnly = d.copyWith(
+        time: const DraftTime(8, 15),
+      );
+      expect(timeOnly.date, d.date);
+      expect(
+        timeOnly.startsAtUtc,
+        DateTime(l.year, l.month, l.day, 8, 15).toUtc(),
+      );
+      // Beides zurückgesetzt: wieder der gespeicherte Zeitpunkt.
+      expect(dateOnly.copyWith(date: d.date).startsAtUtc, a.startsAt);
+    });
+
+    test('Datum oder Uhrzeit ändern rechnet aus der Ortszeit neu', () {
+      final Appointment a = _appt(
+        'x',
+        DateTime.utc(2026, 10, 25, 1, 30),
+        author: AppointmentAuthor.patient,
+      );
+      final AppointmentDraft d = AppointmentDraft.fromAppointment(a);
+      final DateTime local = a.startsAt.toLocal();
+      final AppointmentDraft moved = d.copyWith(
+        time: DraftTime((local.hour + 1) % 24, local.minute),
+      );
+      expect(
+        moved.startsAtUtc,
+        DateTime(
+          local.year,
+          local.month,
+          local.day,
+          (local.hour + 1) % 24,
+          local.minute,
+        ).toUtc(),
+      );
+      // Zurück auf den Ausgangswert: wieder der gespeicherte Zeitpunkt.
+      expect(
+        moved.copyWith(time: DraftTime(local.hour, local.minute)).startsAtUtc,
+        a.startsAt,
+      );
     });
   });
 

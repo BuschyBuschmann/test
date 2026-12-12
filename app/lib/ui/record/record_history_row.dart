@@ -28,7 +28,11 @@ class RecordHistoryRow extends StatelessWidget {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     final String kind = historyKindLabel(entry.kind);
+    // Sichtbar kurz („20. Sept. 2026“), gesprochen ausgeschrieben.
     final String date = entry.occurredOn == null
+        ? S.historyNoDate
+        : formatDateShortYear(entry.occurredOn!);
+    final String spokenDate = entry.occurredOn == null
         ? S.historyNoDate
         : formatDateFull(entry.occurredOn!);
     final String? note = entry.note?.trim();
@@ -39,7 +43,7 @@ class RecordHistoryRow extends StatelessWidget {
       label: S.recordHistoryLabel(
         kind: kind,
         title: entry.title,
-        date: date,
+        date: spokenDate,
         note: hasNote ? note : null,
       ),
       child: Padding(

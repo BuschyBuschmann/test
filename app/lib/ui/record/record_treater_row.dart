@@ -8,7 +8,6 @@ import 'package:flutter/widgets.dart';
 
 import '../../l10n/strings_de.dart';
 import '../../logic/framework.dart';
-import '../../logic/profile_summary.dart';
 import '../../logic/record_view.dart';
 import '../../theme/cura_colors.dart';
 import '../../theme/cura_metrics.dart';
@@ -25,7 +24,7 @@ class RecordTreaterRow extends StatelessWidget {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     final List<String> contact = treaterContactLines(treater);
-    final String initial = nameInitial(treater.name);
+    final String initial = treaterInitial(treater.name);
     return Semantics(
       container: true,
       excludeSemantics: true,

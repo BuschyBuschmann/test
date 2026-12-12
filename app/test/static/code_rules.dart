@@ -16,6 +16,7 @@ import 'code_scan.dart';
 /// Handlungsfarbe).
 const Set<String> kStatusTokenAllowlist = <String>{
   'lib/ui/components/notice_card.dart', // Fehlerkarte
+  'lib/ui/components/field_hint.dart', // Hinweiszeile unter einem Feld
   'lib/ui/components/code_field.dart', // Rand bei Codefehler (Text im Fehlerblock)
   'lib/ui/components/info_chip.dart', // Warn-Chip
   'lib/ui/components/bottom_nav.dart', // Zähler der Chats

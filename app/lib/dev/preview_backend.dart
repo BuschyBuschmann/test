@@ -20,8 +20,10 @@ import '../data/outbox_store.dart';
 import '../logic/app_state.dart';
 import '../logic/backend_failure.dart';
 import '../logic/clock.dart';
+import '../logic/framework.dart' show Framework;
 import '../logic/manny_text_source.dart';
 import '../logic/outbox.dart';
+import '../logic/record_view.dart' show AppointmentDraft, DraftTime;
 import '../state/app_controller.dart';
 import '../state/backend_session.dart';
 import '../state/session_sources.dart';
@@ -30,6 +32,9 @@ import '../ui/today/today_source.dart';
 import 'fake_backend.dart';
 import 'preview_stores.dart';
 import 'scenario_core.dart';
+
+/// Titel des Termins in der Warteschlange ([PendingAppointmentSeed]).
+const String kPendingAppointmentTitle = 'Massage';
 
 /// Konto der Szenarien (Patienten-ID des Fake-Backends).
 const String kPreviewPatientId = '11111111-1111-4111-8111-111111111111';
@@ -46,6 +51,43 @@ AppState boundState(AppState base, DateTime now) => base.copyWith(
     version: ConsentState.kVersion,
   ),
 );
+
+/// Sitzung der Prüfumgebung: wie die echte, mit zwei Dev-Schaltern für die
+/// Akte (F2-4b3 B3-5). Das Start-Gate zeigt Home nur mit geladenem Plan; für
+/// „Laden“ und „Fehler“ der Akte blendet [hideFramework] das Framework erst
+/// **nach** dem Start aus (Home steht, die Akte sieht keinen Plan), und
+/// [writeGateClosed] schließt das Schreibtor wie „Alles löschen“.
+class PreviewSession extends BackendSession {
+  PreviewSession({
+    required super.backend,
+    required super.controller,
+    required super.sender,
+    required super.frameworks,
+    required super.deleter,
+    required super.accounts,
+    required super.clock,
+  });
+
+  /// Zustand, den die Akte sieht ([RecordSeedMode.ready]: der echte).
+  RecordSeedMode hideFramework = RecordSeedMode.ready;
+
+  /// Schreibtor zu (`canWrite` false).
+  bool writeGateClosed = false;
+
+  @override
+  Framework? get framework =>
+      hideFramework == RecordSeedMode.ready ? super.framework : null;
+
+  @override
+  FrameworkStatus get frameworkStatus => switch (hideFramework) {
+    RecordSeedMode.ready => super.frameworkStatus,
+    RecordSeedMode.loading => FrameworkStatus.loading,
+    RecordSeedMode.error => FrameworkStatus.error,
+  };
+
+  @override
+  bool get canWrite => !writeGateClosed && super.canWrite;
+}
 
 /// Sitzung, Quellen und Startfunktion eines gebundenen App-Szenarios.
 class PreviewBackendStack {
@@ -82,12 +124,29 @@ class PreviewBackendStack {
         };
       }
     }
+    if (seed.pendingAppointment != PendingAppointmentSeed.none) {
+      // Ein eigener Termin soll in der Warteschlange stehen bleiben: „sending“
+      // (der Versand hängt von Anfang an) oder „waiting“ (der erste Versuch
+      // scheitert ohne Verbindung, jeder weitere hängt).
+      final bool waiting =
+          seed.pendingAppointment == PendingAppointmentSeed.waiting;
+      int attempts = 0;
+      if (waiting) {
+        backend.scriptedFailures.add(
+          const BackendFailure(FailureKind.unreachable),
+        );
+      }
+      backend.onSend = (OutboxEntry _) async {
+        attempts++;
+        if (!waiting || attempts > 1) await Completer<void>().future;
+      };
+    }
     final MemoryKeyValueStore kv = MemoryKeyValueStore();
     final StoreOutboxStore outboxStore = StoreOutboxStore(kv);
     final StoreFrameworkCache cache = StoreFrameworkCache(kv);
     final List<DataEraser> erasers = <DataEraser>[store, cache, outboxStore];
 
-    late final BackendSession session;
+    late final PreviewSession session;
     final OutboxSender sender = OutboxSender(
       store: outboxStore,
       backend: backend,
@@ -102,7 +161,7 @@ class PreviewBackendStack {
       erasers: erasers,
       backendDeletion: () => session.deleteEverything(),
     );
-    session = BackendSession(
+    session = PreviewSession(
       backend: backend,
       controller: controller,
       sender: sender,
@@ -143,6 +202,21 @@ class PreviewBackendStack {
       } on Object {
         // Der Fehlerzustand gehört dem Szenario (hier nicht vorgesehen).
       }
+      if (seed.pendingAppointment != PendingAppointmentSeed.none) {
+        // Über den echten Schreibweg der Sitzung (Tor, Warteschlange): zwei
+        // Tage nach „heute“, 17:30, in Ortszeit.
+        final DateTime now = clock();
+        final DateTime day = DateTime(now.year, now.month, now.day + 2);
+        await session.saveOwnAppointment(
+          AppointmentDraft(
+            title: kPendingAppointmentTitle,
+            date: LocalDay(day.year, day.month, day.day),
+            time: const DraftTime(17, 30),
+          ),
+        );
+      }
+      session.hideFramework = seed.record;
+      session.writeGateClosed = seed.writeGateClosed;
     }
 
     return PreviewBackendStack._(
@@ -153,7 +227,7 @@ class PreviewBackendStack {
   }
 
   final AppController controller;
-  final BackendSession session;
+  final PreviewSession session;
   final Future<void> Function(AppController) startup;
 
   PathSource get pathSource => SessionPathSource(session);

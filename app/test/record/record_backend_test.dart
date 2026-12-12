@@ -398,9 +398,11 @@ void main() {
       await pumpRecord(tester);
       final d = r.session.derivedPath();
       expect(inRecord(find.text(S.recordTitle)), findsOneWidget);
+      // Kein Untertitel mehr im Kopf: Verletzung, Woche und Phase stehen in
+      // Karte 1.
       expect(
-        inRecord(find.text(S.profileSubtitle('Kreuzband', d.phase, d.week))),
-        findsOneWidget,
+        find.text(S.profileSubtitle('Kreuzband', d.phase, d.week)),
+        findsNothing,
       );
       final List<String> headings = <String>[
         S.recordCardPlan,
@@ -461,7 +463,7 @@ void main() {
       );
       // Zuletzt von deinem Physio geändert.
       final String stamp = S.recordPlanUpdated(
-        formatDateFull(LocalDay.from(_planUpdated.toLocal())),
+        formatDateShortYear(LocalDay.from(_planUpdated.toLocal())),
       );
       expect(find.text(stamp), findsOneWidget);
       // Kein Fortschritt, keine Beispieldaten.
@@ -487,7 +489,10 @@ void main() {
         expect(find.text('Hauptstraße 1, Stuttgart'), findsOneWidget);
         expect(find.text('Mo bis Fr'), findsOneWidget);
         // Initialen im Avatar.
-        expect(find.text('D'), findsNWidgets(2));
+        // Titel „Dr.“ zählt nicht: „Dr. Muster“ → M, „Dr. Lang“ → L.
+        expect(find.text('M'), findsOneWidget);
+        expect(find.text('L'), findsOneWidget);
+        expect(find.text('D'), findsNothing);
         // Keine Anruf-/Mail-Aktion: nichts Tippbares in den Zeilen.
         expect(
           find.descendant(
@@ -583,13 +588,19 @@ void main() {
       );
       expect(
         find.text(
-          S.labelWithMeta('OP', formatDateFull(const LocalDay(2026, 9, 20))),
+          S.labelWithMeta(
+            'OP',
+            formatDateShortYear(const LocalDay(2026, 9, 20)),
+          ),
         ),
         findsOneWidget,
       );
       expect(
         find.text(
-          S.labelWithMeta('Befund', formatDateFull(const LocalDay(2026, 9, 8))),
+          S.labelWithMeta(
+            'Befund',
+            formatDateShortYear(const LocalDay(2026, 9, 8)),
+          ),
         ),
         findsOneWidget,
       );
@@ -649,6 +660,24 @@ void main() {
         ),
         findsOneWidget,
       );
+      // Eigener Termin: „Termin“ nicht doppelt.
+      await tester.ensureVisible(row('o-up'));
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel(RegExp(r'^Termin, Zahnarzt, .*, von dir')),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp('^Termin, Termin')), findsNothing);
+      expect(
+        S.recordAppointmentLabel(
+          category: S.categoryAppointment,
+          title: 'Zahnarzt',
+          date: 'Fr, 9. Okt.',
+          time: '14:30',
+          fromPhysio: false,
+        ),
+        'Termin, Zahnarzt, Fr, 9. Okt., 14:30 Uhr, von dir',
+      );
       handle.dispose();
       await disposeApp(tester);
     });
@@ -666,8 +695,7 @@ void main() {
       );
       expect(find.byType(PlanPendingCard), findsOneWidget);
       expect(find.text(S.recordPlanPendingBody), findsOneWidget);
-      // Untertitel des Kopfs und Zeile der Karte.
-      expect(find.text('Kreuzband'), findsNWidgets(2));
+      expect(find.text('Kreuzband'), findsOneWidget);
       expect(find.byType(RecordPhaseRow), findsNothing);
       expect(find.text(S.recordCardTreaters), findsOneWidget);
       expect(find.text(S.recordCardAppointments), findsOneWidget);
@@ -769,6 +797,7 @@ void main() {
       WidgetTester tester, {
       Object? fetchError,
       Future<void> Function()? hold,
+      double textScale = 1,
     }) async {
       SharedPreferencesAsyncPlatform.instance =
           InMemorySharedPreferencesAsync.empty();
@@ -783,7 +812,7 @@ void main() {
         await r.session.start();
       });
       addTearDown(() => r.dispose());
-      await pumpBackendPath(tester, r, openPath: false);
+      await pumpBackendPath(tester, r, openPath: false, textScale: textScale);
       await tester.tap(
         find.descendant(
           of: find.byType(BottomNav),
@@ -820,6 +849,44 @@ void main() {
       expect(find.text('Zahnarzt'), findsOneWidget);
       await disposeApp(tester);
     });
+
+    testWidgets(
+      'Fehler bei 200 %: kein sichtbarer Titel, aber eine unsichtbare '
+      'Überschrift Ebene 1 für den Screenreader',
+      (WidgetTester tester) async {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        await pumpWithoutPlan(tester, fetchError: netFail, textScale: 2);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(PathErrorView), findsOneWidget);
+        // Der Titel ist nicht sichtbar (kein Text-Widget) …
+        expect(find.text(S.recordTitle), findsNothing);
+        // … die Überschrift Ebene 1 hängt im Semantikbaum: Rundgang ab der
+        // Wurzel (ein Knoten ohne Fläche würde verworfen und fehlte hier).
+        final SemanticsNode root =
+            tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+        final List<SemanticsNode> found = <SemanticsNode>[];
+        void walk(SemanticsNode n) {
+          if (n.label == S.recordTitle &&
+              n.headingLevel == 1 &&
+              n.flagsCollection.isHeader) {
+            found.add(n);
+          }
+          n.visitChildren((SemanticsNode c) {
+            walk(c);
+            return true;
+          });
+        }
+
+        walk(root);
+        expect(found, hasLength(1), reason: 'H1 im Baum ab der Wurzel');
+        expect(found.single.rect.isEmpty, isFalse);
+        handle.dispose();
+        await disposeApp(tester);
+      },
+    );
 
     testWidgets('Laden: Platzhalter, nach 300 ms Ring und „Wird geladen“, '
         'dann der Inhalt', (WidgetTester tester) async {
@@ -1059,8 +1126,9 @@ void main() {
             .onPressed,
         isNull,
       );
-      expect(find.text(S.appointmentErrorDate), findsOneWidget);
-      expect(find.text(S.appointmentErrorTime), findsOneWidget);
+      // Datum und Uhrzeit sind noch unberührt: kein Hinweis.
+      expect(find.text(S.appointmentErrorDate), findsNothing);
+      expect(find.text(S.appointmentErrorTime), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tester.tap(find.text(S.discardConfirm));
@@ -1115,6 +1183,15 @@ void main() {
   });
 
   group('Schreibtor (B3-A11): Knöpfe deaktiviert, nichts eingereiht', () {
+    Color penColor(WidgetTester tester) => tester
+        .widget<CuraIcon>(
+          find.descendant(
+            of: editButton('Zahnarzt'),
+            matching: find.byType(CuraIcon),
+          ),
+        )
+        .color;
+
     void expectGateClosed(WidgetTester tester) {
       expect(addEnabled(tester), isFalse);
       expect(
@@ -1135,6 +1212,7 @@ void main() {
         tester.widget<CuraIconButton>(editButton('Zahnarzt')).onPressed,
         isNotNull,
       );
+      final Color activePen = penColor(tester);
       final Completer<void> gate = Completer<void>();
       r.backend.redeemGate = gate;
       final Future<Object?> redeeming = r.session.redeem('ABCDE-FGHJK');
@@ -1144,6 +1222,8 @@ void main() {
       );
       await tester.pump();
       expectGateClosed(tester);
+      // Der deaktivierte Stift sieht auch so aus (leiser als der aktive).
+      expect(penColor(tester), isNot(activePen));
       // Tippen bleibt wirkungslos.
       await tester.tap(addButton(), warnIfMissed: false);
       await tester.pumpAndSettle();

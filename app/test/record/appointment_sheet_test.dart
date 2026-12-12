@@ -8,6 +8,7 @@ import 'package:curaone/logic/framework.dart';
 import 'package:curaone/logic/record_view.dart';
 import 'package:curaone/theme/cura_icons.dart';
 import 'package:curaone/ui/components/cura_buttons.dart';
+import 'package:curaone/ui/components/cura_card.dart';
 import 'package:curaone/ui/components/cura_text_field.dart';
 import 'package:curaone/ui/components/input_field.dart';
 import 'package:curaone/ui/data_sheet/discard_dialog.dart';
@@ -136,29 +137,54 @@ void main() {
       expect(find.text(S.appointmentErrorTitle), findsNothing);
     });
 
-    testWidgets(
-      'nach der ersten Eingabe nennen Hinweise die fehlenden Felder',
-      (WidgetTester tester) async {
-        await _open(tester);
-        await tester.enterText(_titleField, 'Kontrolle');
-        await tester.pump();
-        expect(find.text(S.appointmentErrorTitle), findsNothing);
-        expect(find.text(S.appointmentErrorDate), findsOneWidget);
-        expect(find.text(S.appointmentErrorTime), findsOneWidget);
-        // Symbol und Text, nie nur Farbe.
-        expect(
-          find.byWidgetPredicate(
-            (Widget w) =>
-                w is CuraIcon && identical(w.data, CuraIcons.alertTriangle),
-          ),
-          findsNWidgets(2),
-        );
-        expect(_saveEnabled(tester), isFalse);
-        await tester.enterText(_titleField, '   ');
-        await tester.pump();
-        expect(find.text(S.appointmentErrorTitle), findsOneWidget);
-      },
-    );
+    testWidgets('Hinweise erst für berührte und verlassene Felder, als eine '
+        'Zeile aus Symbol und Text ohne Kasten', (WidgetTester tester) async {
+      await _open(tester);
+      // Eingabe allein (Feld noch im Fokus): kein Hinweis.
+      await tester.enterText(_titleField, 'Kontrolle');
+      await tester.pump();
+      expect(find.text(S.appointmentErrorTitle), findsNothing);
+      expect(find.text(S.appointmentErrorDate), findsNothing);
+      expect(find.text(S.appointmentErrorTime), findsNothing);
+
+      // Datumswähler geöffnet und ohne Wahl geschlossen: Datum verlassen.
+      await tester.tap(_dateField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pumpAndSettle();
+      expect(find.text(S.appointmentErrorDate), findsOneWidget);
+      expect(find.text(S.appointmentErrorTime), findsNothing);
+      expect(find.text(S.appointmentErrorTitle), findsNothing);
+      // Symbol und Text, nie nur Farbe.
+      expect(
+        find.byWidgetPredicate(
+          (Widget w) =>
+              w is CuraIcon && identical(w.data, CuraIcons.alertTriangle),
+        ),
+        findsOneWidget,
+      );
+      // Kein Kasten: keine Karte um den Hinweis.
+      expect(
+        find.ancestor(
+          of: find.text(S.appointmentErrorDate),
+          matching: find.byType(CuraCard),
+        ),
+        findsNothing,
+      );
+      expect(_saveEnabled(tester), isFalse);
+
+      // Titel geleert und Feld verlassen (Fokus auf das Datum): Hinweis.
+      await tester.tap(_titleField);
+      await tester.pump();
+      await tester.enterText(_titleField, '   ');
+      await tester.pump();
+      expect(find.text(S.appointmentErrorTitle), findsNothing);
+      await tester.tap(_dateField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pumpAndSettle();
+      expect(find.text(S.appointmentErrorTitle), findsOneWidget);
+    });
 
     testWidgets('Datum und Uhrzeit wählen, Speichern gibt den Entwurf ab', (
       WidgetTester tester,
@@ -302,8 +328,15 @@ void main() {
       await _open(tester, appointment: _own());
       await tester.enterText(_titleField, '');
       await tester.pump();
-      expect(find.text(S.appointmentErrorTitle), findsOneWidget);
+      // Wer noch im Feld ist, bekommt keinen Hinweis; Speichern ist gesperrt.
+      expect(find.text(S.appointmentErrorTitle), findsNothing);
       expect(_saveEnabled(tester), isFalse);
+      // Feld verlassen (Datumswähler auf und wieder zu): der Hinweis erscheint.
+      await tester.tap(_dateField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pumpAndSettle();
+      expect(find.text(S.appointmentErrorTitle), findsOneWidget);
     });
 
     testWidgets(

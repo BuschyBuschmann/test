@@ -11,6 +11,7 @@
 import 'dart:io';
 
 import 'package:curaone/dev/scenarios.dart';
+import 'package:curaone/dev/scenarios_akte_plan.dart';
 import 'package:curaone/dev/scenarios_app.dart';
 import 'package:curaone/dev/scenarios_code_start.dart';
 import 'package:curaone/dev/scenarios_components.dart';
@@ -80,6 +81,7 @@ void main() {
       kIcebergScenarios,
       kPathPlanScenarios,
       kTodayPlanScenarios,
+      kRecordScenarios,
     ];
     final List<String> concatenated = <String>[
       for (final List<Scenario> a in areas) ..._ids(a),

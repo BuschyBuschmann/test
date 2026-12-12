@@ -562,7 +562,7 @@ void main() {
       );
       expect(
         texts['rowLabelOwn'],
-        'Termin, Termin, Arzt, Mi, 14. Okt., 14:30 Uhr, von dir, '
+        'Termin, Arzt, Mi, 14. Okt., 14:30 Uhr, von dir, '
         'Wartet auf Verbindung',
       );
     });

@@ -10,6 +10,11 @@ String formatDateLong(LocalDay d) =>
 String formatDateFull(LocalDay d) =>
     '${d.day}. ${S.months[d.month - 1]} ${d.year}';
 
+/// „3. Sept. 2026“ (Monatskurzform mit Jahr): Tag, Monat und Jahr durch
+/// geschützte Leerzeichen verbunden, damit das Datum nie auseinanderbricht.
+String formatDateShortYear(LocalDay d) =>
+    '${d.day}.\u00A0${S.monthsShort[d.month - 1]}\u00A0${d.year}';
+
 /// Zeitangabe für „Nicht aktuell. Stand: …“ (Ergänzung 2, A8): „heute, 09:12“,
 /// „gestern, 09:12“, sonst „Mo, 12. Okt., 09:12“. [at] wird in Ortszeit
 /// gelesen, [now] ist die Ortszeit der Uhr.

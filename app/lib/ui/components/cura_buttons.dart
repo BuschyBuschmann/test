@@ -210,6 +210,7 @@ class SecondaryButton extends StatelessWidget {
     this.autofocus = false,
     this.busy = false,
     this.busyStatus = S.busyStatusDefault,
+    this.quietWhenDisabled = false,
   });
 
   final String label;
@@ -222,6 +223,11 @@ class SecondaryButton extends StatelessWidget {
   /// Hinweis für den Screenreader (z. B. „Öffnet die Zusammenfassung“).
   final String? semanticHint;
   final bool expand;
+
+  /// Deaktiviert ohne Rand (leiser als der aktive Knopf, der keinen trägt).
+  /// Standard `false`: der deaktivierte Knopf behält den Rand `control`. Bei
+  /// Hohem Kontrast bleibt der Rand immer.
+  final bool quietWhenDisabled;
 
   /// Fläche `card` mit Rand `control` (Bedienrand ≥ 3:1) statt `raised`, für
   /// den Knopf auf der Seitenfläche (Erratum §6: „Fertig für heute“ am
@@ -261,7 +267,10 @@ class SecondaryButton extends StatelessWidget {
               decoration: BoxDecoration(
                 color: outlined ? c.card : c.raised,
                 borderRadius: BorderRadius.circular(CuraRadius.control),
-                border: outlined || c.highContrast || !enabled
+                border:
+                    outlined ||
+                        c.highContrast ||
+                        (!enabled && !quietWhenDisabled)
                     ? Border.all(
                         color: c.control,
                         width: CuraSize.controlBorder,

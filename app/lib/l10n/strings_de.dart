@@ -1286,9 +1286,9 @@ abstract final class S {
 
   /// Platzhalter des Uhrzeit-Feldes [Vorschlag].
   static const String appointmentTimePlaceholder = 'Uhrzeit wählen';
-  static const String appointmentErrorTitle = 'Gib einen Titel ein.';
-  static const String appointmentErrorDate = 'Wähle ein Datum.';
-  static const String appointmentErrorTime = 'Wähle eine Uhrzeit.';
+  static const String appointmentErrorTitle = 'Titel fehlt';
+  static const String appointmentErrorDate = 'Datum fehlt';
+  static const String appointmentErrorTime = 'Uhrzeit fehlt';
   static const String appointmentSave = 'Speichern';
 
   /// Löschen: Knopf im Sheet, Titel und Text des Dialogs [Vorschlag].
@@ -1314,8 +1314,9 @@ abstract final class S {
       '$weekday, $day. $month';
 
   /// Screenreader-Label einer Termin-Zeile: „Termin, Physio, Kontrolle,
-  /// Mi, 14. Okt., 14:30 Uhr, von deinem Physio, nur lesen“ bzw.
-  /// „…, von dir, Wartet auf Verbindung“ [Vorschlag].
+  /// Mi, 14. Okt., 14:30 Uhr, von deinem Physio, nur lesen“; eigene: „Termin,
+  /// Zahnarzt, Fr, 9. Okt., 14:30 Uhr, von dir“ (bei Wartenden „…, Wartet auf
+  /// Verbindung“) [Vorschlag].
   static String recordAppointmentLabel({
     required String category,
     required String title,
@@ -1327,7 +1328,11 @@ abstract final class S {
     final String origin = fromPhysio
         ? 'von deinem Physio, nur lesen'
         : 'von dir';
-    return 'Termin, $category, $title, $date, $time Uhr, $origin'
+    // Eigene Termine tragen die Kategorie „Termin“: nicht doppelt ansagen.
+    final String head = category == categoryAppointment
+        ? 'Termin, $title'
+        : 'Termin, $category, $title';
+    return '$head, $date, $time Uhr, $origin'
         '${status == null ? '' : ', $status'}';
   }
 

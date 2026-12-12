@@ -34,6 +34,27 @@ const String kPreviewScrollSheetEnd = 'preview:scroll-sheet-end';
 /// (`data-delete-dialog-bottom`: Buttons bei großer Schrift sichtbar).
 const String kPreviewScrollDialogEnd = 'preview:scroll-dialog-end';
 
+/// Präfix eines Eintrags in [PreviewScript.taps]: der Rest ist der Text, der
+/// wie getippt in das erste sichtbare Textfeld kommt (ersetzt dessen Inhalt;
+/// `ak-appt-sheet-invalid`, `ak-appt-discard-dialog`).
+const String kPreviewTypePrefix = 'preview:type:';
+
+/// Eintrag in [PreviewScript.taps]: fokussiert das erste sichtbare Textfeld
+/// (Titel im Termin-Sheet).
+const String kPreviewFocusField = 'preview:focus-field';
+
+/// Eintrag in [PreviewScript.taps]: der Fokus geht zum nächsten Feld, wie mit
+/// der Tabulatortaste (das verlassene Feld gilt dann als berührt und
+/// verlassen: `ak-appt-sheet-invalid`).
+const String kPreviewFocusNext = 'preview:focus-next';
+
+/// Eintrag in [PreviewScript.taps]: nimmt den Fokus weg (kein Cursor mehr: ein
+/// blinkender Cursor wäre unter „Bewegung reduzieren“ eine laufende Animation).
+const String kPreviewBlur = 'preview:blur';
+
+/// Eintrag für [PreviewScript.taps]: [text] in das erste sichtbare Textfeld.
+String previewType(String text) => '$kPreviewTypePrefix$text';
+
 class PreviewScript extends StatefulWidget {
   const PreviewScript({
     super.key,
@@ -101,6 +122,42 @@ class _PreviewScriptState extends State<PreviewScript> {
           ++_endJumps >= _endJumpFrames) {
         _pending.removeAt(0);
         _endJumps = 0;
+      }
+    } else if (_pending.isNotEmpty && _pending.first == kPreviewFocusField) {
+      final EditableText? field = _findField();
+      if (field != null && ++_found >= _stableFrames) {
+        _found = 0;
+        _pending.removeAt(0);
+        field.focusNode.requestFocus();
+      } else if (field == null) {
+        _found = 0;
+      }
+    } else if (_pending.isNotEmpty && _pending.first == kPreviewBlur) {
+      _pending.removeAt(0);
+      FocusManager.instance.primaryFocus?.unfocus();
+    } else if (_pending.isNotEmpty && _pending.first == kPreviewFocusNext) {
+      _pending.removeAt(0);
+      FocusManager.instance.primaryFocus?.nextFocus();
+    } else if (_pending.isNotEmpty &&
+        _pending.first.startsWith(kPreviewTypePrefix)) {
+      // Wie die Taps: erst, wenn das Feld einige Frames lang steht.
+      final EditableTextState? field = _findFieldState();
+      if (field != null) {
+        if (++_found >= _stableFrames) {
+          _found = 0;
+          final String text = _pending
+              .removeAt(0)
+              .substring(kPreviewTypePrefix.length);
+          field.userUpdateTextEditingValue(
+            TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: text.length),
+            ),
+            SelectionChangedCause.keyboard,
+          );
+        }
+      } else {
+        _found = 0;
       }
     } else if (_pending.isNotEmpty && _pending.first == kPreviewScrollEnd) {
       // Mehrere Frames lang: Die Reserve am Listenende wächst nach der Messung
@@ -302,6 +359,27 @@ class _PreviewScriptState extends State<PreviewScript> {
       if (w is EditableText && !w.readOnly) {
         found = w;
         return;
+      }
+      e.debugVisitOnstageChildren(walk);
+    }
+
+    context.visitChildElements(walk);
+    return found;
+  }
+
+  /// Zustand des ersten sichtbaren, bearbeitbaren Textfelds.
+  EditableTextState? _findFieldState() {
+    EditableTextState? found;
+    void walk(Element e) {
+      if (found != null) return;
+      final Widget w = e.widget;
+      if (w is Offstage && w.offstage) return;
+      if (e is StatefulElement && e.state is EditableTextState) {
+        final EditableTextState st = e.state as EditableTextState;
+        if (!st.widget.readOnly) {
+          found = st;
+          return;
+        }
       }
       e.debugVisitOnstageChildren(walk);
     }
