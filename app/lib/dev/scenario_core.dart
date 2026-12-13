@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../l10n/strings_de.dart';
 import '../logic/app_state.dart';
 import '../logic/framework.dart' show Framework;
+import '../logic/session_machine.dart' show SessionState;
 import '../ui/components/probe_keys.dart';
 import 'preview_script.dart' show kPreviewScrollEnd;
 
@@ -168,6 +169,7 @@ class BoundSeed {
     this.record = RecordSeedMode.ready,
     this.pendingAppointment = PendingAppointmentSeed.none,
     this.writeGateClosed = false,
+    this.storedSession,
   });
 
   /// Der Plan des Patienten (Server und, bei [stale], Zwischenspeicher).
@@ -195,6 +197,11 @@ class BoundSeed {
   /// löschen“ oder Neubindung): „Termin hinzufügen“ und Bearbeiten sind
   /// deaktiviert.
   final bool writeGateClosed;
+
+  /// Gespeicherte Session beim Start (F2-5b3): wie nach einem Neustart der App
+  /// mitten im Training; die Sitzung stellt sie pausiert wieder her, Heute
+  /// zeigt „Training fortsetzen“ (`se-today-resume`).
+  final SessionState? storedSession;
 }
 
 typedef AppSeedBuilder = AppSeed Function(ScenarioEnv env);

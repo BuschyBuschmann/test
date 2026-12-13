@@ -18,6 +18,7 @@ import 'package:curaone/dev/scenarios_components.dart';
 import 'package:curaone/dev/scenarios_iceberg.dart';
 import 'package:curaone/dev/scenarios_path.dart';
 import 'package:curaone/dev/scenarios_path_plan.dart';
+import 'package:curaone/dev/scenarios_session.dart';
 import 'package:curaone/dev/scenarios_today.dart';
 import 'package:curaone/dev/scenarios_today_plan.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,6 +83,7 @@ void main() {
       kPathPlanScenarios,
       kTodayPlanScenarios,
       kRecordScenarios,
+      kSessionScenarios,
     ];
     final List<String> concatenated = <String>[
       for (final List<Scenario> a in areas) ..._ids(a),

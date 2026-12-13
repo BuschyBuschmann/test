@@ -11,6 +11,7 @@ import '../ui/components/probe_keys.dart';
 import '../ui/components/cura_dialog.dart' show CuraDialog;
 import '../ui/home/home_shell.dart';
 import '../ui/routes/cura_sheet_route.dart' show CuraSheetFrame;
+import '../ui/session/session_screen.dart' show SessionScreen;
 
 /// Höchstens so viele Frames lang wird auf den Baustein gewartet.
 const int _maxFrames = 600;
@@ -55,6 +56,15 @@ const String kPreviewBlur = 'preview:blur';
 /// Eintrag für [PreviewScript.taps]: [text] in das erste sichtbare Textfeld.
 String previewType(String text) => '$kPreviewTypePrefix$text';
 
+/// Präfix eines Eintrags in [PreviewScript.taps]: der Rest ist eine Zahl von
+/// Sekunden, um die die Uhr des Szenarios weiterläuft (`se-time-run`: die
+/// Szenario-Uhr steht sonst still, damit jedes Bild deterministisch bleibt).
+const String kPreviewAdvancePrefix = 'preview:advance:';
+
+/// Eintrag für [PreviewScript.taps]: die Uhr des Szenarios um [seconds]
+/// Sekunden weiter; die Session rechnet mit der neuen Zeit.
+String previewAdvance(int seconds) => '$kPreviewAdvancePrefix$seconds';
+
 class PreviewScript extends StatefulWidget {
   const PreviewScript({
     super.key,
@@ -62,7 +72,12 @@ class PreviewScript extends StatefulWidget {
     required this.child,
     this.focusField = false,
     this.afterTaps,
+    this.onAdvance,
   });
+
+  /// Schiebt die Uhr des Szenarios um die Sekunden eines Eintrags
+  /// [previewAdvance].
+  final void Function(int seconds)? onAdvance;
 
   /// Läuft einmal nach den Tipps (z. B. Zeitsprung der Uhr). Danach prüft das
   /// Skript den Tageswechsel wie ein Fortsetzen der App (`today-newday-snackbar`).
@@ -132,6 +147,13 @@ class _PreviewScriptState extends State<PreviewScript> {
       } else if (field == null) {
         _found = 0;
       }
+    } else if (_pending.isNotEmpty &&
+        _pending.first.startsWith(kPreviewAdvancePrefix)) {
+      final int seconds = int.parse(
+        _pending.removeAt(0).substring(kPreviewAdvancePrefix.length),
+      );
+      widget.onAdvance?.call(seconds);
+      _rebuildSession();
     } else if (_pending.isNotEmpty && _pending.first == kPreviewBlur) {
       _pending.removeAt(0);
       FocusManager.instance.primaryFocus?.unfocus();
@@ -193,6 +215,20 @@ class _PreviewScriptState extends State<PreviewScript> {
       }
     }
     _schedule();
+  }
+
+  /// Die Session-Oberfläche rechnet mit der neuen Uhrzeit sofort (sonst erst
+  /// mit dem nächsten Sekundentakt).
+  void _rebuildSession() {
+    void walk(Element e) {
+      if (e.widget is SessionScreen) {
+        e.markNeedsBuild();
+        return;
+      }
+      e.visitChildren(walk);
+    }
+
+    context.visitChildElements(walk);
   }
 
   /// Sichtbarer (nicht ausgeblendeter) Baustein mit dem Label.

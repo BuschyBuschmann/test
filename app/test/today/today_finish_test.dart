@@ -76,6 +76,8 @@ void main() {
 
   Finder secondary() => find.bySemanticsLabel(S.finishedTodayEarlyLabel(1));
   Finder primary() => find.byKey(ProbeKeys.primary);
+  Finder finishPrimary() =>
+      find.descendant(of: primary(), matching: find.text(S.finishedToday));
 
   Future<void> closeSheet(WidgetTester tester) async {
     await tester.tap(find.text(S.summaryClose));
@@ -90,7 +92,8 @@ void main() {
       await pumpToday(tester);
       expect(find.text(S.finishedToday), findsNothing);
       expect(secondary(), findsNothing);
-      expect(find.byKey(ProbeKeys.primaryRow), findsNothing);
+      expect(finishPrimary(), findsNothing);
+      expect(find.text(S.trainingStart), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -101,8 +104,9 @@ void main() {
       await tester.ensureVisible(secondary());
       await tester.pumpAndSettle();
       expect(secondary(), findsOneWidget);
-      expect(primary(), findsNothing);
-      expect(find.byKey(ProbeKeys.primaryRow), findsNothing);
+      expect(finishPrimary(), findsNothing);
+      expect(finishPrimary(), findsNothing);
+      expect(find.text(S.trainingStart), findsOneWidget);
       expect(tester.getSize(secondary()).height, greaterThanOrEqualTo(48));
       // Hinweis „Öffnet die Zusammenfassung“ für den Screenreader.
       final SemanticsNode node = tester.getSemantics(secondary());
@@ -135,11 +139,12 @@ void main() {
       await check(tester, 'Übung a');
       await check(tester, 'Übung b');
       await uncheck(tester, 'Übung b');
-      expect(primary(), findsNothing);
+      expect(finishPrimary(), findsNothing);
       expect(secondary(), findsOneWidget);
       await uncheck(tester, 'Übung a');
       expect(secondary(), findsNothing);
-      expect(find.byKey(ProbeKeys.primaryRow), findsNothing);
+      expect(finishPrimary(), findsNothing);
+      expect(find.text(S.trainingStart), findsOneWidget);
       await disposeApp(tester);
     });
   });
@@ -189,7 +194,7 @@ void main() {
       expect(r.session.sender.outbox.length, outbox);
 
       await closeSheet(tester);
-      expect(primary(), findsNothing);
+      expect(finishPrimary(), findsNothing);
       expect(find.text(S.finishedToday), findsNothing);
       expect(find.text(S.trainingDone), findsWidgets);
       // Streak und Einheit ändern sich mit dem Abschluss nicht (N1).

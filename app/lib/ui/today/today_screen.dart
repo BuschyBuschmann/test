@@ -65,6 +65,7 @@ import '../../logic/display_settings.dart' as settings show TodayView;
 import '../../logic/placeholder_pools.dart';
 import '../../logic/plural.dart';
 import '../../logic/record_view.dart' show AppointmentEntry;
+import '../../logic/session_machine.dart' show SessionPhase, SessionState;
 import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
 import '../../state/backend_session.dart';
@@ -97,6 +98,7 @@ import '../components/tab_page.dart';
 import '../home/home_shell.dart';
 import '../path/path_error_view.dart';
 import '../routes/route_focus.dart';
+import '../session/session_screen.dart';
 import 'components/exercise_card.dart';
 import 'components/exercise_detail_sheet.dart';
 import 'components/exercise_row.dart';
@@ -280,6 +282,25 @@ class _TodayScreenState extends State<TodayScreen> {
       return;
     }
     if (result != PlanWrite.applied) return;
+    await _openSummary(done: done, total: total);
+    if (!mounted) return;
+    if (firstId != null) {
+      final FocusNode node = _checkNode(firstId);
+      if (node.context?.mounted ?? false) node.requestFocus();
+    }
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      S.trainingDone,
+      Directionality.of(context),
+    );
+  }
+
+  /// Zusammenfassung nach dem Abschluss. Platzhalter für den Weg „Session zu
+  /// Ende“ bis zum Abschluss-Vollbild (F2-5c2); „Fertig für heute“ nutzt ihn
+  /// weiter.
+  Future<void> _openSummary({required int done, required int total}) async {
+    final HomeShellState shell = _shell;
+    final AppController c = _controller;
     // Wochenziel nach dem Abschluss (die heutige Einheit zählt jetzt mit).
     final TodayData after = resolveTodayData(context);
     final Route<void> route = FinishSummarySheet.route(
@@ -295,15 +316,6 @@ class _TodayScreenState extends State<TodayScreen> {
     if (!mounted) return;
     // Neu bauen: die Feier-Blase wartet auf die Rückkehr der Seite.
     setState(() {});
-    if (firstId != null) {
-      final FocusNode node = _checkNode(firstId);
-      if (node.context?.mounted ?? false) node.requestFocus();
-    }
-    SemanticsService.sendAnnouncement(
-      View.of(context),
-      S.trainingDone,
-      Directionality.of(context),
-    );
   }
 
   void _swap(DisplayedExercise exercise) =>
@@ -751,20 +763,109 @@ class _TodayScreenState extends State<TodayScreen> {
   TrainingButtonState _mainState(TodayData d) {
     if (d.dayDone) return TrainingButtonState.done;
     if (d.bound) {
-      return d.exercises.isNotEmpty && d.checkedCount == d.exercises.length
-          ? TrainingButtonState.finish
-          : TrainingButtonState.hidden;
+      // „Fertig für heute“ hat Vorrang (alles abgehakt), dann die geführte
+      // Session (F2-5b2): „Training fortsetzen“ bei laufender, sonst „Training
+      // starten“; nur mit offenen Übungen und offenem Schreibtor.
+      if (d.exercises.isNotEmpty && d.checkedCount == d.exercises.length) {
+        return TrainingButtonState.finish;
+      }
+      final BackendSession? session = SessionScope.maybeOf(context);
+      if (session == null || !session.canWrite || d.exercises.isEmpty) {
+        return TrainingButtonState.hidden;
+      }
+      return session.hasResumableSession
+          ? TrainingButtonState.resume
+          : TrainingButtonState.begin;
     }
     return d.exercises.isEmpty
         ? TrainingButtonState.disabled
         : TrainingButtonState.start;
   }
 
+  /// „Übung N von M“ der laufenden Session (Meta von „Training fortsetzen“).
+  String? _resumeMeta() {
+    final SessionState? g = SessionScope.maybeOf(context)?.guided;
+    if (g == null || !g.isActive) return null;
+    final int i = g.phase == SessionPhase.packing ? 0 : g.index;
+    return S.exerciseOfN(i + 1, g.items.length);
+  }
+
+  /// Start- bzw. Fortsetzen-Knopf: Demo trägt ein, Backend führt die Session.
+  void _onStart(TodayData d) {
+    if (d.bound) {
+      unawaited(_startGuided());
+    } else {
+      unawaited(_startTraining());
+    }
+  }
+
+  /// „Training starten“ bzw. „Training fortsetzen“ (F2-5b2): startet die
+  /// Session (nur, wenn keine läuft) und öffnet das Vollbild. Rückkehr: nach
+  /// „Beenden“ Snackbar „Training beendet“ (kein Abschluss, E2), nach dem
+  /// Ende der letzten Übung die Zusammenfassung.
+  Future<void> _startGuided() async {
+    final BackendSession? session = SessionScope.read(context);
+    if (session == null) return;
+    final HomeShellState shell = _shell;
+    final AppController c = _controller;
+    final LocalDay shown = c.state.day.dayKey;
+    if (!session.hasResumableSession) {
+      PlanWrite result = PlanWrite.unchanged;
+      try {
+        result = await session.startSession();
+      } on Object catch (err) {
+        debugPrint('Session nicht gestartet: $err');
+      }
+      if (!mounted) return;
+      if (c.state.day.dayKey != shown) {
+        unawaited(shell.dayChanged());
+        return;
+      }
+      if (result != PlanWrite.applied) return;
+    }
+    if (!session.hasResumableSession) return;
+    final SessionExit? exit = await Navigator.of(context)
+        .push<SessionExit>(SessionScreen.route(context, session));
+    if (!mounted) return;
+    setState(() {});
+    switch (exit) {
+      case SessionExit.ended:
+        shell.snackbar.show(CuraSnackbarMessage(text: S.endedSnack));
+        final FocusNode node = _startFocus.context?.mounted ?? false
+            ? _startFocus
+            : _finishFocus;
+        if (node.context?.mounted ?? false) node.requestFocus();
+      case SessionExit.finished:
+        final TodayData after = resolveTodayData(context);
+        await _openSummary(
+          done: after.checkedCount,
+          total: after.exercises.length,
+        );
+      case null:
+        break;
+    }
+  }
+
+  String? _cardStartLabel(TodayData d) {
+    if (d.dayDone) return null;
+    if (!d.bound) return S.trainingLog;
+    return switch (_mainState(d)) {
+      TrainingButtonState.begin => S.trainingStart,
+      TrainingButtonState.resume => S.resumeTraining,
+      _ => null,
+    };
+  }
+
   Widget _startRow(TodayData d, {required bool probe}) {
     return PrimaryActionRow(
       state: _mainState(d),
-      openCount: d.dayDone ? 0 : d.exercises.length,
-      onStart: _startTraining,
+      openCount: d.dayDone
+          ? 0
+          : (d.bound
+                ? d.exercises.length - d.checkedCount
+                : d.exercises.length),
+      resumeMeta: _resumeMeta(),
+      onStart: () => _onStart(d),
       onFinish: () => unawaited(_finish(d)),
       startFocusNode: d.bound ? _finishFocus : _startFocus,
       probe: probe,
@@ -1047,6 +1148,19 @@ class _TodayScreenState extends State<TodayScreen> {
     return i < 0 ? 0 : i;
   }
 
+  /// Index der Übung, die in der laufenden Session gerade dran ist (die Karte
+  /// zeigt sie nach der Rückkehr); `null` ohne laufende Session.
+  int? _runningIndex(TodayData d) {
+    final SessionState? g = SessionScope.maybeOf(context)?.guided;
+    if (!d.bound || g == null || !g.isActive) return null;
+    if (g.phase == SessionPhase.packing || g.items.isEmpty) return null;
+    final int at = g.index >= g.items.length ? g.items.length - 1 : g.index;
+    final int i = d.exercises.indexWhere(
+      (DisplayedExercise e) => e.id == g.items[at].itemId,
+    );
+    return i < 0 ? null : i;
+  }
+
   Widget _cardsView(BuildContext context, TodayData d, LocalDay day) {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
@@ -1055,7 +1169,10 @@ class _TodayScreenState extends State<TodayScreen> {
     final List<DisplayedExercise> ex = d.exercises;
     final int index = ex.isEmpty
         ? 0
-        : (_cardPick ?? _firstOpen(d)).clamp(0, ex.length - 1);
+        : (_cardPick ?? _runningIndex(d) ?? _firstOpen(d)).clamp(
+            0,
+            ex.length - 1,
+          );
     final double scale = MediaQuery.textScalerOf(context)
         .scale(CuraSize.textScaleUnit);
 
@@ -1163,8 +1280,16 @@ class _TodayScreenState extends State<TodayScreen> {
                 ? ex.length
                 : (d.bound ? d.checkedCount : 0),
             finished: d.dayDone,
-            startLabel: d.dayDone || d.bound ? null : S.trainingLog,
-            onStart: _startTraining,
+            startLabel: _cardStartLabel(d),
+            startMeta: _mainState(d) == TrainingButtonState.resume
+                ? _resumeMeta()
+                : null,
+            startSemanticLabel:
+                _mainState(d) == TrainingButtonState.resume &&
+                    _resumeMeta() != null
+                ? S.resumeTrainingLabel(_resumeMeta()!)
+                : null,
+            onStart: () => _onStart(d),
             startFocusNode: _startFocus,
             onOpenDetail: d.bound
                 ? () => _openPlanDetail(e)

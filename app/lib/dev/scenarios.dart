@@ -23,6 +23,7 @@ import 'scenarios_components.dart';
 import 'scenarios_iceberg.dart';
 import 'scenarios_path.dart';
 import 'scenarios_path_plan.dart';
+import 'scenarios_session.dart';
 import 'scenarios_today.dart';
 import 'scenarios_today_plan.dart';
 
@@ -38,6 +39,7 @@ final List<Scenario> kScenarios = <Scenario>[
   ...kPathPlanScenarios,
   ...kTodayPlanScenarios,
   ...kRecordScenarios,
+  ...kSessionScenarios,
 ];
 
 Scenario? scenarioById(String id) {

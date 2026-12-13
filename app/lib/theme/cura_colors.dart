@@ -271,3 +271,11 @@ class CuraColors extends ThemeExtension<CuraColors> {
     return t < 0.5 ? this : other;
   }
 }
+
+/// Rolle `segmentOpenEdge` (Brief E-V3-8, Abschnitt 11): Kontur von 1 dp an
+/// jedem leeren Segment. Alias, keine neue Farbe: `control` auf `card`, `page`
+/// und dunkler Tafel, `onLead2` auf Moos (`lead`, helle Tafel). Im Hohen
+/// Kontrast ist `control` `text1` 70 %.
+extension SegmentOpenEdge on CuraColors {
+  Color segmentOpenEdge({required bool onMoss}) => onMoss ? onLead2 : control;
+}

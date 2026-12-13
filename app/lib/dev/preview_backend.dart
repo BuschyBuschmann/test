@@ -17,6 +17,7 @@ import '../data/framework_cache.dart';
 import '../data/framework_repository.dart';
 import '../data/key_value_store.dart';
 import '../data/outbox_store.dart';
+import '../data/session_store.dart';
 import '../logic/app_state.dart';
 import '../logic/backend_failure.dart';
 import '../logic/clock.dart';
@@ -66,6 +67,7 @@ class PreviewSession extends BackendSession {
     required super.deleter,
     required super.accounts,
     required super.clock,
+    super.sessionStore,
   });
 
   /// Zustand, den die Akte sieht ([RecordSeedMode.ready]: der echte).
@@ -182,6 +184,7 @@ class PreviewBackendStack {
         clock: clock,
       ),
       clock: clock,
+      sessionStore: MemorySessionStore(seed.storedSession),
     );
 
     Future<void> startup(AppController _) async {

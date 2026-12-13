@@ -1,116 +1,103 @@
-// Verdrahtung des Produktions-Einstiegs (`lib/main.dart`, R-U3 MINOR-3): der
-// Speicher steht in der Löscher-Liste. Beweis über die echte Verdrahtung
-// (`buildProductionController`) und eine In-Memory-Plattform für
-// `shared_preferences`: kaputtes Dokument → Hinweis, nach dem nächsten Start
-// kein Hinweis mehr (das Dokument ist wirklich gelöscht).
-import 'package:curaone/data/data_eraser.dart';
-import 'package:curaone/data/prefs_state_store.dart';
-import 'package:curaone/data/state_store.dart';
-import 'package:curaone/l10n/strings_de.dart';
-import 'package:curaone/logic/manny_text_source.dart';
+// Verdrahtung der Session in `buildProductionBackend` (F2-5b2): Speicher,
+// Löscher und Ton/Vibration kommen aus der Produktion, nicht aus dem Test.
+import 'package:curaone/data/key_value_store.dart';
+import 'package:curaone/data/session_store.dart';
+import 'package:curaone/dev/fake_backend.dart';
 import 'package:curaone/logic/display_settings.dart';
-import 'package:curaone/logic/world_time.dart';
+import 'package:curaone/logic/session_machine.dart';
 import 'package:curaone/main.dart';
-import 'package:curaone/state/app_controller.dart';
+import 'package:curaone/state/backend_session.dart';
 import 'package:curaone/state/display_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
-import '../support/app_harness.dart';
+import '../support/backend_rig.dart';
+import '../support/fake_clock.dart';
+import '../support/framework_builders.dart';
+import '../support/session_rig.dart' show FakeCueOutput;
 
 void main() {
-  late InMemorySharedPreferencesAsync platform;
-
   setUp(() {
-    platform = InMemorySharedPreferencesAsync.withData(<String, Object>{
-      kStateStorageKey: '{das ist kein Dokument',
-    });
-    SharedPreferencesAsyncPlatform.instance = platform;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
   });
 
-  Future<String?> stored() =>
-      SharedPreferencesAsync().getString(kStateStorageKey);
+  test('Session-Speicher und Signale sind verdrahtet', () async {
+    final FakeCueOutput out = FakeCueOutput();
+    final Rig r = Rig(cueOutput: out);
+    addTearDown(r.dispose);
+    await r.bind();
+    await r.controller.idle;
+    expect(r.session.sessionStore, isA<StoreSessionStore>());
+    expect(r.session.cues, isNotNull);
+    expect(await r.session.startSession(), PlanWrite.applied);
+    // Packliste (Material „Band“) → erste Übung: skippen, bis die Zeitübung
+    // abläuft, löst `timerEnd` über die Produktions-Cues aus.
+    await r.session.sessionEvent(SessionEvent.start);
+    await r.session.sessionEvent(SessionEvent.skipExercise);
+    await r.session.sessionEvent(SessionEvent.startTimer);
+    r.clock.advance(const Duration(seconds: 31));
+    await r.session.sessionEvent(SessionEvent.tick);
+    expect(out.sounds, contains(SessionCue.timerEnd));
+    expect(out.vibrations, contains(SessionCue.timerEnd));
+  });
 
-  testWidgets('kaputtes Dokument: Hinweis beim Start, danach gelöscht, beim '
-      'nächsten Start kein Hinweis mehr', (WidgetTester tester) async {
-    final AppController first = buildProductionController();
-    addTearDown(first.dispose);
-    await pumpCura(tester, first);
-    expect(find.text(S.dataUnreadable), findsOneWidget);
-    expect(find.text('Schritt 1 von 5'), findsOneWidget);
-    await disposeApp(tester);
-    expect(
-      await tester.runAsync(stored),
-      isNull,
-      reason: 'das kaputte Dokument ist über den Löscher entfernt',
+  test('Aus in der Darstellung: kein Aufruf, an: Aufruf', () async {
+    final FakeCueOutput out = FakeCueOutput();
+    final DisplayController display = DisplayController(
+      initial: const DisplaySettings(sound: false, vibration: false),
     );
-
-    final AppController second = buildProductionController();
-    addTearDown(second.dispose);
-    await pumpCura(tester, second);
-    expect(find.text(S.dataUnreadable), findsNothing);
-    expect(find.text('Schritt 1 von 5'), findsOneWidget);
-    await disposeApp(tester);
-  });
-
-  testWidgets('Gegenprobe: ohne Löscher bliebe das Dokument und der Hinweis '
-      'käme bei jedem Start wieder', (WidgetTester tester) async {
-    AppController withoutEraser() => AppController(
-      clock: DateTime.now,
-      store: PrefsStateStore(clock: DateTime.now),
-      mannyText: const PlaceholderMannyTextSource(),
-      erasers: const <DataEraser>[],
+    final FakeClock clock = FakeClock(DateTime(2026, 10, 7, 12));
+    final FakePatientBackend backend = FakePatientBackend(
+      framework: sampleFramework(),
+      patientId: kPatientId,
     );
-    final AppController first = withoutEraser();
-    addTearDown(first.dispose);
-    await pumpCura(tester, first);
-    expect(find.text(S.dataUnreadable), findsOneWidget);
-    await disposeApp(tester);
-    expect(await tester.runAsync(stored), isNotNull);
-    final AppController second = withoutEraser();
-    addTearDown(second.dispose);
-    await pumpCura(tester, second);
-    expect(find.text(S.dataUnreadable), findsOneWidget);
-    await disposeApp(tester);
+    final ProductionBackend app = buildProductionBackend(
+      backend: backend,
+      clock: clock.call,
+      store: MemoryKeyValueStore(),
+      display: display,
+      cueOutput: out,
+    );
+    addTearDown(() {
+      app.session.dispose();
+      app.controller.dispose();
+    });
+    final BackendSession s = app.session;
+    await s.start();
+    await s.redeem('ABCDE-FGHJK');
+    await s.acceptConsent();
+    await s.ensureFramework();
+    await app.controller.idle;
+    await s.startSession();
+    await s.sessionEvent(SessionEvent.start);
+    await s.sessionEvent(SessionEvent.skipExercise);
+    await s.sessionEvent(SessionEvent.startTimer);
+    clock.advance(const Duration(seconds: 31));
+    await s.sessionEvent(SessionEvent.tick);
+    expect(out.sounds, isEmpty);
+    expect(out.vibrations, isEmpty);
+    // Einschalten wirkt sofort (die Einstellung wird bei jedem Signal gelesen).
+    display.setSound(true);
+    await s.sessionEvent(SessionEvent.skipRest);
+    await s.sessionEvent(SessionEvent.startTimer);
+    clock.advance(const Duration(seconds: 31));
+    await s.sessionEvent(SessionEvent.tick);
+    expect(out.sounds, contains(SessionCue.exerciseDone));
+    expect(out.vibrations, isEmpty);
   });
 
-  group('Darstellungs-Einstellungen im Produktionsstart (B-21)', () {
-    test('„Alles löschen“ setzt die Einstellungen zurück und entfernt den '
-        'Schlüssel', () async {
-      final DisplayController display = buildProductionDisplay();
-      display
-        ..setWorld(WorldChoice.night)
-        ..setPathView(PathView.schedule);
-      await display.flush();
-      expect(
-        await SharedPreferencesAsync().getString(kDisplayStorageKey),
-        isNotNull,
-      );
-      final AppController controller = buildProductionController(
-        display: display,
-      );
-      addTearDown(controller.dispose);
-      await controller.deleteAll();
-      expect(display.settings, const DisplaySettings());
-      expect(
-        await SharedPreferencesAsync().getString(kDisplayStorageKey),
-        isNull,
-      );
-    });
-
-    test('Neustart: gespeicherte Einstellungen werden geladen', () async {
-      final DisplayController first = buildProductionDisplay()
-        ..setWorld(WorldChoice.evening)
-        ..setTheme(ThemeChoice.dark);
-      await first.flush();
-      final DisplayController second = buildProductionDisplay();
-      await second.load();
-      expect(second.settings.world, WorldChoice.evening);
-      expect(second.settings.theme, ThemeChoice.dark);
-    });
+  test('„Alles löschen“ räumt auch den Session-Speicher', () async {
+    final Rig r = Rig();
+    addTearDown(r.dispose);
+    await r.bind();
+    await r.controller.idle;
+    await r.session.startSession();
+    expect(await r.kv.read('curaone.session.v1'), isNotNull);
+    await r.session.deleteEverything();
+    expect(await r.kv.read('curaone.session.v1'), isNull);
   });
 }

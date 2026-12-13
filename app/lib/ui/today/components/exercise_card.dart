@@ -39,6 +39,8 @@ class ExerciseCard extends StatelessWidget {
     required this.onMannyTap,
     this.symbol,
     this.startLabel,
+    this.startMeta,
+    this.startSemanticLabel,
     this.onStart,
     this.startFocusNode,
     this.finished = false,
@@ -66,6 +68,10 @@ class ExerciseCard extends StatelessWidget {
 
   /// Startknopf; ohne [startLabel] kein Knopf (alles erledigt).
   final String? startLabel;
+
+  /// Meta rechts im Knopf („Übung 2 von 3“ bei „Training fortsetzen“).
+  final String? startMeta;
+  final String? startSemanticLabel;
   final VoidCallback? onStart;
   final FocusNode? startFocusNode;
 
@@ -108,6 +114,8 @@ class ExerciseCard extends StatelessWidget {
         ? null
         : PrimaryButton(
             label: startLabel!,
+            meta: startMeta,
+            semanticLabel: startSemanticLabel,
             onPressed: onStart,
             focusNode: startFocusNode,
             start: true,
@@ -213,11 +221,22 @@ class ExerciseCard extends StatelessWidget {
           textDirection: Directionality.of(context),
           textScaler: mq.textScaler,
         )..layout();
+        double metaWidth = 0;
+        if (startMeta != null) {
+          final TextPainter m = TextPainter(
+            text: TextSpan(text: startMeta, style: t.secondary),
+            textDirection: Directionality.of(context),
+            textScaler: mq.textScaler,
+          )..layout();
+          metaWidth = CuraDim.buttonGap + m.width;
+          m.dispose();
+        }
         final double need =
             2 * CuraSpace.s3 +
             CuraDim.inlineStartIcon +
             CuraSpace.s2 +
             p.width +
+            metaWidth +
             1;
         p.dispose();
         if (compact || need > room) {

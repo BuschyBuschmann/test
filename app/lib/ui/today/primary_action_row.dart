@@ -37,6 +37,13 @@ enum TrainingButtonState {
   /// wenn alle Übungen der Liste abgehakt sind und der Tag offen ist.
   finish,
 
+  /// Backend-Modus (F2-5b2): „Training starten“, bedienbar.
+  begin,
+
+  /// Backend-Modus: „Training fortsetzen“ mit „Übung N von M“ (läuft noch eine
+  /// Session, Plan A6).
+  resume,
+
   /// Backend-Modus: nichts anzeigen (keine Leiste ohne Funktion).
   hidden,
 }
@@ -48,6 +55,7 @@ class PrimaryActionRow extends StatelessWidget {
     required this.openCount,
     this.onStart,
     this.onFinish,
+    this.resumeMeta,
     this.startFocusNode,
     this.probe = true,
   });
@@ -60,6 +68,9 @@ class PrimaryActionRow extends StatelessWidget {
 
   /// „Fertig für heute“ (nur Zustand [TrainingButtonState.finish]).
   final VoidCallback? onFinish;
+
+  /// „Übung N von M“ für „Training fortsetzen“.
+  final String? resumeMeta;
   final FocusNode? startFocusNode;
 
   /// Marker für die Prüfungen (`primary`); im Scrollinhalt (ab 130 %) nicht
@@ -103,6 +114,24 @@ class PrimaryActionRow extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      );
+    }
+    if (state == TrainingButtonState.begin ||
+        state == TrainingButtonState.resume) {
+      final bool resume = state == TrainingButtonState.resume;
+      return FocusTraversalOrder(
+        order: const NumericFocusOrder(HomeShellState.focusOrderStart),
+        child: PrimaryButton(
+          key: probe ? ProbeKeys.primary : null,
+          label: resume ? S.resumeTraining : S.trainingStart,
+          start: true,
+          meta: resume ? resumeMeta : S.openExercises(openCount),
+          semanticLabel: resume && resumeMeta != null
+              ? S.resumeTrainingLabel(resumeMeta!)
+              : null,
+          onPressed: onStart,
+          focusNode: startFocusNode,
         ),
       );
     }

@@ -1,6 +1,8 @@
 // Maße und Alphas der v3-Basiskomponenten (Design-Brief v3 4, 3.3; V3-2).
 // Ablage der Brief-Werte, die `cura_metrics.dart` nicht schon nennt. Außerhalb
 // von `lib/theme/` gilt KONVENTIONEN Regel 1.
+import 'cura_metrics.dart' show CuraSize;
+
 abstract final class CuraDim {
   /// Hälfte (Radius einer Segmentleiste = halbe Höhe).
   static const double half = 0.5;
@@ -252,4 +254,74 @@ abstract final class CuraTodayDim {
 
   /// Sternfeld in der Zelle „Wochenziel geschafft“.
   static const double goalReachedField = 32;
+}
+
+/// Maße der Session (Design-Brief v3, Ergänzung 4 [E-V3-8], 1.1, 2.1, 4.1,
+/// 5.2; F2-5b2). Werte aus dem Brief, soweit `CuraSize`/`CuraDim` sie nicht
+/// schon nennen.
+abstract final class CuraSessionDim {
+  /// Arbeitsfläche (Zähler, Zeit, Satzpause, Pausiert): Höhe mindestens 160,
+  /// Radius 28, in allen Zuständen dieselben Außenmaße.
+  static const double surfaceMinHeight = 160;
+  static const double surfaceRadius = 28;
+  static const double surfacePadding = 12;
+
+  /// Rand der Fläche im Zustand „Pausiert“ und Symbol 16 dp in der Zeile.
+  static const double pausedBorder = 2;
+  static const double iconInline = 16;
+
+  /// Abhakfeld der Packliste: Trefferfläche 48 dp, Feld 32 dp (`DayBox`).
+  static const double checkHit = 48;
+
+  /// Zeilen der `secondary`-Zeile, die die Fläche immer reserviert (die
+  /// Satzpause zeigt zwei), damit der Hauptknopf nie springt (UI-L4-2).
+  static const int surfaceSecondaryLines = 2;
+
+  /// „−1“ neben der Fläche: 64 dp breit, gleiche Höhe.
+  static const double minusWidth = 64;
+
+  /// Übungsbild (Illustration): 112 dp hoch, ab Fensterhöhe < 700 dp 88, ab
+  /// < 600 dp oder ab 130 % Schrift 64.
+  static const double imageHeight = 112;
+  static const double imageHeightMid = 88;
+  static const double imageHeightSmall = 64;
+  static const double imageMidBelowHeight = 700;
+  static const double imageSmallBelowHeight = 600;
+  static const double imageIconSize = 40;
+
+  /// Kopf und Knopfreihen umbrechen unter dieser Breite bzw. ab dieser
+  /// Textskalierung (130 %).
+  static const double compactBelowWidth = 360;
+  static const double stackFromScale = 1.3;
+
+  /// Segmentleiste der Session: 6 dp hoch (= `CuraSize.segmentBarMax`).
+  static const double segmentHeight = CuraSize.segmentBarMax;
+
+  /// Haken-Feld in „Übung geschafft“ (40 dp, `ink`).
+  static const double doneField = 40;
+
+  /// Manny: Packliste 84 dp, leere Packliste 120 dp, Schmerz melden 96 dp.
+  static const double mannyPack = 84;
+  static const double mannyPackEmpty = 120;
+  static const double mannyPain = 96;
+
+  /// Zeilen: Packliste mindestens 56, Tauschen-Sheet 64.
+  static const double packRowMin = 56;
+  static const double swapRowMin = 64;
+
+  /// Takt der Anzeige (Gesamtzeit, Restzeit); die Zeit selbst kommt aus der
+  /// Uhr, nie aus dem Takt (Plan 3).
+  static const Duration tick = Duration(seconds: 1);
+
+  /// Wartezeit in „Übung geschafft“ bis zur nächsten Übung (Brief 2.1:
+  /// 1,2 s; keine Animation, auch bei „Bewegung reduzieren“).
+  static const Duration doneHold = Duration(milliseconds: 1200);
+
+  /// Gesamtzeit im Kopf: „Gesamtzeit, N Minuten“ auf volle Minuten.
+  static const int secondsPerMinute = 60;
+  static const int secondsPerHour = 3600;
+  static const int millisPerSecond = 1000;
+
+  /// Restzeit-Marke „noch 10 Sekunden“ (Millisekunden).
+  static const int tenSecondsMs = 10000;
 }

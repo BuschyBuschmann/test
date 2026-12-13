@@ -61,9 +61,13 @@ class SegmentBar extends StatelessWidget {
         c.onLead2,
       ),
     };
-    // Dunkel liegt `raised` (leeres Segment) mit rund 1,1:1 auf `card`: eine
-    // Haarlinie in `control` (≥ 3:1) macht die leeren Segmente erkennbar.
-    final bool hairlineOpen = tone == SegmentBarTone.card && c.isDark;
+    // Ein leeres Segment trägt immer eine Kontur von 1 dp (`segmentOpenEdge`,
+    // Brief E-V3-8 Abschnitt 11): `control` auf `card` und dunkler Tafel,
+    // `onLead2` auf Moos (`lead`, helle Tafel).
+    final bool onMoss =
+        tone == SegmentBarTone.lead ||
+        (tone == SegmentBarTone.board && !c.isDark);
+    final Color edge = c.segmentOpenEdge(onMoss: onMoss);
     return ExcludeSemantics(
       child: Row(
         children: <Widget>[
@@ -86,9 +90,9 @@ class SegmentBar extends StatelessWidget {
                               color: frame,
                               width: CuraSize.controlBorder,
                             )
-                          : (i >= filled && hairlineOpen
+                          : (i >= filled
                                 ? Border.all(
-                                    color: c.control,
+                                    color: edge,
                                     width: CuraSize.hairline,
                                   )
                                 : null),

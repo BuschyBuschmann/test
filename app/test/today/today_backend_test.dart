@@ -131,7 +131,8 @@ void main() {
       }
       // Kein Demo-Programm, keine Beispieltermine, keine Leiste ohne Funktion.
       expectNoDemoElements();
-      expect(find.byKey(ProbeKeys.primaryRow), findsNothing);
+      expect(find.text(S.finishedToday), findsNothing);
+      expect(find.text(S.trainingStart), findsOneWidget);
       expect(find.text(S.noAppointments), findsOneWidget);
       await disposeApp(tester);
     });

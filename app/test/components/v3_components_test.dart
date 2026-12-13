@@ -340,7 +340,8 @@ void main() {
           .map((AnimatedContainer a) => a.decoration! as BoxDecoration)
           .toList();
       expect(d, hasLength(4));
-      expect(d.where((BoxDecoration b) => b.border != null), hasLength(1));
+      // Heute (1,5 dp) und das leere Sternsegment (Haarlinie), keine gefüllten.
+      expect(d.where((BoxDecoration b) => b.border != null), hasLength(2));
     });
   });
 
@@ -377,7 +378,7 @@ void main() {
       });
     }
 
-    testWidgets('hell: unverändert (kein zusätzlicher Rand)', (
+    testWidgets('hell: jedes leere Segment trägt die Haarlinie (M2)', (
       WidgetTester tester,
     ) async {
       await pumpV3(tester, const SegmentBar(count: 3, filled: 1));
@@ -385,7 +386,9 @@ void main() {
           .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
           .map((AnimatedContainer a) => a.decoration! as BoxDecoration)
           .toList();
-      expect(d.every((BoxDecoration b) => b.border == null), isTrue);
+      expect(d[0].border, isNull);
+      expect(d[1].border, isNotNull);
+      expect(d[2].border, isNotNull);
     });
   });
 

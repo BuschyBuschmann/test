@@ -19,7 +19,6 @@ const Map<String, String> _shortMessages = <String, String>{
   'emptyExercises': S.emptyExercises,
   'pathLoadError': S.pathLoadError,
   'lookSheetHint': S.lookSheetHint,
-  'displaySoundHint': S.displaySoundHint,
   'exampleMamaLine2': S.exampleMamaLine2,
   'displayThemeHint': S.displayThemeHint,
 };
@@ -38,7 +37,10 @@ void main() {
       expect(S.emptyExercises, 'Heute noch nichts geplant');
       expect(S.pathLoadError, 'Dein Pfad konnte nicht geladen werden');
       expect(S.lookSheetHint, 'Gilt für die ganze App');
-      expect(S.displaySoundHint, 'Wirkt, sobald es Töne gibt');
+      expect(
+        S.displaySoundHint,
+        'Gilt für Timer und Pausen im Training. Alles steht auch auf dem Bildschirm.',
+      );
       expect(S.exampleMamaLine2, 'Schön, dass du dranbleibst');
       expect(S.displayWorldLabel, 'Himmel');
       expect(
@@ -64,6 +66,8 @@ void main() {
 
     test('Bleibt: mehrsätzige Texte und Abkürzungen behalten ihre Punkte', () {
       expect(S.hintDone, endsWith('.'));
+      expect(S.displaySoundHint, endsWith('.'));
+      expect(S.displayVibrationHint, 'Gilt für Timer und Pausen im Training.');
       expect(S.dataSavedRecomputed, 'Gespeichert. Pfad neu berechnet.');
       expect(S.repsThreeTwelve, '3 × 12 Wdh.');
       expect(S.repsThirtySeconds, '3 × 30 Sek.');
@@ -168,12 +172,13 @@ void main() {
       expect(S.checkupSkip, 'Heute nicht');
       expect(S.checkupGo, 'Los');
       expect(S.checkupDone, 'Check-up erledigt');
-      expect(S.openExercises(3), '3 Übungen offen');
-      expect(S.openExercises(1), '1 Übung offen');
-      expect(S.openExercises(0), '0 Übungen offen');
+      expect(S.openExercises(3), '3\u00A0Übungen\u00A0offen');
+      expect(S.openExercises(1), '1\u00A0Übung\u00A0offen');
+      expect(S.openExercises(0), '0\u00A0Übungen\u00A0offen');
+      expect(S.exerciseOfN(2, 3), 'Übung\u00A02\u00A0von\u00A03');
+      expect(S.setOfN(2, 3), 'Satz\u00A02\u00A0von\u00A03');
       expect(S.finishedToday, 'Fertig für heute');
       expect(S.allExercises, 'Alle Übungen');
-      expect(S.exerciseOfN(2, 3), 'Übung 2 von 3');
       expect(S.nextUp, 'als Nächstes');
       expect(S.prevExercise, 'Vorige');
       expect(S.nextExercise, 'Nächste');

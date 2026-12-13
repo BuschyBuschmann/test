@@ -8,6 +8,8 @@
 // (2) [PreviewThemeSelector] wählt den Token-Satz nach `MediaQuery.highContrast`.
 // Ein Override oberhalb von `MaterialApp` würde nicht wirken, weil
 // `MaterialApp` seine `MediaQuery` aus der View neu erzeugt.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -18,6 +20,7 @@ import '../data/state_store.dart';
 import '../logic/clock.dart';
 import '../logic/display_settings.dart';
 import '../logic/manny_text_source.dart';
+import '../logic/session_machine.dart' show SessionEvent;
 import '../logic/world_time.dart';
 import '../ui/path/path_source.dart';
 import '../ui/today/today_source.dart';
@@ -248,6 +251,18 @@ class _AppRuntime {
     c.now = DateTime(t.year, t.month, t.day + days, t.hour, t.minute);
   }
 
+  /// Verschiebt die Uhr des Szenarios um [seconds] Sekunden und lässt die
+  /// Session einen Takt rechnen (`se-time-run`: Restzeit, Zehn-Sekunden-Signal).
+  void advanceSeconds(int seconds) {
+    final _PreviewClock? c = _clock;
+    if (c == null) return;
+    c.now = c.now.add(Duration(seconds: seconds));
+    final PreviewBackendStack? stack = backend;
+    if (stack != null) {
+      unawaited(stack.session.sessionEvent(SessionEvent.tick));
+    }
+  }
+
   factory _AppRuntime.create(
     PreviewConfig config,
     ScenarioEnv env,
@@ -429,6 +444,7 @@ class _PreviewAppState extends State<PreviewApp> {
           return PreviewScript(
             taps: runtime.seed.taps,
             focusField: runtime.seed.focusField,
+            onAdvance: runtime.advanceSeconds,
             afterTaps: runtime.seed.daysAfterTaps == 0
                 ? null
                 : () => runtime.advanceDays(runtime.seed.daysAfterTaps),

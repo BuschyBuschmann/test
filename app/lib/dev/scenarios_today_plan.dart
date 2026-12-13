@@ -315,7 +315,11 @@ Scenario _sh(
 final List<Scenario> kTodayPlanScenarios = <Scenario>[
   // Heute A: Liste ohne, mit einem und mit allen Haken. Ohne Haken weder
   // Primär- noch Sekundärknopf (B2-A5).
-  _sh('sh-board', (ScenarioEnv env) => _seed(env, _standard(env))),
+  _sh(
+    'sh-board',
+    (ScenarioEnv env) => _seed(env, _standard(env)),
+    primary: true,
+  ),
   // Teilweise abgehakt: ein Haken, eine offene Übung; der Sekundärknopf steht
   // am Listenende, das heutige Segment des Wochenziels bleibt ein Rahmen.
   _sh(
@@ -327,6 +331,7 @@ final List<Scenario> kTodayPlanScenarios = <Scenario>[
         ..._ticks(<String>['i1']),
       ],
     ),
+    primary: true,
   ),
   // Primärknopf in der Leiste: alle abgehakt.
   _sh(
@@ -399,7 +404,11 @@ final List<Scenario> kTodayPlanScenarios = <Scenario>[
   ),
 
   // „Nicht aktuell“ (A9): Inhalt sofort sichtbar.
-  _sh('sh-stale', (ScenarioEnv env) => _seed(env, _standard(env), stale: true)),
+  _sh(
+    'sh-stale',
+    (ScenarioEnv env) => _seed(env, _standard(env), stale: true),
+    primary: true,
+  ),
   // „Eintrag nicht gesendet“ (A11).
   _sh(
     'sh-sync-notice',
@@ -411,6 +420,7 @@ final List<Scenario> kTodayPlanScenarios = <Scenario>[
         ..._ticks(<String>['i1']),
       ],
     ),
+    primary: true,
   ),
   // „Nochmal senden“ läuft: Ring und „Wird gesendet“ (Versuch hängt).
   _sh(
@@ -426,6 +436,7 @@ final List<Scenario> kTodayPlanScenarios = <Scenario>[
       ],
     ),
     loops: true,
+    primary: true,
   ),
   // Heute D: Nicht aktuell oben, die Sendekarte hinter der Liste und vor
   // „Termine“ (Reihenfolge der Karten).
@@ -452,6 +463,7 @@ final List<Scenario> kTodayPlanScenarios = <Scenario>[
       rejectFirstSend: true,
       taps: _ticks(<String>['i1']),
     ),
+    primary: true,
   ),
 
   // Leere Zustände (A5, A8).
@@ -505,6 +517,10 @@ final List<Scenario> kTodayPlanScenarios = <Scenario>[
   ),
 
   // Wochenziel und Return to Sport (A3, A6, A7).
-  _sh('sh-skipped-plan', (ScenarioEnv env) => _seed(env, _planA(env))),
-  _sh('sh-rts', (ScenarioEnv env) => _seed(env, _planC(env))),
+  _sh(
+    'sh-skipped-plan',
+    (ScenarioEnv env) => _seed(env, _planA(env)),
+    primary: true,
+  ),
+  _sh('sh-rts', (ScenarioEnv env) => _seed(env, _planC(env)), primary: true),
 ];

@@ -33,6 +33,7 @@ void scenarioGolden(
   Finder Function()? reveal,
   bool revealAtTop = false,
   double? revealAlignment,
+  bool scrollToTop = false,
 }) {
   testWidgets('scenario_$name', (WidgetTester tester) async {
     setViewport(tester, size);
@@ -67,6 +68,15 @@ void scenarioGolden(
       } else {
         await tester.pumpAndSettle();
       }
+    }
+    if (scrollToTop) {
+      // Scroll 0: Kopf und Titel stehen im Bild (das Skript des Szenarios
+      // lässt die Fläche sonst bei der zuletzt getippten Stelle stehen).
+      final ScrollableState st = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      st.position.jumpTo(0);
+      await tester.pumpAndSettle();
     }
     await expectLater(
       find.byType(PreviewApp),

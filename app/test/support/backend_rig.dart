@@ -6,6 +6,7 @@ import 'package:curaone/data/key_value_store.dart';
 import 'package:curaone/dev/fake_backend.dart';
 import 'package:curaone/logic/backend_failure.dart';
 import 'package:curaone/logic/framework.dart';
+import 'package:curaone/logic/session_cues.dart';
 import 'package:curaone/main.dart';
 import 'package:curaone/state/app_controller.dart';
 import 'package:curaone/state/backend_session.dart';
@@ -50,7 +51,7 @@ class TestKeyValueStore extends MemoryKeyValueStore {
 /// Ein Gerät: Backend, Speicher und die echte Verdrahtung. [restart] baut die
 /// Verdrahtung über dieselben Speicher neu (App-Neustart).
 class Rig {
-  Rig({this.fw}) {
+  Rig({this.fw, this.cueOutput}) {
     backend = FakePatientBackend(
       framework: fw ?? sampleFramework(),
       patientId: kPatientId,
@@ -59,6 +60,9 @@ class Rig {
   }
 
   final Framework? fw;
+
+  /// Ton/Vibration-Attrappe der Session (Standard: Systemausgabe).
+  final CueOutput? cueOutput;
   final TestKeyValueStore kv = TestKeyValueStore();
   final FakeClock clock = FakeClock(DateTime(2026, 10, 7, 12));
   late final FakePatientBackend backend;
@@ -67,8 +71,12 @@ class Rig {
   AppController get controller => app.controller;
   BackendSession get session => app.session;
 
-  ProductionBackend _build() =>
-      buildProductionBackend(backend: backend, clock: clock.call, store: kv);
+  ProductionBackend _build() => buildProductionBackend(
+    backend: backend,
+    clock: clock.call,
+    store: kv,
+    cueOutput: cueOutput,
+  );
 
   /// Neustart der App über dieselben Speicher.
   Future<void> restart() async {

@@ -29,15 +29,19 @@ import 'data/framework_repository.dart';
 import 'data/key_value_store.dart';
 import 'data/outbox_store.dart';
 import 'data/prefs_state_store.dart';
+import 'data/session_store.dart';
 import 'logic/backend_failure.dart' show BindingLostCause;
 import 'logic/clock.dart';
+import 'logic/display_settings.dart';
 import 'logic/manny_text_source.dart';
+import 'logic/session_cues.dart';
 import 'state/app_controller.dart';
 import 'state/app_mode.dart';
 import 'state/backend_session.dart';
 import 'state/display_controller.dart';
 import 'state/session_sources.dart';
 import 'theme/font_licenses.dart';
+import 'ui/session/session_cue_output.dart';
 
 /// Der Controller des Produktionsstarts im Demo-Modus: Speicher in
 /// `shared_preferences`, derselbe Speicher als [DataEraser]. [clock] und
@@ -89,16 +93,19 @@ ProductionBackend buildProductionBackend({
   SharedPreferencesAsync? prefs,
   KeyValueStore? store,
   DisplayController? display,
+  CueOutput? cueOutput,
 }) {
   final Clock now = clock ?? DateTime.now;
   final KeyValueStore kv = store ?? PrefsKeyValueStore(prefs: prefs);
   final PrefsStateStore stateStore = PrefsStateStore(clock: now, prefs: prefs);
   final StoreOutboxStore outboxStore = StoreOutboxStore(kv);
   final StoreFrameworkCache cache = StoreFrameworkCache(kv);
+  final StoreSessionStore sessionStore = StoreSessionStore(kv);
   final List<DataEraser> erasers = <DataEraser>[
     stateStore,
     cache,
     outboxStore,
+    sessionStore,
     ?display,
   ];
 
@@ -134,6 +141,11 @@ ProductionBackend buildProductionBackend({
     ),
     accounts: AccountRepository(backend: backend, sender: sender, clock: now),
     clock: now,
+    sessionStore: sessionStore,
+    cues: SessionCues(
+      output: cueOutput ?? const SystemCueOutput(),
+      settings: () => display?.settings ?? const DisplaySettings(),
+    ),
   );
   return ProductionBackend(
     controller: controller,

@@ -901,10 +901,11 @@ abstract final class S {
   static const String themeLight = 'Hell';
   static const String themeDark = 'Dunkel';
   static const String displaySound = 'Ton';
-  static const String displaySoundHint = 'Wirkt, sobald es Töne gibt';
+  static const String displaySoundHint =
+      'Gilt für Timer und Pausen im Training. Alles steht auch auf dem Bildschirm.';
   static const String displayVibration = 'Vibration';
   static const String displayVibrationHint =
-      'Wirkt, sobald es Rückmeldungen gibt';
+      'Gilt für Timer und Pausen im Training.';
   static const String switchOn = 'An';
   static const String switchOff = 'Aus';
 
@@ -1042,10 +1043,10 @@ abstract final class S {
 
   // Übungen (7.2, 7.3)
   static String openExercises(int n) =>
-      n == 1 ? '1 Übung offen' : '$n Übungen offen';
+      n == 1 ? '1\u00A0Übung\u00A0offen' : '$n\u00A0Übungen\u00A0offen';
   static const String finishedToday = 'Fertig für heute';
   static const String allExercises = 'Alle Übungen';
-  static String exerciseOfN(int i, int n) => 'Übung $i von $n';
+  static String exerciseOfN(int i, int n) => 'Übung\u00A0$i\u00A0von\u00A0$n';
   static const String nextUp = 'als Nächstes';
   static const String prevExercise = 'Vorige';
   static const String nextExercise = 'Nächste';
@@ -1366,4 +1367,109 @@ abstract final class S {
   }) =>
       '$recordCardHistory, $kind, $title, $date'
       '${note == null ? '' : ', $note'}, von deinem Physio, nur lesen';
+
+  // -------------------------------------------------------------------------
+  // Training / geführte Session (Brief E-V3-8, Abschnitt 12)
+  // -------------------------------------------------------------------------
+  static const String trainingStart = 'Training starten';
+  static const String resumeTraining = 'Training fortsetzen';
+  static String resumeTrainingLabel(String meta) =>
+      '$resumeTraining, $meta, pausiert';
+  static const String sessionRouteLabel = 'Training';
+  static const String sessionTotalTime = 'Gesamtzeit';
+  static String sessionTotalLabel(int minutes) =>
+      minutes == 1 ? 'Gesamtzeit, 1 Minute' : 'Gesamtzeit, $minutes Minuten';
+  static String exerciseHeading(int i, int n, String name) =>
+      'Übung $i von $n, $name';
+  static String setOfN(int n, int m) => 'Satz\u00A0$n\u00A0von\u00A0$m';
+  static const String counterKind = 'Wiederholungen';
+  static const String timeKind = 'Zeit';
+  static const String setsKind = 'Sätze';
+  static const String counterFirstHint = 'Tippe auf die Zahl, um zu zählen';
+  static const String counterGoal = 'Ziel erreicht';
+  static String counterValue(int x, int y) =>
+      '$x von $y Wiederholungen, tippen zum Zählen';
+  static const String counterUndo = '−1';
+  static const String counterUndoLabel = 'Eine Wiederholung zurück';
+  static const String setDone = 'Satz fertig';
+  static const String setDoneNeedsRep =
+      'Zähle zuerst mindestens eine Wiederholung';
+  static const String timerStart = 'Start';
+  static const String timerReady = 'Bereit';
+  static const String timerRunning = 'Läuft';
+  static const String timerTenLeft = 'noch 10 Sekunden';
+  static const String timerEnded = 'Zeit abgelaufen';
+  static const String timerRunningAnn = 'Zeit läuft';
+  static const String timerTenLeftAnn = 'Noch 10 Sekunden';
+  static String holdRepsPerSet(int n) => '$n Wiederholungen je Satz';
+  static const String setsOnlyHint =
+      'Wenn der Satz geschafft ist, tippe auf Satz fertig';
+  static const String restTitle = 'Satzpause';
+  static String restSetDone(int n, int m) => 'Satz $n von $m geschafft';
+  static String restNext(int n, int m) => 'Als Nächstes: Satz $n von $m';
+  static const String restSkip = 'Satzpause überspringen';
+  static String restAnn(int seconds) => 'Satzpause, $seconds Sekunden';
+  static const String exerciseDoneTitle = 'Übung geschafft';
+  static const String continueNext = 'Weiter';
+  static const String pausedTitle = 'Pausiert';
+  static const String resume = 'Fortsetzen';
+  static const String pausedLine = 'Das Training wartet an dieser Stelle';
+  static const String pause = 'Pause';
+  static const String skipExercise = 'Überspringen';
+  static const String skipExerciseLabel = 'Übung überspringen';
+  static const String reportPain = 'Schmerz melden';
+  static const String skippedSnack = 'Übung übersprungen';
+  static const String abortedSnack = 'Übung abgebrochen';
+  static const String endedSnack = 'Training beendet';
+  static const String variantChip = 'Leichtere Variante';
+  static const String packTitle = 'Du brauchst heute';
+  static const String packHint = 'Hake ab, was bereitliegt';
+  static String packFor(String names) => 'für $names';
+  static const String packGo = 'Los geht’s';
+  static const String packSwap = 'Übung tauschen';
+  static String packSwapLabel(String material) =>
+      'Übung tauschen, weil $material fehlt';
+  static const String packNoSwap = 'Keine andere Übung zum Tauschen';
+  static String swapRowLabel(String name, String amount, bool enabled) =>
+      enabled ? '$name, $amount' : '$name, $amount, $packNoSwap';
+
+  /// Anzeige eines Ortscodes (`kExerciseLocations`) in den Chips der Session.
+  static String locationLabel(String code) => switch (code) {
+    'home' => 'Zuhause',
+    'practice' => 'Praxis',
+    'gym' => 'Fitnessstudio',
+    _ => code,
+  };
+  static const String packSwapWhich = 'Welche Übung tauschen?';
+  static String packSwapped(String neu, String alt) =>
+      'Getauscht: $neu statt $alt';
+  static const String packEmptyTitle = 'Kein Material nötig';
+  static const String packEmptyLine =
+      'Für die Übungen von heute brauchst du nichts.';
+  static String packRowLabel(String name, String forNames, bool checked) =>
+      '$name, $forNames, ${checked ? 'abgehakt' : 'nicht abgehakt'}';
+  static const String endTitle = 'Training beenden?';
+  static const String endBodyDone =
+      'Was du erledigt hast, bleibt gespeichert. Der Tag bleibt offen und '
+      'zählt noch nicht fürs Wochenziel. Du kannst später neu starten oder '
+      '„Fertig für heute“ wählen.';
+  static const String endBodyNone =
+      'Du hast in diesem Training noch nichts erledigt. Der Tag bleibt offen.';
+  static const String endConfirm = 'Beenden';
+  static const String endContinue = 'Weitermachen';
+  static const String painBodyVariant =
+      'Du kannst mit einer leichteren Variante weitermachen oder die Übung '
+      'abbrechen.';
+  static const String painBodyNone = 'Du kannst die Übung abbrechen.';
+  static const String painVariant = 'Leichtere Variante';
+  static const String painAbort = 'Übung abbrechen';
+  static const String painBack = 'Zurück';
+  static const String annResumed = 'Weiter geht’s';
+  static String annRestEnd(int n, int m) => 'Satzpause vorbei, Satz $n von $m';
+  static String annNextExercise(int i, int n, String name) =>
+      'Übung $i von $n, $name';
+  static String annVariant(String name) => 'Leichtere Variante: $name';
+  static const String annGoal = 'Ziel erreicht';
+  static const String annPaused = 'Pausiert';
+  static const String annDone = 'Übung geschafft';
 }
