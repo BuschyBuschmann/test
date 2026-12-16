@@ -156,6 +156,13 @@ enum RecordSeedMode { ready, loading, error }
 /// Verbindung“ (ein Versuch scheiterte, jeder weitere hängt).
 enum PendingAppointmentSeed { none, sending, waiting }
 
+/// Der Check-up nach der Einheit bleibt in der Warteschlange stehen
+/// (`cn-entry-sending`, `cn-entry-waiting`): „Wird gesendet“ (der Versand
+/// hängt) bzw. „Wartet auf Verbindung“ (der erste Versuch scheitert ohne
+/// Verbindung, jeder weitere hängt). Start und Ergebnisse der Session gehen
+/// ganz normal durch.
+enum CheckupSendSeed { normal, sending, waiting }
+
 /// Backend-Modus eines App-Szenarios (F2-4b1-7): ein gebundener Patient mit
 /// diesem Plan. Die Prüfumgebung baut die echte Sitzung über einem
 /// Fake-Backend im Arbeitsspeicher (`preview_backend.dart`); die App startet
@@ -170,6 +177,7 @@ class BoundSeed {
     this.pendingAppointment = PendingAppointmentSeed.none,
     this.writeGateClosed = false,
     this.storedSession,
+    this.checkupSend = CheckupSendSeed.normal,
   });
 
   /// Der Plan des Patienten (Server und, bei [stale], Zwischenspeicher).
@@ -202,6 +210,9 @@ class BoundSeed {
   /// mitten im Training; die Sitzung stellt sie pausiert wieder her, Heute
   /// zeigt „Training fortsetzen“ (`se-today-resume`).
   final SessionState? storedSession;
+
+  /// Wie der Versand des Check-ups nach der Einheit ausgeht.
+  final CheckupSendSeed checkupSend;
 }
 
 typedef AppSeedBuilder = AppSeed Function(ScenarioEnv env);

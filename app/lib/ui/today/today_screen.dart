@@ -38,7 +38,7 @@
 // festen Leiste (Heute D: am Listenende), wenn alle Übungen abgehakt sind;
 // Sekundärknopf am Listenende, wenn mindestens eine, aber nicht alle
 // abgehakt sind. Beide rufen `BackendSession.finishToday` und öffnen dieselbe
-// Zusammenfassung (`FinishSummarySheet`); danach steht „Heute erledigt“, ein
+// Zusammenfassung (`AbschlussScreen`); danach steht „Heute erledigt“, ein
 // entfernter Haken öffnet den Tag wieder (N2). Tipp auf eine Zeile bzw. die
 // Karte öffnet das Übungsdetail aus dem Plan (`PlanExerciseDetailSheet`, B2-6):
 // Tauschen über `BackendSession.swapItem`, Entfernen über `removeItem` mit
@@ -65,6 +65,7 @@ import '../../logic/display_settings.dart' as settings show TodayView;
 import '../../logic/placeholder_pools.dart';
 import '../../logic/plural.dart';
 import '../../logic/record_view.dart' show AppointmentEntry;
+import '../../logic/session_checkup_draft.dart';
 import '../../logic/session_machine.dart' show SessionPhase, SessionState;
 import '../../state/app_controller.dart';
 import '../../state/app_scope.dart';
@@ -107,7 +108,9 @@ import 'components/time_fields.dart';
 import 'components/today_board.dart';
 import 'components/today_sections.dart';
 import 'custom_exercise_dialog.dart';
-import 'finish_summary_sheet.dart';
+import '../checkup/checkup_entry_card.dart';
+import '../checkup/checkup_sheet.dart';
+import '../session/finish_screen.dart';
 import 'primary_action_row.dart';
 import 'today_appointments.dart';
 import 'today_data.dart';
@@ -129,6 +132,8 @@ class TodayScreen extends StatefulWidget {
 
 class _TodayScreenState extends State<TodayScreen> {
   final FocusNode _startFocus = FocusNode(debugLabel: 'Training eintragen');
+  final FocusNode _checkupFocus = FocusNode(debugLabel: 'Check-up');
+  final CheckupDraftBox _checkupBox = CheckupDraftBox();
   final FocusNode _customFocus = FocusNode(debugLabel: 'Eigene Übung');
   final FocusNode _finishFocus = FocusNode(debugLabel: 'Fertig für heute');
   final FocusNode _emptyFocus = FocusNode(debugLabel: 'Alles entfernt');
@@ -202,6 +207,7 @@ class _TodayScreenState extends State<TodayScreen> {
   void dispose() {
     _controllerRef?.transient.removeListener(_onTransient);
     _startFocus.dispose();
+    _checkupFocus.dispose();
     _customFocus.dispose();
     _finishFocus.dispose();
     _emptyFocus.dispose();
@@ -267,8 +273,6 @@ class _TodayScreenState extends State<TodayScreen> {
     final HomeShellState shell = _shell;
     final AppController c = _controller;
     final LocalDay shown = c.state.day.dayKey;
-    final int done = d.checkedCount;
-    final int total = d.exercises.length;
     final String? firstId = d.exercises.isEmpty ? null : d.exercises.first.id;
     PlanWrite result = PlanWrite.unchanged;
     try {
@@ -282,7 +286,7 @@ class _TodayScreenState extends State<TodayScreen> {
       return;
     }
     if (result != PlanWrite.applied) return;
-    await _openSummary(done: done, total: total);
+    await _openAbschluss();
     if (!mounted) return;
     if (firstId != null) {
       final FocusNode node = _checkNode(firstId);
@@ -295,27 +299,72 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
-  /// Zusammenfassung nach dem Abschluss. Platzhalter für den Weg „Session zu
-  /// Ende“ bis zum Abschluss-Vollbild (F2-5c2); „Fertig für heute“ nutzt ihn
-  /// weiter.
-  Future<void> _openSummary({required int done, required int total}) async {
+  /// Abschluss-Vollbild nach „Fertig für heute“ bzw. nach dem Ende der
+  /// letzten Übung. Danach Check-up gespeichert (Snackbar, Fokus auf den
+  /// Eintrag) oder „Später“ (der Eintrag erscheint auf Heute).
+  Future<void> _openAbschluss() async {
+    final BackendSession? session = SessionScope.read(context);
+    if (session == null) return;
     final HomeShellState shell = _shell;
-    final AppController c = _controller;
-    // Wochenziel nach dem Abschluss (die heutige Einheit zählt jetzt mit).
-    final TodayData after = resolveTodayData(context);
-    final Route<void> route = FinishSummarySheet.route(
-      context,
-      done: done,
-      total: total,
-      streak: c.state.streak.count,
-      weekDone: after.weekDone,
-      weekTotal: after.weekTotal,
-    );
+    final Route<AbschlussExit> route = AbschlussScreen.route(context, session);
     shell.todayRoutes.register(route);
-    await pushReturningFocus<void>(Navigator.of(context), route);
+    final AbschlussExit? exit = await pushReturningFocus<AbschlussExit>(
+      Navigator.of(context),
+      route,
+    );
     if (!mounted) return;
     // Neu bauen: die Feier-Blase wartet auf die Rückkehr der Seite.
     setState(() {});
+    if (exit == AbschlussExit.checkupSaved) {
+      shell.snackbar.show(CuraSnackbarMessage(text: S.cuSaved));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && (_checkupFocus.context?.mounted ?? false)) {
+          _checkupFocus.requestFocus();
+        }
+      });
+    }
+  }
+
+  String _blockName(CheckupBlock b, BackendSession session) =>
+      session.framework?.exerciseById(b.exerciseId)?.name ??
+      b.exerciseName ??
+      '';
+
+  /// „Los“ am Check-up-Eintrag: das Blatt mit dem gemerkten Entwurf.
+  Future<void> _openCheckup() async {
+    final BackendSession? session = SessionScope.read(context);
+    if (session == null) return;
+    final HomeShellState shell = _shell;
+    final CheckupExit? exit = await Navigator.of(context).push<CheckupExit>(
+      CheckupSheet.route(
+        context,
+        session: session,
+        box: _checkupBox,
+        view: session.abschluss(),
+        nameOf: (CheckupBlock b) => _blockName(b, session),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {});
+    if (exit == CheckupExit.saved) {
+      shell.snackbar.show(CuraSnackbarMessage(text: S.cuSaved));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && (_checkupFocus.context?.mounted ?? false)) {
+          _checkupFocus.requestFocus();
+        }
+      });
+    }
+  }
+
+  /// Eintrag „Wie lief dein Training?“ (Brief 7); null ohne Angebot.
+  Widget? _checkupEntry(BackendSession? session) {
+    final CheckupEntry? entry = session?.checkupEntry();
+    if (entry == null) return null;
+    return CheckupEntryCard(
+      entry: entry,
+      onOpen: _openCheckup,
+      focusNode: _checkupFocus,
+    );
   }
 
   void _swap(DisplayedExercise exercise) =>
@@ -836,11 +885,7 @@ class _TodayScreenState extends State<TodayScreen> {
             : _finishFocus;
         if (node.context?.mounted ?? false) node.requestFocus();
       case SessionExit.finished:
-        final TodayData after = resolveTodayData(context);
-        await _openSummary(
-          done: after.checkedCount,
-          total: after.exercises.length,
-        );
+        await _openAbschluss();
       case null:
         break;
     }
@@ -981,6 +1026,7 @@ class _TodayScreenState extends State<TodayScreen> {
     final BackendSession? session = SessionScope.maybeOf(context);
     final Widget? stale = _staleNotice(d, session);
     final Widget? sync = _syncNotice(d, session);
+    final Widget? checkupEntry = _checkupEntry(session);
     // Steht der Hinweis „Nicht aktuell“ oder die Blase zwischen Zone und
     // Liste, rückt die Zeile „Übungen“ direkt über die Liste.
     final bool headerBelow = bubbleOpen || stale != null;
@@ -1064,6 +1110,10 @@ class _TodayScreenState extends State<TodayScreen> {
         children: <Widget>[
           if (stale != null) ...<Widget>[
             stale,
+            const SizedBox(height: CuraSpace.s3),
+          ],
+          if (checkupEntry != null) ...<Widget>[
+            checkupEntry,
             const SizedBox(height: CuraSpace.s3),
           ],
           exercises,
@@ -1381,6 +1431,11 @@ class _TodayScreenState extends State<TodayScreen> {
             children: <Widget>[
               ?_staleNotice(d, SessionScope.maybeOf(context)),
               goalLine,
+              if (_checkupEntry(SessionScope.maybeOf(context))
+                  case final Widget entry) ...<Widget>[
+                entry,
+                const SizedBox(height: CuraSpace.s3),
+              ],
               stage,
               if (!(d.bound && ex.isEmpty)) ...<Widget>[
                 TimeFields(

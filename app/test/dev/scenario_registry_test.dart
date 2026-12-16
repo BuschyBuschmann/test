@@ -84,6 +84,7 @@ void main() {
       kTodayPlanScenarios,
       kRecordScenarios,
       kSessionScenarios,
+      kAbschlussScenarios,
     ];
     final List<String> concatenated = <String>[
       for (final List<Scenario> a in areas) ..._ids(a),

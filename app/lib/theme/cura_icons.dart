@@ -74,6 +74,18 @@ CuraIconData _icon(
   for (final (double, double, double) c in circles) _Circle(c.$1, c.$2, c.$3),
 ], fillable);
 
+CuraIconData _face(List<String> mouth, {bool happyEyes = false}) => _icon(
+  'face',
+  <String>[
+    ...mouth,
+    if (happyEyes) ...<String>[
+      'M8 10.2c.3-1 1.7-1 2 0',
+      'M14 10.2c.3-1 1.7-1 2 0',
+    ] else ...<String>['M9 9.5h.01', 'M15 9.5h.01'],
+  ],
+  circles: const <(double, double, double)>[(12, 12, 10)],
+);
+
 /// Das Set. Die Namen sind die Namen der Stellen, nicht der Formen.
 abstract final class CuraIcons {
   static final CuraIconData check = _icon('check', <String>['M20 6L9 17l-5-5']);
@@ -288,6 +300,31 @@ abstract final class CuraIcons {
     'M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z',
   ]);
 
+  // Gesichter der Bewertungsskala (Brief v3 4): Kreis, zwei Punkt-Augen, ein
+  // Mund; Stufe 5 mit Bogen-Augen. Nur die Form trägt die Stufe, nie Farbe.
+  static final CuraIconData face1 = _face(<String>[
+    'M8 17c1-2.5 2.5-3.5 4-3.5s3 1 4 3.5',
+  ]);
+  static final CuraIconData face2 = _face(<String>[
+    'M8.5 16c1-1 2.2-1.5 3.5-1.5s2.5.5 3.5 1.5',
+  ]);
+  static final CuraIconData face3 = _face(<String>['M8.5 15.5h7']);
+  static final CuraIconData face4 = _face(<String>[
+    'M8.5 14c1 1 2.2 1.5 3.5 1.5s2.5-.5 3.5-1.5',
+  ]);
+  static final CuraIconData face5 = _face(<String>[
+    'M7.5 13.5c1 2.5 2.7 3.5 4.5 3.5s3.5-1 4.5-3.5',
+  ], happyEyes: true);
+
+  /// Die fünf Gesichter, Stufe 1 bis 5.
+  static final List<CuraIconData> faces = <CuraIconData>[
+    face1,
+    face2,
+    face3,
+    face4,
+    face5,
+  ];
+
   /// Alle Symbole (Tafel, Tests).
   static final List<CuraIconData> all = <CuraIconData>[
     check,
@@ -347,9 +384,13 @@ class CuraIcon extends StatelessWidget {
     this.size = CuraIconSize.row,
     this.filled = false,
     this.semanticLabel,
+    this.stroke = CuraIconSize.stroke,
   });
 
   final CuraIconData data;
+
+  /// Strichstärke (Hoher Kontrast der Gesichter: 2,25 dp).
+  final double stroke;
   final Color color;
   final double size;
 
@@ -363,7 +404,7 @@ class CuraIcon extends StatelessWidget {
     final Widget paint = SizedBox.square(
       dimension: size,
       child: CustomPaint(
-        painter: _IconPainter(data, color, filled && data.fillable),
+        painter: _IconPainter(data, color, filled && data.fillable, stroke),
       ),
     );
     if (semanticLabel == null) return ExcludeSemantics(child: paint);
@@ -372,7 +413,9 @@ class CuraIcon extends StatelessWidget {
 }
 
 class _IconPainter extends CustomPainter {
-  const _IconPainter(this.data, this.color, this.filled);
+  const _IconPainter(this.data, this.color, this.filled, this.stroke);
+
+  final double stroke;
 
   final CuraIconData data;
   final Color color;
@@ -396,7 +439,7 @@ class _IconPainter extends CustomPainter {
       path,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = CuraIconSize.stroke
+        ..strokeWidth = stroke
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
         ..color = color,
@@ -405,7 +448,10 @@ class _IconPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_IconPainter old) =>
-      old.data != data || old.color != color || old.filled != filled;
+      old.data != data ||
+      old.color != color ||
+      old.filled != filled ||
+      old.stroke != stroke;
 }
 
 // ---------------------------------------------------------------------------

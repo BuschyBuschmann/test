@@ -29,6 +29,7 @@ import '../logic/app_state.dart';
 import '../logic/clock.dart';
 import '../logic/framework.dart';
 import '../logic/session_machine.dart';
+import '../logic/streak.dart' show StreakState;
 import '../theme/cura_component_metrics.dart' show CuraTodayDim;
 import 'preview_backend.dart';
 import 'preview_script.dart';
@@ -63,7 +64,13 @@ const Map<String, (String, List<String>)> _catalog =
     };
 
 /// Plan-Positionen der aktuellen Phase `p2`.
-List<PlanItem> _items(_Order order, {required int stretchSets}) {
+List<PlanItem> _items(
+  _Order order, {
+  required int stretchSets,
+  bool quick = false,
+  bool weight = false,
+  String phase = 'p2',
+}) {
   final List<String> sequence = switch (order) {
     _Order.standard => <String>['i1', 'i2', 'i3'],
     _Order.timedFirst => <String>['i2', 'i1', 'i3'],
@@ -72,23 +79,24 @@ List<PlanItem> _items(_Order order, {required int stretchSets}) {
   PlanItem item(String id, int position) => switch (id) {
     'i1' => PlanItem(
       id: 'i1',
-      phaseId: 'p2',
+      phaseId: phase,
       exerciseId: 'ex-i1',
       position: position,
-      sets: 3,
-      reps: 12,
+      sets: quick ? 2 : 3,
+      reps: quick ? 4 : 12,
+      weightKg: weight ? 5 : null,
     ),
     'i2' => PlanItem(
       id: 'i2',
-      phaseId: 'p2',
+      phaseId: phase,
       exerciseId: 'ex-i2',
       position: position,
-      sets: 3,
-      durationSec: 30,
+      sets: quick ? 2 : 3,
+      durationSec: quick ? 10 : 30,
     ),
     _ => PlanItem(
       id: 'i3',
-      phaseId: 'p2',
+      phaseId: phase,
       exerciseId: 'ex-i3',
       position: position,
       sets: stretchSets,
@@ -96,23 +104,25 @@ List<PlanItem> _items(_Order order, {required int stretchSets}) {
   };
   return <PlanItem>[
     for (int i = 0; i < sequence.length; i++) item(sequence[i], i),
-    // Passt nicht mehr in die Zeitwahl (12 Minuten): Tausch-Kandidat.
-    const PlanItem(
-      id: 'i4',
-      phaseId: 'p2',
-      exerciseId: 'ex-i4',
-      position: 3,
-      sets: 3,
-      reps: 48,
-    ),
+    // Passt nicht mehr in die Zeitwahl (12 Minuten): Tausch-Kandidat. In den
+    // kurzen Plänen (Abschluss, Check-up) fehlt er.
+    if (!quick)
+      PlanItem(
+        id: 'i4',
+        phaseId: phase,
+        exerciseId: 'ex-i4',
+        position: 3,
+        sets: 3,
+        reps: 48,
+      ),
     // Leichtere Variante der Kniebeuge (nicht gelistet).
-    const PlanItem(
+    PlanItem(
       id: 'i5',
-      phaseId: 'p2',
+      phaseId: phase,
       exerciseId: 'ex-i5',
       position: 4,
-      sets: 3,
-      reps: 10,
+      sets: quick ? 2 : 3,
+      reps: quick ? 3 : 10,
       easierVariantOf: 'i1',
     ),
   ];
@@ -125,17 +135,31 @@ class _Plan {
     _Order order = _Order.standard,
     int stretchSets = 2,
     bool onlyStuhl = false,
+    bool quick = false,
+    bool weight = false,
+    List<String>? completed,
+    String phase = 'p2',
   }) : framework = _framework(
          env,
-         _items(order, stretchSets: stretchSets),
+         _items(
+           order,
+           stretchSets: stretchSets,
+           quick: quick,
+           weight: weight,
+           phase: phase,
+         ),
          onlyStuhl: onlyStuhl,
-       );
+         phase: phase,
+       ),
+       done = completed ?? _standardDone;
 
   final Framework framework;
 
-  /// Phase 1 erledigt, Phase 2: Woche 1 erledigt, Woche 2 begonnen (wie
-  /// `sh-*`).
-  final List<String> done = <String>[
+  /// Erledigte Einheiten: Phase 1 erledigt, Phase 2: Woche 1 erledigt, Woche 2
+  /// begonnen (wie `sh-*`), wenn nichts anderes verlangt ist.
+  final List<String> done;
+
+  static final List<String> _standardDone = <String>[
     for (int w = 1; w <= 4; w++) ...<String>[
       for (int d = 1; d <= 3; d++) 'p1-w$w-d$d',
       'p1-w$w-goal',
@@ -151,6 +175,7 @@ Framework _framework(
   ScenarioEnv env,
   List<PlanItem> items, {
   bool onlyStuhl = false,
+  String phase = 'p2',
 }) {
   final LocalDay today = scenarioToday(env);
   final LocalDay reference = today.addDays(-7 * 5);
@@ -170,7 +195,7 @@ Framework _framework(
       id: 'plan-1',
       injuryId: 'injury-1',
       version: 1,
-      currentPhaseId: 'p2',
+      currentPhaseId: phase,
       closed: false,
       phases: <Phase>[
         for (int i = 0; i < 3; i++)
@@ -287,9 +312,15 @@ AppSeed _seed(
   List<String> taps = const <String>[],
   bool cards = false,
   bool stored = false,
+  bool freshStreak = false,
+  CheckupSendSeed checkupSend = CheckupSendSeed.normal,
 }) {
   final AppState state = boundState(
-    pathState(env, streak: streakActive(env), completed: plan.done),
+    pathState(
+      env,
+      streak: freshStreak ? const StreakState() : streakActive(env),
+      completed: plan.done,
+    ),
     env.now,
   );
   return AppSeed(
@@ -297,6 +328,7 @@ AppSeed _seed(
     bound: BoundSeed(
       framework: plan.framework,
       storedSession: stored ? _stored(env, plan) : null,
+      checkupSend: checkupSend,
     ),
     taps: <String>[if (cards) ..._toCards, ...taps],
   );
@@ -322,6 +354,34 @@ List<String> _count(int n) => <String>[
 
 /// Zeile der Packliste „Stuhl“ (für Kniebeuge und Wandsitzen).
 String _packStuhl() => S.packSwapLabel('Stuhl');
+
+/// Zählt [n] Wiederholungen auf dem Zähler mit dem Ziel [goal].
+List<String> _countTo(int n, int goal) => <String>[
+  for (int x = 0; x < n; x++) S.counterValue(x, goal),
+];
+
+/// Kurzer Plan (`quick`): Kniebeuge 2 × 4 Wdh. (mit Gewicht 5 kg, wenn
+/// `weight`), Wandsitzen 2 × 10 s, Wadendehnung 1 Satz.
+final List<String> _squatQuick = <String>[
+  ..._countTo(4, 4),
+  S.setDone,
+  S.restSkip,
+  ..._countTo(4, 4),
+  S.setDone,
+  S.continueNext,
+];
+final List<String> _wallQuick = <String>[
+  S.timerStart,
+  previewAdvance(11),
+  S.restSkip,
+  S.timerStart,
+  previewAdvance(11),
+  S.continueNext,
+];
+final List<String> _stretchQuick = <String>[S.setDone, S.continueNext];
+
+/// Label des Kästchens der Übung [name] auf Heute, noch offen.
+String _tick(String name) => S.exerciseCheckLabel(name, false);
 
 Scenario _se(
   String id,
@@ -521,6 +581,288 @@ final List<Scenario> kSessionScenarios = <Scenario>[
       env,
       _Plan(env),
       taps: <String>[..._go, S.reportPain, S.painVariant],
+    ),
+  ),
+];
+
+// ---------------------------------------------------------------------------
+// Abschluss (`ab-*`) und Check-up nach der Einheit (`cn-*`), F2-5c3
+// ---------------------------------------------------------------------------
+
+AppSeed _quickSeed(
+  ScenarioEnv env, {
+  List<String> taps = const <String>[],
+  bool weight = false,
+  bool cards = false,
+  bool freshStreak = false,
+  List<String>? completed,
+  String phase = 'p2',
+  CheckupSendSeed checkupSend = CheckupSendSeed.normal,
+}) => _seed(
+  env,
+  _Plan(
+    env,
+    quick: true,
+    stretchSets: 1,
+    weight: weight,
+    completed: completed,
+    phase: phase,
+  ),
+  taps: taps,
+  cards: cards,
+  freshStreak: freshStreak,
+  checkupSend: checkupSend,
+);
+
+/// Die ganze Session über die echten Wege: Packliste, 19 Minuten, alle drei
+/// Übungen. Danach öffnet sich der Abschluss von selbst (nach „Übung
+/// geschafft“).
+final List<String> _fullRun = _fullRunFrom(_go);
+
+/// Wie [_fullRun], Start über den Knopf von Heute D (ohne Meta).
+final List<String> _fullRunD = _fullRunFrom(<String>[
+  S.trainingStart,
+  S.packGo,
+]);
+
+List<String> _fullRunFrom(List<String> start) => <String>[
+  ...start,
+  previewAdvance(18 * 60),
+  ..._squatQuick,
+  ..._wallQuick,
+  ..._stretchQuick,
+];
+
+/// Der Abschluss mit einer übersprungenen Übung: Kniebeuge erledigt, die
+/// beiden anderen übersprungen („1 von 3“).
+final List<String> _partialRun = <String>[
+  ..._go,
+  previewAdvance(18 * 60),
+  ..._squatQuick,
+  S.skipExerciseLabel,
+  S.skipExerciseLabel,
+];
+
+/// Einheiten bis zum Ziel-Training einer Woche (Phase 2, Woche 2).
+final List<String> _untilWeekGoal = <String>[
+  ..._Plan._standardDone,
+  'p2-w2-d2',
+  'p2-w2-d3',
+];
+
+/// … bis zum Phasen-Abschluss von Phase 2.
+final List<String> _untilPhaseEnd = <String>[
+  ..._Plan._standardDone,
+  'p2-w2-d2',
+  'p2-w2-d3',
+  'p2-w2-goal',
+  for (int w = 3; w <= 4; w++) ...<String>[
+    for (int d = 1; d <= 3; d++) 'p2-w$w-d$d',
+    'p2-w$w-goal',
+  ],
+];
+
+/// … bis zum Return to Sport (alle drei Phasen).
+final List<String> _untilBoss = <String>[
+  ..._untilPhaseEnd,
+  'p2-end',
+  for (int w = 1; w <= 4; w++) ...<String>[
+    for (int d = 1; d <= 3; d++) 'p3-w$w-d$d',
+    'p3-w$w-goal',
+  ],
+  'p3-end',
+];
+
+/// Weiter zum Check-up (Sheet).
+final List<String> _toSheet = <String>[..._fullRun, S.toCheckup];
+final List<String> _partialToSheet = <String>[..._partialRun, S.toCheckup];
+
+/// Die Zeile „Details je Übung?“ (zugeklappt).
+final String _detailsRow = S.cuDetailsLabel(false);
+
+/// Gesicht [i] (1 bis 5) der Pflichtfrage.
+String _rate(int i) => S.ratingLabel(
+  <String>[S.rating1, S.rating2, S.rating3, S.rating4, S.rating5][i - 1],
+  i,
+  false,
+);
+
+/// Wahl [i] (1 bis 4) der Vierfachwahl.
+String _diff(String word, int i) => S.stepLabel(word, i, 4, false);
+
+/// Session mit „Schmerz melden“ -> „Leichtere Variante“ bei der Kniebeuge,
+/// danach die übrigen Übungen bis zum Check-up.
+final List<String> _painRun = <String>[
+  ..._go,
+  S.reportPain,
+  S.painVariant,
+  previewAdvance(18 * 60),
+  ..._countTo(3, 3),
+  S.setDone,
+  S.restSkip,
+  ..._countTo(3, 3),
+  S.setDone,
+  S.continueNext,
+  ..._wallQuick,
+  ..._stretchQuick,
+  S.toCheckup,
+];
+
+/// Szenarien des Abschlusses und des Check-ups.
+final List<Scenario> kAbschlussScenarios = <Scenario>[
+  // --- Abschluss -------------------------------------------------------------
+  _se('ab-guided', (ScenarioEnv env) => _quickSeed(env, taps: _fullRun)),
+  _se(
+    'ab-guided-partial',
+    (ScenarioEnv env) => _quickSeed(env, taps: _partialRun),
+  ),
+  _se(
+    'ab-today-all',
+    (ScenarioEnv env) => _quickSeed(
+      env,
+      taps: <String>[
+        _tick('Kniebeuge am Stuhl'),
+        _tick('Wandsitzen'),
+        _tick('Wadendehnung'),
+        S.finishedToday,
+      ],
+    ),
+  ),
+  _se(
+    'ab-today-early',
+    (ScenarioEnv env) => _quickSeed(
+      env,
+      taps: <String>[_tick('Kniebeuge am Stuhl'), S.finishedTodayEarlyLabel(2)],
+    ),
+  ),
+  _se(
+    'ab-streak-one',
+    (ScenarioEnv env) => _quickSeed(env, taps: _fullRun, freshStreak: true),
+  ),
+  _se(
+    'ab-week-goal',
+    (ScenarioEnv env) =>
+        _quickSeed(env, taps: _fullRun, completed: _untilWeekGoal),
+  ),
+  _se(
+    'ab-phase-done',
+    (ScenarioEnv env) =>
+        _quickSeed(env, taps: _fullRun, completed: _untilPhaseEnd),
+  ),
+  _se(
+    'ab-rts',
+    (ScenarioEnv env) =>
+        _quickSeed(env, taps: _fullRun, completed: _untilBoss, phase: 'p3'),
+  ),
+
+  // --- Check-up nach der Einheit (Sheet über dem Abschluss) -------------------
+  _se('cn-empty', (ScenarioEnv env) => _quickSeed(env, taps: _toSheet)),
+  _se(
+    'cn-rating',
+    (ScenarioEnv env) => _quickSeed(env, taps: <String>[..._toSheet, _rate(4)]),
+  ),
+  // Details aufgeklappt, nichts gewählt (zwei erledigte Übungen mit Gewicht
+  // bei der Kniebeuge).
+  _se(
+    'cn-details',
+    (ScenarioEnv env) => _quickSeed(
+      env,
+      weight: true,
+      taps: <String>[..._toSheet, _rate(4), _detailsRow],
+    ),
+  ),
+  // Antworten in den Details: „passend“, „Gewicht erhöht“ an.
+  _se(
+    'cn-details-set',
+    (ScenarioEnv env) => _quickSeed(
+      env,
+      weight: true,
+      taps: <String>[
+        ..._toSheet,
+        _rate(4),
+        _detailsRow,
+        _diff(S.diffRight, 2),
+        S.displaySwitchLabel(S.weightIncreased, false),
+      ],
+    ),
+  ),
+  // Übersprungene Übungen: Gründe als Zeilen, einer gewählt.
+  _se(
+    'cn-skipped',
+    (ScenarioEnv env) => _quickSeed(
+      env,
+      taps: <String>[
+        ..._partialToSheet,
+        _rate(3),
+        _detailsRow,
+        S.stepLabel(S.skipTime, 1, 4, false),
+      ],
+    ),
+  ),
+  // „Schmerz melden“ -> „Leichtere Variante“: die Details klappen von selbst
+  // auf, „Schmerz“ ist vorgewählt.
+  _se('cn-pain-prefill', (ScenarioEnv env) => _quickSeed(env, taps: _painRun)),
+  // Speichern ausgelöst: Abschluss und Sheet schließen, Heute zeigt den
+  // Eintrag (hier ohne Hänger: gesendet).
+  _se(
+    'cn-saved',
+    (ScenarioEnv env) =>
+        _quickSeed(env, taps: <String>[..._toSheet, _rate(4), S.cuSave]),
+    nav: true,
+  ),
+  _se(
+    'cn-saved-d',
+    (ScenarioEnv env) => _quickSeed(
+      env,
+      cards: true,
+      taps: <String>[..._fullRunD, S.toCheckup, _rate(4), S.cuSave],
+    ),
+    nav: true,
+  ),
+  _se(
+    'cn-entry-sending',
+    (ScenarioEnv env) => _quickSeed(
+      env,
+      checkupSend: CheckupSendSeed.sending,
+      taps: <String>[..._toSheet, _rate(4), S.cuSave],
+    ),
+    nav: true,
+  ),
+  _se(
+    'cn-entry-waiting',
+    (ScenarioEnv env) => _quickSeed(
+      env,
+      checkupSend: CheckupSendSeed.waiting,
+      taps: <String>[..._toSheet, _rate(4), S.cuSave],
+    ),
+    nav: true,
+  ),
+  // „Später“ im Abschluss: Heute zeigt den Eintrag mit „Los“.
+  _se(
+    'cn-entry-offered',
+    (ScenarioEnv env) => _quickSeed(env, taps: <String>[..._fullRun, S.later]),
+    nav: true,
+  ),
+  _se(
+    'cn-entry-offered-d',
+    (ScenarioEnv env) =>
+        _quickSeed(env, cards: true, taps: <String>[..._fullRunD, S.later]),
+    nav: true,
+  ),
+  // Weg „Fertig für heute“ mit einer erledigten Übung: nur sie steht in den
+  // Details (keine übersprungenen Übungen ohne geführte Session).
+  _se(
+    'cn-today-details',
+    (ScenarioEnv env) => _quickSeed(
+      env,
+      weight: true,
+      taps: <String>[
+        _tick('Kniebeuge am Stuhl'),
+        S.finishedTodayEarlyLabel(2),
+        S.toCheckup,
+        _rate(5),
+        _detailsRow,
+      ],
     ),
   ),
 ];

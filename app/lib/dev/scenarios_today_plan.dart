@@ -340,8 +340,8 @@ final List<Scenario> kTodayPlanScenarios = <Scenario>[
         _seed(env, _standard(env), taps: _ticks(<String>['i1', 'i2'])),
     primary: true,
   ),
-  // Nach „Fertig für heute“ und „Fertig“ im Sheet: „Heute erledigt“, die
-  // Feier-Blase mit Manny (B2-A14).
+  // Nach „Fertig für heute“ und „Später“ im Abschluss: „Heute erledigt“, die
+  // Feier-Blase mit Manny (B2-A14) und der Eintrag „Wie lief dein Training?“.
   _sh(
     'sh-done',
     (ScenarioEnv env) => _seed(
@@ -351,11 +351,11 @@ final List<Scenario> kTodayPlanScenarios = <Scenario>[
       taps: <String>[
         ..._ticks(<String>['i1', 'i2']),
         ..._finish,
-        S.summaryClose,
+        S.later,
       ],
     ),
   ),
-  // Zusammenfassung: alle und nicht alle Übungen erledigt.
+  // Abschluss (Vollbild, F2-5c2): alle und nicht alle Übungen erledigt.
   _sh(
     'sh-summary',
     (ScenarioEnv env) => _seed(

@@ -143,6 +143,20 @@ class PreviewBackendStack {
         if (!waiting || attempts > 1) await Completer<void>().future;
       };
     }
+    if (seed.checkupSend != CheckupSendSeed.normal) {
+      // Nur der Check-up nach der Einheit bleibt stehen (Heute zeigt dann den
+      // Eintrag „Check-up erledigt“ mit dem Zustand der Warteschlange).
+      final bool waiting = seed.checkupSend == CheckupSendSeed.waiting;
+      int attempts = 0;
+      backend.onSend = (OutboxEntry entry) async {
+        if (entry.kind != OutboxKind.sessionCheckupSubmit) return;
+        attempts++;
+        if (waiting && attempts == 1) {
+          throw const BackendFailure(FailureKind.unreachable);
+        }
+        await Completer<void>().future;
+      };
+    }
     final MemoryKeyValueStore kv = MemoryKeyValueStore();
     final StoreOutboxStore outboxStore = StoreOutboxStore(kv);
     final StoreFrameworkCache cache = StoreFrameworkCache(kv);

@@ -9,7 +9,7 @@ import 'package:curaone/state/backend_session.dart' show PlanWrite;
 import 'package:curaone/state/display_controller.dart';
 import 'package:curaone/ui/components/manny_bubble.dart';
 import 'package:curaone/ui/components/probe_keys.dart';
-import 'package:curaone/ui/today/finish_summary_sheet.dart';
+import 'package:curaone/ui/session/finish_screen.dart';
 import 'package:curaone/ui/today/today_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -80,9 +80,14 @@ void main() {
       find.descendant(of: primary(), matching: find.text(S.finishedToday));
 
   Future<void> closeSheet(WidgetTester tester) async {
-    await tester.tap(find.text(S.summaryClose));
+    await tester.ensureVisible(find.text(S.later));
     await tester.pumpAndSettle();
-    expect(find.byType(FinishSummarySheet), findsNothing);
+    await tester.tap(find.text(S.later));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AbschlussScreen), findsNothing);
   }
 
   group('Knöpfe nach Zustand (B2-A5)', () {
@@ -163,32 +168,9 @@ void main() {
 
       await act(tester, () => tester.tap(primary()));
       // Genau eine Zusammenfassung, keine Rückfrage.
-      expect(find.byType(FinishSummarySheet), findsOneWidget);
-      expect(find.text(S.trainingDone), findsWidgets);
-      expect(find.text(S.summaryDone(2, 2)), findsOneWidget);
-      expect(find.text(S.summaryStreak(streak)), findsOneWidget);
-      // Titel „Heute erledigt“ (kein eigener Titel), Wochenziel als
-      // Momentaufnahme unter der Streak-Zeile.
-      expect(
-        find.descendant(
-          of: find.byType(FinishSummarySheet),
-          matching: find.text(S.trainingDone),
-        ),
-        findsWidgets,
-      );
-      final Finder goal = find.descendant(
-        of: find.byType(FinishSummarySheet),
-        matching: find.textContaining('Wochenziel'),
-      );
-      expect(goal, findsOneWidget);
-      expect(
-        tester.widget<Text>(goal).data,
-        matches(RegExp(r'^Wochenziel · \d von 4 Trainings$')),
-      );
-      expect(
-        tester.getTopLeft(goal).dy,
-        greaterThan(tester.getTopLeft(find.text(S.summaryStreak(streak))).dy),
-      );
+      expect(find.byType(AbschlussScreen), findsOneWidget);
+      expect(find.text(S.doneTitle), findsOneWidget);
+      expect(find.text(S.toCheckup), findsOneWidget);
       expect(r.controller.state.day.done, isTrue);
       // Der Abschluss schreibt nichts zum Server.
       expect(r.session.sender.outbox.length, outbox);
@@ -220,7 +202,7 @@ void main() {
       await check(tester, 'Übung a');
       await check(tester, 'Übung b');
       await act(tester, () => tester.tap(primary()));
-      expect(find.byType(FinishSummarySheet), findsOneWidget);
+      expect(find.byType(AbschlussScreen), findsOneWidget);
       tester.takeAnnouncements();
       await closeSheet(tester);
       final List<String> said = <String>[
@@ -237,8 +219,8 @@ void main() {
       await tester.ensureVisible(secondary());
       await tester.pumpAndSettle();
       await act(tester, () => tester.tap(secondary()));
-      expect(find.byType(FinishSummarySheet), findsOneWidget);
-      expect(find.text(S.summaryDone(1, 2)), findsOneWidget);
+      expect(find.byType(AbschlussScreen), findsOneWidget);
+      expect(find.text(S.doneTitle), findsOneWidget);
       // Bei „1 von 2“ steht nichts von „teilweise“ oder „unvollständig“.
       expect(find.textContaining('teilweise'), findsNothing);
       expect(find.textContaining('unvollständig'), findsNothing);
@@ -265,9 +247,9 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(FinishSummarySheet), findsOneWidget);
+      expect(find.byType(AbschlussScreen), findsOneWidget);
       await closeSheet(tester);
-      expect(find.byType(FinishSummarySheet), findsNothing);
+      expect(find.byType(AbschlussScreen), findsNothing);
       await disposeApp(tester);
     });
 
@@ -315,7 +297,7 @@ void main() {
         await tester.tap(button, warnIfMissed: false);
         await tester.pump();
       }
-      expect(find.byType(FinishSummarySheet), findsNothing);
+      expect(find.byType(AbschlussScreen), findsNothing);
       expect(r.controller.state.day.done, isFalse);
       await tester.runAsync(() async {
         r.backend.deleteGate!.complete();
@@ -340,7 +322,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(S.finishedToday), findsOneWidget);
       await act(tester, () => tester.tap(find.text(S.finishedToday)));
-      expect(find.text(S.summaryDone(2, 2)), findsOneWidget);
+      expect(find.text(S.doneTitle), findsOneWidget);
       await closeSheet(tester);
       expect(find.text(S.finishedToday), findsNothing);
       await disposeApp(tester);
@@ -358,7 +340,7 @@ void main() {
       await tester.ensureVisible(find.text(S.finishedToday));
       await tester.pumpAndSettle();
       await act(tester, () => tester.tap(find.text(S.finishedToday)));
-      expect(find.byType(FinishSummarySheet), findsOneWidget);
+      expect(find.byType(AbschlussScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
       await closeSheet(tester);
       await disposeApp(tester);

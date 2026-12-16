@@ -1,7 +1,7 @@
 // Maße und Alphas der v3-Basiskomponenten (Design-Brief v3 4, 3.3; V3-2).
 // Ablage der Brief-Werte, die `cura_metrics.dart` nicht schon nennt. Außerhalb
 // von `lib/theme/` gilt KONVENTIONEN Regel 1.
-import 'cura_metrics.dart' show CuraSize;
+import 'cura_metrics.dart' show CuraSize, CuraSpace;
 
 abstract final class CuraDim {
   /// Hälfte (Radius einer Segmentleiste = halbe Höhe).
@@ -324,4 +324,46 @@ abstract final class CuraSessionDim {
 
   /// Restzeit-Marke „noch 10 Sekunden“ (Millisekunden).
   static const int tenSecondsMs = 10000;
+}
+
+/// Maße des Check-ups nach der Einheit, des Heute-Eintrags und des Abschlusses
+/// (Ergänzung 4, Abschnitte 6 bis 8; F2-5c2).
+abstract final class CuraCheckupDim {
+  /// Gesicht der Bewertung (Brief v3 4): 32 dp, Strich im Hohen Kontrast 2,25.
+  static const double faceSize = 32;
+  static const double faceStrokeHc = 2.25;
+
+  /// Kachel der Bewertung: mindestens 65 × 80 dp; als Zeile 56 dp hoch.
+  static const double tileMinWidth = 65;
+  static const double tileMinHeight = 80;
+  static const double rowMinHeight = 56;
+
+  /// Kachel der Vierfachwahl und Zeile der Gründe: 48 dp hoch.
+  static const double stepHeight = 48;
+
+  /// Unter dieser Breite (dp) oder ab dieser Skalierung stehen die Stufen als
+  /// Zeilen.
+  static const double stackBelowWidth = 360;
+  static const double stackFromScale = 1.3;
+
+  /// Fußbereich fest am Sheet-Ende ab dieser Höhe (dp), sonst im Scrollinhalt.
+  static const double footerFixedMinHeight = 640;
+
+  /// Eintrag „Wie lief dein Training?“ auf Heute.
+  static const double entryHeight = 68;
+
+  /// Inhaltshöhe des Eintrags innerhalb der Kartenränder.
+  static const double entryInnerHeight = entryHeight - 2 * CuraSpace.s2;
+
+  /// Symbol „übersprungen“ neben dem Wort.
+  static const double skipGlyph = 14;
+
+  /// Manny im Abschluss.
+  static const double mannyHeight = 176;
+
+  /// Belohnungsfeld im Abschluss.
+  static const double rewardField = 56;
+
+  /// Zellen der Zahlenzeile stehen ab dieser Skalierung untereinander.
+  static const double cellsStackFromScale = 1.6;
 }

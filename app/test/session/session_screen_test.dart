@@ -16,7 +16,7 @@ import 'package:curaone/ui/components/probe_keys.dart';
 import 'package:curaone/ui/session/session_screen.dart';
 import 'package:curaone/ui/session/work_surface.dart';
 import 'package:curaone/ui/today/components/exercise_card.dart';
-import 'package:curaone/ui/today/finish_summary_sheet.dart';
+import 'package:curaone/ui/session/finish_screen.dart';
 import 'package:curaone/ui/today/today_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -400,7 +400,7 @@ void main() {
       await tapText(tester, S.endConfirm);
       await tester.pumpAndSettle();
       expect(find.byType(SessionScreen), findsNothing);
-      expect(find.byType(FinishSummarySheet), findsNothing);
+      expect(find.byType(AbschlussScreen), findsNothing);
       expect(find.text(S.endedSnack), findsOneWidget);
       expect(find.text(S.trainingStart), findsOneWidget);
       expect(find.text(S.resumeTraining), findsNothing);
@@ -625,7 +625,7 @@ void main() {
         await tapText(tester, S.skipExercise);
         await tester.pumpAndSettle();
         expect(find.byType(SessionScreen), findsNothing);
-        expect(find.byType(FinishSummarySheet), findsOneWidget);
+        expect(find.byType(AbschlussScreen), findsOneWidget);
         await disposeApp(tester);
       },
     );

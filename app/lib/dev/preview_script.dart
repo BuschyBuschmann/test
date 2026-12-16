@@ -254,6 +254,19 @@ class _PreviewScriptState extends State<PreviewScript> {
               };
         return;
       }
+      // Kacheln der Skalen (Gesichter, Vierfachwahl, Gründe): das Label steht
+      // auf dem umgebenden Baustein der Wahlgruppe, nicht auf der Kachel.
+      if (w is Semantics &&
+          w.properties.inMutuallyExclusiveGroup == true &&
+          w.properties.label == label &&
+          w.properties.onTap != null) {
+        final VoidCallback press = w.properties.onTap!;
+        found = () {
+          Scrollable.ensureVisible(e, duration: Duration.zero, alignment: 0.5);
+          press();
+        };
+        return;
+      }
       // Wahlkarten (Darstellung, Manny-Look) tragen ihren Titel.
       if (w is ChoiceCard && w.title == label) {
         found = w.onSelected;

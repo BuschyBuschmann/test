@@ -1472,4 +1472,60 @@ abstract final class S {
   static const String annGoal = 'Ziel erreicht';
   static const String annPaused = 'Pausiert';
   static const String annDone = 'Übung geschafft';
+  // -------------------------------------------------------------------------
+  // Abschluss und Check-up nach der Einheit (F2-5c2; Ergänzung 4, 6 bis 8)
+  // -------------------------------------------------------------------------
+  static const String abschlussRouteLabel = 'Abschluss';
+  static const String checkupRouteLabel = 'Check-up';
+  static const String statTime = 'Zeit';
+  static const String unitMin = 'Min';
+  static const String statExercises = 'Übungen';
+
+  /// „Trainingstag 3 · Woche 5“; ohne bekannte Einheit nur „Woche 5“.
+  static String cuSubtitle(String? unit, int week) =>
+      unit == null ? 'Woche $week' : '$unit · Woche $week';
+
+  /// Screenreader der Zellen: „Zeit, 19 Minuten“, „Übungen, 1 von 3“.
+  static String statTimeLabel(int minutes) =>
+      'Zeit, $minutes ${minutes == 1 ? 'Minute' : 'Minuten'}';
+  static String statExercisesLabel(int done, int total) =>
+      'Übungen, $done von $total';
+  static String abschlussAnnouncement(String subtitle) =>
+      '$doneTitle, $subtitle';
+
+  /// Belohnungskarte: „4 von 4 Trainings“.
+  static String weekGoalLine(int done, int total) =>
+      '$done von $total Trainings';
+
+  static const String checkupQuestion = 'Wie lief’s?';
+  static const String cuDetails = 'Details je Übung?';
+  static const String cuDetailsOptional = 'Freiwillig';
+  static String cuDetailsLabel(bool open) =>
+      'Details je Übung, ${open ? 'aufgeklappt' : 'zugeklappt'}, Schaltfläche';
+  static const String cuNeedRating = 'Wähle zuerst, wie es lief';
+  static const String cuSave = 'Speichern';
+  static const String cuSaved = 'Gespeichert';
+  static String cuDifficultyGroup(String name) => 'Wie war $name?';
+  static const String cuSkipped = 'übersprungen';
+  static const String cuWhySkipped = 'Warum übersprungen?';
+  static String cuWhySkippedGroup(String name) => 'Warum übersprungen: $name';
+  static const String diffEasy = 'leicht';
+  static const String diffRight = 'passend';
+  static const String diffHard = 'schwer';
+  static const String diffPain = 'Schmerz';
+  static const String skipTime = 'Zeit';
+  static const String skipPain = 'Schmerz';
+  static const String skipMaterial = 'Material fehlte';
+  static const String skipOther = 'Anderes';
+  static const String weightIncreased = 'Gewicht erhöht';
+
+  /// „leicht, 1 von 4, nicht ausgewählt“.
+  static String stepLabel(String word, int i, int total, bool selected) =>
+      '$word, $i von $total, ${selected ? 'ausgewählt' : 'nicht ausgewählt'}';
+
+  // Heute-Eintrag zur Einheit (Abschnitt 7)
+  static const String cuEntryTitle = 'Wie lief dein Training?';
+  static const String cuEntryLine = 'Eine Frage zur Einheit';
+  static const String cuEntryLabel =
+      'Wie lief dein Training? Eine Frage zur Einheit. Los, Schaltfläche';
 }

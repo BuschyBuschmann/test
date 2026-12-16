@@ -40,6 +40,7 @@ final List<Scenario> kScenarios = <Scenario>[
   ...kTodayPlanScenarios,
   ...kRecordScenarios,
   ...kSessionScenarios,
+  ...kAbschlussScenarios,
 ];
 
 Scenario? scenarioById(String id) {
