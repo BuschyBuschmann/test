@@ -484,20 +484,77 @@ class BackendSession extends ChangeNotifier {
   ///
   /// Mit dem Abschluss entsteht der Träger für Abschluss und Check-up (ohne
   /// Zeit, [SessionWay.checklist]; die Checklisten-Session des Tages ist die
-  /// Session des Check-ups, Plan A8/A9). Eine geführte Session desselben
-  /// Tages bleibt dabei bestehen.
+  /// Session des Check-ups, Plan A8/A9). Eine abgeschlossene geführte Session
+  /// desselben Tages bleibt dabei bestehen; eine laufende oder pausierte
+  /// schließt vorzeitig (`ended_early`) und trägt selbst Abschluss und
+  /// Check-up ([_closeGuidedEarly]).
   Future<PlanWrite> finishToday() async {
     if (!canWrite) return PlanWrite.blocked;
     final _PlanDay? ctx = _planDay();
     if (ctx == null) return PlanWrite.unavailable;
+    // Haken vor dem Controller-Schritt erfassen (er kann den Tag wechseln).
+    final Set<String> checkedBefore = controller.state.day.checked.toSet();
     final PlanStepResult step = controller.finishToday(
       forDay: ctx.day,
       listedItemIds: ctx.listedIds,
     );
     if (!step.applied) return PlanWrite.unchanged;
+    final SessionState? running = guided;
+    if (running != null && running.isActive && running.startDay == ctx.day) {
+      await _closeGuidedEarly(running, checkedBefore);
+    }
     _openChecklistClosing(ctx);
     await _persistSession();
     return PlanWrite.applied;
+  }
+
+  /// „Fertig für heute“ bei laufender oder pausierter geführter Session: Die
+  /// Session schließt vorzeitig (Ende-Upsert `ended_early`, Haken von Heute
+  /// zählen als erledigt) und öffnet denselben Abschluss samt Check-up wie
+  /// nach dem Training (Titel „Geschafft“). In der Packliste steht noch nichts
+  /// am Server: sie wird nur verworfen (dann trägt die Checkliste den
+  /// Abschluss).
+  Future<void> _closeGuidedEarly(
+    SessionState running,
+    Set<String> checked,
+  ) async {
+    if (running.phase == SessionPhase.packing) {
+      _guided = null;
+      _notify();
+      return;
+    }
+    final SessionState ended = reduceSession(
+      running,
+      SessionEvent.end,
+      clock(),
+    );
+    SessionState closed = ended.copyWith(
+      phase: SessionPhase.finished,
+      endQueued: true,
+      checkupStage: CheckupStage.pending,
+      progress: <ItemProgress>[
+        for (int i = 0; i < ended.items.length; i++)
+          checked.contains(ended.items[i].itemId) &&
+                  ended.progress[i].outcome == ItemOutcome.open
+              ? ItemProgress(
+                  outcome: ItemOutcome.done,
+                  setsTarget: ended.progress[i].setsTarget,
+                  setsDone: ended.progress[i].setsTarget,
+                )
+              : ended.progress[i],
+      ],
+    );
+    final String? unit =
+        closed.unitId ??
+        (running.startDay == controller.state.day.dayKey
+            ? _unitCompletedToday()
+            : null);
+    if (unit != null) closed = closed.copyWith(unitId: unit);
+    _guided = closed;
+    _notify();
+    await _tracked<void>(
+      () => _queueEnd(_guidedHead(closed), closed, endedEarly: true),
+    );
   }
 
   // -------------------------------------------------------------------------
@@ -1272,12 +1329,19 @@ class BackendSession extends ChangeNotifier {
     _notify();
     await _stepsIdle();
     bool queued = false;
+    final _PlanDay? ctx = current.way == SessionWay.checklist
+        ? _planDay()
+        : null;
+    final bool useCtx = ctx != null && ctx.day == current.startDay;
     try {
       queued = await repo.submitCheckup(
         sessionId: current.sessionId,
         localDay: current.startDay,
         rating: rating,
         items: items,
+        checklistPlan: useCtx ? ctx.plan : null,
+        checklistItems: useCtx ? ctx.listed : const <PlanItem>[],
+        checklistFramework: useCtx ? ctx.framework : null,
       );
     } on Object catch (e) {
       // Der Eintrag steht schon in der Warteschlange im Arbeitsspeicher.
@@ -1709,8 +1773,35 @@ class BackendSession extends ChangeNotifier {
   /// Die App kehrt in den Vordergrund zurück (Plan 8.11, 8.2).
   Future<void> onResume() async {
     if (!isBound) return;
+    await endStaleSession();
     unawaited(_drainQuietly(retryDeferred: true));
     await _ensureFrameworkQuietlyRefresh();
+  }
+
+  /// Eine laufende oder pausierte Session vom Vortag (App über Nacht im
+  /// Hintergrund) endet beim Zurückkehren wie nach einem Neustart (A6):
+  /// Ende-Upsert `ended_early` zur Zeit der letzten Änderung, ohne Abschluss,
+  /// Ergebnisse und Ende gelten für ihren Starttag; die Session wird
+  /// verworfen. Ohne solche Session geschieht nichts.
+  Future<void> endStaleSession() async {
+    final SessionState? g = guided;
+    if (g == null || !g.isActive || g.startDay == controller.today) return;
+    if (!canWrite) return;
+    final SessionState ended = reduceSession(g, SessionEvent.end, g.updatedAt);
+    final bool started = g.phase != SessionPhase.packing;
+    _guided = null;
+    _notify();
+    if (started) {
+      await _tracked<void>(
+        () => _queueEnd(
+          _guidedHead(ended),
+          ended,
+          endedEarly: true,
+          withStreak: false,
+        ),
+      );
+    }
+    await _persistSession();
   }
 
   Future<void> _ensureFrameworkQuietlyRefresh() async {

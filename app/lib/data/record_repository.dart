@@ -479,12 +479,18 @@ class RecordRepository {
     required Object localDay,
     required int rating,
     required List<Json> items,
+    Plan? checklistPlan,
+    List<PlanItem> checklistItems = const <PlanItem>[],
+    Framework? checklistFramework,
   }) => _inTurn<bool>(
     () => _submitCheckup(
       sessionId: sessionId,
       localDay: localDay,
       rating: rating,
       items: items,
+      checklistPlan: checklistPlan,
+      checklistItems: checklistItems,
+      checklistFramework: checklistFramework,
     ),
   );
 
@@ -493,8 +499,37 @@ class RecordRepository {
     required Object localDay,
     required int rating,
     required List<Json> items,
+    Plan? checklistPlan,
+    List<PlanItem> checklistItems = const <PlanItem>[],
+    Framework? checklistFramework,
   }) async {
     if (!writable()) return false;
+    // Check-up einer Checklisten-Session ("Fertig für heute"): Die Session
+    // muss am Server existieren, sonst hält der Server den Check-up dauerhaft
+    // (`foreign_training_session`). Das ist der Fall, wenn alle Haken aus einer
+    // geführten Session stammen und nie ein Haken die Checkliste angelegt hat.
+    // Der Session-Upsert ist idempotent und steht vor dem Check-up.
+    if (checklistPlan != null &&
+        checklistFramework != null &&
+        sessionId == checklistSessionId(localDay)) {
+      try {
+        await _ensureSession(
+          plan: checklistPlan,
+          sessionId: sessionId,
+          localDay: localDay,
+          todayItems: checklistItems,
+          framework: checklistFramework,
+        );
+      } on Object catch (e) {
+        // Speicherfehler: der Upsert steht schon im Arbeitsspeicher vorn in
+        // der Warteschlange; der Check-up folgt ihm (wie bei `_markDone`).
+        debugPrint(
+          'Session für den Check-up nicht gespeichert: ${e.runtimeType}',
+        );
+      }
+      // Das Tor kann sich während des Wartens geschlossen haben.
+      if (!writable()) return false;
+    }
     final String id = checkupIdFor(sessionId);
     final bool queued = sender.outbox.entries.any(
       (OutboxEntry e) =>

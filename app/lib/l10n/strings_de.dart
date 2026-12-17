@@ -1472,6 +1472,13 @@ abstract final class S {
   static const String annGoal = 'Ziel erreicht';
   static const String annPaused = 'Pausiert';
   static const String annDone = 'Übung geschafft';
+  // Timer und Zähler im Übungsdetail (F2-5d; Ergänzung 4, Abschnitt 10)
+  static const String detailTimer = 'Timer';
+  static const String detailCount = 'Mitzählen';
+  static const String detailReset = 'Zurücksetzen';
+  static const String detailAgain = 'Nochmal';
+  static const String detailNotSaved =
+      'Nur zum Mitzählen. Gespeichert wird erst, wenn du die Übung abhakst.';
   // -------------------------------------------------------------------------
   // Abschluss und Check-up nach der Einheit (F2-5c2; Ergänzung 4, 6 bis 8)
   // -------------------------------------------------------------------------

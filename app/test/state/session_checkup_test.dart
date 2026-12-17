@@ -109,6 +109,145 @@ void main() {
     await flush();
   }
 
+  group('Nach „Beenden“ und bei laufender Session (F2-5d-K)', () {
+    test('MAJOR-1: Check-up nach „Beenden“ + „Fertig für heute“ wird '
+        'angenommen, nicht dauerhaft gehalten', () async {
+      await ready();
+      expect(await r.session.startSession(), PlanWrite.applied);
+      await ev(SessionEvent.start);
+      await repsDone();
+      expect(await r.session.endSession(), PlanWrite.applied);
+      await flush();
+      expect(await r.session.finishToday(), PlanWrite.applied);
+      final CheckupDraft d = r.session.checkupDraft()!.withRating(4);
+      expect(await r.session.submitSessionCheckup(d), PlanWrite.applied);
+      await flush();
+      await r.session.drainNow(retryDeferred: true);
+      await settle();
+      expect(
+        r.session.sender.outbox.entries.where(
+          (OutboxEntry e) => e.kind == OutboxKind.sessionCheckupSubmit,
+        ),
+        isEmpty,
+        reason: 'nichts blockiert oder gehalten',
+      );
+      expect(r.backend.sessionCheckups, hasLength(1));
+      // Die Checklisten-Session steht vor dem Check-up am Server.
+      expect(
+        r.backend.sent.where(
+          (OutboxEntry e) =>
+              e.kind == OutboxKind.trainingSessionUpsert &&
+              e.upsertSessionId == r.session.records!.checklistSessionId(d0),
+        ),
+        hasLength(1),
+      );
+    });
+
+    test('MAJOR-2: „Fertig für heute“ bei laufender Session schließt sie '
+        'vorzeitig und öffnet den Abschluss mit Check-up', () async {
+      await ready();
+      expect(await r.session.startSession(), PlanWrite.applied);
+      final String sid = g().sessionId;
+      await ev(SessionEvent.start);
+      for (final String id in <String>['a', 'b', 'c']) {
+        expect(await r.session.checkItem(id), PlanWrite.applied);
+      }
+      expect(await r.session.finishToday(), PlanWrite.applied);
+      await flush();
+      expect(r.session.abschluss(), isNotNull);
+      expect(r.session.hasResumableSession, isFalse);
+      expect(g().sessionId, sid);
+      expect(g().way, SessionWay.guided);
+      expect(g().phase, SessionPhase.finished);
+      expect(r.session.abschluss()!.doneCount, 3);
+      expect(r.session.checkupDraft(), isNotNull);
+      final CheckupDraft d = r.session.checkupDraft()!.withRating(3);
+      expect(await r.session.submitSessionCheckup(d), PlanWrite.applied);
+      await flush();
+      expect(r.backend.sessionCheckups, hasLength(1));
+      expect(
+        r.backend.sent.where(
+          (OutboxEntry e) =>
+              e.kind == OutboxKind.trainingSessionUpsert &&
+              e.payload['ended_early'] == true,
+        ),
+        isNotEmpty,
+      );
+    });
+
+    test('N1: scheitert das Speichern der Warteschlange, steht der Check-up '
+        'trotzdem in der Warteschlange (nicht „gesendet“)', () async {
+      await ready();
+      expect(await r.session.startSession(), PlanWrite.applied);
+      await ev(SessionEvent.start);
+      await repsDone();
+      expect(await r.session.endSession(), PlanWrite.applied);
+      await flush();
+      expect(await r.session.finishToday(), PlanWrite.applied);
+      final CheckupDraft d = r.session.checkupDraft()!.withRating(4);
+      r.kv.failWriteKey = kOutboxStorageKey;
+      expect(await r.session.submitSessionCheckup(d), PlanWrite.applied);
+      expect(
+        r.session.sender.outbox.entries.any(
+          (OutboxEntry e) => e.kind == OutboxKind.sessionCheckupSubmit,
+        ),
+        isTrue,
+      );
+      expect(r.session.checkupEntry()?.status, isNot(CheckupEntryStatus.sent));
+    });
+
+    test('N4: „Fertig für heute“ bei laufender Session zählt nur die Haken '
+        'von Heute als erledigt', () async {
+      await ready();
+      expect(await r.session.startSession(), PlanWrite.applied);
+      await ev(SessionEvent.start);
+      await r.session.checkItem('a');
+      await r.session.checkItem('b');
+      expect(await r.session.finishToday(), PlanWrite.applied);
+      expect(r.session.abschluss()!.doneCount, 2);
+      expect(r.session.abschluss()!.totalCount, 3);
+    });
+
+    test('N2: Tageswechsel über Mitternacht schließt die Session nicht, '
+        'erst das Zurückkehren aus dem Hintergrund', () async {
+      await ready();
+      expect(await r.session.startSession(), PlanWrite.applied);
+      await ev(SessionEvent.start);
+      await ev(SessionEvent.pause);
+      r.clock.advanceDays(1);
+      expect(r.controller.checkDayChange().changed, isTrue);
+      await flush();
+      expect(r.session.hasResumableSession, isTrue);
+      await r.session.onResume();
+      await flush();
+      expect(r.session.hasResumableSession, isFalse);
+    });
+
+    test('MINOR-3: Session vom Vortag endet beim Zurückkehren wie nach '
+        'einem Neustart (ended_early, Tag der Session)', () async {
+      await ready();
+      expect(await r.session.startSession(), PlanWrite.applied);
+      await ev(SessionEvent.start);
+      await repsDone();
+      await ev(SessionEvent.pause);
+      await flush();
+      r.backend.sent.clear();
+      r.clock.advanceDays(1);
+      await r.session.onResume();
+      await flush();
+      expect(r.session.guided, isNull);
+      expect(r.session.hasResumableSession, isFalse);
+      final List<OutboxEntry> ends = <OutboxEntry>[
+        for (final OutboxEntry e in written())
+          if (e.kind == OutboxKind.trainingSessionUpsert &&
+              e.payload['ended_early'] == true)
+            e,
+      ];
+      expect(ends, isNotEmpty);
+      expect(ends.first.payload['local_day'], '2026-10-07');
+    });
+  });
+
   group('Abschluss (beide Wege)', () {
     test('geführte Session: Sicht mit Zeit, Einheit, Streak; Check-up offen, '
         'kein Eintrag auf Heute', () async {

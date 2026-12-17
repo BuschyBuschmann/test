@@ -852,6 +852,7 @@ const List<String> kMutatingControllerMethods = <String>[
   'logTraining',
   'undoTraining',
   'checkDayChange',
+  'endStaleSession',
   'onPathVisible',
   'markBubbleShown',
   'consumeCelebration',

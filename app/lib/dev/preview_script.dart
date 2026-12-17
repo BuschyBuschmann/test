@@ -12,6 +12,8 @@ import '../ui/components/cura_dialog.dart' show CuraDialog;
 import '../ui/home/home_shell.dart';
 import '../ui/routes/cura_sheet_route.dart' show CuraSheetFrame;
 import '../ui/session/session_screen.dart' show SessionScreen;
+import '../ui/today/components/detail_timer_section.dart'
+    show DetailTimerSection;
 
 /// Höchstens so viele Frames lang wird auf den Baustein gewartet.
 const int _maxFrames = 600;
@@ -221,7 +223,7 @@ class _PreviewScriptState extends State<PreviewScript> {
   /// mit dem nächsten Sekundentakt).
   void _rebuildSession() {
     void walk(Element e) {
-      if (e.widget is SessionScreen) {
+      if (e.widget is SessionScreen || e.widget is DetailTimerSection) {
         e.markNeedsBuild();
         return;
       }

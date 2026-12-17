@@ -28,6 +28,7 @@ import '../logic/framework.dart';
 import '../logic/plan_today_view.dart';
 import '../theme/cura_component_metrics.dart' show CuraTodayDim;
 import 'preview_backend.dart';
+import 'preview_script.dart' show previewAdvance;
 import 'preview_texts.dart';
 import 'scenario_core.dart';
 import 'scenario_support.dart';
@@ -511,6 +512,87 @@ final List<Scenario> kTodayPlanScenarios = <Scenario>[
       taps: <String>[
         ..._ticks(<String>['i1']),
         _row('i1'),
+      ],
+    ),
+    sheet: true,
+  ),
+
+  // Timer und Zähler im Übungsdetail (F2-5d, Ergänzung 4, Abschnitt 10):
+  // `i2` ist die Zeitübung (3 × 2 Min, Timer 2:00), `i1` die Zählübung
+  // (3 × 20 Wdh.). Die Uhr des Szenarios steht still und springt nur über
+  // `previewAdvance`.
+  _sh(
+    'sh-detail-timer',
+    (ScenarioEnv env) => _seed(env, _standard(env), taps: <String>[_row('i2')]),
+    sheet: true,
+  ),
+  _sh(
+    'sh-detail-timer-running',
+    (ScenarioEnv env) => _seed(
+      env,
+      _standard(env),
+      taps: <String>[_row('i2'), S.timerStart, previewAdvance(30)],
+    ),
+    sheet: true,
+  ),
+  _sh(
+    'sh-detail-timer-ten',
+    (ScenarioEnv env) => _seed(
+      env,
+      _standard(env),
+      taps: <String>[_row('i2'), S.timerStart, previewAdvance(112)],
+    ),
+    sheet: true,
+  ),
+  _sh(
+    'sh-detail-timer-paused',
+    (ScenarioEnv env) => _seed(
+      env,
+      _standard(env),
+      taps: <String>[_row('i2'), S.timerStart, previewAdvance(30), S.pause],
+    ),
+    sheet: true,
+  ),
+  _sh(
+    'sh-detail-timer-ended',
+    (ScenarioEnv env) => _seed(
+      env,
+      _standard(env),
+      taps: <String>[_row('i2'), S.timerStart, previewAdvance(125)],
+    ),
+    sheet: true,
+  ),
+  _sh(
+    'sh-detail-timer-count',
+    (ScenarioEnv env) => _seed(
+      env,
+      _standard(env),
+      taps: <String>[_row('i1'), S.counterValue(0, 20), S.counterValue(1, 20)],
+    ),
+    sheet: true,
+  ),
+  _sh(
+    'sh-detail-timer-count-goal',
+    (ScenarioEnv env) => _seed(
+      env,
+      _standard(env),
+      taps: <String>[
+        _row('i1'),
+        for (int x = 0; x < 20; x++) S.counterValue(x, 20),
+      ],
+    ),
+    sheet: true,
+  ),
+  _sh(
+    'sh-detail-timer-checked',
+    (ScenarioEnv env) => _seed(
+      env,
+      _standard(env),
+      taps: <String>[
+        ..._ticks(<String>['i2']),
+        _row('i2'),
+        S.timerStart,
+        previewAdvance(30),
       ],
     ),
     sheet: true,

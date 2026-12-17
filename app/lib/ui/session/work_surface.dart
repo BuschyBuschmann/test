@@ -56,7 +56,12 @@ class WorkSurface extends StatelessWidget {
     this.semanticLabel,
     this.focusNode,
     this.bigInset = 0,
+    this.compact = false,
   });
+
+  /// Übungsdetail (Ergänzung 4, Abschnitt 10): Radius 12, Höhe mindestens 96,
+  /// Zahl in `cardTitle`, eine reservierte `secondary`-Zeile.
+  final bool compact;
 
   final SurfaceContent content;
 
@@ -79,15 +84,20 @@ class WorkSurface extends StatelessWidget {
     final double metaLine = system.scale(
       t.heading.fontSize! * t.heading.height!,
     );
-    final TextScaler counterScaler = textScalerFor(TypeScale.counter, system);
+    final TextStyle bigStyle = compact ? t.cardTitle : t.counter;
+    final TextScaler counterScaler = textScalerFor(
+      compact ? TypeScale.cardTitle : TypeScale.counter,
+      system,
+    );
     final double bigLine = counterScaler.scale(
-      t.counter.fontSize! * t.counter.height!,
+      bigStyle.fontSize! * bigStyle.height!,
     );
     final SurfaceContent k = content;
     final Color bigInk = k.bigDim ? c.text2 : c.text1;
-    final BorderRadius radius = BorderRadius.circular(
-      CuraSessionDim.surfaceRadius,
-    );
+    final double radiusValue = compact
+        ? CuraRadius.card
+        : CuraSessionDim.surfaceRadius;
+    final BorderRadius radius = BorderRadius.circular(radiusValue);
     final Widget metaRow = ConstrainedBox(
       constraints: BoxConstraints(minHeight: metaLine),
       child: Center(
@@ -140,7 +150,7 @@ class WorkSurface extends StatelessWidget {
                     // Die Zahl bleibt einzeilig: Passt sie bei 200 % Schrift
                     // nicht in die Breite, schrumpft nur ihr Maßstab (kein
                     // Umbruch, keine Auslassung); die Außenmaße bleiben.
-                    final TextStyle style = t.counter.copyWith(color: bigInk);
+                    final TextStyle style = bigStyle.copyWith(color: bigInk);
                     final TextPainter probe = TextPainter(
                       text: TextSpan(text: k.big, style: style),
                       textDirection: Directionality.of(context),
@@ -171,7 +181,11 @@ class WorkSurface extends StatelessWidget {
         : t.secondary.copyWith(color: c.text2);
     final Widget lines = ConstrainedBox(
       constraints: BoxConstraints(
-        minHeight: secondaryLine * CuraSessionDim.surfaceSecondaryLines,
+        minHeight:
+            secondaryLine *
+            (compact
+                ? CuraDetailDim.surfaceSecondaryLines
+                : CuraSessionDim.surfaceSecondaryLines),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -188,8 +202,10 @@ class WorkSurface extends StatelessWidget {
       ),
     );
     final Widget face = ConstrainedBox(
-      constraints: const BoxConstraints(
-        minHeight: CuraSessionDim.surfaceMinHeight,
+      constraints: BoxConstraints(
+        minHeight: compact
+            ? CuraDetailDim.surfaceMinHeight
+            : CuraSessionDim.surfaceMinHeight,
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -228,7 +244,7 @@ class WorkSurface extends StatelessWidget {
     return CuraPressable(
       onPressed: onTap,
       focusNode: focusNode,
-      ringRadius: CuraSessionDim.surfaceRadius,
+      ringRadius: radiusValue,
       semanticLabel: semanticLabel ?? k.semantics,
       builder: (BuildContext context, bool pressed) => face,
     );

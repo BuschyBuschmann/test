@@ -5,7 +5,9 @@
 // (der Name wechselt sichtbar); „Entfernen“ schließt es und meldet das dem
 // Aufrufer, der „Entfernt“ mit „Rückgängig“ zeigt (Ergänzung 1, 3.4). Eigene
 // Übungen haben kein „Tauschen“. Bild, Anleitung und Zähler folgen mit F2-4b
-// und L4 und fehlen hier sichtbar (kein leerer Platzhalter).
+// und L4 und fehlen hier sichtbar (kein leerer Platzhalter). Timer bzw.
+// „Mitzählen“ (F2-5d, Ergänzung 4, Abschnitt 10) stehen zwischen Kopf und
+// Aktionen, nur bei Übungen mit Zahl oder Dauer; sie schreiben nichts.
 //
 // `PlanExerciseDetailSheet` (F2-4b2 B2-6, B2-A17): dasselbe Sheet im
 // Backend-Modus aus dem Plan (Name aus `Exercise`, Menge aus
@@ -18,6 +20,7 @@ import 'package:flutter/widgets.dart';
 import '../../../l10n/strings_de.dart';
 import '../../../logic/app_state.dart';
 import '../../../logic/day_program.dart';
+import '../../../logic/detail_timer.dart';
 import '../../../logic/framework.dart' show PlanItem;
 import '../../../state/app_scope.dart';
 import '../../../state/backend_session.dart';
@@ -31,6 +34,7 @@ import '../../components/sheet_title_bar.dart';
 import '../../routes/cura_sheet_route.dart';
 import '../today_data.dart';
 import '../today_resolve.dart';
+import 'detail_timer_section.dart';
 
 /// Ergebnis der Route: nur „Entfernen“ schließt das Sheet mit einem Wert.
 enum ExerciseDetailResult { remove }
@@ -80,6 +84,7 @@ class ExerciseDetailSheet extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final DisplayedExercise e = exercise;
+    final DetailGoal? goal = detailGoalOf(e.reps);
     return CuraSheetFrame(
       header: SheetTitleBar(
         title: e.name,
@@ -90,6 +95,8 @@ class ExerciseDetailSheet extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            if (goal != null)
+              DetailTimerSection(key: ValueKey<String>(e.id), goal: goal),
             if (e.canSwap) ...<Widget>[
               SecondaryButton(
                 label: S.exerciseSwap,
@@ -171,6 +178,7 @@ class _PlanExerciseDetailSheetState extends State<PlanExerciseDetailSheet> {
     final PlanItem? target = checked ? null : session.swapTargetFor(e.id);
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
+    final DetailGoal? goal = detailGoalOf(e.reps);
     return CuraSheetFrame(
       header: SheetTitleBar(
         title: e.name,
@@ -181,6 +189,8 @@ class _PlanExerciseDetailSheetState extends State<PlanExerciseDetailSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            if (goal != null)
+              DetailTimerSection(key: ValueKey<String>(e.id), goal: goal),
             // Abgehakt: weder Tauschen noch Entfernen; eine Zeile sagt, warum.
             if (checked)
               Text(

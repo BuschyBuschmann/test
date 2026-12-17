@@ -326,6 +326,15 @@ abstract final class CuraSessionDim {
   static const int tenSecondsMs = 10000;
 }
 
+/// Timer und Zähler im Übungsdetail (Ergänzung 4, Abschnitt 10; F2-5d): die
+/// Fläche ist kleiner als in der Session (Radius 12 = `CuraRadius.card`,
+/// Höhe mindestens 96, Zahl in `cardTitle`), die `secondary`-Zeile bleibt
+/// einzeilig reserviert.
+abstract final class CuraDetailDim {
+  static const double surfaceMinHeight = 96;
+  static const int surfaceSecondaryLines = 1;
+}
+
 /// Maße des Check-ups nach der Einheit, des Heute-Eintrags und des Abschlusses
 /// (Ergänzung 4, Abschnitte 6 bis 8; F2-5c2).
 abstract final class CuraCheckupDim {

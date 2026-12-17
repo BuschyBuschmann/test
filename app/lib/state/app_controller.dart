@@ -196,6 +196,9 @@ class AppController extends ChangeNotifier {
 
   LocalDay get today => LocalDay.from(_clock());
 
+  /// Die Uhr der App (für Anzeigen, die rechnen, z. B. Timer im Übungsdetail).
+  Clock get clock => _clock;
+
   MannyContext get mannyContext => MannyContext.from(_state, today);
 
   /// Text der Blase für eine Entscheidung (aus der austauschbaren Quelle).
