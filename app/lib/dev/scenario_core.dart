@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/strings_de.dart';
 import '../logic/app_state.dart';
-import '../logic/framework.dart' show Framework;
+import '../logic/framework.dart' show Framework, PatientQuestion;
 import '../logic/session_machine.dart' show SessionState;
 import '../ui/components/probe_keys.dart';
 import 'preview_script.dart' show kPreviewScrollEnd;
@@ -163,6 +163,13 @@ enum PendingAppointmentSeed { none, sending, waiting }
 /// ganz normal durch.
 enum CheckupSendSeed { normal, sending, waiting }
 
+/// Wie der Versand der Frage an den Physio ausgeht (`fq-*`): „Wird gesendet“
+/// (der Versand hängt), „Wartet auf Verbindung“ (der erste Versuch scheitert
+/// ohne Verbindung, jeder weitere hängt: die erste Frage wartet, weitere
+/// gelten als „Wird gesendet“) oder dauerhaft abgelehnt (der Server nimmt die
+/// Frage nie an; sie bleibt gehalten bis „Alles löschen“).
+enum QuestionSendSeed { normal, sending, waiting, rejected }
+
 /// Backend-Modus eines App-Szenarios (F2-4b1-7): ein gebundener Patient mit
 /// diesem Plan. Die Prüfumgebung baut die echte Sitzung über einem
 /// Fake-Backend im Arbeitsspeicher (`preview_backend.dart`); die App startet
@@ -178,6 +185,9 @@ class BoundSeed {
     this.writeGateClosed = false,
     this.storedSession,
     this.checkupSend = CheckupSendSeed.normal,
+    this.dailySend = CheckupSendSeed.normal,
+    this.questionSend = QuestionSendSeed.normal,
+    this.serverQuestions = const <PatientQuestion>[],
   });
 
   /// Der Plan des Patienten (Server und, bei [stale], Zwischenspeicher).
@@ -213,6 +223,18 @@ class BoundSeed {
 
   /// Wie der Versand des Check-ups nach der Einheit ausgeht.
   final CheckupSendSeed checkupSend;
+
+  /// Wie der Versand des Tages-Check-ups ausgeht (`dc-*`): nur dieser Eintrag
+  /// bleibt stehen, alles andere geht normal durch.
+  final CheckupSendSeed dailySend;
+
+  /// Wie der Versand einer Frage an den Physio ausgeht (`fq-*`).
+  final QuestionSendSeed questionSend;
+
+  /// Fragen, die der Server schon kennt (`patient_questions` des Patienten).
+  /// Bei [stale] liegen sie dagegen im Zwischenspeicher: dann stehen sie
+  /// in `framework.questions`.
+  final List<PatientQuestion> serverQuestions;
 }
 
 typedef AppSeedBuilder = AppSeed Function(ScenarioEnv env);

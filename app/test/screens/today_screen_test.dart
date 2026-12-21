@@ -377,7 +377,7 @@ void main() {
       expect(h.state.prefs.timeChoice, 20);
       expect(find.text('Übungen · ca. 20 Min'), findsOneWidget);
       expect(find.text(S.exSquatName), findsOneWidget);
-      expect(find.text('3 × 12 Wdh. · 6 Min'), findsOneWidget);
+      expect(find.text('3 × 12 Wdh. · 6\u00A0Min'), findsOneWidget);
       expect(find.byType(ExerciseRow), findsNWidgets(4));
       // RF-B3 a: Fehlendes fehlt sichtbar.
       expect(find.byType(DayBox), findsNothing);

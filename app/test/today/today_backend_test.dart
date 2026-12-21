@@ -95,6 +95,8 @@ void main() {
     String name, {
     required bool checked,
   }) async {
+    await tester.ensureVisible(box(name, checked: checked));
+    await tester.pumpAndSettle();
     await tester.tap(box(name, checked: checked));
     await tester.pump();
     await tester.runAsync(
@@ -205,6 +207,8 @@ void main() {
       expect(cardBar().count, 2);
       expect(cardBar().filled, 0);
 
+      await tester.ensureVisible(box('Übung a', checked: false));
+      await tester.pumpAndSettle();
       await tester.tap(box('Übung a', checked: false));
       await tester.pumpAndSettle();
       expect(cardBar().filled, 1);
@@ -529,6 +533,8 @@ void main() {
       expect(find.textContaining('foreign_plan'), findsNothing);
       expect(find.textContaining('42501'), findsNothing);
 
+      await tester.ensureVisible(find.byTooltip(S.syncDismiss));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(S.syncDismiss));
       await tester.pumpAndSettle();
       expect(find.byType(SyncNotice), findsNothing);
@@ -583,6 +589,8 @@ void main() {
       await failingTap('Übung b', checked: false);
       final int atDismiss = unsent();
       expect(atDismiss, greaterThanOrEqualTo(3));
+      await tester.ensureVisible(find.byTooltip(S.syncDismiss));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.byTooltip(S.syncDismiss));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(S.syncDismiss));

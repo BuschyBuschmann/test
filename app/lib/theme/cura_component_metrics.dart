@@ -69,6 +69,9 @@ abstract final class CuraDim {
 
   // Chips: sichtbar 32 dp, Hit 48.
   static const double chipHeight = 32;
+
+  /// Symbol des Worts „gekürzt“ in der Meta der Übungskarte.
+  static const double metaTagIcon = 16;
   static const double chipPaddingH = 10;
 
   // Tafel: Haarlinien zwischen den Zellen `onLead` 14 %, offene Segmente
@@ -211,6 +214,10 @@ abstract final class CuraDim {
 
 /// Maße von Heute (Design-Brief v3 6, 7.2, 7.3, 9; V3-7).
 abstract final class CuraTodayDim {
+  /// Ab dieser Textskalierung entfällt der Chip „Leichtere Variante“ an der
+  /// Übungszeile (die Meta-Zeile nennt die Variante schon).
+  static const double lighterChipHideFromScale = 1.5;
+
   /// Manny auf der Tafel (Heute A): Breite und Überstand über der Unterkante.
   static const double boardMannyWidth = 84;
   static const double boardMannyOverlap = 48;
@@ -375,4 +382,44 @@ abstract final class CuraCheckupDim {
 
   /// Zellen der Zahlenzeile stehen ab dieser Skalierung untereinander.
   static const double cellsStackFromScale = 1.6;
+
+  /// `PainSlider` (Ergänzung 5, 3.3): Spur 8 dp hoch, Griff 28 dp (Treffer
+  /// 48), Rand des Griffs 2 dp, 11 Marken (0 bis 10) 2 × 6 dp unter der Spur.
+  static const double painTrack = 8;
+  static const double painThumb = 28;
+  static const double painThumbBorder = 2;
+  static const double painTickWidth = 2;
+  static const double painTickHeight = 6;
+  static const int painMax = 10;
+
+  /// Schrittweite von Seite hoch/runter am Griff (Pfeiltasten: 1).
+  static const int painPageStep = 2;
+
+  /// Die Zahl des Reglers wächst höchstens bis 130 % Schrift.
+  static const double painNumberMaxScale = 1.3;
+
+  /// Mindesthöhe des Skalenbereichs im Sheet (Höhe des Schmerz-Reglers bei
+  /// 100 % Schrift mit Fragetext), damit die Fußknöpfe beim Fragewechsel nicht
+  /// springen. Ein Test hält sie gegen die gemessene Höhe.
+  static const double dailyScaleAreaMinHeight = 244;
+
+  /// Rand des festen Hinweises (`NoticeCard fixedHint`): 2 dp `text1` zu 70 %.
+  static const double fixedHintBorder = 2;
+  static const double fixedHintBorderAlpha = 0.7;
+}
+
+/// Maße der Seite „Frage an meinen Physio“ (Ergänzung 5, Abschnitt 7).
+abstract final class CuraQuestionDim {
+  /// Mindesthöhe des Eingabefeldes; es wächst bis [fieldMaxLines] Zeilen.
+  static const double fieldMinHeight = 92;
+  static const int fieldMaxLines = 6;
+
+  /// Eintrag der Liste: mindestens 64 dp hoch.
+  static const double entryMinHeight = 64;
+
+  /// Ab 90 % der Höchstlänge steht „noch N Zeichen“ (Zeichen).
+  static const double hintFromShare = 0.9;
+
+  /// Unter dieser Breite stehen Hinweis und Zähler untereinander.
+  static const double stackBelowWidth = 360;
 }

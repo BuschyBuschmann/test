@@ -562,6 +562,20 @@ List<ScrollableState> _scrollables(WidgetTester tester) {
   return out.toList();
 }
 
+/// Liegt im Rechteck [r] (global) ein Eingabefeld mit Zeilenobergrenze
+/// (`EditableText.maxLines != null`)?
+bool _isLineCappedField(WidgetTester tester, Rect r) {
+  for (final Element e in find.byType(EditableText).evaluate()) {
+    final RenderObject? ro = e.renderObject;
+    if (ro is! RenderBox || !ro.attached || !ro.hasSize) continue;
+    final Rect box = ro.localToGlobal(Offset.zero) & ro.size;
+    if (box.overlaps(r) && (e.widget as EditableText).maxLines != null) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /// Durchläuft für jeden Scrollbereich den Scrollweg in Viertel-Viewport-
 /// Schritten und sammelt alle Tap-Ziele. Stellt die Scrollstände wieder her.
 /// Ziele, die höher sind als der Bereich, werden als `oversize` gemeldet
@@ -632,7 +646,15 @@ Future<List<ScrollScan>> scanAll(WidgetTester tester) async {
             t.rect.top <= math.max(viewport.top, pinnedBottom) + 0.5 &&
             t.rect.bottom >= viewport.bottom - 0.5) {
           // Angeschnitten und überdeckt den ganzen Bereich: höher als er.
-          oversize.add(t.label);
+          // Ausnahme (eng, Frage-Seite L5): ein Eingabefeld **mit Zeilenobergrenze**
+          // (`maxLines` gesetzt, `growLines`, bis 6 Zeilen, danach scrollt der
+          // Text im Feld). Sein Semantik-Rechteck trägt den ganzen Text, die
+          // sichtbare Fläche ist aber begrenzt. Felder ohne Obergrenze
+          // (`maxLines: null`) bleiben ein Befund, wenn sie höher als der
+          // Bereich sind.
+          if (!(t.isTextField && _isLineCappedField(tester, t.rect))) {
+            oversize.add(t.label);
+          }
         }
       }
       final double max = position.maxScrollExtent;

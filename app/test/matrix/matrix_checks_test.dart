@@ -1651,6 +1651,43 @@ void main() {
       expect(await checkReachability(tester), isEmpty);
     });
 
+    testWidgets(
+      'Ausnahme: nur Eingabefeld mit Zeilenobergrenze ist kein „höher als Bereich“',
+      (WidgetTester tester) async {
+        final String long = List<String>.filled(80, 'Zeile').join('\n');
+        Widget field({required int? maxLines}) => TextField(
+          controller: TextEditingController(text: long),
+          minLines: 3,
+          maxLines: maxLines,
+        );
+        Future<List<String>> checks(int? maxLines) async {
+          await pump(
+            tester,
+            ListView(
+              key: PreviewKeys.scroll,
+              children: <Widget>[
+                field(maxLines: maxLines),
+                const SizedBox(height: 8),
+                _tap(300, 48),
+              ],
+            ),
+          );
+          return (await checkReachability(tester))
+              .map((Finding f) => f.check)
+              .toList();
+        }
+
+        expect(
+          await checks(6),
+          isNot(contains('Ziel nicht vollständig sichtbar')),
+          reason: 'Feld mit Zeilenobergrenze: Ausnahme',
+        );
+        // Gegenprobe: ohne Obergrenze wächst das Feld über den Bereich, das
+        // bleibt ein Befund.
+        expect(await checks(null), contains('Ziel nicht vollständig sichtbar'));
+      },
+    );
+
     Widget stdList(int tight) => ListView.builder(
       key: PreviewKeys.scroll,
       itemCount: 40,

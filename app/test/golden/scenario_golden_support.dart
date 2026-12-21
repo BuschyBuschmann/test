@@ -41,7 +41,8 @@ enum GoldenScroll {
 /// Ein Szenario-Golden: [name] ist die Bilddatei ohne Endung. [reveal]: Finder
 /// des Elements, das vor dem Bild in den sichtbaren Bereich gescrollt wird
 /// ([revealAlignment]: Lage in der Sichtfläche, 0 oben, 0,5 Mitte). [loops]: das
-/// Szenario enthält eine dauerhafte Animation (`Scenario.loops`).
+/// Szenario enthält eine dauerhafte Animation (`Scenario.loops`). [snackbarGone]:
+/// eine Snackbar, die das Skript auslöst, ist vor dem Bild abgelaufen.
 void scenarioGolden(
   String name,
   PreviewConfig config, {
@@ -52,6 +53,7 @@ void scenarioGolden(
   double? revealAlignment,
   bool scrollToTop = false,
   GoldenScroll? scroll,
+  bool snackbarGone = false,
 }) {
   testWidgets('scenario_$name', (WidgetTester tester) async {
     setViewport(tester, size);
@@ -60,6 +62,12 @@ void scenarioGolden(
       // Laufende Fortschrittsanzeige: nur einige Frames, kein Settle.
       await tester.pump(const Duration(milliseconds: 500));
     } else {
+      await tester.pumpAndSettle();
+    }
+    if (snackbarGone) {
+      // Die Snackbar nach dem Speichern („Gespeichert“) deckt sonst den
+      // unteren Rand von Heute ab: sie läuft ab (6 s), bevor das Bild entsteht.
+      await tester.pump(const Duration(seconds: 10));
       await tester.pumpAndSettle();
     }
     // Manny-Bilder laden, bevor das Bild entsteht.

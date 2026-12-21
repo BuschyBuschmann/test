@@ -45,6 +45,7 @@ class ExerciseCard extends StatelessWidget {
     this.startFocusNode,
     this.finished = false,
     this.onSwipe,
+    this.metaTag,
   });
 
   /// „Trainingstag 3 · Übung 2 von 3“.
@@ -54,6 +55,10 @@ class ExerciseCard extends StatelessWidget {
   final String duration;
   final String title;
   final String meta;
+
+  /// Wort mit Symbol vor der Meta („gekürzt“, Ergänzung 5, 6.2); `null` =
+  /// keines. Kein Chip auf der Moosfläche, nur Text.
+  final String? metaTag;
 
   /// Label des antippbaren Textblocks für den Screenreader.
   final String semanticLabel;
@@ -176,7 +181,35 @@ class ExerciseCard extends StatelessWidget {
           child: Text(title, style: t.cardTitle.copyWith(color: c.onLead)),
         ),
         const SizedBox(height: CuraSpace.s1),
-        Text(meta, style: t.body.copyWith(color: c.onLead2)),
+        if (metaTag == null)
+          Text(meta, style: t.body.copyWith(color: c.onLead2))
+        else
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: CuraSpace.s2,
+            children: <Widget>[
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  CuraIcon(
+                    CuraIcons.chevronDown,
+                    color: c.onLead2,
+                    size: CuraDim.metaTagIcon,
+                  ),
+                  const SizedBox(width: CuraSpace.s1),
+                  // Flexible: bei 200 % auf 320 dp bricht der Text um, statt
+                  // über den Rand der Karte zu laufen.
+                  Flexible(
+                    child: Text(
+                      metaTag!,
+                      style: t.body.copyWith(color: c.onLead2),
+                    ),
+                  ),
+                ],
+              ),
+              Text(meta, style: t.body.copyWith(color: c.onLead2)),
+            ],
+          ),
       ],
     );
     final VoidCallback? openDetail = onOpenDetail;

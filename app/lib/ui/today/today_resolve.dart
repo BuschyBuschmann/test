@@ -32,7 +32,8 @@ TodayData resolveTodayData(BuildContext context) {
     derived: session.derivedPath(),
     stale: session.frameworkStale,
     staleSince: session.frameworkLoadedAt,
-    unsentCount: session.deferredCount + session.blockedCount,
+    unsentCount:
+        session.deferredCount + session.blockedCount + session.lostDailyCount,
     pain: session.todayPain,
   );
 }

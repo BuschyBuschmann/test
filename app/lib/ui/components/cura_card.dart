@@ -20,6 +20,7 @@ class CuraCard extends StatelessWidget {
     this.radius = CuraRadius.card,
     this.floating = false,
     this.borderColor,
+    this.borderWidth,
   });
 
   final Widget child;
@@ -32,6 +33,9 @@ class CuraCard extends StatelessWidget {
 
   /// Eigene Randfarbe (z. B. `error` der Fehlerkarte), sonst Haarlinie.
   final Color? borderColor;
+
+  /// Breite des Rands mit [borderColor] (Standard 1,5 dp).
+  final double? borderWidth;
 
   static Color fillOf(CuraColors c, CuraCardTone tone) => switch (tone) {
     CuraCardTone.card => c.card,
@@ -59,9 +63,11 @@ class CuraCard extends StatelessWidget {
             ? null
             : Border.all(
                 color: edge,
-                width: borderColor != null || c.highContrast
-                    ? CuraSize.controlBorder
-                    : CuraSize.hairline,
+                width:
+                    borderWidth ??
+                    (borderColor != null || c.highContrast
+                        ? CuraSize.controlBorder
+                        : CuraSize.hairline),
               ),
         boxShadow: floating ? CuraShadow.floatingSmall(dark: c.isDark) : null,
       ),

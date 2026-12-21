@@ -113,7 +113,9 @@ void main() {
     final OutboxEntry held = r.sender.outbox.entries.single;
     expect(held.id, 'a');
     expect(held.isHeldQuestion, isTrue);
-    expect(r.sender.blockedCount, 1);
+    // Eine gehaltene Frage zählt nicht für den Sync-Hinweis (blockedCount).
+    expect(r.sender.blockedCount, 0);
+    expect(r.sender.outbox.blocked, hasLength(1));
 
     // Nicht erneut gesendet, auch nicht mit zurückgestellten.
     r.backend.calls.clear();

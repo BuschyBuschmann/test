@@ -43,9 +43,13 @@ const Map<String, String> kToneWatchAllowlist = <String, String>{
 
 const Map<String, String> kSieAllowlist = <String, String>{};
 
-/// Regel 11: Dateien, in denen `maxLines` erlaubt ist (mit Tooltip-Alternative;
-/// derzeit leer).
-const Set<String> kMaxLinesAllowlist = <String>{};
+/// Regel 11: Dateien, in denen `maxLines` erlaubt ist (mit Tooltip-Alternative).
+/// `CuraTextField` reicht die Zeilenzahl an das mehrzeilige Eingabefeld der
+/// Frage an meinen Physio weiter (F2-6c2): das Feld wächst bis sechs Zeilen und
+/// scrollt danach; es ist Eingabe, nirgends wird angezeigter Text abgeschnitten.
+const Set<String> kMaxLinesAllowlist = <String>{
+  'lib/ui/components/cura_text_field.dart',
+};
 
 /// Regel 2: Dateien, in denen Painter-Geometrie Zahlen enthalten darf (seit
 /// Brief v2 keine: Manny kommt aus PNGs).
@@ -892,8 +896,10 @@ const List<String> kMutatingControllerMethods = <String>[
   // Tages-Check-up und Frage an meinen Physio (F2-6b2).
   'submitDailyCheckup',
   'dismissDailyCheckup',
+  'reopenDailyCheckup',
   'acknowledgeDailyWarning',
   'askPhysio',
+  'saveQuestionDraft',
 ];
 final RegExp _r15Storage = RegExp(
   r'\b(?:StateStore|PrefsStateStore|SharedPreferences\w*|DataEraser)\b',

@@ -15,6 +15,20 @@ String formatDateFull(LocalDay d) =>
 String formatDateShortYear(LocalDay d) =>
     '${d.day}.\u00A0${S.monthsShort[d.month - 1]}\u00A0${d.year}';
 
+/// „9. Okt.“ (Kurzform der Fragenliste, Ergänzung 5, Datumsform): Tag und
+/// Monat durch ein geschütztes Leerzeichen verbunden; liegt der Tag nicht im
+/// Jahr [currentYear], folgt die Jahreszahl („9. Okt. 2025“).
+String formatDateShort(LocalDay d, {required int currentYear}) {
+  final String base = '${d.day}.\u00A0${S.monthsShort[d.month - 1]}';
+  return d.year == currentYear ? base : '$base\u00A0${d.year}';
+}
+
+/// „9. Oktober“ (Vorlesetext der Fragenliste), mit Jahr wie [formatDateShort].
+String formatDateSpoken(LocalDay d, {required int currentYear}) {
+  final String base = '${d.day}. ${S.months[d.month - 1]}';
+  return d.year == currentYear ? base : '$base ${d.year}';
+}
+
 /// Zeitangabe für „Nicht aktuell. Stand: …“ (Ergänzung 2, A8): „heute, 09:12“,
 /// „gestern, 09:12“, sonst „Mo, 12. Okt., 09:12“. [at] wird in Ortszeit
 /// gelesen, [now] ist die Ortszeit der Uhr.

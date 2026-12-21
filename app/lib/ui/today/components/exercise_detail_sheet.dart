@@ -26,6 +26,7 @@ import '../../../state/app_scope.dart';
 import '../../../state/backend_session.dart';
 import '../../../state/session_scope.dart';
 import '../../../theme/cura_colors.dart';
+import '../../../theme/cura_component_metrics.dart' show CuraDim;
 import '../../../theme/cura_icons.dart';
 import '../../../theme/cura_metrics.dart';
 import '../../../theme/cura_typography.dart';
@@ -189,6 +190,10 @@ class _PlanExerciseDetailSheetState extends State<PlanExerciseDetailSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            if (e.shortened?.detailText case final String line) ...<Widget>[
+              _ShortenedLine(text: line),
+              const SizedBox(height: CuraSpace.s3),
+            ],
             if (goal != null)
               DetailTimerSection(key: ValueKey<String>(e.id), goal: goal),
             // Abgehakt: weder Tauschen noch Entfernen; eine Zeile sagt, warum.
@@ -220,6 +225,55 @@ class _PlanExerciseDetailSheetState extends State<PlanExerciseDetailSheet> {
                     Navigator.of(context).pop(ExerciseDetailResult.remove),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Zeile „Heute gekürzt: … Dein Physio hat … geplant.“ unter dem Kopf des
+/// Details (Ergänzung 5, 6.2): Feld `raised`, Radius 12, Innenabstand 12,
+/// `chevronDown` 16 dp. Das Detail nennt die Planwerte des Physios.
+class _ShortenedLine extends StatelessWidget {
+  const _ShortenedLine({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final CuraColors c = CuraColors.of(context);
+    final CuraTypography t = CuraTypography.of(context);
+    return Semantics(
+      container: true,
+      label: text,
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.raised,
+          borderRadius: BorderRadius.circular(CuraRadius.card),
+          border: c.highContrast
+              ? Border.all(color: c.control, width: CuraSize.controlBorder)
+              : null,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(CuraSpace.s3),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.only(top: CuraSpace.s1),
+                child: CuraIcon(
+                  CuraIcons.chevronDown,
+                  color: c.text1,
+                  size: CuraDim.metaTagIcon,
+                ),
+              ),
+              const SizedBox(width: CuraSpace.s2),
+              Expanded(
+                child: Text(text, style: t.secondary.copyWith(color: c.text1)),
+              ),
+            ],
+          ),
         ),
       ),
     );

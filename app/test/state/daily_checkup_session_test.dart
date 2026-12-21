@@ -219,6 +219,35 @@ void main() {
     });
   });
 
+  group('Rückgängig nach „Heute nicht“ (Ergänzung 5, 2.3)', () {
+    test('Karte wieder offen, nur lokal, auch nach Neustart; ohne '
+        'Wegklicken wirkungslos', () async {
+      await ready();
+      expect(await s().reopenDailyCheckup(), PlanWrite.unchanged);
+      expect(await s().dismissDailyCheckup(), PlanWrite.applied);
+      expect(await s().reopenDailyCheckup(), PlanWrite.applied);
+      expect(s().dailyCheckup!.stage, DailyCheckupStage.open);
+      expect(await s().reopenDailyCheckup(), PlanWrite.unchanged);
+      await flush();
+      expect(s().sender.outbox.isEmpty, isTrue);
+      expect(
+        r.backend.calls.where((String c) => c.startsWith('send:')),
+        isEmpty,
+      );
+      await restart();
+      expect(s().dailyCheckup!.stage, DailyCheckupStage.open);
+    });
+
+    test('nach dem Beantworten wirkungslos', () async {
+      await ready();
+      await s().dismissDailyCheckup();
+      await s().submitDailyCheckup(answered(d0));
+      await flush();
+      expect(await s().reopenDailyCheckup(), PlanWrite.unchanged);
+      expect(s().dailyCheckup!.stage, DailyCheckupStage.done);
+    });
+  });
+
   group('Fester Hinweis (L5-A7, L5-A8)', () {
     test('warning_raised: Hinweis bis Tagesende, auch nach Neustart; '
         'Wiederholung zeigt ihn nicht erneut', () async {
@@ -412,13 +441,15 @@ void main() {
         await flush();
         expect(
           s().questionEntries().single.status,
-          QuestionEntryStatus.waiting,
+          QuestionEntryStatus.notSent,
         );
         expect(s().sender.outbox.entries.single.isHeldQuestion, isTrue);
+        // Kein „wartet“-Versprechen: eigener Zustand, nicht im Sync-Hinweis.
+        expect(s().blockedCount, 0);
         await restart();
         expect(
           s().questionEntries().single.status,
-          QuestionEntryStatus.waiting,
+          QuestionEntryStatus.notSent,
         );
         await r.controller.deleteAll();
         r.controller.completeDeletion();
@@ -438,6 +469,7 @@ void main() {
         await settle();
         expect(await s().submitDailyCheckup(answered(d0)), PlanWrite.blocked);
         expect(await s().dismissDailyCheckup(), PlanWrite.blocked);
+        expect(await s().reopenDailyCheckup(), PlanWrite.blocked);
         expect(await s().acknowledgeDailyWarning(), PlanWrite.blocked);
         expect((await s().askPhysio('Frage')).write, PlanWrite.blocked);
         expect(s().dailyCheckup!.stage, DailyCheckupStage.open);

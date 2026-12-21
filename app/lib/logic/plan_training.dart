@@ -94,6 +94,52 @@ bool isTodayShortened({
   keepItemIds: day.checked.toSet(),
 ).shortened;
 
+/// Für jede heute gekürzte oder durch eine leichtere Variante ersetzte
+/// Position (Schlüssel: `id` der gezeigten Position): die Position des
+/// Physios, von der sie abweicht ([ShortenedItem.planned]) und ob es eine
+/// leichtere Variante ist. Leer unter der Schwelle oder ohne Schmerzwert.
+/// Getauschte und schon abgehakte Positionen bleiben unverändert und stehen
+/// nicht darin.
+Map<String, ShortenedItem> shortenedItemsForDay({
+  required Plan plan,
+  required DayProgramState day,
+  required int timeChoice,
+  required int? pain,
+}) {
+  if (!isShorteningPain(pain)) return const <String, ShortenedItem>{};
+  final Map<String, ShortenedItem> out = <String, ShortenedItem>{};
+  for (final _PlanSlot s in _planSlots(
+    plan: plan,
+    day: day,
+    timeChoice: timeChoice,
+    pain: pain,
+  )) {
+    final PlanItem? planned = plan.itemById(s.baseId);
+    if (planned == null) continue;
+    if (s.shown.id == planned.id) {
+      if (s.shown.sets != planned.sets ||
+          s.shown.reps != planned.reps ||
+          s.shown.durationSec != planned.durationSec) {
+        out[s.shown.id] = ShortenedItem(planned: planned, lighter: false);
+      }
+    } else if (s.shown.easierVariantOf == planned.id) {
+      out[s.shown.id] = ShortenedItem(planned: planned, lighter: true);
+    }
+  }
+  return out;
+}
+
+/// Eine heute geänderte Position (siehe [shortenedItemsForDay]).
+class ShortenedItem {
+  const ShortenedItem({required this.planned, required this.lighter});
+
+  /// Die Position des Physios.
+  final PlanItem planned;
+
+  /// Leichtere Variante (statt gekürzter Mengen).
+  final bool lighter;
+}
+
 /// Ein Platz der Heute-Liste: die Basis-Position der Füllregel ([baseId]) und
 /// die gezeigte Position ([shown], nach einem Tausch die eingetauschte).
 class _PlanSlot {

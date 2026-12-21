@@ -17,6 +17,7 @@ export 'scenario_core.dart';
 
 import 'scenario_core.dart';
 import 'scenarios_akte_plan.dart';
+import 'scenarios_checkup.dart';
 import 'scenarios_app.dart';
 import 'scenarios_code_start.dart';
 import 'scenarios_components.dart';
@@ -41,6 +42,7 @@ final List<Scenario> kScenarios = <Scenario>[
   ...kRecordScenarios,
   ...kSessionScenarios,
   ...kAbschlussScenarios,
+  ...kCheckupScenarios,
 ];
 
 Scenario? scenarioById(String id) {

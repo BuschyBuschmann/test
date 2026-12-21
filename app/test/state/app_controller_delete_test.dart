@@ -210,6 +210,7 @@ void main() {
       kDeletionStorageKey,
       kSessionStorageKey,
       kCheckupStorageKey,
+      kQuestionDraftStorageKey,
     });
   });
 }

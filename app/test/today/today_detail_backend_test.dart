@@ -212,6 +212,8 @@ void main() {
     );
 
     Future<void> tick(WidgetTester tester, String name) async {
+      await tester.ensureVisible(box(name, checked: false));
+      await tester.pumpAndSettle();
       await tester.tap(box(name, checked: false));
       await tester.pump();
       await tester.runAsync(

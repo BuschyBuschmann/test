@@ -8,9 +8,9 @@
 //  2. gesendet, aber noch nicht neu geladen: gilt als `offen` (sonst
 //     verschwände die Frage zwischen Senden und nächstem Laden);
 //  3. Warteschlange: noch nicht gesendet (`Wird gesendet`), nach einem
-//     Fehlversuch, zurückgestellt oder dauerhaft abgelehnt und gehalten
-//     (`Wartet auf Verbindung`, Nutzerentscheid: gehalten bis „Alles
-//     löschen“).
+//     Fehlversuch oder zurückgestellt (`Wartet auf Verbindung`); dauerhaft
+//     abgelehnt und gehalten: `Nicht gesendet` (Nutzerentscheid: gehalten
+//     bis „Alles löschen“, ohne Verbindungszusage).
 // Gleiche IDs ersetzen sich (die Server-Zeile gewinnt). Neueste zuerst.
 import 'framework.dart';
 import 'outbox.dart';
@@ -19,14 +19,23 @@ import 'outbox.dart';
 /// `char_length` am Server; O-34 [Vorschlag 500], Nutzerentscheid 500).
 const int kQuestionMaxLength = 500;
 
-/// Länge von [text] so, wie der Server sie zählt (`char_length`).
-int questionLength(String text) => text.runes.length;
+/// Länge von [text] so, wie sie gesendet wird: ohne führende und folgende
+/// Leerzeichen und Zeilenumbrüche (die App sendet `trim`), gezählt in
+/// Unicode-Codepunkten wie `char_length` am Server.
+int questionLength(String text) => text.trim().runes.length;
 
 /// Kann [text] gesendet werden? Nicht leer (nur Leerzeichen, Tabulatoren
 /// und Zeilenumbrüche gelten als leer, wie `btrim` am Server; die App ist
-/// mit `trim` etwas strenger) und höchstens [kQuestionMaxLength] Zeichen.
+/// mit `trim` etwas strenger) und getrimmt höchstens [kQuestionMaxLength]
+/// Zeichen.
 bool isSendableQuestion(String text) =>
     text.trim().isNotEmpty && questionLength(text) <= kQuestionMaxLength;
+
+/// Zeichenzahl, ab der „noch N Zeichen“ erscheint (90 % der Höchstlänge).
+const int kQuestionHintFromLength = kQuestionMaxLength * 9 ~/ 10;
+
+/// Zeichen bis zur Höchstlänge; negativ: so viele zu viel.
+int questionCharsLeft(String text) => kQuestionMaxLength - questionLength(text);
 
 /// Status einer Frage in der Liste (Ergänzung 5, Statuswörter).
 enum QuestionEntryStatus {
@@ -35,6 +44,10 @@ enum QuestionEntryStatus {
 
   /// Nach einem Fehlversuch, zurückgestellt oder gehalten.
   waiting,
+
+  /// Vom Server dauerhaft abgelehnt, gehalten bis „Alles löschen“ (Nutzerentscheid
+  /// F2-L5R): kein Versprechen, dass sie noch ankommt.
+  notSent,
 
   /// Am Server, nicht besprochen.
   open,
@@ -80,7 +93,9 @@ List<QuestionEntry> questionEntries({
     byId[id] = QuestionEntry(
       id: id,
       text: '${e.payload['text']}',
-      status: waiting
+      status: e.isHeldQuestion
+          ? QuestionEntryStatus.notSent
+          : waiting
           ? QuestionEntryStatus.waiting
           : QuestionEntryStatus.sending,
       createdAt: e.createdAt,

@@ -24,6 +24,7 @@ class InfoChip extends StatelessWidget {
     required this.label,
     this.tone = InfoChipTone.neutral,
     this.iconColor,
+    this.iconSize,
     this.onPressed,
     this.semanticLabel,
   });
@@ -34,6 +35,9 @@ class InfoChip extends StatelessWidget {
 
   /// Farbe des Symbols, sonst die Textfarbe (Flamme: `leadText`/`reward`).
   final Color? iconColor;
+
+  /// Symbolgröße, sonst die Standardgröße (inline 16 dp: „gekürzt“).
+  final double? iconSize;
   final VoidCallback? onPressed;
   final String? semanticLabel;
 
@@ -74,7 +78,11 @@ class InfoChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              CuraIcon(icon, color: iconColor ?? ink),
+              CuraIcon(
+                icon,
+                color: iconColor ?? ink,
+                size: iconSize ?? CuraIconSize.row,
+              ),
               const SizedBox(width: CuraSpace.s1 + CuraSpace.s1),
               Flexible(
                 child: Text(label, style: t.bodyStrong.copyWith(color: ink)),

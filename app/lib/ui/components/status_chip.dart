@@ -7,7 +7,7 @@ import '../../l10n/strings_de.dart';
 import '../../theme/cura_icons.dart';
 import 'info_chip.dart';
 
-enum StatusKind { sending, waiting, sent, open, discussed }
+enum StatusKind { sending, waiting, sent, notSent, open, discussed }
 
 class StatusChip extends StatelessWidget {
   const StatusChip({super.key, required this.kind});
@@ -18,6 +18,7 @@ class StatusChip extends StatelessWidget {
     StatusKind.sending => S.statusSending,
     StatusKind.waiting => S.statusWaiting,
     StatusKind.sent => S.statusSent,
+    StatusKind.notSent => S.statusNotSent,
     StatusKind.open => S.statusOpen,
     StatusKind.discussed => S.statusDiscussed,
   };
@@ -26,6 +27,7 @@ class StatusChip extends StatelessWidget {
     StatusKind.sending => CuraIcons.sync,
     StatusKind.waiting => CuraIcons.pause,
     StatusKind.sent => CuraIcons.check,
+    StatusKind.notSent => CuraIcons.alertTriangle,
     StatusKind.open => CuraIcons.clock,
     StatusKind.discussed => CuraIcons.checkCircle,
   };
@@ -34,7 +36,7 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) => InfoChip(
     icon: iconFor(kind),
     label: labelFor(kind),
-    tone: kind == StatusKind.waiting
+    tone: kind == StatusKind.waiting || kind == StatusKind.notSent
         ? InfoChipTone.waiting
         : InfoChipTone.neutral,
   );

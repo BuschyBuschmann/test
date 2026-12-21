@@ -68,11 +68,20 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> check(WidgetTester tester, String name) =>
-      act(tester, () => tester.tap(box(name, checked: false)));
+  // Die Karte „Wie geht’s dir heute?“ schiebt Heute D nach unten: Kästchen
+  // erst in den Sichtbereich holen.
+  Future<void> check(WidgetTester tester, String name) => act(tester, () async {
+    await tester.ensureVisible(box(name, checked: false));
+    await tester.pumpAndSettle();
+    await tester.tap(box(name, checked: false));
+  });
 
   Future<void> uncheck(WidgetTester tester, String name) =>
-      act(tester, () => tester.tap(box(name, checked: true)));
+      act(tester, () async {
+        await tester.ensureVisible(box(name, checked: true));
+        await tester.pumpAndSettle();
+        await tester.tap(box(name, checked: true));
+      });
 
   Finder secondary() => find.bySemanticsLabel(S.finishedTodayEarlyLabel(1));
   Finder primary() => find.byKey(ProbeKeys.primary);

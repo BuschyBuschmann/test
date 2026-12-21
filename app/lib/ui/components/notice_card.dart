@@ -23,6 +23,7 @@ class NoticeCard extends StatelessWidget {
     this.title,
     this.action,
     this.leading,
+    this.icon,
     this.onDismiss,
     this.dismissLabel,
   }) : assert(onDismiss == null || dismissLabel != null);
@@ -36,6 +37,10 @@ class NoticeCard extends StatelessWidget {
 
   /// Statt des Symbolfelds (z. B. Manny im Leerzustand).
   final Widget? leading;
+
+  /// Anderes Symbol im Feld als das der Variante (z. B. `chevronDown` bei
+  /// „Heute etwas kürzer“).
+  final CuraIconData? icon;
 
   /// Schließen-Knopf (X, 48 dp) rechts oben; `null` = keiner. [dismissLabel]
   /// ist sein Tooltip und Screenreader-Label.
@@ -55,12 +60,25 @@ class NoticeCard extends StatelessWidget {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     final bool error = kind == NoticeKind.error;
+    final bool fixed = kind == NoticeKind.fixedHint;
+    // Fester Hinweis: Rand 2 dp `text1` zu 70 % (Hoher Kontrast 100 %), ohne
+    // Farbe der Warnung (Brief v3 7.13, E-V3-9 4); höflich angesagt, einmal.
+    final Color? edge = error
+        ? c.error
+        : (fixed
+              ? (c.highContrast
+                    ? c.text1
+                    : c.text1.withValues(
+                        alpha: CuraCheckupDim.fixedHintBorderAlpha,
+                      ))
+              : null);
     return Semantics(
       container: true,
-      liveRegion: error,
+      liveRegion: error || fixed,
       child: CuraCard(
         radius: CuraRadius.notice,
-        borderColor: error ? c.error : null,
+        borderColor: edge,
+        borderWidth: fixed ? CuraCheckupDim.fixedHintBorder : null,
         padding: const EdgeInsets.all(CuraSpace.s3),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -78,7 +96,7 @@ class NoticeCard extends StatelessWidget {
                         ),
                         child: Center(
                           child: CuraIcon(
-                            iconFor(kind),
+                            icon ?? iconFor(kind),
                             color: error ? c.error : c.text1,
                           ),
                         ),

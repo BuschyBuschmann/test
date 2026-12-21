@@ -30,6 +30,7 @@ import 'data/framework_repository.dart';
 import 'data/key_value_store.dart';
 import 'data/outbox_store.dart';
 import 'data/prefs_state_store.dart';
+import 'data/question_draft_store.dart';
 import 'data/session_store.dart';
 import 'logic/backend_failure.dart' show BindingLostCause;
 import 'logic/clock.dart';
@@ -103,12 +104,16 @@ ProductionBackend buildProductionBackend({
   final StoreFrameworkCache cache = StoreFrameworkCache(kv);
   final StoreSessionStore sessionStore = StoreSessionStore(kv);
   final StoreCheckupStore checkupStore = StoreCheckupStore(kv);
+  final StoreQuestionDraftStore questionDraftStore = StoreQuestionDraftStore(
+    kv,
+  );
   final List<DataEraser> erasers = <DataEraser>[
     stateStore,
     cache,
     outboxStore,
     sessionStore,
     checkupStore,
+    questionDraftStore,
     ?display,
   ];
 
@@ -146,6 +151,7 @@ ProductionBackend buildProductionBackend({
     clock: now,
     sessionStore: sessionStore,
     checkupStore: checkupStore,
+    questionDraftStore: questionDraftStore,
     cues: SessionCues(
       output: cueOutput ?? const SystemCueOutput(),
       settings: () => display?.settings ?? const DisplaySettings(),

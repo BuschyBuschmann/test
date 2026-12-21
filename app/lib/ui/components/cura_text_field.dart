@@ -28,6 +28,9 @@ class CuraTextField extends StatefulWidget {
     this.autofocus = false,
     this.enabled = true,
     this.autofillHints,
+    this.startLines,
+    this.growLines = 1,
+    this.minHeight = CuraSize.textFieldHeight,
   });
 
   /// Label oberhalb des Feldes (und Screenreader-Label).
@@ -43,6 +46,15 @@ class CuraTextField extends StatefulWidget {
   final bool autofocus;
   final bool enabled;
   final Iterable<String>? autofillHints;
+
+  /// Mehrzeilig (Frage an meinen Physio): das Feld wächst von [startLines] bis
+  /// [growLines] Zeilen und scrollt danach im Feld (Eingabe, kein Abschneiden
+  /// von Text). Standard einzeilig.
+  final int? startLines;
+  final int? growLines;
+
+  /// Mindesthöhe des Feldes (Standard 56 dp).
+  final double minHeight;
 
   @override
   State<CuraTextField> createState() => _CuraTextFieldState();
@@ -111,9 +123,7 @@ class _CuraTextFieldState extends State<CuraTextField> {
             ),
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: CuraSize.textFieldHeight,
-            ),
+            constraints: BoxConstraints(minHeight: widget.minHeight),
             child: Semantics(
               label: widget.label,
               textField: true,
@@ -124,6 +134,8 @@ class _CuraTextFieldState extends State<CuraTextField> {
                 enabled: widget.enabled,
                 onChanged: widget.onChanged,
                 onSubmitted: widget.onSubmitted,
+                minLines: widget.startLines,
+                maxLines: widget.growLines,
                 textInputAction: widget.textInputAction,
                 keyboardType: widget.keyboardType,
                 textCapitalization: widget.textCapitalization,
@@ -131,6 +143,10 @@ class _CuraTextFieldState extends State<CuraTextField> {
                 style: type.body.copyWith(color: colors.text1),
                 cursorColor: colors.text1,
                 decoration: InputDecoration(
+                  // Kein schwebendes Label (das Label steht über dem Feld): so
+                  // läuft beim Fokuswechsel keine 167-ms-Animation des
+                  // Dekorators, auch nicht bei „Bewegung reduzieren“.
+                  floatingLabelBehavior: FloatingLabelBehavior.never,
                   hintText: widget.hintText,
                   hintStyle: type.body.copyWith(color: colors.text2),
                   border: InputBorder.none,

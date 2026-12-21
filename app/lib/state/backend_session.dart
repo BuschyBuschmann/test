@@ -32,7 +32,7 @@
 // - [abschluss]/[checkupDraft]/[submitSessionCheckup]/[postponeCheckup]/
 //   [checkupEntry] (F2-5c1): Abschluss und Check-up nach der Einheit, beide
 //   Wege (Ende der Session, „Fertig für heute“), siehe „Geführte Session“.
-// - [dailyCheckup]/[submitDailyCheckup]/[dismissDailyCheckup]/
+// - [dailyCheckup]/[submitDailyCheckup]/[dismissDailyCheckup]/[reopenDailyCheckup]/
 //   [acknowledgeDailyWarning]/[todayPain] (F2-6b2): Tages-Check-up,
 //   Rückkanal `warning_raised` und Kürzung, siehe „Tages-Check-up“.
 // - [questionEntries]/[openQuestionCount]/[askPhysio] (F2-6b2): Frage an
@@ -78,6 +78,7 @@ import '../data/account_deleter.dart';
 import '../data/account_repository.dart';
 import '../data/checkup_store.dart';
 import '../data/framework_repository.dart';
+import '../data/question_draft_store.dart';
 import '../data/record_repository.dart';
 import '../data/session_store.dart';
 import '../logic/abschluss_view.dart';
@@ -236,13 +237,16 @@ class BackendSession extends ChangeNotifier {
     required this.clock,
     SessionStore? sessionStore,
     CheckupStore? checkupStore,
+    QuestionDraftStore? questionDraftStore,
     this.cues,
   }) : sessionStore = sessionStore ?? MemorySessionStore(),
-       checkupStore = checkupStore ?? MemoryCheckupStore() {
+       checkupStore = checkupStore ?? MemoryCheckupStore(),
+       questionDraftStore = questionDraftStore ?? MemoryQuestionDraftStore() {
     // Änderungen der Warteschlange (gehaltene Einträge) erreichen die
     // Oberfläche über die Sitzung.
     _outboxChanges = sender.changes.listen((_) => _notify());
     _deliveries = sender.deliveries.listen(_onDelivered);
+    _discardedSub = sender.discarded.listen(_onDiscarded);
   }
 
   final PatientBackend backend;
@@ -260,6 +264,10 @@ class BackendSession extends ChangeNotifier {
   /// Speicher des Tages-Check-ups (`curaone.checkup.v1`, nur der heutige
   /// Tag). Ohne Angabe nur im Arbeitsspeicher.
   final CheckupStore checkupStore;
+
+  /// Speicher des ungesendeten Fragetextes (`curaone.questiondraft.v1`).
+  /// Ohne Angabe nur im Arbeitsspeicher.
+  final QuestionDraftStore questionDraftStore;
 
   /// Ton und Vibration der Session (die Oberfläche setzt die Ausgabe, F2-5b2);
   /// `null`: keine Signale.
@@ -298,6 +306,30 @@ class BackendSession extends ChangeNotifier {
   bool _disposed = false;
   late final StreamSubscription<Outbox> _outboxChanges;
   late final StreamSubscription<OutboxDelivery> _deliveries;
+  late final StreamSubscription<OutboxEntry> _discardedSub;
+
+  /// IDs der Tages-Check-ups, die der Server dauerhaft abgelehnt hat
+  /// (verworfen). Sie gelten nie als „gesendet“ (Brief 2.3: „dauerhaft nicht
+  /// angekommen“); nur im Prozess, nach einem Neustart ist nichts bekannt.
+  final Set<String> _dailyDiscarded = <String>{};
+
+  /// Ein Tages-Check-up von heute ist nicht angekommen (verworfen): Heute
+  /// zeigt dafür den Hinweis „Eintrag nicht gesendet“ statt „Gesendet“.
+  int get lostDailyCount {
+    final String? patientId = controller.state.account?.patientId;
+    if (patientId == null) return 0;
+    return _dailyDiscarded.contains(
+          dailyCheckupIdFor(patientId, controller.today),
+        )
+        ? 1
+        : 0;
+  }
+
+  void _onDiscarded(OutboxEntry entry) {
+    if (entry.kind != OutboxKind.dailyCheckupSubmit) return;
+    _dailyDiscarded.add('${entry.payload['id']}');
+    _notify();
+  }
 
   /// Gesendete, noch nicht neu geladene Termin-Einträge in Sendereihenfolge
   /// (Plan „Nach dem Senden“). Nur im Arbeitsspeicher; geleert mit dem
@@ -395,6 +427,20 @@ class BackendSession extends ChangeNotifier {
   /// Reihenfolge (Plan 8.10: vor allem anderen): unterbrochene Löschung
   /// fortsetzen, Zustand laden, Warteschlange laden, anstoßen, Framework laden.
   Future<SessionStart> start() async {
+    try {
+      return await _start();
+    } finally {
+      // Ab hier ist bekannt, ob ein Check-up des Tages gespeichert ist; vorher
+      // zeigt Heute keine Karte (kein Aufblitzen nach dem Neustart, UI-L5-6).
+      _started = true;
+      _notify();
+    }
+  }
+
+  /// Der Start hat einmal geendet (auch ohne Bindung).
+  bool _started = false;
+
+  Future<SessionStart> _start() async {
     DeletionResume resume;
     try {
       resume = await deleter.resumeOnStart();
@@ -1494,6 +1540,7 @@ class BackendSession extends ChangeNotifier {
     if (patientId == null) return null;
     final LocalDay today = controller.today;
     final DailyCheckupDay? stored = _daily;
+    if (stored == null && !_started) return null;
     if (stored == null || stored.day != today) {
       return DailyCheckupDay.open(today);
     }
@@ -1508,6 +1555,14 @@ class BackendSession extends ChangeNotifier {
       stage = queued.attempts > 0 || queued.deferred || queued.isBlocked
           ? DailyCheckupStage.waiting
           : DailyCheckupStage.sending;
+    } else if (_dailyDiscarded.contains(id)) {
+      // Dauerhaft nicht angekommen: keine Karte „Gesendet“; der Hinweis auf
+      // Heute (`lostDailyCount`) sagt es.
+      return DailyCheckupDay(
+        day: stored.day,
+        stage: DailyCheckupStage.dismissed,
+        warningNotice: stored.warningNotice,
+      );
     } else {
       stage = _dailySubmitting.contains(id)
           ? DailyCheckupStage.sending
@@ -1627,6 +1682,22 @@ class BackendSession extends ChangeNotifier {
     final DailyCheckupDay? current = dailyCheckup;
     if (current == null) return PlanWrite.unavailable;
     final DailyCheckupDay next = current.dismiss();
+    if (identical(next, current)) return PlanWrite.unchanged;
+    _daily = next;
+    _notify();
+    await _persistDaily();
+    return PlanWrite.applied;
+  }
+
+  /// „Rückgängig“ nach „Heute nicht“ (Ergänzung 5, 2.3): die Karte steht
+  /// wieder da. Nur lokal, nichts in der Warteschlange. Tor zuerst;
+  /// [PlanWrite.unchanged], wenn die Karte nicht weggeklickt ist (inzwischen
+  /// beantwortet, anderer Tag).
+  Future<PlanWrite> reopenDailyCheckup() async {
+    if (!canWrite) return PlanWrite.blocked;
+    final DailyCheckupDay? current = dailyCheckup;
+    if (current == null) return PlanWrite.unavailable;
+    final DailyCheckupDay next = current.reopen();
     if (identical(next, current)) return PlanWrite.unchanged;
     _daily = next;
     _notify();
@@ -1778,8 +1849,9 @@ class BackendSession extends ChangeNotifier {
   /// [questionEntries]. Tor zuerst ([PlanWrite.blocked], nichts eingereiht),
   /// dann `RecordRepository.submitQuestion` (Tor noch einmal unmittelbar vor
   /// dem Einreihen). [PlanWrite.unchanged]: leer oder länger als
-  /// `kQuestionMaxLength` Zeichen. Der Text geht unverändert (wie
-  /// eingegeben) an den Server und nie in Logs. Ein Doppeltipp stellt zwei
+  /// `kQuestionMaxLength` Zeichen (getrimmt gezählt, wie die Oberfläche sie
+  /// sendet: [text] kommt dort schon ohne Leerraum am Rand an). Der Text geht
+  /// unverändert an den Server und nie in Logs. Ein Doppeltipp stellt zwei
   /// Fragen (die Oberfläche leert das Feld nach dem ersten Senden).
   Future<QuestionWrite> askPhysio(String text) async {
     if (!canWrite) return const QuestionWrite(PlanWrite.blocked);
@@ -1795,7 +1867,82 @@ class BackendSession extends ChangeNotifier {
     } on Object catch (e) {
       debugPrint('Frage nicht gespeichert (bleibt lokal): ${e.runtimeType}');
     }
+    // Gesendet: der Entwurf mit genau diesem Text ist erledigt (ein
+    // inzwischen neu getippter Text bleibt).
+    if (_questionDraft?.trim() == text.trim()) {
+      _questionDraft = '';
+      unawaited(_persistQuestionDraft());
+    }
     return QuestionWrite(PlanWrite.applied, questionId: id);
+  }
+
+  // Entwurf der Frage (UI-L5-36): im Arbeitsspeicher und in
+  // `questionDraftStore`; er überlebt das Verlassen der Seite und den
+  // Neustart, nicht „Alles löschen“, gelöste Bindung oder Neubindung.
+  String? _questionDraft;
+  Future<void>? _questionDraftWrites;
+
+  /// Der gespeicherte Entwurf („" ohne). Liest den Speicher einmal; wirft nie.
+  Future<String> loadQuestionDraft() async {
+    final String? known = _questionDraft;
+    if (known != null) return known;
+    String? stored;
+    try {
+      stored = await questionDraftStore.load();
+    } on Object catch (e) {
+      debugPrint('Fragen-Entwurf nicht gelesen: ${e.runtimeType}');
+    }
+    // Ohne offenes Tor (nicht gebunden, Löschen) gibt es keinen Entwurf; er
+    // wird dann nicht gemerkt, damit ihn ein späteres Laden noch findet.
+    if (!canWrite) return '';
+    // Hat die Oberfläche inzwischen getippt, gilt deren Stand.
+    return _questionDraft ??= stored ?? '';
+  }
+
+  /// Hält den Entwurf fest (leer entfernt ihn). Bei geschlossenem Tor
+  /// (Löschen, `dataGone`, gelöste Bindung) wird nichts geschrieben.
+  void saveQuestionDraft(String text) {
+    if (!canWrite) return;
+    _questionDraft = text;
+    unawaited(_persistQuestionDraft());
+  }
+
+  Future<void> _persistQuestionDraft() {
+    final Future<void>? previous = _questionDraftWrites;
+    Future<void> body() async {
+      final String text = _questionDraft ?? '';
+      try {
+        if (text.trim().isEmpty || !canWrite) {
+          await questionDraftStore.clear();
+        } else {
+          await questionDraftStore.save(text);
+        }
+      } on Object catch (e) {
+        debugPrint('Fragen-Entwurf nicht gespeichert: ${e.runtimeType}');
+      }
+    }
+
+    final Future<void> run = previous == null
+        ? body()
+        : previous.then((_) => body());
+    _questionDraftWrites = run;
+    unawaited(
+      run.then<void>((_) {
+        if (identical(_questionDraftWrites, run)) _questionDraftWrites = null;
+      }),
+    );
+    return run;
+  }
+
+  /// Verwirft den Entwurf im Arbeitsspeicher und im Speicher (Löschen,
+  /// gelöste Bindung, Neubindung).
+  Future<void> _dropQuestionDraft() async {
+    _questionDraft = null;
+    try {
+      await questionDraftStore.clear();
+    } on Object catch (e) {
+      debugPrint('Fragen-Entwurf nicht entfernt: ${e.runtimeType}');
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -2276,6 +2423,7 @@ class BackendSession extends ChangeNotifier {
         await sender.discardAll(resume: !paused);
         await _dropSession();
         await _dropDailyCheckup();
+        await _dropQuestionDraft();
         look = await accounts.syncLookAfterBinding(
           result: outcome.result,
           localLook: controller.state.mannyLook,
@@ -2362,6 +2510,7 @@ class BackendSession extends ChangeNotifier {
     _clearMemory();
     await _dropSession();
     await _dropDailyCheckup();
+    await _dropQuestionDraft();
     await controller.resetAfterBindingLost();
   }
 
@@ -2398,6 +2547,7 @@ class BackendSession extends ChangeNotifier {
         _clearMemory();
         await _dropSession();
         await _dropDailyCheckup();
+        await _dropQuestionDraft();
       case DeletionOutcome.notDeleted:
       case DeletionOutcome.unclear:
         if (isBound && !isFrameworkReady) {
@@ -2433,6 +2583,7 @@ class BackendSession extends ChangeNotifier {
     _retryTimer?.cancel();
     unawaited(_outboxChanges.cancel());
     unawaited(_deliveries.cancel());
+    unawaited(_discardedSub.cancel());
     super.dispose();
   }
 }

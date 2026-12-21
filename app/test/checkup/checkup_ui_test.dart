@@ -48,6 +48,10 @@ void main() {
       textScale: textScale,
     );
     expect(find.byType(TodayScreen), findsOneWidget);
+    // Diese Tests prüfen den Check-up der Einheit: die Karte „Wie geht’s dir
+    // heute?“ (Tag) ist weggeklickt (eigene Tests: daily_checkup_ui_test).
+    await tester.runAsync(() => r.session.dismissDailyCheckup());
+    await tester.pumpAndSettle();
   }
 
   Future<void> act(WidgetTester tester, Future<void> Function() tap) async {

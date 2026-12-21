@@ -10,6 +10,7 @@ import 'package:curaone/data/framework_cache.dart';
 import 'package:curaone/data/framework_repository.dart';
 import 'package:curaone/data/outbox_store.dart';
 import 'package:curaone/data/prefs_state_store.dart';
+import 'package:curaone/data/question_draft_store.dart';
 import 'package:curaone/data/session_store.dart';
 import 'package:curaone/dev/fake_backend.dart';
 import 'package:curaone/logic/backend_failure.dart' show BindingLostCause;
@@ -59,11 +60,13 @@ class SessionRig {
     final StoreOutboxStore outboxStore = StoreOutboxStore(kv);
     final StoreFrameworkCache cache = StoreFrameworkCache(kv);
     final StoreSessionStore sessions = StoreSessionStore(kv);
+    final StoreQuestionDraftStore drafts = StoreQuestionDraftStore(kv);
     final List<DataEraser> erasers = <DataEraser>[
       stateStore,
       cache,
       outboxStore,
       sessions,
+      drafts,
     ];
     late final BackendSession s;
     final OutboxSender sender = OutboxSender(
@@ -101,6 +104,7 @@ class SessionRig {
       ),
       clock: clock.call,
       sessionStore: sessions,
+      questionDraftStore: drafts,
       cues: SessionCues(output: cueOutput, settings: () => display),
     );
     session = s;

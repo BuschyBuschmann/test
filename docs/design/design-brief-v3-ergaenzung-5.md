@@ -366,3 +366,5 @@ Statuswörter „Wird gesendet“, „Wartet auf Verbindung“, „Gesendet“, 
 
 ---
 **Freigabe durch den Nutzer (2026-12-19):** Brief E-V3-9 freigegeben. Entscheide: fester Warnzeichen-Hinweis oben bei den Hinweisen (Abweichung a bestätigt); Notfall-Zeile im Frage-Feld vorerst nicht angezeigt (Konstante bleibt, Wortlaut braucht E-17-Freigabe); dauerhaft abgelehnte Frage wird gehalten bis „Alles löschen“; Abweichungen (b) bis (e) und übrige Vorschläge wie empfohlen übernommen.
+
+**Nachträge nach Design-Abnahme F2-L5R (2026-12-21, Nutzer bestätigt):** Segmentleiste im Check-up-Sheet in `leadText` (Moos), konsistent mit Heute und Start (UI-L5-15 entsprechend gelesen). Griffrand des Schmerzreglers `control` statt `page` (Kontrast ≥ 3:1). Chip „Leichtere Variante“ entfällt ab 150 % Schrift (Meta-Zeile nennt die Variante). Dauerhaft abgelehnte Frage: Chip „Nicht gesendet“, Zeile „Diese Frage konnte nicht gesendet werden.“ (ohne Verbindungszusage). Segment-/Fokus-Annahmen: Anfangsfokus der Fragenseite ist Zurück. Schmerzregler-Ränder und Kartenabstand 8 dp zwischen „Los“ und „Heute nicht“.

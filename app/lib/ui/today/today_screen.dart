@@ -58,6 +58,8 @@ import 'package:flutter/semantics.dart';
 import '../../l10n/strings_de.dart';
 import '../../logic/app_state.dart';
 import '../../logic/clock.dart';
+import '../../logic/daily_checkup_draft.dart'
+    show DailyCheckupDay, DailyCheckupStage;
 import '../../logic/date_format.dart';
 import '../../logic/day_program.dart';
 import '../../logic/framework.dart' as fw;
@@ -82,6 +84,7 @@ import '../../theme/tokens.dart';
 import '../components/bottom_nav.dart';
 import '../components/cura_buttons.dart';
 import '../components/cura_snackbar.dart';
+import '../components/fade_in.dart';
 import '../components/info_chip.dart';
 import '../components/manny.dart' show MannyPose;
 import '../components/manny_bubble.dart';
@@ -110,6 +113,7 @@ import 'components/today_sections.dart';
 import 'custom_exercise_dialog.dart';
 import '../checkup/checkup_entry_card.dart';
 import '../checkup/checkup_sheet.dart';
+import '../checkup/daily_checkup_sheet.dart';
 import '../session/finish_screen.dart';
 import 'primary_action_row.dart';
 import 'today_appointments.dart';
@@ -134,6 +138,8 @@ class _TodayScreenState extends State<TodayScreen> {
   final FocusNode _startFocus = FocusNode(debugLabel: 'Training eintragen');
   final FocusNode _checkupFocus = FocusNode(debugLabel: 'Check-up');
   final CheckupDraftBox _checkupBox = CheckupDraftBox();
+  final FocusNode _dailyFocus = FocusNode(debugLabel: 'Tages-Check-up');
+  final DailyCheckupBox _dailyBox = DailyCheckupBox();
   final FocusNode _customFocus = FocusNode(debugLabel: 'Eigene Übung');
   final FocusNode _finishFocus = FocusNode(debugLabel: 'Fertig für heute');
   final FocusNode _emptyFocus = FocusNode(debugLabel: 'Alles entfernt');
@@ -208,6 +214,7 @@ class _TodayScreenState extends State<TodayScreen> {
     _controllerRef?.transient.removeListener(_onTransient);
     _startFocus.dispose();
     _checkupFocus.dispose();
+    _dailyFocus.dispose();
     _customFocus.dispose();
     _finishFocus.dispose();
     _emptyFocus.dispose();
@@ -366,6 +373,163 @@ class _TodayScreenState extends State<TodayScreen> {
       focusNode: _checkupFocus,
     );
   }
+
+  // -------------------------------------------------------------------------
+  // Tages-Check-up, fester Hinweis, Kürzung (F2-6c1, Ergänzung 5)
+  // -------------------------------------------------------------------------
+
+  /// „Los“ bzw. „Weiter“ an der Karte „Wie geht’s dir heute?“: das Sheet mit
+  /// dem gemerkten Entwurf. Nach „Fertig“ Snackbar „Gespeichert“ und Fokus auf
+  /// die Zeile „Check-up erledigt“; X und Wegziehen lassen den Entwurf stehen.
+  Future<void> _openDaily() async {
+    final BackendSession? session = SessionScope.read(context);
+    if (session == null) return;
+    final HomeShellState shell = _shell;
+    final LocalDay openedDay =
+        session.dailyCheckup?.day ?? _controller.state.day.dayKey;
+    final Route<DailyCheckupExit> route = DailyCheckupSheet.route(
+      context,
+      session: session,
+      box: _dailyBox,
+      day: openedDay,
+    );
+    shell.todayRoutes.register(route);
+    final DailyCheckupExit? exit = await Navigator.of(context)
+        .push<DailyCheckupExit>(route);
+    if (!mounted) return;
+    setState(() {});
+    if (exit == DailyCheckupExit.saved) {
+      shell.snackbar.show(CuraSnackbarMessage(text: S.cuSaved));
+      _focusDailyLater();
+    } else {
+      _focusDailyLater();
+    }
+  }
+
+  void _focusDailyLater() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (_dailyFocus.context?.mounted ?? false)) {
+        _dailyFocus.requestFocus();
+      }
+    });
+  }
+
+  /// „Heute nicht“: nur lokal, mit „Rückgängig“ (6 s). Der Fokus geht auf die
+  /// nächste Stelle (Einheit-Eintrag oder erste Übung).
+  Future<void> _skipDaily() async {
+    final BackendSession? session = SessionScope.read(context);
+    if (session == null) return;
+    final HomeShellState shell = _shell;
+    PlanWrite result = PlanWrite.unchanged;
+    try {
+      result = await session.dismissDailyCheckup();
+    } on Object catch (err) {
+      debugPrint('Check-up nicht übersprungen: ${err.runtimeType}');
+    }
+    if (!mounted || result != PlanWrite.applied) return;
+    shell.snackbar.show(
+      CuraSnackbarMessage(
+        text: S.dcSkippedSnack,
+        actionLabel: S.undo,
+        actionSemanticsLabel: S.dcUndoSkipLabel,
+        onAction: () => unawaited(_undoSkipDaily(session)),
+      ),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_checkupFocus.context?.mounted ?? false) {
+        _checkupFocus.requestFocus();
+        return;
+      }
+      final List<DisplayedExercise> now = _currentExercises();
+      if (now.isNotEmpty) {
+        final FocusNode node = _rowNode(now.first.id);
+        if (node.context?.mounted ?? false) node.requestFocus();
+      }
+    });
+  }
+
+  Future<void> _undoSkipDaily(BackendSession session) async {
+    try {
+      await session.reopenDailyCheckup();
+    } on Object catch (err) {
+      debugPrint('Überspringen nicht zurückgenommen: ${err.runtimeType}');
+    }
+    if (!mounted) return;
+    setState(() {});
+    _focusDailyLater();
+  }
+
+  /// Karte „Wie geht’s dir heute?“ (Tag); `null` ohne Backend-Modus, nach
+  /// „Heute nicht“ und solange das Schreibtor zu ist (nichts zu tun).
+  Widget? _dailyEntry(BackendSession? session) {
+    final DailyCheckupDay? day = session?.dailyCheckup;
+    if (session == null || day == null) return null;
+    final DailyEntry entry;
+    switch (day.stage) {
+      case DailyCheckupStage.open:
+        if (!session.canWrite) return null;
+        entry = _dailyBox.isStartedFor(day.day)
+            ? DailyEntry(
+                DailyEntryStatus.begun,
+                questionNumber: _dailyBox.questionNumber,
+              )
+            : const DailyEntry(DailyEntryStatus.offered);
+      case DailyCheckupStage.dismissed:
+        return null;
+      case DailyCheckupStage.sending:
+        entry = const DailyEntry(DailyEntryStatus.sending);
+      case DailyCheckupStage.waiting:
+        entry = const DailyEntry(DailyEntryStatus.waiting);
+      case DailyCheckupStage.done:
+        entry = const DailyEntry(DailyEntryStatus.sent);
+    }
+    return CheckupEntryCard.day(
+      key: const ValueKey<String>('daily-checkup-entry'),
+      day: entry,
+      onOpen: _openDaily,
+      onSkip: () => unawaited(_skipDaily()),
+      focusNode: _dailyFocus,
+    );
+  }
+
+  /// Fester Hinweis nach `warning_raised` (Ergänzung 5, 4): nicht wegklickbar,
+  /// ohne Knopf, bis Tagesende; höflich angesagt, ohne Fokusraub.
+  Widget? _warningNotice(BackendSession? session) {
+    if (session == null || !session.showsDailyWarning) return null;
+    return const FadeIn(
+      key: ValueKey<String>('daily-warning'),
+      child: NoticeCard(
+        kind: NoticeKind.fixedHint,
+        title: S.warnTitle,
+        message: S.warnBody,
+      ),
+    );
+  }
+
+  /// „Heute etwas kürzer“ (Ergänzung 5, 6.1): neutral, ohne Knopf und X.
+  Widget? _shortenedNotice(TodayData d) {
+    if (!d.bound || !d.shortened) return null;
+    return FadeIn(
+      key: const ValueKey<String>('daily-shortened'),
+      child: NoticeCard(
+        kind: NoticeKind.info,
+        icon: CuraIcons.chevronDown,
+        title: S.shortTitle,
+        message: S.shortBody(totalMinutes(d.exercises), d.unshortenedMinutes),
+      ),
+    );
+  }
+
+  /// Die Hinweise über den Einträgen in fester Reihenfolge: fester Hinweis,
+  /// dann „Heute etwas kürzer“ (jeweils mit Abstand 12 danach).
+  List<Widget> _topNotices(TodayData d, BackendSession? session) => <Widget>[
+    for (final Widget? w in <Widget?>[
+      _warningNotice(session),
+      _shortenedNotice(d),
+    ])
+      if (w != null) ...<Widget>[w, const SizedBox(height: CuraSpace.s3)],
+  ];
 
   void _swap(DisplayedExercise exercise) =>
       _afterMutation(_controller.swapExercise(exercise.id));
@@ -645,12 +809,26 @@ class _TodayScreenState extends State<TodayScreen> {
     bool next = false,
   }) {
     final bool checked = d.checked.contains(e.id);
+    final ShortenedInfo? sh = e.shortened;
+    // Bei großer Schrift sagt die Meta-Zeile schon „Leichtere Variante statt
+    // …“; der Chip daneben würde die Zeile über den Bildschirm hinaus
+    // verlängern (320 dp, 200 %). „gekürzt“ bleibt immer.
+    final bool bigText =
+        MediaQuery.textScalerOf(context).scale(CuraSize.textScaleUnit) >=
+        CuraTodayDim.lighterChipHideFromScale;
     return ExerciseRow(
       key: ValueKey<String>('exercise:${e.id}'),
       number: index + 1,
       name: e.name,
-      meta: S.exerciseMeta(e.reps, e.minutes),
-      semanticLabel: S.exerciseLabel(e.name, e.reps, e.minutes),
+      meta: _exerciseMeta(e),
+      semanticLabel: _exerciseSemantics(e),
+      tag: sh == null || (sh.isLighter && bigText)
+          ? null
+          : InfoChip(
+              icon: CuraIcons.chevronDown,
+              iconSize: CuraDim.metaTagIcon,
+              label: sh.isLighter ? S.variantChip : S.shortChip,
+            ),
       done: d.bound ? checked : d.dayDone,
       next:
           next &&
@@ -668,6 +846,29 @@ class _TodayScreenState extends State<TodayScreen> {
             )
           : null,
     );
+  }
+
+  /// Meta einer Übung: Umfang und Dauer; gekürzt „2 × 12 statt 3 × 12 · 4 Min“,
+  /// leichtere Variante „Leichtere Variante statt Kniebeuge · 4 Min“.
+  String _exerciseMeta(DisplayedExercise e) {
+    final ShortenedInfo? sh = e.shortened;
+    if (sh == null) return S.exerciseMeta(e.reps, e.minutes);
+    return S.exerciseMeta(
+      sh.isLighter ? S.shortVariantMeta(sh.lighterOf!) : sh.amountText!,
+      e.minutes,
+    );
+  }
+
+  String _exerciseSemantics(DisplayedExercise e) {
+    final ShortenedInfo? sh = e.shortened;
+    if (sh == null) return S.exerciseLabel(e.name, e.reps, e.minutes);
+    return sh.isLighter
+        ? S.exerciseLabelVariant(
+            e.name,
+            S.shortVariantMeta(sh.lighterOf!),
+            e.minutes,
+          )
+        : S.exerciseLabelShortened(e.name, sh.amountText!, e.minutes);
   }
 
   /// „Nicht aktuell“ (A8, Backend-Modus): steht oben, vor der Übungsliste.
@@ -781,6 +982,10 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
             extraReserve: snack > 0 ? CuraSpace.snackbarGap + snack : 0,
             children: <Widget>[
+              if (_warningNotice(session) case final Widget warn) ...<Widget>[
+                warn,
+                const SizedBox(height: CuraSpace.s3),
+              ],
               ?_staleNotice(d, session),
               ?_syncNotice(d, session),
               PlanPendingCard(
@@ -1027,9 +1232,18 @@ class _TodayScreenState extends State<TodayScreen> {
     final Widget? stale = _staleNotice(d, session);
     final Widget? sync = _syncNotice(d, session);
     final Widget? checkupEntry = _checkupEntry(session);
+    final Widget? dailyEntry = _dailyEntry(session);
     // Steht der Hinweis „Nicht aktuell“ oder die Blase zwischen Zone und
     // Liste, rückt die Zeile „Übungen“ direkt über die Liste.
-    final bool headerBelow = bubbleOpen || stale != null;
+    // Ebenso bei Hinweisen und den Check-up-Karten: sie stehen immer über der
+    // Zeile „Übungen“ (F2-L5R D-MINOR 4).
+    final bool headerBelow =
+        bubbleOpen ||
+        stale != null ||
+        dailyEntry != null ||
+        checkupEntry != null ||
+        _warningNotice(session) != null ||
+        _shortenedNotice(d) != null;
     final Widget header = TodaySectionHeader(
       title: exercisesHeading(ex),
       trailing: ex.isNotEmpty && d.bound
@@ -1108,8 +1322,13 @@ class _TodayScreenState extends State<TodayScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          ..._topNotices(d, session),
           if (stale != null) ...<Widget>[
             stale,
+            const SizedBox(height: CuraSpace.s3),
+          ],
+          if (dailyEntry != null) ...<Widget>[
+            dailyEntry,
             const SizedBox(height: CuraSpace.s3),
           ],
           if (checkupEntry != null) ...<Widget>[
@@ -1301,7 +1520,7 @@ class _TodayScreenState extends State<TodayScreen> {
           ? S.trainingDone
           : S.labelWithValue(
               S.cardKicker(unitName, index + 1, ex.length),
-              S.exerciseLabel(e.name, e.reps, e.minutes),
+              _exerciseSemantics(e),
             );
       stage = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1323,7 +1542,10 @@ class _TodayScreenState extends State<TodayScreen> {
             title: d.dayDone ? S.trainingDone : e.name,
             meta: d.dayDone
                 ? S.weekGoalCount(d.weekDone, d.weekTotal)
-                : S.exerciseMeta(e.reps, e.minutes),
+                : _exerciseMeta(e),
+            metaTag: d.dayDone || e.shortened == null
+                ? null
+                : (e.shortened!.isLighter ? S.variantChip : S.shortChip),
             semanticLabel: label,
             segments: ex.length,
             segmentsDone: d.dayDone
@@ -1429,8 +1651,16 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
             extraReserve: snack > 0 ? CuraSpace.snackbarGap + snack : 0,
             children: <Widget>[
+              // Reihenfolge der Hinweise wie auf Heute A (Brief 2.1): fester
+              // Hinweis, „Heute etwas kürzer“, „Nicht aktuell“.
+              ..._topNotices(d, SessionScope.maybeOf(context)),
               ?_staleNotice(d, SessionScope.maybeOf(context)),
               goalLine,
+              if (_dailyEntry(SessionScope.maybeOf(context))
+                  case final Widget daily) ...<Widget>[
+                daily,
+                const SizedBox(height: CuraSpace.s3),
+              ],
               if (_checkupEntry(SessionScope.maybeOf(context))
                   case final Widget entry) ...<Widget>[
                 entry,

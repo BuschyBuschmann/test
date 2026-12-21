@@ -17,6 +17,7 @@ import '../../logic/path_derivation.dart';
 import '../../logic/path_generator.dart';
 import '../../logic/path_model.dart' show UnitKind;
 import '../../logic/path_view_model.dart';
+import '../../logic/plan_today.dart' show totalMinutesOf;
 import '../../logic/plan_today_view.dart';
 import '../../logic/plan_training.dart';
 import '../../logic/streak.dart';
@@ -73,6 +74,8 @@ class TodayData {
     this.staleSince,
     this.unsentCount = 0,
     this.allRemoved = false,
+    this.shortened = false,
+    this.unshortenedMinutes = 0,
   });
 
   /// Aus dem Zustand. [today] ist der Kalendertag der Uhr.
@@ -176,6 +179,43 @@ class TodayData {
     final Set<String> listedIds = <String>{
       for (final PlanItem i in listed) i.id,
     };
+    // Kürzung bei Schmerz (F2-6, Ergänzung 5, 6): welche Positionen von den
+    // Angaben des Physios abweichen und wie lang die Liste ungekürzt wäre.
+    final Map<String, ShortenedItem> changed = (plan == null || model.isEmpty)
+        ? const <String, ShortenedItem>{}
+        : shortenedItemsForDay(
+            plan: plan,
+            day: state.day,
+            timeChoice: state.prefs.timeChoice,
+            pain: pain,
+          );
+    final bool shortened =
+        plan != null &&
+        !model.isEmpty &&
+        isTodayShortened(
+          plan: plan,
+          day: state.day,
+          timeChoice: state.prefs.timeChoice,
+          pain: pain,
+        );
+    final int unshortenedMinutes = !shortened
+        ? 0
+        : totalMinutesOf(
+            planItemsForDay(
+              plan: plan,
+              day: state.day,
+              timeChoice: state.prefs.timeChoice,
+            ),
+          );
+    String planName(PlanItem i) =>
+        framework?.exerciseById(i.exerciseId)?.name ?? S.categoryExercise;
+    ShortenedInfo? shortenedInfo(PlanItem shown) {
+      final ShortenedItem? c = changed[shown.id];
+      if (c == null) return null;
+      if (c.lighter) return ShortenedInfo.lighter(planName(c.planned));
+      return shortenedAmountOf(shown, c.planned);
+    }
+
     final Set<String> checked = <String>{
       for (final String id in state.day.checked)
         if (listedIds.contains(id)) id,
@@ -243,6 +283,7 @@ class TodayData {
             reps: formatItemAmount(i),
             minutes: estimateItemMinutes(i),
             isCustom: false,
+            shortened: shortenedInfo(i),
           ),
       ],
       dayDone: dayDone,
@@ -255,6 +296,8 @@ class TodayData {
       staleSince: staleSince,
       unsentCount: unsentCount,
       allRemoved: allRemoved,
+      shortened: shortened,
+      unshortenedMinutes: unshortenedMinutes,
     );
   }
 
@@ -303,6 +346,14 @@ class TodayData {
 
   /// Nicht gesendete Einträge: `deferredCount + blockedCount` (A10).
   final int unsentCount;
+
+  /// Die Liste ist heute gekürzt („Heute etwas kürzer“, Ergänzung 5, 6.1):
+  /// Schmerz ab der Schwelle **und** die Liste ändert sich dadurch.
+  final bool shortened;
+
+  /// Dauer der ungekürzten Liste derselben Zeitwahl in Minuten (nur mit
+  /// [shortened], sonst 0); die gekürzte Dauer ist `totalMinutes(exercises)`.
+  final int unshortenedMinutes;
 
   /// Das heutige Training zählt fürs Wochenziel (Trainingstag, Ziel-Training)
   /// und ist noch nicht eingetragen: sein Segment ist ein Rahmen.

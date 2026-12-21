@@ -387,6 +387,11 @@ class DailyCheckupDay {
       ? _next(DailyCheckupStage.dismissed)
       : this;
 
+  /// „Rückgängig“ nach „Heute nicht“: `dismissed` → `open`, die Karte steht
+  /// wieder da (Ergänzung 5, 2.3). Aus jeder anderen Stufe wirkungslos.
+  DailyCheckupDay reopen() =>
+      stage == DailyCheckupStage.dismissed ? DailyCheckupDay.open(day) : this;
+
   /// Antworten gespeichert (Sheet „Fertig“): aus `open` oder `dismissed` nach
   /// `sending`; danach nicht mehr (ein zweiter Check-up am Tag ist nicht
   /// vorgesehen).

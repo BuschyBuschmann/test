@@ -171,10 +171,9 @@ void main() {
           textScale: 2,
         );
         await openTab(tester, S.navProfile);
-        await tester.drag(
-          find.byKey(ProbeKeys.scroll).hitTestable(),
-          const Offset(0, -400),
-        );
+        // Mit der Zeile „Frage an meinen Physio“ ist die Liste länger: die
+        // Zeile „Deine Daten“ wird ins Bild gescrollt.
+        await tester.ensureVisible(find.text(S.profileRowData));
         await tester.pumpAndSettle();
         await tester.tap(find.text(S.profileRowData));
         await tester.pumpAndSettle();

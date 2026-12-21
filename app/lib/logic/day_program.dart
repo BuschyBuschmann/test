@@ -72,6 +72,42 @@ class CustomExercise {
   int get hashCode => Object.hash(id, name, reps, minutes);
 }
 
+/// Wie eine Übung heute gegenüber dem Plan des Physios geändert ist (Kürzung
+/// bei Schmerz, Ergänzung 5, 6.2). Nur Texte; die Zahlen kommen aus der
+/// Berechnung (`shortenedInfoOf`).
+class ShortenedInfo {
+  const ShortenedInfo.shortened({
+    required String this.amountText,
+    required String this.detailText,
+  }) : lighterOf = null;
+
+  const ShortenedInfo.lighter(String this.lighterOf)
+    : amountText = null,
+      detailText = null;
+
+  /// „2 × 12 statt 3 × 12“; `null` bei einer leichteren Variante.
+  final String? amountText;
+
+  /// Zeile im Übungsdetail („Heute gekürzt: … Dein Physio hat … geplant.“);
+  /// `null` bei einer leichteren Variante.
+  final String? detailText;
+
+  /// Name der Übung, die die leichtere Variante ersetzt; sonst `null`.
+  final String? lighterOf;
+
+  bool get isLighter => lighterOf != null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ShortenedInfo &&
+      other.amountText == amountText &&
+      other.detailText == detailText &&
+      other.lighterOf == lighterOf;
+
+  @override
+  int get hashCode => Object.hash(amountText, detailText, lighterOf);
+}
+
 /// Eine angezeigte Übung (abgeleitet, nicht gespeichert).
 class DisplayedExercise {
   const DisplayedExercise({
@@ -80,6 +116,7 @@ class DisplayedExercise {
     required this.reps,
     required this.minutes,
     required this.isCustom,
+    this.shortened,
   });
 
   /// Basis-ID (auch nach „Tauschen“) bzw. ID der eigenen Übung.
@@ -88,6 +125,11 @@ class DisplayedExercise {
   final String reps;
   final int minutes;
   final bool isCustom;
+
+  /// Heute gekürzt bzw. durch eine leichtere Variante ersetzt (Backend-Modus,
+  /// Schmerz ab der Schwelle); `null` sonst. [reps] bleibt die gezeigte Menge
+  /// (Timer und Zähler arbeiten mit ihr).
+  final ShortenedInfo? shortened;
 
   /// Eigene Übungen haben keine Alternativen (kein „Tauschen“).
   bool get canSwap => !isCustom;
@@ -99,10 +141,11 @@ class DisplayedExercise {
       other.name == name &&
       other.reps == reps &&
       other.minutes == minutes &&
-      other.isCustom == isCustom;
+      other.isCustom == isCustom &&
+      other.shortened == shortened;
 
   @override
-  int get hashCode => Object.hash(id, name, reps, minutes, isCustom);
+  int get hashCode => Object.hash(id, name, reps, minutes, isCustom, shortened);
 }
 
 /// Rücknahmebasis (F2-4b2): Zustand **vor dem ersten Haken** des Tages im

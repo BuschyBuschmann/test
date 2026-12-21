@@ -69,7 +69,18 @@ void main() {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 150)),
       );
-      await tester.pumpAndSettle();
+      // Der Start-Ladebildschirm hinter dem Dialog zeigt nach 300 ms einen
+      // Ring (Animation ohne Ende); wie lange davor noch Frames laufen,
+      // hängt vom Aufbau von Heute ab. Darum begrenzt einschwingen.
+      try {
+        await tester.pumpAndSettle(
+          const Duration(milliseconds: 100),
+          EnginePhase.sendSemanticsUpdate,
+          const Duration(seconds: 1),
+        );
+      } on FlutterError {
+        // Ring läuft: der Zustand steht trotzdem.
+      }
     }
   }
 

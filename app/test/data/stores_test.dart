@@ -120,6 +120,7 @@ void main() {
         'curaone.deletion.v1',
         'curaone.session.v1',
         'curaone.checkup.v1',
+        'curaone.questiondraft.v1',
       });
     });
 

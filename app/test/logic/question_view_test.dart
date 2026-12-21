@@ -70,7 +70,7 @@ void main() {
     expect(list.single.text, 'Server q');
   });
 
-  test('gehaltene, zurückgestellte Frage: wartet', () {
+  test('gehaltene Frage: „Nicht gesendet“; zurückgestellte: wartet', () {
     final OutboxEntry held = ask(
       'h',
       at(0),
@@ -81,9 +81,14 @@ void main() {
       outbox: Outbox(<OutboxEntry>[held, deferred]),
     );
     expect(
-      list.every((QuestionEntry e) => e.status == QuestionEntryStatus.waiting),
-      isTrue,
+      list.firstWhere((QuestionEntry e) => e.id == 'h').status,
+      QuestionEntryStatus.notSent,
     );
+    expect(
+      list.firstWhere((QuestionEntry e) => e.id == 'd').status,
+      QuestionEntryStatus.waiting,
+    );
+    // Beide zählen für die Profil-Zeile.
     expect(openQuestionCount(list), 2);
   });
 

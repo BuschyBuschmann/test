@@ -54,6 +54,7 @@ class ExerciseRow extends StatelessWidget {
     this.next = false,
     this.trailing,
     this.focusNode,
+    this.tag,
   });
 
   final int number;
@@ -79,6 +80,10 @@ class ExerciseRow extends StatelessWidget {
   /// Abhakfeld (`DayBox`); ohne Wert ein Chevron.
   final Widget? trailing;
   final FocusNode? focusNode;
+
+  /// Chip in der Meta-Zeile („gekürzt“, „Leichtere Variante“); bricht unter
+  /// den Umfang, wenn die Breite nicht reicht.
+  final Widget? tag;
 
   static const double _gap = CuraSpace.s1;
 
@@ -134,10 +139,7 @@ class ExerciseRow extends StatelessWidget {
                               color: done ? c.text2 : c.text1,
                             ),
                           ),
-                          Text(
-                            shownMeta,
-                            style: t.secondary.copyWith(color: c.text2),
-                          ),
+                          _metaLine(shownMeta, t, c),
                         ],
                       ),
                     ),
@@ -167,6 +169,25 @@ class ExerciseRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Meta-Zeile; mit [tag] steht der Chip daneben oder darunter.
+  Widget _metaLine(String shownMeta, CuraTypography t, CuraColors c) {
+    final Widget text = Text(
+      shownMeta,
+      style: t.secondary.copyWith(color: c.text2),
+    );
+    final Widget? chip = tag;
+    if (chip == null) return text;
+    return Padding(
+      padding: const EdgeInsets.only(top: CuraSpace.s1),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: CuraSpace.s2,
+        runSpacing: CuraSpace.s1,
+        children: <Widget>[text, chip],
       ),
     );
   }
@@ -201,7 +222,7 @@ class ExerciseRow extends StatelessWidget {
                   name,
                   style: t.bodyStrong.copyWith(color: done ? c.text2 : c.text1),
                 ),
-                Text(shownMeta, style: t.secondary.copyWith(color: c.text2)),
+                _metaLine(shownMeta, t, c),
               ],
             ),
           ),

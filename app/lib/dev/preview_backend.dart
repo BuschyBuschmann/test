@@ -21,7 +21,7 @@ import '../data/session_store.dart';
 import '../logic/app_state.dart';
 import '../logic/backend_failure.dart';
 import '../logic/clock.dart';
-import '../logic/framework.dart' show Framework;
+import '../logic/framework.dart' show Framework, PatientQuestion;
 import '../logic/manny_text_source.dart';
 import '../logic/outbox.dart';
 import '../logic/record_view.dart' show AppointmentDraft, DraftTime;
@@ -107,6 +107,9 @@ class PreviewBackendStack {
     final FakePatientBackend backend = FakePatientBackend(
       framework: seed.framework,
       patientId: kPreviewPatientId,
+      // Die Uhr des Szenarios, nicht die echte: `created_at` einer Frage und
+      // die Tagesgrenze der Check-ups bleiben so von der Prüfzeit unabhängig.
+      serverNow: () => clock().toUtc(),
     );
     if (seed.rejectFirstSend) {
       // Ein Eintrag scheitert beim Server (A10); danach, mit [holdRetry],
@@ -156,6 +159,58 @@ class PreviewBackendStack {
         }
         await Completer<void>().future;
       };
+    }
+    if (seed.dailySend != CheckupSendSeed.normal ||
+        seed.questionSend != QuestionSendSeed.normal) {
+      // Nur der Tages-Check-up bzw. die Frage an den Physio bleibt stehen;
+      // alles andere (und ein vorher gesetzter Haken) geht ganz normal durch.
+      final Future<void> Function(OutboxEntry)? before = backend.onSend;
+      final bool dailyWaiting = seed.dailySend == CheckupSendSeed.waiting;
+      int dailyAttempts = 0;
+      int questionAttempts = 0;
+      backend.onSend = (OutboxEntry entry) async {
+        await before?.call(entry);
+        if (entry.kind == OutboxKind.dailyCheckupSubmit &&
+            seed.dailySend != CheckupSendSeed.normal) {
+          dailyAttempts++;
+          if (dailyWaiting && dailyAttempts == 1) {
+            throw const BackendFailure(FailureKind.unreachable);
+          }
+          await Completer<void>().future;
+        }
+        if (entry.kind == OutboxKind.questionSubmit) {
+          questionAttempts++;
+          switch (seed.questionSend) {
+            case QuestionSendSeed.normal:
+              break;
+            case QuestionSendSeed.sending:
+              await Completer<void>().future;
+            case QuestionSendSeed.waiting:
+              if (questionAttempts == 1) {
+                throw const BackendFailure(FailureKind.unreachable);
+              }
+              await Completer<void>().future;
+            case QuestionSendSeed.rejected:
+              // Dauerhaft abgelehnt (`ask_physio`): die Frage wird gehalten.
+              throw const BackendFailure(
+                FailureKind.rejected,
+                sqlState: '22023',
+                message: 'invalid_text',
+              );
+          }
+        }
+      };
+    }
+    for (final PatientQuestion q in seed.serverQuestions) {
+      backend.questions[q.id] =
+          FakeQuestion(
+              id: q.id,
+              patientId: kPreviewPatientId,
+              text: q.text,
+              createdAt: q.createdAt,
+            )
+            ..status = q.status
+            ..discussedAt = q.discussedAt;
     }
     final MemoryKeyValueStore kv = MemoryKeyValueStore();
     final StoreOutboxStore outboxStore = StoreOutboxStore(kv);

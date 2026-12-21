@@ -706,6 +706,7 @@ abstract final class S {
   static const String statusSending = 'Wird gesendet';
   static const String statusWaiting = 'Wartet auf Verbindung';
   static const String statusSent = 'Gesendet';
+  static const String statusNotSent = 'Nicht gesendet';
   static const String statusOpen = 'offen';
   static const String statusDiscussed = 'besprochen';
 
@@ -752,7 +753,7 @@ abstract final class S {
 
   /// „3 × 12 Wdh. · 6 Min“
   static String exerciseMeta(String reps, int minutes) =>
-      '$reps · $minutes Min';
+      '$reps · $minutes\u00A0Min';
 
   /// Vorlesetext der Wiederholungen: „3 × 12 Wdh.“ wird „3 mal 12
   /// Wiederholungen“, „3 × 30 Sek.“ wird „3 mal 30 Sekunden“.
@@ -1535,4 +1536,180 @@ abstract final class S {
   static const String cuEntryLine = 'Eine Frage zur Einheit';
   static const String cuEntryLabel =
       'Wie lief dein Training? Eine Frage zur Einheit. Los, Schaltfläche';
+
+  // -------------------------------------------------------------------------
+  // Tages-Check-up, fester Hinweis, Kürzung bei Schmerz (L5, Ergänzung 5)
+  // Herkunft: Brief E-V3-9, Abschnitt 8. „Vorschlag“ = nicht gesondert
+  // freigegeben, vom Nutzer mit der Ergänzung übernommen.
+  // -------------------------------------------------------------------------
+
+  /// Karte auf Heute (Abschnitt 2).
+  static const String dcEntryTitle = 'Wie geht’s dir heute?';
+  static String dcEntryProgress(int n) => 'Frage $n von 6';
+  static const String dcEntryContinue = 'Weiter';
+  static const String dcSkippedSnack = 'Check-up übersprungen';
+
+  /// Gruppe: „Wie geht’s dir heute? 6 kurze Fragen“ [Vorschlag].
+  static const String dcEntryLabel = '$dcEntryTitle $checkupCount';
+  static const String dcGoLabel = 'Los, Check-up starten';
+  static const String dcSkipLabel = 'Heute nicht, Check-up überspringen';
+
+  /// „Weiter, Check-up fortsetzen, Frage 3 von 6“ [Vorschlag].
+  static String dcContinueLabel(int n) =>
+      'Weiter, Check-up fortsetzen, ${dcEntryProgress(n)}';
+  static const String dcUndoSkipLabel = 'Überspringen rückgängig machen';
+  static const String dcOfflineLine =
+      'Wird gesendet, sobald du wieder online bist.';
+
+  /// Dauerhaft abgelehnte Frage (Nutzerentscheid F2-L5R): ohne
+  /// Verbindungszusage.
+  static const String askNotSentLine =
+      'Diese Frage konnte nicht gesendet werden.';
+
+  /// Sheet (Abschnitt 3).
+  static const String dcRouteLabel = dcEntryTitle;
+  static const String dcQuestion1 = 'Wie fühlst du dich heute insgesamt?';
+  static const String dcQuestion2 = 'Wie stark ist dein Schmerz heute?';
+  static const String dcQuestion3 =
+      'Wie geschwollen ist die verletzte Stelle heute?';
+  static const String dcQuestion4 = 'Wie motiviert bist du heute?';
+  static const String dcQuestion5 =
+      'Wie sehr schränkt dich die Verletzung heute im Alltag ein?';
+  static const String dcQuestion6 = 'Wie ist deine Stimmung heute?';
+  static const String dcNext = 'Weiter';
+  static const String dcBack = 'Zurück';
+  static const String dcFinish = 'Fertig';
+  static const String dcNeedAnswer = 'Wähle zuerst eine Antwort';
+
+  /// „Frage 3 von 6. Wie geschwollen ist die verletzte Stelle heute?“
+  static String dcQuestionAnnounce(int n, String text) =>
+      '${dcEntryProgress(n)}. $text';
+
+  /// Die vier Stufen von Schwellung und Einschränkung (dieselben Wörter).
+  static const String dcLevelNone = 'keine';
+  static const String dcLevelMild = 'leicht';
+  static const String dcLevelMarked = 'deutlich';
+  static const String dcLevelSevere = 'stark';
+
+  /// Schmerz-Regler (Abschnitt 3.3).
+  static String dcPainValue(int n) => 'Schmerz: $n von 10';
+  static const String dcPainNone = 'Schmerz: noch nicht gewählt';
+  static const String dcPainLow = 'kein Schmerz';
+  static const String dcPainHigh = 'stärkster Schmerz';
+  static const String dcPainMinus = 'Schmerz eins weniger';
+  static const String dcPainPlus = 'Schmerz eins mehr';
+
+  /// Screenreader des Reglers: „Schmerz, 3 von 10“.
+  static String dcPainSemantics(int? n) =>
+      n == null ? 'Schmerz, noch nicht gewählt' : 'Schmerz, $n von 10';
+
+  /// Regler für den Screenreader: Name (ohne Wert) und Wert getrennt, dazu
+  /// der Wert nach einem Schritt nach oben bzw. unten.
+  static const String dcPainName = 'Schmerz';
+  static String dcPainValueSpoken(int n) => '$n von 10';
+
+  /// Fester Hinweis (freigegeben 2026-10-14, v2-E2 B4).
+  static const String warnTitle = 'Hinweis zu deinen Werten';
+  static const String warnBody =
+      'Deine Angaben zu Schmerz oder Schwellung sind heute auffällig. '
+      'Dein Physio sieht sie in deinem Verlauf. Bist du unsicher oder wird es '
+      'schlimmer, sprich ihn an oder such ärztliche Hilfe.';
+
+  /// Ansage des festen Hinweises: Titel und Text, einmal.
+  static const String warnAnnouncement = '$warnTitle. $warnBody';
+
+  /// Kürzung (freigegeben 2026-10-14, v2-E2 B5).
+  static const String shortTitle = 'Heute etwas kürzer';
+  static String shortBody(int n, int m) => n >= m
+      // Gerundet gleich: nie „ca. 5 statt 5 Min.“ (F2-L5R R-MINOR 1).
+      ? 'Weil dein Schmerz heute höher ist, ist dein Programm kürzer.'
+      : 'Weil dein Schmerz heute höher ist, ist dein Programm kürzer: '
+            'ca. $n statt $m\u00A0Min.';
+  static const String shortChip = 'gekürzt';
+
+  /// „2 × 12 statt 3 × 12“ (Umfang einer gekürzten Übung).
+  static String shortAmount(String a, String b) => '$a statt $b';
+
+  /// „Heute gekürzt: 2 statt 3 Sätze. Dein Physio hat 3 geplant.“ Die Form für
+  /// Dauer und Wiederholungen ist Vorschlag; ohne [unit] entfällt das Wort.
+  static String shortDetail(String a, String b, String unit) {
+    final String head =
+        'Heute gekürzt: $a statt $b${unit.isEmpty ? '' : ' $unit'}';
+    return '${head.endsWith('.') ? head : '$head.'} '
+        'Dein Physio hat $b geplant.';
+  }
+
+  static const String shortUnitSets = 'Sätze';
+  static const String shortUnitReps = 'Wdh.';
+  static const String shortUnitSeconds = 'Sek.';
+  static const String shortUnitMinutes = 'Min';
+
+  /// Meta einer leichteren Variante [Vorschlag]: „Leichtere Variante statt X“.
+  static String shortVariantMeta(String name) => '$variantChip statt $name';
+
+  /// Vorlesetext: „Übung, Kniebeuge, gekürzt, 2 mal 12 statt 3 mal 12, 6
+  /// Minuten“.
+  static String exerciseLabelShortened(
+    String name,
+    String shortAmountText,
+    int minutes,
+  ) =>
+      '$categoryExercise, $name, $shortChip, ${repsSpoken(shortAmountText)}, '
+      '${minutes == 1 ? '1 Minute' : '$minutes Minuten'}';
+
+  /// Vorlesetext einer leichteren Variante.
+  static String exerciseLabelVariant(
+    String name,
+    String variantMeta,
+    int min,
+  ) =>
+      '$categoryExercise, $name, $variantMeta, '
+      '${min == 1 ? '1 Minute' : '$min Minuten'}';
+
+  // -------------------------------------------------------------------------
+  // Frage an meinen Physio (L5, Ergänzung 5, Abschnitte 7 und 8)
+  // Herkunft: v2-E2 B2/B7; „Vorschlag“ = nicht gesondert freigegeben, mit der
+  // Ergänzung übernommen.
+  // -------------------------------------------------------------------------
+
+  static const String askTitle = 'Frage an meinen Physio';
+  static const String askSubtitle =
+      'Kein Chat. Dein Physio liest sie und bespricht sie mit dir.';
+  static String askOpenCount(int n) => '$n offen';
+  static const String askNoneOpen = 'keine offen';
+  static const String askLabel = 'Deine Frage';
+  static const String askCannotEdit =
+      'Gesendete Fragen lassen sich nicht ändern.';
+  static const String askSend = 'Frage senden';
+
+  /// Hinweis am deaktivierten Knopf [Vorschlag].
+  static const String askNeedText = 'Schreib zuerst deine Frage';
+  static String askCounter(int n, int max) => '$n / $max';
+  static String askLeft(int n) => 'noch $n Zeichen';
+  static String askTooLong(int n) => 'Zu lang: $n Zeichen zu viel';
+  static const String askListTitle = 'Deine Fragen';
+  static const String askRefresh = refresh;
+
+  /// Datumszeilen; [d] ist die Kurzform „9. Okt.“.
+  static String askSentOn(String d) => 'Gesendet am $d';
+  static String askDiscussedOn(String d) => 'besprochen am $d';
+  static const String askEmpty =
+      'Noch keine Fragen. Schreib auf, was du deinen Physio beim nächsten '
+      'Termin fragen möchtest.';
+  static const String askLoadError =
+      'Deine Fragen konnten nicht geladen werden.';
+  static const String askRetry = retry;
+  static const String askLoading = 'Deine Fragen werden geladen';
+
+  /// Notfall-Zeile am Frage-Feld: **nicht freigegeben und nicht angezeigt**
+  /// (Nutzerentscheid 2026-12-19; der Wortlaut braucht die Freigabe E-17).
+  static const String askEmergency =
+      'Bei Notfällen oder starken Beschwerden schreib nicht hier, sondern ruf '
+      'deinen Physio an oder such ärztliche Hilfe.';
+  static const String askSending = 'Frage wird gesendet';
+  static const String askDiscussedAnn = 'Eine Frage ist besprochen';
+
+  /// Vorlesetext einer Frage: „Text, Status, Datumszeile“.
+  static String askEntryLabel(String text, String status, String? line) =>
+      line == null ? '$text, $status' : '$text, $status, $line';
 }

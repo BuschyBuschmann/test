@@ -29,6 +29,11 @@ const String kSessionStorageKey = 'curaone.session.v1';
 /// (`lib/data/checkup_store.dart`). „Alles löschen“ entfernt ihn.
 const String kCheckupStorageKey = 'curaone.checkup.v1';
 
+/// Ungesendeter Text der Frage an meinen Physio (Plan F2-6, 8.8, UI-L5-36):
+/// nur der Entwurf (`lib/data/question_draft_store.dart`). „Alles löschen“
+/// entfernt ihn.
+const String kQuestionDraftStorageKey = 'curaone.questiondraft.v1';
+
 /// Alle Speicherschlüssel der App. Wächst mit jeder neuen Einführung eines
 /// Schlüssels; `deleteAll` löscht genau diese (exakte Schlüssel, keine
 /// Präfixe). Chat und Nachrichten speichern nichts (UI-82).
@@ -40,6 +45,7 @@ const Set<String> kAllStorageKeys = <String>{
   kDeletionStorageKey,
   kSessionStorageKey,
   kCheckupStorageKey,
+  kQuestionDraftStorageKey,
 };
 
 /// Die Schlüssel, die der lokale Löscher des Zustands mit entfernt: alle außer

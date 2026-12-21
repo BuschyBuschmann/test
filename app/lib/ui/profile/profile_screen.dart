@@ -9,8 +9,8 @@
 // - Liste (`SettingsRow`, 56 dp, Pfeil): Deine Daten (bestehendes Sheet),
 //   Manny-Look, Darstellung, Hilfe und Datenschutz. Im Backend-Modus steht
 //   „Mein Plan und meine Verletzung“ (Akte, F2-4b3) als erste Zeile; im
-//   Demo-Modus gibt es sie nicht. „Frage an meinen Physio“ kommt mit einer
-//   späteren Lieferung;
+//   Demo-Modus gibt es sie nicht. Danach, ebenfalls nur im Backend-Modus,
+//   „Frage an meinen Physio“ mit der Zahl offener Fragen als Text (F2-6c2);
 //   „Erinnerungen“ entfällt, bis es eine Spezifikation gibt (Plan 3.4, O-23).
 //
 // Die Sheets „Manny-Look“ und „Darstellung“ öffnen über der Home-Route; der
@@ -54,6 +54,9 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   final FocusNode _recordFocus = FocusNode(debugLabel: 'Profil: Akte');
+  final FocusNode _questionFocus = FocusNode(
+    debugLabel: 'Profil: Frage an meinen Physio',
+  );
   final FocusNode _dataFocus = FocusNode(debugLabel: 'Profil: Deine Daten');
   final FocusNode _lookFocus = FocusNode(debugLabel: 'Profil: Manny-Look');
   final FocusNode _displayFocus = FocusNode(debugLabel: 'Profil: Darstellung');
@@ -62,6 +65,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void dispose() {
     _recordFocus.dispose();
+    _questionFocus.dispose();
     _dataFocus.dispose();
     _lookFocus.dispose();
     _displayFocus.dispose();
@@ -131,6 +135,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           title: S.recordTitle,
           focusNode: _recordFocus,
           onPressed: () => _open(AppRoutes.record(context), _recordFocus),
+        ),
+      // „Frage an meinen Physio“ (F2-6c2): nur im Backend-Modus, Wert als Text
+      // („2 offen“, kein Badge), nach der Akte (Ergänzung 5, 7.1).
+      if (session != null)
+        SettingsRow(
+          title: S.askTitle,
+          value: session.openQuestionCount == 0
+              ? S.askNoneOpen
+              : S.askOpenCount(session.openQuestionCount),
+          focusNode: _questionFocus,
+          onPressed: () => _open(AppRoutes.questions(context), _questionFocus),
         ),
       SettingsRow(
         title: S.profileRowData,

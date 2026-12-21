@@ -94,6 +94,12 @@ class OutboxSender {
   /// hier nichts einreihen.
   final StreamController<OutboxDelivery> _deliveries =
       StreamController<OutboxDelivery>.broadcast(sync: true);
+
+  /// Dauerhaft abgelehnte und verworfene Einträge (Urteil `discard`, auch
+  /// `hold` ohne erkennbare Session), synchron vor dem Entfernen. Die Sitzung
+  /// zeigt einen verworfenen Tages-Check-up nicht als „Gesendet“.
+  final StreamController<OutboxEntry> _discarded =
+      StreamController<OutboxEntry>.broadcast(sync: true);
   Outbox _outbox = Outbox();
   Future<void> _writeChain = Future<void>.value();
   Future<DrainReport>? _running;
@@ -107,7 +113,12 @@ class OutboxSender {
   int get deferredCount => _outbox.deferred.length;
 
   /// Gehaltene Einträge einer abgelehnten Session (F2-3K).
-  int get blockedCount => _outbox.blocked.length;
+  ///
+  /// Eine dauerhaft abgelehnte Frage gehört nicht dazu: sie steht als „Nicht
+  /// gesendet“ in der Fragenliste, nicht im Sync-Hinweis auf Heute (gehalten
+  /// bis „Alles löschen“, „Nochmal senden“ würde nie gelingen).
+  int get blockedCount =>
+      _outbox.blocked.where((OutboxEntry e) => !e.isHeldQuestion).length;
 
   bool get isPaused => _paused;
 
@@ -117,6 +128,9 @@ class OutboxSender {
   /// Erfolgreich gesendete Einträge (auch `23505`, gilt als Erfolg), synchron
   /// vor dem Entfernen aus der Warteschlange.
   Stream<OutboxEntry> get delivered => _delivered.stream;
+
+  /// Verworfene Einträge (siehe [_discarded]).
+  Stream<OutboxEntry> get discarded => _discarded.stream;
 
   /// Erfolgreich gesendete Einträge mit der Antwort des Servers (synchron,
   /// vor dem Entfernen aus der Warteschlange). Ein als Erfolg gewerteter
@@ -203,6 +217,7 @@ class OutboxSender {
     await _changes.close();
     await _delivered.close();
     await _deliveries.close();
+    await _discarded.close();
   }
 
   /// Speichert den aktuellen Stand nach allen vorherigen Schreibvorgängen.
@@ -305,6 +320,7 @@ class OutboxSender {
           if (_outbox.byId(entry.id)?.isBlocked != true) {
             // Keine Session erkennbar: wie dauerhaft behandeln.
             discarded++;
+            if (!_discarded.isClosed) _discarded.add(entry);
             _outbox = _outbox.remove(entry.id);
           } else {
             blocked += _outbox.blocked
@@ -313,6 +329,7 @@ class OutboxSender {
           }
         case OutboxVerdict.discard:
           discarded++;
+          if (!_discarded.isClosed) _discarded.add(entry);
           _outbox = _outbox.remove(entry.id);
         case OutboxVerdict.defer:
           deferred++;
