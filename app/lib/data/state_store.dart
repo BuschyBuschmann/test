@@ -24,6 +24,11 @@ const String kDeletionStorageKey = 'curaone.deletion.v1';
 /// ihn (8.10).
 const String kSessionStorageKey = 'curaone.session.v1';
 
+/// Tages-Check-up des heutigen Tages (Plan F2-6, 8.1): Stufe, Wegklicken und
+/// die heutigen Antworten, nur für den heutigen Tag
+/// (`lib/data/checkup_store.dart`). „Alles löschen“ entfernt ihn.
+const String kCheckupStorageKey = 'curaone.checkup.v1';
+
 /// Alle Speicherschlüssel der App. Wächst mit jeder neuen Einführung eines
 /// Schlüssels; `deleteAll` löscht genau diese (exakte Schlüssel, keine
 /// Präfixe). Chat und Nachrichten speichern nichts (UI-82).
@@ -34,6 +39,7 @@ const Set<String> kAllStorageKeys = <String>{
   kOutboxStorageKey,
   kDeletionStorageKey,
   kSessionStorageKey,
+  kCheckupStorageKey,
 };
 
 /// Die Schlüssel, die der lokale Löscher des Zustands mit entfernt: alle außer

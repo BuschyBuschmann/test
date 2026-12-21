@@ -88,6 +88,12 @@ class OutboxSender {
   /// Eintrag. Zuhörer dürfen hier nichts einreihen.
   final StreamController<OutboxEntry> _delivered =
       StreamController<OutboxEntry>.broadcast(sync: true);
+
+  /// Wie [_delivered], zusätzlich mit der Antwort des Servers (Rückkanal
+  /// `warning_raised`, F2-6b2). Synchron, vor dem Entfernen; Zuhörer dürfen
+  /// hier nichts einreihen.
+  final StreamController<OutboxDelivery> _deliveries =
+      StreamController<OutboxDelivery>.broadcast(sync: true);
   Outbox _outbox = Outbox();
   Future<void> _writeChain = Future<void>.value();
   Future<DrainReport>? _running;
@@ -111,6 +117,12 @@ class OutboxSender {
   /// Erfolgreich gesendete Einträge (auch `23505`, gilt als Erfolg), synchron
   /// vor dem Entfernen aus der Warteschlange.
   Stream<OutboxEntry> get delivered => _delivered.stream;
+
+  /// Erfolgreich gesendete Einträge mit der Antwort des Servers (synchron,
+  /// vor dem Entfernen aus der Warteschlange). Ein als Erfolg gewerteter
+  /// Fehler (`23505`, `already_submitted`) trägt [SendAnswer.none]. Die
+  /// Fehlerklassen sind dieselben wie ohne Rückkanal.
+  Stream<OutboxDelivery> get deliveries => _deliveries.stream;
 
   /// Liest die gespeicherte Warteschlange (beim Start).
   Future<void> load() async {
@@ -190,6 +202,7 @@ class OutboxSender {
   Future<void> dispose() async {
     await _changes.close();
     await _delivered.close();
+    await _deliveries.close();
   }
 
   /// Speichert den aktuellen Stand nach allen vorherigen Schreibvorgängen.
@@ -227,8 +240,9 @@ class OutboxSender {
 
       OutboxVerdict verdict;
       String? error;
+      SendAnswer answer = SendAnswer.none;
       try {
-        await _backend.send(entry);
+        answer = await _backend.send(entry);
         verdict = OutboxVerdict.success;
       } on BackendFailure catch (failure) {
         final OutboxEntry? repaired = repairRejected(entry, failure);
@@ -277,6 +291,9 @@ class OutboxSender {
         case OutboxVerdict.success:
           sent++;
           if (!_delivered.isClosed) _delivered.add(entry);
+          if (!_deliveries.isClosed) {
+            _deliveries.add(OutboxDelivery(entry, answer));
+          }
           _outbox = _outbox.remove(entry.id);
           final String? session = entry.upsertSessionId;
           if (session != null) _outbox = _outbox.releaseSession(session);

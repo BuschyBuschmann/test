@@ -7,7 +7,8 @@
 // - **Backend-Modus** (Sitzung vorhanden): `TodayData.fromPlan` aus dem
 //   Framework der Sitzung, nie Demo-Daten. Zusätzlich Zwischenspeicher-Stand
 //   (A8) und Zahl nicht gesendeter Einträge (A10, `deferredCount +
-//   blockedCount`).
+//   blockedCount`) und der Schmerz des heutigen Tages-Check-ups für die
+//   Kürzung (F2-6, `BackendSession.todayPain`).
 import 'package:flutter/widgets.dart';
 
 import '../../state/app_controller.dart';
@@ -32,5 +33,6 @@ TodayData resolveTodayData(BuildContext context) {
     stale: session.frameworkStale,
     staleSince: session.frameworkLoadedAt,
     unsentCount: session.deferredCount + session.blockedCount,
+    pain: session.todayPain,
   );
 }

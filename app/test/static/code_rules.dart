@@ -889,6 +889,11 @@ const List<String> kMutatingControllerMethods = <String>[
   // Abschluss und Check-up (F2-5c1).
   'submitSessionCheckup',
   'postponeCheckup',
+  // Tages-Check-up und Frage an meinen Physio (F2-6b2).
+  'submitDailyCheckup',
+  'dismissDailyCheckup',
+  'acknowledgeDailyWarning',
+  'askPhysio',
 ];
 final RegExp _r15Storage = RegExp(
   r'\b(?:StateStore|PrefsStateStore|SharedPreferences\w*|DataEraser)\b',

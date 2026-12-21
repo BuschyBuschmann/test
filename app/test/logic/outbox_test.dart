@@ -82,7 +82,10 @@ void main() {
         message: 'already_submitted',
       );
       expect(v(f, OutboxKind.dailyCheckupSubmit), OutboxVerdict.success);
-      expect(v(f, OutboxKind.questionSubmit), OutboxVerdict.discard);
+      // Eine abgelehnte Frage wird gehalten, nicht verworfen (F2-6b2,
+      // Nutzerentscheid: bis „Alles löschen“).
+      expect(v(f, OutboxKind.questionSubmit), OutboxVerdict.hold);
+      expect(v(f, OutboxKind.mannyLookSet), OutboxVerdict.discard);
     });
 
     test('invalid_local_day wird zurückgestellt, nie verworfen', () {

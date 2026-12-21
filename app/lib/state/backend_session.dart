@@ -32,6 +32,11 @@
 // - [abschluss]/[checkupDraft]/[submitSessionCheckup]/[postponeCheckup]/
 //   [checkupEntry] (F2-5c1): Abschluss und Check-up nach der Einheit, beide
 //   Wege (Ende der Session, „Fertig für heute“), siehe „Geführte Session“.
+// - [dailyCheckup]/[submitDailyCheckup]/[dismissDailyCheckup]/
+//   [acknowledgeDailyWarning]/[todayPain] (F2-6b2): Tages-Check-up,
+//   Rückkanal `warning_raised` und Kürzung, siehe „Tages-Check-up“.
+// - [questionEntries]/[openQuestionCount]/[askPhysio] (F2-6b2): Frage an
+//   meinen Physio, siehe „Frage an meinen Physio“.
 //
 // Terminsicht (B3-2, Plan „Sitzung“, Risiko „Überlagerung“): Framework, darüber
 // die schon gesendeten, noch nicht neu geladenen Termin-Einträge
@@ -71,6 +76,7 @@ import '../backend/outbox_sender.dart';
 import '../backend/patient_backend.dart';
 import '../data/account_deleter.dart';
 import '../data/account_repository.dart';
+import '../data/checkup_store.dart';
 import '../data/framework_repository.dart';
 import '../data/record_repository.dart';
 import '../data/session_store.dart';
@@ -78,14 +84,18 @@ import '../logic/abschluss_view.dart';
 import '../logic/account.dart';
 import '../logic/app_state.dart' show AccountState, AppState;
 import '../logic/clock.dart';
+import '../logic/daily_checkup_draft.dart';
 import '../logic/framework.dart';
 import '../logic/ids.dart' show newUuid;
 import '../logic/json_support.dart' show Json;
-import '../logic/outbox.dart' show Outbox, OutboxEntry, OutboxKind;
+import '../logic/outbox.dart'
+    show Outbox, OutboxDelivery, OutboxEntry, OutboxKind;
 import '../logic/packing_list.dart';
 import '../logic/path_derivation.dart';
 import '../logic/plan_today.dart' show releasedEasierVariantOf;
 import '../logic/plan_training.dart';
+import '../logic/plan_training.dart' as plan_training show isTodayShortened;
+import '../logic/question_view.dart' as qv;
 import '../logic/session_checkup_draft.dart';
 import '../logic/session_cues.dart';
 import '../logic/session_machine.dart';
@@ -191,9 +201,20 @@ class AppointmentWrite {
   final String? appointmentId;
 }
 
-/// Ein gesendeter, noch nicht neu geladener Termin-Eintrag.
-class _SentAppointment {
-  const _SentAppointment(this.entry, this.seq, this.patientId);
+/// Ergebnis von [BackendSession.askPhysio] (wie [PlanWrite], dazu die ID
+/// der Frage).
+class QuestionWrite {
+  const QuestionWrite(this.write, {this.questionId});
+
+  final PlanWrite write;
+
+  /// Bei [PlanWrite.applied]: ID der neuen Frage.
+  final String? questionId;
+}
+
+/// Ein gesendeter, noch nicht neu geladener Eintrag (Termin oder Frage).
+class _SentEntry {
+  const _SentEntry(this.entry, this.seq, this.patientId);
 
   final OutboxEntry entry;
 
@@ -214,12 +235,14 @@ class BackendSession extends ChangeNotifier {
     required this.accounts,
     required this.clock,
     SessionStore? sessionStore,
+    CheckupStore? checkupStore,
     this.cues,
-  }) : sessionStore = sessionStore ?? MemorySessionStore() {
+  }) : sessionStore = sessionStore ?? MemorySessionStore(),
+       checkupStore = checkupStore ?? MemoryCheckupStore() {
     // Änderungen der Warteschlange (gehaltene Einträge) erreichen die
     // Oberfläche über die Sitzung.
     _outboxChanges = sender.changes.listen((_) => _notify());
-    _deliveries = sender.delivered.listen(_onDelivered);
+    _deliveries = sender.deliveries.listen(_onDelivered);
   }
 
   final PatientBackend backend;
@@ -233,6 +256,10 @@ class BackendSession extends ChangeNotifier {
   /// Speicher der geführten Session (`curaone.session.v1`). Ohne Angabe nur
   /// im Arbeitsspeicher (keine Wiederherstellung nach einem Neustart).
   final SessionStore sessionStore;
+
+  /// Speicher des Tages-Check-ups (`curaone.checkup.v1`, nur der heutige
+  /// Tag). Ohne Angabe nur im Arbeitsspeicher.
+  final CheckupStore checkupStore;
 
   /// Ton und Vibration der Session (die Oberfläche setzt die Ausgabe, F2-5b2);
   /// `null`: keine Signale.
@@ -270,12 +297,15 @@ class BackendSession extends ChangeNotifier {
   RecordRepository? _records;
   bool _disposed = false;
   late final StreamSubscription<Outbox> _outboxChanges;
-  late final StreamSubscription<OutboxEntry> _deliveries;
+  late final StreamSubscription<OutboxDelivery> _deliveries;
 
   /// Gesendete, noch nicht neu geladene Termin-Einträge in Sendereihenfolge
   /// (Plan „Nach dem Senden“). Nur im Arbeitsspeicher; geleert mit dem
   /// Framework ([_clearMemory]: Aufräumen, Neubindung, „Alles löschen“).
-  final List<_SentAppointment> _sentAppointments = <_SentAppointment>[];
+  final List<_SentEntry> _sentAppointments = <_SentEntry>[];
+
+  /// Gesendete, noch nicht neu geladene Fragen (wie [_sentAppointments]).
+  final List<_SentEntry> _sentQuestions = <_SentEntry>[];
 
   /// Zählt gesendete Termin-Einträge (Reihenfolge, ohne Uhr).
   int _deliverySeq = 0;
@@ -401,6 +431,7 @@ class BackendSession extends ChangeNotifier {
     // Gespeicherte Session (F2-5b1): vor dem ersten Senden, damit ein
     // Ende-Upsert einer älteren Session mit der nächsten Runde geht.
     await _restoreSession();
+    await _restoreDailyCheckup();
     unawaited(_drainQuietly(retryDeferred: true));
     unawaited(_ensureFrameworkQuietly());
     return SessionStart.ready;
@@ -573,6 +604,7 @@ class BackendSession extends ChangeNotifier {
       day: s.day,
       timeChoice: s.prefs.timeChoice,
       itemId: itemId,
+      pain: ctx.pain,
     );
   }
 
@@ -592,6 +624,7 @@ class BackendSession extends ChangeNotifier {
       plan: ctx.plan,
       forDay: ctx.day,
       itemId: itemId,
+      pain: ctx.pain,
     );
     return PlanEdit(
       step.applied ? PlanWrite.applied : PlanWrite.unchanged,
@@ -614,6 +647,7 @@ class BackendSession extends ChangeNotifier {
       plan: ctx.plan,
       forDay: ctx.day,
       itemId: itemId,
+      pain: ctx.pain,
     );
     final RemovalToken? token = result.token;
     return PlanEdit(
@@ -1406,6 +1440,365 @@ class BackendSession extends ChangeNotifier {
   }
 
   // -------------------------------------------------------------------------
+  // Tages-Check-up (Plan F2-6, 8.6, 8.7; Brief-Ergänzung 5, Teil A)
+  // -------------------------------------------------------------------------
+  //
+  // Ein Dokument je Tag (`curaone.checkup.v1`, [checkupStore]): Stufe
+  // (Wegklicken nur lokal, B-22), die heutigen Antworten (Kürzung und Hinweis
+  // wirken offline und nach Neustart) und der feste Hinweis nach
+  // `warning_raised = true`. Ein Dokument eines anderen Tages gilt nicht
+  // (die Antworten gelten nur für ihren Tag; am nächsten Tag ist die Karte
+  // wieder offen und der Hinweis weg).
+  //
+  // Senden (Muster `submitSessionCheckup`): (1) Tor [canWrite], (2) Prüfungen,
+  // (3) Zustand zuerst (ohne `await` davor), (4) `RecordRepository`
+  // (Tor noch einmal unmittelbar vor dem Einreihen, Kette `_inTurn`), bei
+  // geschlossenem Tor Rücknahme, (5) Speichern des Dokuments. Eingereiht wird
+  // vor dem Speichern; bricht die App dazwischen ab, stellt [start] den
+  // Zustand aus dem Eintrag der Warteschlange wieder her. Auf Schritte der
+  // geführten Session wartet der Tages-Check-up nicht (er hängt an keiner
+  // Session).
+  //
+  // Tag: Der Check-up trägt den Tag, an dem das Sheet geöffnet wurde
+  // ([DailyCheckupDraft.localDay]). Wechselt der Tag vor dem Senden, wird er
+  // für den alten Tag eingereiht (die Warteschlange stellt
+  // `invalid_local_day` zurück); die heutige Karte bleibt offen.
+  //
+  // Rückkanal: Der Sender meldet den gesendeten Eintrag mit `warning_raised`
+  // ([OutboxDelivery]); nur beim ersten Übergang nach `done` wird der
+  // Hinweis gesetzt (`DailyCheckupDay.markSent`). `already_submitted` gilt
+  // als Erfolg ohne Hinweis. Geht die Antwort verloren (App beendet), wird
+  // der Hinweis nicht nachgeholt (Plan E4). Keine Werte in Logs.
+
+  DailyCheckupDay? _daily;
+
+  /// IDs der Tages-Check-ups, deren Einreihen gerade läuft (Status
+  /// „Wird gesendet“, bevor der Eintrag in der Warteschlange steht).
+  final Set<String> _dailySubmitting = <String>{};
+
+  /// In diesem Prozess eingereichte Check-ups eines früheren Tages (Sheet über
+  /// Mitternacht offen): ein zweites Senden desselben Entwurfs reiht nichts
+  /// mehr ein, auch wenn der Eintrag die Warteschlange schon verlassen hat.
+  final Set<String> _dailyLate = <String>{};
+
+  /// Speicherschlange des Check-up-Dokuments (jüngster Stand, in
+  /// Aufrufreihenfolge).
+  Future<void>? _dailyWrites;
+
+  /// Zustand des heutigen Tages-Check-ups; `null` ohne Bindung. Die Stufe
+  /// `sending`/`waiting` folgt der Warteschlange (nach einem Fehlversuch,
+  /// zurückgestellt oder gehalten: `waiting`), ein nicht mehr eingereihter
+  /// beantworteter Check-up gilt als gesendet.
+  DailyCheckupDay? get dailyCheckup {
+    final String? patientId = controller.state.account?.patientId;
+    if (patientId == null) return null;
+    final LocalDay today = controller.today;
+    final DailyCheckupDay? stored = _daily;
+    if (stored == null || stored.day != today) {
+      return DailyCheckupDay.open(today);
+    }
+    if (stored.stage != DailyCheckupStage.sending &&
+        stored.stage != DailyCheckupStage.waiting) {
+      return stored;
+    }
+    final String id = dailyCheckupIdFor(patientId, today);
+    final OutboxEntry? queued = _queuedDaily(id);
+    final DailyCheckupStage stage;
+    if (queued != null) {
+      stage = queued.attempts > 0 || queued.deferred || queued.isBlocked
+          ? DailyCheckupStage.waiting
+          : DailyCheckupStage.sending;
+    } else {
+      stage = _dailySubmitting.contains(id)
+          ? DailyCheckupStage.sending
+          : DailyCheckupStage.done;
+    }
+    if (stage == stored.stage) return stored;
+    return DailyCheckupDay(
+      day: stored.day,
+      stage: stage,
+      answers: stored.answers,
+      warningNotice: stored.warningNotice,
+    );
+  }
+
+  /// Der feste Hinweis nach `warning_raised = true` steht auf Heute
+  /// (bis Tagesende bzw. Quittung).
+  bool get showsDailyWarning => dailyCheckup?.warningNotice ?? false;
+
+  /// Schmerz des Tages-Check-ups für den Tag des Programms
+  /// (`state.day.dayKey`, normalerweise heute) für die Kürzung (8.7, E8):
+  /// `null` ohne Check-up, vor dem Senden des Sheets oder für einen anderen
+  /// Tag. Ein Check-up von gestern kürzt heute nie.
+  int? get todayPain {
+    if (controller.state.account == null) return null;
+    return _daily?.painFor(controller.state.day.dayKey);
+  }
+
+  /// Das Tagesprogramm ist heute gekürzt („Heute etwas kürzer“): Schmerz ab
+  /// der Schwelle **und** die Liste ändert sich dadurch.
+  bool get isTodayShortened {
+    final Plan? plan = _framework?.plan;
+    final int? pain = todayPain;
+    if (plan == null || pain == null) return false;
+    final AppState s = controller.state;
+    return plan_training.isTodayShortened(
+      plan: plan,
+      day: s.day,
+      timeChoice: s.prefs.timeChoice,
+      pain: pain,
+    );
+  }
+
+  OutboxEntry? _queuedDaily(String id) {
+    for (final OutboxEntry e in sender.outbox.entries) {
+      if (e.kind == OutboxKind.dailyCheckupSubmit && e.payload['id'] == id) {
+        return e;
+      }
+    }
+    return null;
+  }
+
+  /// „Fertig“ im Sheet: reiht genau einen `daily_checkup_submit` ein (ID aus
+  /// Patient und Tag des Öffnens), offline gleich. Siehe Kopf des Abschnitts.
+  ///
+  /// [PlanWrite.blocked]: Tor zu (vorher oder vor dem Einreihen; der Zustand
+  /// ist dann zurückgenommen). [PlanWrite.unchanged]: Entwurf unvollständig,
+  /// Tag in der Zukunft, heute schon beantwortet (Doppeltipp reiht nichts
+  /// doppelt ein). [PlanWrite.unavailable]: keine Bindung.
+  Future<PlanWrite> submitDailyCheckup(DailyCheckupDraft draft) async {
+    if (!canWrite) return PlanWrite.blocked;
+    final RecordRepository? repo = records;
+    final String? patientId = controller.state.account?.patientId;
+    if (repo == null || patientId == null) return PlanWrite.unavailable;
+    final DailyCheckupAnswers? answers = draft.answers;
+    if (answers == null) return PlanWrite.unchanged;
+    final LocalDay today = controller.today;
+    final LocalDay day = draft.localDay;
+    if (day.isAfter(today)) return PlanWrite.unchanged;
+    final String id = dailyCheckupIdFor(patientId, day);
+    DailyCheckupDay? before;
+    DailyCheckupDay? after;
+    if (day == today) {
+      final DailyCheckupDay current = dailyCheckup ?? DailyCheckupDay.open(day);
+      if (!current.canAnswer || _dailySubmitting.contains(id)) {
+        return PlanWrite.unchanged;
+      }
+      before = _daily;
+      after = current.answered(answers);
+      _daily = after;
+    } else if (_dailySubmitting.contains(id) ||
+        _dailyLate.contains(id) ||
+        _queuedDaily(id) != null) {
+      // Sheet über Mitternacht offen: gilt für den Tag des Öffnens; die
+      // heutige Karte bleibt unberührt.
+      return PlanWrite.unchanged;
+    }
+    _dailySubmitting.add(id);
+    _notify();
+    bool queued;
+    try {
+      queued = await repo.submitDailyCheckup(draft);
+    } on Object catch (e) {
+      // Der Eintrag steht schon in der Warteschlange im Arbeitsspeicher.
+      queued = true;
+      debugPrint('Check-up nicht gespeichert (bleibt lokal): ${e.runtimeType}');
+    } finally {
+      _dailySubmitting.remove(id);
+    }
+    if (!queued) {
+      if (after != null && identical(_daily, after)) {
+        _daily = before;
+        _notify();
+      }
+      return PlanWrite.blocked;
+    }
+    if (after == null) _dailyLate.add(id);
+    _notify();
+    if (after != null) await _persistDaily();
+    return PlanWrite.applied;
+  }
+
+  /// „Heute nicht“: nur lokal bis zum nächsten Tag (B-22); nichts in der
+  /// Warteschlange. Tor zuerst; [PlanWrite.unchanged], wenn die Karte nicht
+  /// offen ist (Doppeltipp, schon beantwortet).
+  Future<PlanWrite> dismissDailyCheckup() async {
+    if (!canWrite) return PlanWrite.blocked;
+    final DailyCheckupDay? current = dailyCheckup;
+    if (current == null) return PlanWrite.unavailable;
+    final DailyCheckupDay next = current.dismiss();
+    if (identical(next, current)) return PlanWrite.unchanged;
+    _daily = next;
+    _notify();
+    await _persistDaily();
+    return PlanWrite.applied;
+  }
+
+  /// Quittiert den festen Hinweis (nur lokal). Tor zuerst;
+  /// [PlanWrite.unchanged] ohne offenen Hinweis.
+  Future<PlanWrite> acknowledgeDailyWarning() async {
+    if (!canWrite) return PlanWrite.blocked;
+    final DailyCheckupDay? current = _daily;
+    if (current == null ||
+        current.day != controller.today ||
+        !current.warningNotice) {
+      return PlanWrite.unchanged;
+    }
+    _daily = current.acknowledgeNotice();
+    _notify();
+    await _persistDaily();
+    return PlanWrite.applied;
+  }
+
+  /// Der Sender meldet einen gesendeten Tages-Check-up (synchron). Nur der
+  /// Check-up des gespeicherten Tages dieser Bindung wechselt nach `done`;
+  /// bei `warning_raised` steht der Hinweis (einmal je Check-up).
+  void _onDailyCheckupDelivered(OutboxDelivery delivery) {
+    if (!canWrite) return;
+    final String? patientId = controller.state.account?.patientId;
+    final DailyCheckupDay? current = _daily;
+    if (patientId == null || current == null) return;
+    final OutboxEntry entry = delivery.entry;
+    if (entry.payload['id'] != dailyCheckupIdFor(patientId, current.day)) {
+      return;
+    }
+    final DailyCheckupDay next = current.markSent(
+      warningRaised: delivery.answer.warningRaised,
+    );
+    if (identical(next, current)) return;
+    _daily = next;
+    _notify();
+    unawaited(_persistDaily());
+  }
+
+  /// Beim Start (nach dem Laden des Zustands, gebunden): Dokument des heutigen
+  /// Tages lesen und mit der Warteschlange abgleichen. Steht der heutige
+  /// Check-up in der Warteschlange, das Dokument aber nicht (Abbruch zwischen
+  /// Einreihen und Speichern), gilt er als beantwortet (Antworten aus dem
+  /// Eintrag); ist ein beantworteter nicht mehr eingereiht, gilt er als
+  /// gesendet (ohne Hinweis, E4).
+  Future<void> _restoreDailyCheckup() async {
+    final String? patientId = controller.state.account?.patientId;
+    if (patientId == null) return;
+    final LocalDay today = controller.today;
+    DailyCheckupDay? stored;
+    try {
+      stored = await checkupStore.load(today);
+    } on Object catch (e) {
+      debugPrint('Check-up nicht gelesen: ${e.runtimeType}');
+    }
+    DailyCheckupDay? day = stored;
+    final OutboxEntry? queued = _queuedDaily(
+      dailyCheckupIdFor(patientId, today),
+    );
+    if (queued != null && (day == null || day.canAnswer)) {
+      try {
+        day = (day ?? DailyCheckupDay.open(today)).answered(
+          DailyCheckupAnswers.fromJson(queued.payload),
+        );
+      } on Object catch (e) {
+        debugPrint('Check-up-Eintrag nicht lesbar: ${e.runtimeType}');
+      }
+    } else if (queued == null &&
+        day != null &&
+        (day.stage == DailyCheckupStage.sending ||
+            day.stage == DailyCheckupStage.waiting)) {
+      day = day.markSent();
+    }
+    _daily = day;
+    if (!identical(day, stored)) await _persistDaily();
+    _notify();
+  }
+
+  /// Speichert das Check-up-Dokument (ohne: entfernt es). Bei geschlossenem
+  /// Tor wird nichts geschrieben, nur entfernt (wie das Session-Dokument).
+  Future<void> _persistDaily() {
+    final Future<void>? previous = _dailyWrites;
+    Future<void> body() async {
+      final DailyCheckupDay? d = _daily;
+      try {
+        if (d == null) {
+          await checkupStore.clear();
+        } else if (canWrite) {
+          await checkupStore.save(d);
+        }
+      } on Object catch (e) {
+        debugPrint('Check-up nicht gespeichert: ${e.runtimeType}');
+      }
+    }
+
+    // Ohne laufenden Schreibvorgang sofort (in der Zone des Aufrufers), sonst
+    // danach; die Kette endet mit dem letzten Vorgang.
+    final Future<void> run = previous == null
+        ? body()
+        : previous.then((_) => body());
+    _dailyWrites = run;
+    unawaited(
+      run.then<void>((_) {
+        if (identical(_dailyWrites, run)) _dailyWrites = null;
+      }),
+    );
+    return run;
+  }
+
+  /// Verwirft den Tages-Check-up im Arbeitsspeicher und im Speicher (Löschen,
+  /// gelöste Bindung, Neubindung an einen anderen Patienten).
+  Future<void> _dropDailyCheckup() {
+    _daily = null;
+    _dailySubmitting.clear();
+    _dailyLate.clear();
+    return _persistDaily();
+  }
+
+  // -------------------------------------------------------------------------
+  // Frage an meinen Physio (Plan F2-6, 8.8; Brief-Ergänzung 5, Teil B)
+  // -------------------------------------------------------------------------
+
+  /// Eigene Fragen mit Status, neueste zuerst (Server, gesendet noch nicht
+  /// neu geladen, Warteschlange; `question_view.dart`). Leer ohne Bindung.
+  /// Aktualisieren über [refreshFramework] (Öffnen, „Aktualisieren“).
+  List<qv.QuestionEntry> questionEntries() {
+    final String? patientId = controller.state.account?.patientId;
+    if (patientId == null) return const <qv.QuestionEntry>[];
+    return qv.questionEntries(
+      server: _framework?.questions ?? const <PatientQuestion>[],
+      sent: <OutboxEntry>[
+        for (final _SentEntry s in _sentQuestions)
+          if (s.patientId == patientId) s.entry,
+      ],
+      outbox: sender.outbox,
+    );
+  }
+
+  /// Zahl der Profil-Zeile: offene und nicht gesendete Fragen.
+  int get openQuestionCount => qv.openQuestionCount(questionEntries());
+
+  /// Stellt eine Frage an den Physio: reiht genau einen `question_submit`
+  /// ein (neue ID je Frage), offline gleich; die Frage steht sofort in
+  /// [questionEntries]. Tor zuerst ([PlanWrite.blocked], nichts eingereiht),
+  /// dann `RecordRepository.submitQuestion` (Tor noch einmal unmittelbar vor
+  /// dem Einreihen). [PlanWrite.unchanged]: leer oder länger als
+  /// `kQuestionMaxLength` Zeichen. Der Text geht unverändert (wie
+  /// eingegeben) an den Server und nie in Logs. Ein Doppeltipp stellt zwei
+  /// Fragen (die Oberfläche leert das Feld nach dem ersten Senden).
+  Future<QuestionWrite> askPhysio(String text) async {
+    if (!canWrite) return const QuestionWrite(PlanWrite.blocked);
+    final RecordRepository? repo = records;
+    if (repo == null) return const QuestionWrite(PlanWrite.unavailable);
+    if (!qv.isSendableQuestion(text)) {
+      return const QuestionWrite(PlanWrite.unchanged);
+    }
+    final String id = newUuid();
+    final Future<bool> queued = repo.submitQuestion(questionId: id, text: text);
+    try {
+      if (!await queued) return const QuestionWrite(PlanWrite.blocked);
+    } on Object catch (e) {
+      debugPrint('Frage nicht gespeichert (bleibt lokal): ${e.runtimeType}');
+    }
+    return QuestionWrite(PlanWrite.applied, questionId: id);
+  }
+
+  // -------------------------------------------------------------------------
   // Eigene Termine (Plan 8.9, F2-4b3 B3-2; B3-A5, B3-A6, B3-A8, B3-A11)
   // -------------------------------------------------------------------------
 
@@ -1521,16 +1914,11 @@ class BackendSession extends ChangeNotifier {
   /// Physio-Termine bleiben).
   Framework _withSentAppointments(Framework fw, String patientId) {
     final List<OutboxEntry> sent = <OutboxEntry>[
-      for (final _SentAppointment s in _sentAppointments)
+      for (final _SentEntry s in _sentAppointments)
         if (s.patientId == patientId) s.entry,
     ];
     if (sent.isEmpty) return fw;
-    return Framework(
-      patient: fw.patient,
-      injury: fw.injury,
-      plan: fw.plan,
-      exercises: fw.exercises,
-      treaters: fw.treaters,
+    return fw.copyWith(
       appointments: <Appointment>[
         for (final rv.AppointmentEntry e in rv.appointmentEntries(
           fw,
@@ -1539,26 +1927,38 @@ class BackendSession extends ChangeNotifier {
         ))
           e.appointment,
       ],
-      history: fw.history,
     );
   }
 
   /// Der Sender meldet einen gesendeten Eintrag (synchron, er steht noch in
   /// der Warteschlange). Termin-Einträge der aktuellen Bindung werden bis zum
   /// nächsten frischen Laden überlagert; danach still neu laden.
-  void _onDelivered(OutboxEntry entry) {
+  void _onDelivered(OutboxDelivery delivery) {
+    final OutboxEntry entry = delivery.entry;
+    if (entry.kind == OutboxKind.dailyCheckupSubmit) {
+      _onDailyCheckupDelivered(delivery);
+      return;
+    }
     if (entry.kind != OutboxKind.appointmentUpsert &&
-        entry.kind != OutboxKind.appointmentDelete) {
+        entry.kind != OutboxKind.appointmentDelete &&
+        entry.kind != OutboxKind.questionSubmit) {
       return;
     }
     if (_disposed || _redeeming || _bindingLost != null) return;
     final String? patientId = controller.state.account?.patientId;
     if (patientId == null) return;
+    if (entry.kind == OutboxKind.questionSubmit) {
+      // Bis zum nächsten frischen Laden als „offen“ (keine Lücke in der
+      // Liste zwischen Senden und Laden).
+      _sentQuestions.add(_SentEntry(entry, ++_deliverySeq, patientId));
+      _refreshAfterSend();
+      return;
+    }
     if (entry.kind == OutboxKind.appointmentUpsert &&
         entry.payload['patient_id'] != patientId) {
       return;
     }
-    _sentAppointments.add(_SentAppointment(entry, ++_deliverySeq, patientId));
+    _sentAppointments.add(_SentEntry(entry, ++_deliverySeq, patientId));
     _refreshAfterSend();
   }
 
@@ -1589,10 +1989,12 @@ class BackendSession extends ChangeNotifier {
     if (fw == null || plan == null) return null;
     final AppState s = controller.state;
     final LocalDay day = s.day.dayKey;
+    final int? pain = todayPain;
     final List<PlanItem> listed = planItemsForDay(
       plan: plan,
       day: s.day,
       timeChoice: s.prefs.timeChoice,
+      pain: pain,
     );
     final DerivedPath path = derivePath(
       demo: false,
@@ -1607,6 +2009,7 @@ class BackendSession extends ChangeNotifier {
       day: day,
       listed: listed,
       unitToComplete: path.unitToComplete,
+      pain: pain,
     );
   }
 
@@ -1705,9 +2108,8 @@ class BackendSession extends ChangeNotifier {
       if (!load.stale) {
         _appliedFreshSeq = seq;
         // Vor dem Laden gesendete Termin-Einträge stehen jetzt im Framework.
-        _sentAppointments.removeWhere(
-          (_SentAppointment s) => s.seq <= sentMark,
-        );
+        _sentAppointments.removeWhere((_SentEntry s) => s.seq <= sentMark);
+        _sentQuestions.removeWhere((_SentEntry s) => s.seq <= sentMark);
       }
       _notify();
     } on BindingLostException catch (e) {
@@ -1873,6 +2275,7 @@ class BackendSession extends ChangeNotifier {
         _invalidateLoads();
         await sender.discardAll(resume: !paused);
         await _dropSession();
+        await _dropDailyCheckup();
         look = await accounts.syncLookAfterBinding(
           result: outcome.result,
           localLook: controller.state.mannyLook,
@@ -1958,6 +2361,7 @@ class BackendSession extends ChangeNotifier {
     }
     _clearMemory();
     await _dropSession();
+    await _dropDailyCheckup();
     await controller.resetAfterBindingLost();
   }
 
@@ -1993,6 +2397,7 @@ class BackendSession extends ChangeNotifier {
       case DeletionOutcome.localFailure:
         _clearMemory();
         await _dropSession();
+        await _dropDailyCheckup();
       case DeletionOutcome.notDeleted:
       case DeletionOutcome.unclear:
         if (isBound && !isFrameworkReady) {
@@ -2013,6 +2418,7 @@ class BackendSession extends ChangeNotifier {
     _frameworkFuture = null;
     _records = null;
     _sentAppointments.clear();
+    _sentQuestions.clear();
     _notify();
   }
 
@@ -2038,6 +2444,7 @@ class _PlanDay {
     required this.day,
     required this.listed,
     required this.unitToComplete,
+    required this.pain,
   }) : listedIds = <String>[for (final PlanItem i in listed) i.id];
 
   final Framework framework;
@@ -2046,4 +2453,7 @@ class _PlanDay {
   final List<PlanItem> listed;
   final List<String> listedIds;
   final String? unitToComplete;
+
+  /// Schmerz des Tages-Check-ups für [day] (Kürzung); `null` ohne.
+  final int? pain;
 }

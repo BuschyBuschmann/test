@@ -28,12 +28,34 @@
 // eine Zeichenkette oder null. Die UUID-Form der IDs prüft nur
 // [FakePatientBackend.strictIds] (Standard aus: die Testdaten nutzen kurze
 // IDs).
+//
+// Tages-Check-up und Frage (F2-6b2) folgen Migration 09:
+// `daily_checkup_submit` wie `submit_daily_checkup` — Aufrufer nur der
+// gebundene, aktive Patient (`not_allowed`), Werte (`id_required`,
+// `invalid_value`, `invalid_limitations`), Tagesgrenze
+// (`invalid_local_day`), gleiche ID erneut = Erfolg mit **gleicher** Antwort
+// (anderer Patient oder Tag: `idempotency_mismatch`), zweiter Check-up
+// desselben Tages mit anderer ID = `already_submitted`; die Verletzung des
+// Check-ups nach `local_day` ([FakePatientBackend.injuryForDay], MINOR-G);
+// danach die Warnzeichen wie `app.raise_warning_signs` (O-2: Schmerz >= 7,
+// Anstieg >= 3 zum Vortag derselben Verletzung für X und X+1, Schwellung 3,
+// Stimmungs-Kette ab 5 aufeinanderfolgenden Tagen mit Stimmung <= 2 je
+// Verletzung, je Patient/Grund/Tag höchstens eins, reihenfolgeunabhängig).
+// `warning_raised` ist nur für die **eigenen** Zeichen des gesendeten
+// Check-ups wahr (`trigger_checkup_id = daily_checkup_id = id`,
+// `notify_patient`): ein verspäteter Vortag, der nur das `pain_rise` des
+// Folgetags auslöst, meldet `false`; die Stimmungs-Kette meldet nie.
+// `question_submit` wie `ask_physio` (`invalid_text`, `text_too_long` über
+// 500 Zeichen, gleiche ID erneut = Erfolg, fremde = `idempotency_mismatch`);
+// die Fragen kommen mit `fetchFramework` zurück, „besprochen“ setzt ein
+// Dev-Schalter ([FakePatientBackend.markQuestionDiscussed]).
 import 'dart:async';
 
 import '../backend/patient_backend.dart';
 import '../logic/account.dart';
 import '../logic/backend_failure.dart';
 import '../logic/clock.dart';
+import '../logic/daily_checkup_draft.dart' show DailyLimitation;
 import '../logic/framework.dart';
 import '../logic/ids.dart' show isUuid;
 import '../logic/manny_look.dart';
@@ -83,9 +105,23 @@ class FakePatientBackend implements PatientBackend {
   final Map<String, Map<String, Object?>> sessionCheckups =
       <String, Map<String, Object?>>{};
   final Set<String> appointmentIds = <String>{};
+
+  /// `daily_checkups` nach ID: Nutzlast plus `patient_id` und `injury_id`.
   final Map<String, Map<String, Object?>> dailyCheckups =
       <String, Map<String, Object?>>{};
+
+  /// Tage mit Tages-Check-up (aller Patienten; Tests).
   final Set<String> checkupDays = <String>{};
+
+  /// `warning_signs` aus dem Tages-Check-up (nur der Physio liest sie).
+  final List<FakeWarningSign> warningSigns = <FakeWarningSign>[];
+
+  /// Verletzung, die an einem Tag aktiv war (MINOR-G); Standard: die
+  /// Verletzung des Frameworks bzw. `injury-1`.
+  String Function(LocalDay day)? injuryForDay;
+
+  /// `patient_questions` nach ID in Eingangsreihenfolge.
+  final Map<String, FakeQuestion> questions = <String, FakeQuestion>{};
   final List<String> consents = <String>[];
 
   // --- Aufzeichnung ---------------------------------------------------------
@@ -154,7 +190,12 @@ class FakePatientBackend implements PatientBackend {
     final Framework? f = framework;
     if (f == null) throw const BindingLostException('kein Framework');
     await beforeFrameworkReturn?.call();
-    return f;
+    final List<PatientQuestion> own = <PatientQuestion>[
+      for (final FakeQuestion q in questions.values)
+        if (q.patientId == patientId) q.toQuestion(),
+    ];
+    // Ohne Fragen dasselbe Objekt wie bisher.
+    return own.isEmpty ? f : f.copyWith(questions: own);
   }
 
   @override
@@ -172,7 +213,7 @@ class FakePatientBackend implements PatientBackend {
   }
 
   @override
-  Future<void> send(OutboxEntry entry) async {
+  Future<SendAnswer> send(OutboxEntry entry) async {
     calls.add('send:${entry.kind.wire}');
     await onSend?.call(entry);
     if (scriptedFailures.isNotEmpty) {
@@ -183,6 +224,33 @@ class FakePatientBackend implements PatientBackend {
     }
     _record(entry);
     sent.add(entry);
+    return _answerFor(entry);
+  }
+
+  /// `warning_raised` (nur Tages-Check-up): ein Zeichen mit
+  /// `notify_patient`, `trigger_checkup_id = id` und `daily_checkup_id = id`.
+  SendAnswer _answerFor(OutboxEntry entry) {
+    if (entry.kind != OutboxKind.dailyCheckupSubmit) return SendAnswer.none;
+    final String id = '${entry.payload['id']}';
+    final Object? owner = dailyCheckups[id]?['patient_id'];
+    return SendAnswer(
+      warningRaised: warningSigns.any(
+        (FakeWarningSign w) =>
+            w.patientId == owner &&
+            w.triggerCheckupId == id &&
+            w.dailyCheckupId == id &&
+            w.notifyPatient,
+      ),
+    );
+  }
+
+  /// Dev-Schalter: der Physio setzt „besprochen“ (bzw. nimmt es mit
+  /// [discussed] `false` zurück, Plan 6.10).
+  void markQuestionDiscussed(String id, {bool discussed = true, DateTime? at}) {
+    final FakeQuestion? q = questions[id];
+    if (q == null) return;
+    q.status = discussed ? QuestionStatus.discussed : QuestionStatus.open;
+    q.discussedAt = discussed ? (at ?? _serverNow()).toUtc() : null;
   }
 
   void _applyServerRules(OutboxEntry entry) {
@@ -199,22 +267,9 @@ class FakePatientBackend implements PatientBackend {
       case OutboxKind.sessionCheckupSubmit:
         _checkSessionCheckup(p);
       case OutboxKind.dailyCheckupSubmit:
-        final LocalDay? day = LocalDay.tryParse('${p['local_day']}');
-        if (day == null || !isQueueDayAccepted(day, boundAt, _serverNow())) {
-          throw const BackendFailure(
-            FailureKind.rejected,
-            sqlState: '22023',
-            message: 'invalid_local_day',
-          );
-        }
-        final String id = '${p['id']}';
-        if (!dailyCheckups.containsKey(id) && checkupDays.contains('$day')) {
-          throw const BackendFailure(
-            FailureKind.rejected,
-            sqlState: 'P0001',
-            message: 'already_submitted',
-          );
-        }
+        _checkDailyCheckup(p);
+      case OutboxKind.questionSubmit:
+        _checkQuestion(p);
       default:
         break;
     }
@@ -252,6 +307,177 @@ class FakePatientBackend implements PatientBackend {
 
   static BackendFailure _invalid(String message) =>
       BackendFailure(FailureKind.rejected, sqlState: '22023', message: message);
+
+  static const BackendFailure _notAllowed = BackendFailure(
+    FailureKind.rejected,
+    sqlState: '42501',
+    message: 'not_allowed',
+  );
+
+  static const BackendFailure _idempotencyMismatch = BackendFailure(
+    FailureKind.rejected,
+    sqlState: 'P0001',
+    message: 'idempotency_mismatch',
+  );
+
+  static bool _intIn(Object? v, int min, int max) =>
+      v is int && v >= min && v <= max;
+
+  /// `submit_daily_checkup` (Migration 09) bis vor dem Einfügen; Reihenfolge
+  /// wie dort (Aufrufer, Werte, Tag, gleiche ID, zweiter Check-up des Tages).
+  void _checkDailyCheckup(Map<String, Object?> p) {
+    if (!bound || deleted || status != PatientStatus.active) throw _notAllowed;
+    if (p['id'] == null) throw _invalid('id_required');
+    if (!_intIn(p['pain'], 0, 10) ||
+        !_intIn(p['wellbeing'], 1, 5) ||
+        !_intIn(p['motivation'], 1, 5) ||
+        !_intIn(p['swelling'], 0, 3) ||
+        !_intIn(p['mood'], 1, 5)) {
+      throw _invalid('invalid_value');
+    }
+    final Object? limitations = p['limitations'];
+    if (limitations is! String ||
+        DailyLimitation.fromWire(limitations) == null) {
+      throw _invalid('invalid_limitations');
+    }
+    final LocalDay? day = LocalDay.tryParse('${p['local_day']}');
+    if (day == null || !isQueueDayAccepted(day, boundAt, _serverNow())) {
+      throw _invalid('invalid_local_day');
+    }
+    if (strictIds && !isUuid('${p['id']}')) throw _invalid('invalid_payload');
+    final String id = '${p['id']}';
+    final Map<String, Object?>? existing = dailyCheckups[id];
+    if (existing != null) {
+      if (existing['patient_id'] != patientId ||
+          existing['local_day'] != '$day') {
+        throw _idempotencyMismatch;
+      }
+      return; // gleiche ID erneut: Erfolg mit gleicher Antwort
+    }
+    if (dailyCheckups.values.any(
+      (Map<String, Object?> c) =>
+          c['patient_id'] == patientId && c['local_day'] == '$day',
+    )) {
+      throw const BackendFailure(
+        FailureKind.rejected,
+        sqlState: 'P0001',
+        message: 'already_submitted',
+      );
+    }
+  }
+
+  /// `ask_physio` (Migration 09) bis vor dem Einfügen.
+  void _checkQuestion(Map<String, Object?> p) {
+    if (!bound || deleted || status != PatientStatus.active) throw _notAllowed;
+    if (p['id'] == null) throw _invalid('id_required');
+    final Object? text = p['text'];
+    if (text is! String || _isBlank(text)) throw _invalid('invalid_text');
+    if (text.runes.length > kFakeQuestionMaxLength) {
+      throw _invalid('text_too_long');
+    }
+    final FakeQuestion? existing = questions['${p['id']}'];
+    if (existing != null && existing.patientId != patientId) {
+      throw _idempotencyMismatch;
+    }
+  }
+
+  /// `btrim(text, E' \t\r\n') = ''`.
+  static bool _isBlank(String text) => text.runes.every(
+    (int c) => c == 0x20 || c == 0x09 || c == 0x0D || c == 0x0A,
+  );
+
+  String _injuryFor(LocalDay day) =>
+      injuryForDay?.call(day) ?? framework?.injury?.id ?? 'injury-1';
+
+  /// Einfügen wie `submit_daily_checkup` (8), danach die Warnzeichen
+  /// (`app.raise_warning_signs`, AFTER INSERT). Ohne Kopf (Fehlerskript statt
+  /// Serverregeln) ebenso; eine vorhandene ID bleibt unverändert.
+  void _insertDailyCheckup(Map<String, Object?> p) {
+    final String id = '${p['id']}';
+    if (dailyCheckups.containsKey(id)) return;
+    final LocalDay? day = LocalDay.tryParse('${p['local_day']}');
+    final Map<String, Object?> row = <String, Object?>{
+      ...p,
+      'patient_id': patientId,
+      'injury_id': day == null ? null : _injuryFor(day),
+    };
+    dailyCheckups[id] = row;
+    checkupDays.add('${p['local_day']}');
+    if (day != null) _raiseWarningSigns(row, day);
+  }
+
+  /// `app.raise_warning_signs` (Migration 09) für den neuen Check-up [row].
+  void _raiseWarningSigns(Map<String, Object?> row, LocalDay day) {
+    final String id = '${row['id']}';
+    final Object? patient = row['patient_id'];
+    final Object? injury = row['injury_id'];
+    // Check-ups desselben Patienten und derselben Verletzung nach Tag.
+    final Map<LocalDay, Map<String, Object?>> byDay =
+        <LocalDay, Map<String, Object?>>{};
+    for (final Map<String, Object?> c in dailyCheckups.values) {
+      if (c['patient_id'] != patient || c['injury_id'] != injury) continue;
+      final LocalDay? d = LocalDay.tryParse('${c['local_day']}');
+      if (d != null) byDay[d] = c;
+    }
+    void add(
+      String reason,
+      Map<String, Object?> target,
+      LocalDay onDay, {
+      required bool notify,
+    }) {
+      final bool exists = warningSigns.any(
+        (FakeWarningSign w) =>
+            w.patientId == patient &&
+            w.reasonCode == reason &&
+            w.localDay == onDay,
+      );
+      if (exists) return; // ON CONFLICT DO NOTHING
+      warningSigns.add(
+        FakeWarningSign(
+          patientId: '$patient',
+          reasonCode: reason,
+          dailyCheckupId: '${target['id']}',
+          localDay: onDay,
+          notifyPatient: notify,
+          triggerCheckupId: id,
+        ),
+      );
+    }
+
+    int value(Map<String, Object?> c, String key) => c[key]! as int;
+    if (value(row, 'pain') >= kFakePainHigh) {
+      add('pain_high', row, day, notify: true);
+    }
+    if (value(row, 'swelling') >= kFakeSwellingSevere) {
+      add('swelling_severe', row, day, notify: true);
+    }
+    for (final LocalDay x in <LocalDay>[day, day.addDays(1)]) {
+      final Map<String, Object?>? c = byDay[x];
+      final Map<String, Object?>? prev = byDay[x.addDays(-1)];
+      if (c == null || prev == null) continue;
+      if (value(c, 'pain') - value(prev, 'pain') >= kFakePainRise) {
+        add('pain_rise', c, x, notify: true);
+      }
+    }
+    // Stimmungs-Kette: Länge der Kette bis zum Tag, ab dem fünften Tag je Tag
+    // ein Zeichen, für den neuen Tag und die vorhandenen Folgetage.
+    bool low(LocalDay d) {
+      final Map<String, Object?>? c = byDay[d];
+      return c != null && value(c, 'mood') <= kFakeMoodMax;
+    }
+
+    if (!low(day)) return;
+    int run = 1;
+    for (LocalDay d = day.addDays(-1); low(d); d = d.addDays(-1)) {
+      run++;
+    }
+    for (LocalDay d = day; low(d); d = d.addDays(1)) {
+      if (run >= kFakeMoodDays) {
+        add('mood_low_streak', byDay[d]!, d, notify: false);
+      }
+      run++;
+    }
+  }
 
   void _checkSessionCheckup(Map<String, Object?> p) {
     // (1) Aufrufer: nur der gebundene, aktive Patient.
@@ -373,8 +599,7 @@ class FakePatientBackend implements PatientBackend {
       case OutboxKind.appointmentDelete:
         _deleteAppointment('${p['id']}');
       case OutboxKind.dailyCheckupSubmit:
-        dailyCheckups['${p['id']}'] = p;
-        checkupDays.add('${p['local_day']}');
+        _insertDailyCheckup(p);
       case OutboxKind.mannyLookSet:
         accountLook = MannyLook.fromJson(p['look']);
       case OutboxKind.sessionCheckupSubmit:
@@ -382,7 +607,16 @@ class FakePatientBackend implements PatientBackend {
         // Ohne Kopf (Fehlerskript statt Serverregeln) nur aufzeichnen.
         sessionCheckups.putIfAbsent(id, () => Map<String, Object?>.of(p));
       case OutboxKind.questionSubmit:
-        break;
+        final String id = '${p['id']}';
+        questions.putIfAbsent(
+          id,
+          () => FakeQuestion(
+            id: id,
+            patientId: patientId,
+            text: '${p['text']}',
+            createdAt: _serverNow().toUtc(),
+          ),
+        );
     }
   }
 
@@ -441,15 +675,7 @@ class FakePatientBackend implements PatientBackend {
   }
 
   static Framework _withAppointments(Framework f, List<Appointment> rows) =>
-      Framework(
-        patient: f.patient,
-        injury: f.injury,
-        plan: f.plan,
-        exercises: f.exercises,
-        treaters: f.treaters,
-        appointments: rows,
-        history: f.history,
-      );
+      f.copyWith(appointments: rows);
 
   @override
   Future<DeleteResult> deleteMyData() async {
@@ -458,6 +684,15 @@ class FakePatientBackend implements PatientBackend {
     if (deleteError != null) throw deleteError!;
     deleted = true;
     accountLook = null;
+    // Löschumfang Migration 09: Warnzeichen, Tages-Check-ups und Fragen des
+    // Patienten.
+    warningSigns.removeWhere((FakeWarningSign w) => w.patientId == patientId);
+    dailyCheckups.removeWhere(
+      (String _, Map<String, Object?> c) => c['patient_id'] == patientId,
+    );
+    questions.removeWhere(
+      (String _, FakeQuestion q) => q.patientId == patientId,
+    );
     return deleteResult;
   }
 
@@ -493,4 +728,62 @@ bool isImmediateDayAccepted(LocalDay day, DateTime serverNowUtc) {
   final DateTime n = serverNowUtc.toUtc();
   final LocalDay utc = LocalDay(n.year, n.month, n.day);
   return !day.isBefore(utc.addDays(-1)) && !day.isAfter(utc.addDays(1));
+}
+
+/// Schwellen der Warnregeln (`warning_rules`, O-2; nur der Fake, die App
+/// kennt sie nicht).
+const int kFakePainHigh = 7;
+const int kFakePainRise = 3;
+const int kFakeSwellingSevere = 3;
+const int kFakeMoodMax = 2;
+const int kFakeMoodDays = 5;
+
+/// Höchstlänge einer Frage in `ask_physio` (O-34 [Vorschlag 500]).
+const int kFakeQuestionMaxLength = 500;
+
+/// Eine Zeile `warning_signs` (Quelle `checkup`).
+class FakeWarningSign {
+  const FakeWarningSign({
+    required this.patientId,
+    required this.reasonCode,
+    required this.dailyCheckupId,
+    required this.localDay,
+    required this.notifyPatient,
+    required this.triggerCheckupId,
+  });
+
+  final String patientId;
+  final String reasonCode;
+  final String dailyCheckupId;
+  final LocalDay localDay;
+  final bool notifyPatient;
+  final String triggerCheckupId;
+
+  @override
+  String toString() => '$reasonCode@$localDay';
+}
+
+/// Eine Zeile `patient_questions`.
+class FakeQuestion {
+  FakeQuestion({
+    required this.id,
+    required this.patientId,
+    required this.text,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String patientId;
+  final String text;
+  final DateTime createdAt;
+  QuestionStatus status = QuestionStatus.open;
+  DateTime? discussedAt;
+
+  PatientQuestion toQuestion() => PatientQuestion(
+    id: id,
+    text: text,
+    createdAt: createdAt,
+    status: status,
+    discussedAt: discussedAt,
+  );
 }

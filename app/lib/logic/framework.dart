@@ -515,6 +515,62 @@ class HistoryEntry {
   };
 }
 
+/// Status einer Frage an den Physio (`patient_questions.status`, Plan 6.10).
+enum QuestionStatus {
+  open,
+  discussed;
+
+  static QuestionStatus? fromDb(String? value) {
+    for (final QuestionStatus s in QuestionStatus.values) {
+      if (s.name == value) return s;
+    }
+    return null;
+  }
+}
+
+/// Eine eigene, am Server angekommene Frage an den Physio (F2-6b2, Plan 8.8;
+/// nur lesend, kein Chat, keine Antwort). Der Text steht nur hier und im
+/// Zwischenspeicher, nie in Logs.
+class PatientQuestion {
+  const PatientQuestion({
+    required this.id,
+    required this.text,
+    required this.createdAt,
+    required this.status,
+    this.discussedAt,
+  });
+
+  factory PatientQuestion.fromJson(Json j) {
+    final QuestionStatus? status = QuestionStatus.fromDb(
+      reqString(j, 'status'),
+    );
+    if (status == null) unreadable('question.status: unbekannter Wert');
+    return PatientQuestion(
+      id: reqString(j, 'id'),
+      text: reqString(j, 'text'),
+      createdAt: reqInstant(j, 'createdAt'),
+      status: status,
+      discussedAt: optInstant(j, 'discussedAt'),
+    );
+  }
+
+  final String id;
+  final String text;
+  final DateTime createdAt;
+  final QuestionStatus status;
+
+  /// Nur bei [QuestionStatus.discussed].
+  final DateTime? discussedAt;
+
+  Json toJson() => <String, Object?>{
+    'id': id,
+    'text': text,
+    'createdAt': createdAt.toUtc().toIso8601String(),
+    'status': status.name,
+    'discussedAt': discussedAt?.toUtc().toIso8601String(),
+  };
+}
+
 /// Alles, was die Patienten-App vom Backend liest (Plan 8.2).
 class Framework {
   Framework({
@@ -525,10 +581,12 @@ class Framework {
     required List<Treater> treaters,
     required List<Appointment> appointments,
     required List<HistoryEntry> history,
+    List<PatientQuestion> questions = const <PatientQuestion>[],
   }) : exercises = List<Exercise>.unmodifiable(exercises),
        treaters = List<Treater>.unmodifiable(treaters),
        appointments = List<Appointment>.unmodifiable(appointments),
-       history = List<HistoryEntry>.unmodifiable(history);
+       history = List<HistoryEntry>.unmodifiable(history),
+       questions = List<PatientQuestion>.unmodifiable(questions);
 
   factory Framework.fromJson(Json j) {
     final Json? injury = optJson(j, 'injury');
@@ -551,6 +609,11 @@ class Framework {
         for (final Json h in optJsonList(j, 'history'))
           HistoryEntry.fromJson(h),
       ],
+      // Ab L5; ältere Zwischenspeicher ohne den Schlüssel bleiben lesbar.
+      questions: <PatientQuestion>[
+        for (final Json q in optJsonList(j, 'questions'))
+          PatientQuestion.fromJson(q),
+      ],
     );
   }
 
@@ -566,6 +629,25 @@ class Framework {
   final List<Treater> treaters;
   final List<Appointment> appointments;
   final List<HistoryEntry> history;
+
+  /// Eigene Fragen an den Physio (`patient_questions`, F2-6b2), in der
+  /// Reihenfolge des Servers (`created_at`).
+  final List<PatientQuestion> questions;
+
+  /// Dasselbe Framework mit anderen Terminen bzw. Fragen.
+  Framework copyWith({
+    List<Appointment>? appointments,
+    List<PatientQuestion>? questions,
+  }) => Framework(
+    patient: patient,
+    injury: injury,
+    plan: plan,
+    exercises: exercises,
+    treaters: treaters,
+    appointments: appointments ?? this.appointments,
+    history: history,
+    questions: questions ?? this.questions,
+  );
 
   Exercise? exerciseById(String id) {
     for (final Exercise e in exercises) {
@@ -584,5 +666,9 @@ class Framework {
       for (final Appointment a in appointments) a.toJson(),
     ],
     'history': <Json>[for (final HistoryEntry h in history) h.toJson()],
+    if (questions.isNotEmpty)
+      'questions': <Json>[
+        for (final PatientQuestion q in questions) q.toJson(),
+      ],
   };
 }

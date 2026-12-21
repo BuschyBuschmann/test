@@ -1,5 +1,6 @@
 // Verdrahtung der Session in `buildProductionBackend` (F2-5b2): Speicher,
 // Löscher und Ton/Vibration kommen aus der Produktion, nicht aus dem Test.
+import 'package:curaone/data/checkup_store.dart';
 import 'package:curaone/data/key_value_store.dart';
 import 'package:curaone/data/session_store.dart';
 import 'package:curaone/dev/fake_backend.dart';
@@ -32,6 +33,8 @@ void main() {
     await r.bind();
     await r.controller.idle;
     expect(r.session.sessionStore, isA<StoreSessionStore>());
+    // Tages-Check-up (F2-6b2): Plattformspeicher, mit „Alles löschen“.
+    expect(r.session.checkupStore, isA<StoreCheckupStore>());
     expect(r.session.cues, isNotNull);
     expect(await r.session.startSession(), PlanWrite.applied);
     // Packliste (Material „Band“) → erste Übung: skippen, bis die Zeitübung

@@ -31,8 +31,10 @@ abstract class PatientBackend {
   Future<MannyLook?> fetchMannyLook();
 
   /// Führt einen Eintrag der Warteschlange aus (Plan 8.11). Wirft
-  /// [BackendFailure]; idempotent durch Geräte-IDs.
-  Future<void> send(OutboxEntry entry);
+  /// [BackendFailure]; idempotent durch Geräte-IDs. Liefert die Antwort des
+  /// Servers, soweit die App sie braucht ([SendAnswer]; nur
+  /// `submit_daily_checkup` meldet `warning_raised`, sonst [SendAnswer.none]).
+  Future<SendAnswer> send(OutboxEntry entry);
 
   /// `delete_my_data()`; `ok` und `already_deleted` sind beide Erfolg.
   Future<DeleteResult> deleteMyData();

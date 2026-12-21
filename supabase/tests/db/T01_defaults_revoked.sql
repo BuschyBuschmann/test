@@ -42,6 +42,9 @@ INSERT INTO expected VALUES
   ('public.exercise_results', NULL, 'DELETE', 'authenticated'),
   ('public.session_checkups', NULL, 'SELECT', 'authenticated'),          -- nur SELECT, Schreibweg ist die RPC
   ('public.session_checkup_items', NULL, 'SELECT', 'authenticated'),
+  ('public.daily_checkups', NULL, 'SELECT', 'authenticated'),            -- nur SELECT, Schreibweg ist die RPC
+  ('public.warning_signs', NULL, 'SELECT', 'authenticated'),              -- nur SELECT (Policy: nur Physio der Praxis), Schreibweg ist der Trigger
+  ('public.patient_questions', NULL, 'SELECT', 'authenticated'),          -- nur SELECT, Schreibweg ist ask_physio
   ('public.plan_templates', NULL, 'SELECT', 'authenticated'),
   ('public.plan_templates', NULL, 'INSERT', 'authenticated'),
   ('public.plan_templates', NULL, 'DELETE', 'authenticated'),
@@ -96,6 +99,8 @@ INSERT INTO expected VALUES
   ('public.set_current_phase(uuid,uuid)', NULL, 'EXECUTE', 'authenticated'),
   ('public.delete_my_data()', NULL, 'EXECUTE', 'authenticated'),
   ('public.submit_session_checkup(uuid,uuid,date,integer,jsonb)', NULL, 'EXECUTE', 'authenticated'),
+  ('public.submit_daily_checkup(uuid,date,integer,integer,integer,integer,text,integer)', NULL, 'EXECUTE', 'authenticated'),
+  ('public.ask_physio(uuid,text)', NULL, 'EXECUTE', 'authenticated'),
   ('public.set_manny_look(text)', NULL, 'EXECUTE', 'authenticated'),
   ('public.get_my_manny_look()', NULL, 'EXECUTE', 'authenticated'),
   -- Hilfsfunktionen fuer Policies (6.1 Nr. 5); nicht die internen

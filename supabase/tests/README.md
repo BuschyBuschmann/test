@@ -21,6 +21,17 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
   `pat_b1`) einen Check-up samt Position über `submit_session_checkup` an. Die Katalogtests T01, T04,
   T05, T06, T08, T37, T60, T70 und T71 kennen `session_checkups` und `session_checkup_items`; ergänzt
   wurden außerdem T21, T29, T43, T45, T61 und `race/T31` (RPC gegen `delete_my_data`).
+- Seit F2-6a (Migration 09) gilt: `t.seed_base()` legt je gebundenem Patienten zusätzlich einen
+  Tages-Check-up für heute (Schmerz 7, Schwellung 3, also zwei Warnzeichen über den Trigger) und eine
+  Frage an. Helfer für Check-up-Tests: `t.d(n)` (Tag n = heute − 40 + n), `t.prep_checkups(patient)`
+  (löscht Check-ups und Warnzeichen des Patienten, setzt die Bindung 60 Tage zurück, damit
+  vergangene Tage die Tagesgrenze 6.7 Nr. 3 erfüllen), `t.cu(name, tag, schmerz, stimmung, schwellung)`
+  (Check-up über die RPC, ID = `t.id(name)`) und `t.signs(patient)` (Warnzeichen als Text
+  `reason@Tag`). Vorsicht: `t.today()` folgt `t.set_clock`; den Ausgangstag vorher mit `\gset` festhalten.
+  Die Katalogtests T01, T04, T05, T06, T08, T36, T37, T70 und T71 kennen `daily_checkups`,
+  `warning_signs`, `warning_rules` (kein Recht für API-Rollen) und `patient_questions`; ergänzt
+  wurden außerdem T29, T43, T45, T61 (MINOR-G) und `race/T31` (zusätzlich `submit_daily_checkup`
+  und `ask_physio` gegen `delete_my_data`).
 - Nicht hier prüfbar (Stack, X2-8): DB-T40 (Seed), DB-T68 und Storage-Teil von DB-T80, echtes
   Supabase-Auth/GoTrue, PostgREST-Exposition der Schemas (DB-T81 prüft nur `config.toml`).
 
@@ -28,7 +39,7 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
 
 | Test | Datei | Plan-Stelle |
 |---|---|---|
-| MIG-IDEM | `run_local_pg.sh` | Auftrag F2-1 (Migrationen idempotent, Reihenfolge 01–08) |
+| MIG-IDEM | `run_local_pg.sh` | Auftrag F2-1 (Migrationen idempotent, Reihenfolge 01–09) |
 | DB-T01 | `T01_defaults_revoked.sql` | 6.1 Nr. 2, 6.2, 6.4, 6.14 |
 | DB-T02 | `T02_no_force_rls_definer_sees_rows.sql` | 6.1 Nr. 1 (M-1) |
 | DB-T03 | `T03_anon_role_sees_nothing.sql` | 6.1 Nr. 2 |
@@ -49,6 +60,8 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
 | DB-T18 | `T18_exercise_requires_name_description.sql` | 6.2, 6.11, P-3 |
 | DB-T19 | `T19_exercise_cross_practice.sql` | 6.6 Nr. 4, 6.7 |
 | DB-T20–T24 | `T20_…` bis `T24_…` | 6.7 (M-5) |
+| DB-T25 (+T26) | `T25_warning_only_by_trigger.sql` | 6.2, 6.3, 12.2 (L5, F2-6a): `warning_signs` nur über den Trigger; Trigger-Funktion Definer, `search_path = ''` (T26) |
+| DB-T27 | `T27_checkup_append_only.sql` | 12.2 (L5): `daily_checkups`, `session_checkups` append-only |
 | DB-T29 | `T29_delete_my_data_scope.sql` | 6.13 |
 | DB-T30 | `T30_delete_my_data_idempotent.sql` | 6.13 |
 | DB-T31 | `race/T31_race_delete_vs_insert.sh` | 6.13 (M-4), 6.3 |
@@ -58,12 +71,19 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
 | DB-T37 | `T37_rpc_execute_grants.sql` | 6.4 |
 | DB-T38 | `T38_definer_functions_search_path.sql` | 6.1 Nr. 4 |
 | DB-T39 | `T39_set_current_phase_foreign_phase.sql` | 6.4 |
+| DB-T41 | `T41_submit_daily_checkup_scope.sql` | 6.4, 6.9 (L5, F2-6a): `submit_daily_checkup`, `warning_raised`, NEU-7, kein Orakel |
 | DB-T42 | `T42_active_patient_writes_and_undoes.sql` | 6.2, B-24 |
 | DB-T43 | `T43_delete_my_data_with_data.sql` | 6.13 |
 | DB-T44 | `T44_physio_maintains_record_invited_and_deleted.sql` | 6.3 |
 | DB-T45 | `T45_seed_writes_without_binding.sql` | 6.1 Nr. 5 (MINOR-C), 6.3 |
 | DB-T46 | `T46_save_plan_foreign_ids.sql` | 6.7 |
 | DB-T47 | `T47_redeem_attempts_cleanup.sql` | 6.2 |
+| DB-T52 | `T52_question_insert_own_only.sql` | 6.4, 6.10 (L5): `ask_physio`, `patient_questions` |
+| DB-T54 | `T54_question_text_limits.sql` | 6.10, O-34 (L5): Länge 1 bis 500 Zeichen |
+| DB-T55 | `T55_daily_checkup_once_per_day.sql` | 6.4, 6.9 (L5): `already_submitted` |
+| DB-T56 | `T56_daily_checkup_ranges.sql` | 6.2 (L5): Wertebereiche |
+| DB-T57 | `T57_mood_streak_warning.sql` | 6.9, N-16, MINOR-5, MINOR-G (L5): Stimmungs-Kette, je Verletzung |
+| DB-T58 (+T28) | `T58_mood_warning_not_reported_to_patient.sql` | 6.9, C-3, B-5 (L5): Stimmung nicht gemeldet, Patient liest keine Warnzeichen |
 | DB-T59 | `T59_exercise_results_own.sql` | 6.2 |
 | DB-T60 | `T60_session_checkup_scope.sql` | 6.2, 6.4, 12.2 (L4, F2-5a): `submit_session_checkup`, `session_checkups`, `session_checkup_items` |
 | DB-T61 | `T61_injury_id_server_side.sql` | 6.3 (MINOR-4, MINOR-D), 6.14 |
@@ -78,9 +98,14 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
 | DB-T73 | `T73_session_update_columns_only.sql` | 6.2 |
 | DB-T74 | `T74_plan_closed_read_only.sql` | 6.7 |
 | DB-T76 | `T76_templates_practice_scope.sql` | 6.2 |
+| DB-T75 | `T75_limitations_scale.sql` | 6.2, O-19 (L5): `limitations` ein Einzelwert |
+| DB-T77 | `T77_warning_rules_decided.sql` | 6.9, O-2, N-16, MINOR-G (L5): entschiedene Regeln |
 | DB-T78 | `T78_one_active_injury.sql` | 6.8 |
 | DB-T80 | `T80_security_not_date_dependent.sql` | 6.7 Nr. 2/3/5 (MAJOR-2) |
 | DB-T81 | `T81_app_helpers_caller_checked.sql` | 6.1 Nr. 5 (MAJOR-A, MINOR-C, MINOR-9) |
+| DB-T82 | `T82_checkup_warnings_order_independent.sql` | 6.9, MINOR-5 (L5): Reihenfolgeunabhängigkeit |
+| DB-T83 | `T83_late_checkup_accepted.sql` | 6.7 Nr. 3, B-35, MAJOR-B (L5): verspätete Check-ups, Tagesgrenze |
+| DB-T84 | `T84_mood_warnings_one_notification.sql` | 6.9, N-16 (L5, nur Trigger-Teil; `v_wellbeing_overview` in L7) |
 | DB-T85 | `T85_manny_look_patient_only.sql` | 6.4, 6.13, O-41, NIT-1 (N-17) |
 | SR-MINOR-1 | `race/TSR_M1_lock_order_patient_before_invitation.sh` | Sicherheitsreview F2-1R MINOR-1 (Sperrreihenfolge Patient vor Einladung) |
 | SR-MINOR-2 | `TSR_M2_privileged_session_positive_list.sql` | F2-1R MINOR-2 (`app.is_privileged_session()` als Positivliste) |
@@ -152,3 +177,25 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
 - Gleiche ID erneut mit derselben Session: Erfolg ohne Wirkung (Werte der Wiederholung werden nicht
   übernommen).
 - `delete_my_data()` löscht zusätzlich `session_checkup_items` und `session_checkups`.
+
+## Hinweise für L5 (App, `submit_daily_checkup`, `ask_physio`, Migration 09)
+
+- **`submit_daily_checkup(p_id, p_local_day, p_pain, p_wellbeing, p_motivation, p_swelling,
+  p_limitations, p_mood)`** liefert `boolean` (`warning_raised`): es gibt ein Warnzeichen mit
+  `notify_patient = true` und `trigger_checkup_id = p_id`. Die Stimmungs-Kette zählt nie. Die
+  Wiederholung derselben ID liefert dieselbe Antwort. Ein verspäteter Check-up kann für den
+  Folgetag ein `pain_rise` mit seiner eigenen `trigger_checkup_id` erzeugen; dann antwortet **dieser**
+  verspätete Check-up mit `true`, die Wiederholung des Folgetags bleibt unverändert.
+- Fehler (Meldungstext = Code): 42501 `not_allowed` (dauerhaft), `patient_not_active` (nur im
+  Wettlauf mit `delete_my_data`); 22023 `invalid_local_day` (zurückstellen, nicht verwerfen),
+  `invalid_value`, `invalid_limitations`, `id_required` (dauerhaft); P0001 `already_submitted`
+  (zweiter Check-up desselben Tages mit anderer ID; die App wertet das als Erfolg ohne Hinweis),
+  `idempotency_mismatch` (gleiche ID, anderer Patient oder anderer Tag; dauerhaft).
+- Tagesgrenze: `Bindungstag − 1 ≤ local_day ≤ UTC-Datum + 1`, kein Höchstalter (B-35).
+  Prüfreihenfolge: Aufrufer, Sperre, Werte, Tag, erst danach Zugriff auf Check-ups.
+- **`ask_physio(p_id, p_text)`** (`void`): Text 1 bis 500 Zeichen (Leerraum zählt nicht als Inhalt);
+  22023 `invalid_text`, `text_too_long`; gleiche ID erneut = Erfolg ohne Wirkung; fremde ID P0001
+  `idempotency_mismatch`.
+- Der Patient liest `daily_checkups` und `patient_questions` (eigene), aber **nie** `warning_signs`.
+- MINOR-G: `daily_checkups.injury_id` folgt `local_day` (Wechseltag = neue Verletzung, vor allen
+  Verletzungen = früheste); `patient_questions` bleiben bei der beim Eingang aktiven Verletzung.

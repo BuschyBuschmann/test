@@ -36,6 +36,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../backend/outbox_sender.dart';
 import '../logic/clock.dart';
+import '../logic/daily_checkup_draft.dart';
 import '../logic/framework.dart';
 import '../logic/ids.dart';
 import '../logic/json_support.dart';
@@ -553,6 +554,72 @@ class RecordRepository {
     }
     return true;
   }
+
+  // -------------------------------------------------------------------------
+  // Tages-Check-up und Frage an den Physio (Plan F2-6, 8.6, 8.8; Migration 09)
+  // -------------------------------------------------------------------------
+
+  /// Reiht den Tages-Check-up [draft] ein (`submit_daily_checkup`, Fabrik
+  /// `dailyCheckupEntry`): ID aus Patient und Tag des **Öffnens**
+  /// ([dailyCheckupIdFor]), in der Kette [_inTurn], mit dem Schreibtor
+  /// unmittelbar vor dem Einreihen. Idempotent: steht schon ein Eintrag mit
+  /// dieser ID in der Warteschlange, wird nichts doppelt eingereiht (`true`).
+  /// `false`, wenn das Tor zu ist oder der Entwurf unvollständig ist (nichts
+  /// eingereiht). Ein Speicherfehler der Warteschlange wird geworfen (der
+  /// Eintrag steht dann im Arbeitsspeicher und wird gesendet).
+  Future<bool> submitDailyCheckup(DailyCheckupDraft draft) =>
+      _inTurn<bool>(() => _submitDailyCheckup(draft));
+
+  Future<bool> _submitDailyCheckup(DailyCheckupDraft draft) async {
+    if (!writable()) return false;
+    final String id = draft.checkupId(patientId);
+    final bool queued = sender.outbox.entries.any(
+      (OutboxEntry e) =>
+          e.kind == OutboxKind.dailyCheckupSubmit && e.payload['id'] == id,
+    );
+    if (queued) return true;
+    final OutboxEntry? entry = draft.toEntry(
+      entryId: _newId(),
+      now: clock(),
+      patientId: patientId,
+    );
+    if (entry == null) return false;
+    try {
+      await sender.enqueue(entry);
+    } finally {
+      _drain();
+    }
+    return true;
+  }
+
+  /// Reiht die Frage [text] mit der ID [questionId] ein (`ask_physio`,
+  /// Fabrik `questionEntry`), in der Kette [_inTurn], Tor unmittelbar vor
+  /// dem Einreihen. Idempotent je [questionId]. `false`, wenn das Tor zu ist
+  /// (nichts eingereiht). Prüfung von Länge und Inhalt macht der Aufrufer.
+  Future<bool> submitQuestion({
+    required String questionId,
+    required String text,
+  }) => _inTurn<bool>(() async {
+    if (!writable()) return false;
+    final bool queued = sender.outbox.entries.any(
+      (OutboxEntry e) =>
+          e.kind == OutboxKind.questionSubmit && e.payload['id'] == questionId,
+    );
+    if (queued) return true;
+    try {
+      await sender.enqueue(
+        questionEntry(
+          entryId: _newId(),
+          now: clock(),
+          questionId: questionId,
+          text: text,
+        ),
+      );
+    } finally {
+      _drain();
+    }
+    return true;
+  });
 
   /// Eigener Termin (Plan 8.9): neu (ohne [appointmentId]) oder ändern.
   /// Liefert die ID; `null`, wenn das Schreibtor zu ist (nichts eingereiht).

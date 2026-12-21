@@ -10,14 +10,16 @@ BEGIN
   -- Tabellen mit patient_id: nur eigene Zeilen, und eigene sind sichtbar
   FOREACH tbl IN ARRAY ARRAY['injuries', 'plans', 'treaters', 'appointments', 'history_entries', 'consents',
                              'account_events', 'training_sessions', 'exercise_results', 'session_checkups',
-                             'session_checkup_items'] LOOP
+                             'session_checkup_items', 'daily_checkups', 'patient_questions'] LOOP
     PERFORM t.is(t.count(format('SELECT 1 FROM public.%I WHERE patient_id <> %L', tbl, t.id('pat_a1'))), 0::bigint,
                  format('Patient sieht keine fremden Zeilen in %s', tbl));
     PERFORM t.ok(t.count(format('SELECT 1 FROM public.%I WHERE patient_id = %L', tbl, t.id('pat_a1'))) > 0,
                  format('Patient sieht eigene Zeilen in %s', tbl));
   END LOOP;
-  -- ohne Recht bzw. ohne Policy fuer Patienten
-  FOREACH tbl IN ARRAY ARRAY['practices', 'physios', 'invitations', 'redeem_attempts', 'plan_templates'] LOOP
+  -- ohne Recht bzw. ohne Policy fuer Patienten (warning_signs: auch die eigenen nicht, C-3, DB-T58;
+  -- warning_rules: kein Recht)
+  FOREACH tbl IN ARRAY ARRAY['practices', 'physios', 'invitations', 'redeem_attempts', 'plan_templates',
+                             'warning_signs', 'warning_rules'] LOOP
     PERFORM t.ok(t.sees_nothing(format('SELECT 1 FROM public.%I', tbl)), format('Patient sieht nichts in %s', tbl));
   END LOOP;
 END $$;
@@ -30,5 +32,6 @@ SELECT t.is((SELECT string_agg(c.relname, ', ') FROM pg_class c JOIN pg_namespac
               WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v', 'p')
                 AND c.relname NOT IN ('injuries', 'plans', 'treaters', 'appointments', 'history_entries', 'consents',
                   'account_events', 'training_sessions', 'exercise_results', 'session_checkups', 'session_checkup_items', 'practices', 'physios', 'invitations',
+                  'daily_checkups', 'patient_questions', 'warning_signs', 'warning_rules',
                   'redeem_attempts', 'plan_templates', 'patients', 'phases', 'plan_items', 'exercises')),
             NULL, 'jede Tabelle in public ist in diesem Test eingeordnet');

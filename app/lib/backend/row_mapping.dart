@@ -21,6 +21,9 @@ const String kAppointmentColumns =
     'id,treater_id,starts_at,title,location,created_by_role';
 const String kHistoryColumns = 'id,kind,title,occurred_on,note';
 
+/// Eigene Fragen an den Physio (Migration 09, nur SELECT; F2-6b2).
+const String kQuestionColumns = 'id,text,created_at,status,discussed_at';
+
 PatientInfo patientFromRow(Json r) {
   final PatientStatus? status = PatientStatus.fromDb(reqString(r, 'status'));
   if (status == null) unreadable('patients.status: unbekannter Wert');
@@ -126,3 +129,32 @@ HistoryEntry historyFromRow(Json r) => HistoryEntry(
   occurredOn: optDay(r, 'occurred_on'),
   note: optStringOrNull(r, 'note'),
 );
+
+PatientQuestion questionFromRow(Json r) {
+  final QuestionStatus? status = QuestionStatus.fromDb(reqString(r, 'status'));
+  if (status == null) unreadable('patient_questions.status: unbekannter Wert');
+  return PatientQuestion(
+    id: reqString(r, 'id'),
+    text: reqString(r, 'text'),
+    createdAt: reqInstant(r, 'created_at'),
+    status: status,
+    discussedAt: optInstant(r, 'discussed_at'),
+  );
+}
+
+/// `warning_raised` aus der Antwort von `submit_daily_checkup`
+/// (`RETURNS boolean`, Migration 09). Gegen den echten PostgREST-Pfad nicht
+/// ausprobiert (Plan X2-L5): angenommen wird der Wert selbst, eine Liste mit
+/// genau einem Wert oder eine Zeile mit dem Funktionsnamen als Schlüssel. Jede
+/// andere Form gilt als `false` (dann fehlt nur der Hinweis, der Check-up ist
+/// trotzdem gespeichert; Plan E4).
+bool warningRaisedFromRpc(Object? answer) {
+  if (answer is bool) return answer;
+  if (answer is List && answer.length == 1) {
+    return warningRaisedFromRpc(answer.single);
+  }
+  if (answer is Map && answer.length == 1) {
+    return answer['submit_daily_checkup'] == true;
+  }
+  return false;
+}

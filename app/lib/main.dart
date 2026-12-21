@@ -22,6 +22,7 @@ import 'backend/supabase_bootstrap.dart';
 import 'backend/supabase_config.dart';
 import 'data/account_deleter.dart';
 import 'data/account_repository.dart';
+import 'data/checkup_store.dart';
 import 'data/data_eraser.dart';
 import 'data/display_store.dart';
 import 'data/framework_cache.dart';
@@ -101,11 +102,13 @@ ProductionBackend buildProductionBackend({
   final StoreOutboxStore outboxStore = StoreOutboxStore(kv);
   final StoreFrameworkCache cache = StoreFrameworkCache(kv);
   final StoreSessionStore sessionStore = StoreSessionStore(kv);
+  final StoreCheckupStore checkupStore = StoreCheckupStore(kv);
   final List<DataEraser> erasers = <DataEraser>[
     stateStore,
     cache,
     outboxStore,
     sessionStore,
+    checkupStore,
     ?display,
   ];
 
@@ -142,6 +145,7 @@ ProductionBackend buildProductionBackend({
     accounts: AccountRepository(backend: backend, sender: sender, clock: now),
     clock: now,
     sessionStore: sessionStore,
+    checkupStore: checkupStore,
     cues: SessionCues(
       output: cueOutput ?? const SystemCueOutput(),
       settings: () => display?.settings ?? const DisplaySettings(),

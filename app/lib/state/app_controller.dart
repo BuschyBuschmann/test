@@ -635,14 +635,21 @@ class AppController extends ChangeNotifier {
   /// Tauscht die gezeigte Plan-Position [itemId] am angezeigten Tag [forDay]
   /// (`plan_training.applySwap`, B2-6); Reihenfolge wie [checkPlanItem].
   /// [PlanStepResult.itemId] ist danach die gezeigte Position. Haken und
-  /// Streak bleiben unberührt. Ohne Konto (Demo) wirkungslos.
+  /// Streak bleiben unberührt. Ohne Konto (Demo) wirkungslos. [pain] ist der
+  /// Schmerz des heutigen Tages-Check-ups (gekürzte Liste, F2-6).
   PlanStepResult swapPlanItem({
     required Plan plan,
     required LocalDay forDay,
     required String itemId,
+    int? pain,
   }) => _planStep(
-    (AppState s) =>
-        plan_training.applySwap(s, plan: plan, forDay: forDay, itemId: itemId),
+    (AppState s) => plan_training.applySwap(
+      s,
+      plan: plan,
+      forDay: forDay,
+      itemId: itemId,
+      pain: pain,
+    ),
   );
 
   /// Entfernt die gezeigte Plan-Position [itemId] am angezeigten Tag
@@ -653,6 +660,7 @@ class AppController extends ChangeNotifier {
     required Plan plan,
     required LocalDay forDay,
     required String itemId,
+    int? pain,
   }) {
     final PlanStepResult step = _planStep(
       (AppState s) => plan_training.applyRemove(
@@ -660,6 +668,7 @@ class AppController extends ChangeNotifier {
         plan: plan,
         forDay: forDay,
         itemId: itemId,
+        pain: pain,
       ),
     );
     if (!step.applied || step.dayChanged) {

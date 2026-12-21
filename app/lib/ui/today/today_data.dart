@@ -134,6 +134,9 @@ class TodayData {
   /// - Rückkehr zum Sport: Gesamtwochen M des Plans (N7), Woche aus der
   ///   Kalenderrechnung seit dem Bezugsdatum wie im Demo.
   /// - [unsentCount] ist `deferredCount + blockedCount` (A10).
+  /// - [pain] ist der Schmerz des heutigen Tages-Check-ups
+  ///   (`BackendSession.todayPain`, F2-6): ab der Schwelle die gekürzte
+  ///   Fassung, dieselbe wie beim Abhaken, in Detail, Packliste und Session.
   factory TodayData.fromPlan({
     required AppState state,
     required LocalDay today,
@@ -142,6 +145,7 @@ class TodayData {
     bool stale = false,
     DateTime? staleSince,
     int unsentCount = 0,
+    int? pain,
   }) {
     final StreakView streak = StreakEngine.view(state.streak);
     final PathViewModel model = derived.model;
@@ -154,6 +158,7 @@ class TodayData {
             plan: plan,
             day: state.day,
             timeChoice: state.prefs.timeChoice,
+            pain: pain,
           );
     // „Alles entfernt“: Die Liste ist leer, weil der Nutzer die offenen
     // Übungen entfernt hat (ohne Entfernen stünde etwas darauf).
@@ -166,6 +171,7 @@ class TodayData {
           plan: plan,
           day: state.day.copyWith(removed: const <String>[]),
           timeChoice: state.prefs.timeChoice,
+          pain: pain,
         ).isNotEmpty;
     final Set<String> listedIds = <String>{
       for (final PlanItem i in listed) i.id,

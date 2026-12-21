@@ -209,6 +209,7 @@ void main() {
       kOutboxStorageKey,
       kDeletionStorageKey,
       kSessionStorageKey,
+      kCheckupStorageKey,
     });
   });
 }

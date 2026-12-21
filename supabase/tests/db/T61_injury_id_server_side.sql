@@ -4,6 +4,8 @@
 -- ihrer Session; Session eines anderen Patienten -> 42501, nichts geschrieben.
 -- (session_checkups ab L4 ueber submit_session_checkup, daily_checkups/patient_questions ab L5; Verletzungswechsel per Admin
 -- nachgebildet, start_new_injury folgt in L7.)
+-- MINOR-G (L5): daily_checkups gehoeren zu der an local_day aktiven Verletzung (am Wechseltag zur NEUEN,
+-- vor allen Verletzungen zur fruehesten), patient_questions zur beim Eingang aktiven Verletzung.
 \set ON_ERROR_STOP 1
 \o /dev/null
 SELECT t.seed_base();
@@ -37,11 +39,51 @@ SELECT t.throws(format('SELECT public.submit_session_checkup(%L, %L, %L, 3, ''[]
 SELECT t.as_admin();
 SELECT t.is((SELECT count(*) FROM public.exercise_results WHERE id = t.id('er_minor_d')), 0::bigint, 'nichts geschrieben');
 SELECT t.is((SELECT count(*) FROM public.session_checkups WHERE id = t.id('sc_minor_d')), 0::bigint, 'Check-up: nichts geschrieben');
--- Verletzungswechsel (Nachbildung start_new_injury)
-UPDATE public.injuries SET closed_on = t.today() WHERE id = :'injury_old';
+-- Tages-Check-up und Frage vor dem Wechsel: einzige Verletzung
+SELECT t.as_user(t.id('anon_a1'), true);
+SELECT t.cu('dc61_before', t.today() + 1);
+SELECT t.is((SELECT injury_id FROM public.daily_checkups WHERE id = t.id('dc61_before')), :'injury_old'::uuid, 'Tages-Check-up vor dem Wechsel -> Verletzung');
+SELECT public.ask_physio(t.id('q61_before'), 'Frage vor dem Wechsel');
+SELECT t.is((SELECT injury_id FROM public.patient_questions WHERE id = t.id('q61_before')), :'injury_old'::uuid, 'Frage vor dem Wechsel -> aktive Verletzung');
+SELECT t.as_admin();
+DELETE FROM public.warning_signs WHERE patient_id = t.id('pat_a1');
+DELETE FROM public.daily_checkups WHERE patient_id = t.id('pat_a1');
+SELECT t.as_user(t.id('anon_a1'), true);
+-- Verletzungswechsel (Nachbildung start_new_injury); die alte Verletzung laeuft 10 Tage bis zum Wechseltag heute
+SELECT t.as_admin();
+UPDATE public.injuries SET closed_on = t.today(), started_on = t.today() - 10 WHERE id = :'injury_old';
 UPDATE public.plans SET closed = true WHERE id = :'plan_old';
 INSERT INTO public.injuries (id, patient_id, label, reference_date, started_on) VALUES (t.id('inj_new'), t.id('pat_a1'), 'Neu', t.today(), t.today());
 INSERT INTO public.plans (id, patient_id, injury_id) VALUES (t.id('plan_new'), t.id('pat_a1'), t.id('inj_new'));
+-- MINOR-G (Trigger): Tag innerhalb der alten Verletzung, Wechseltag, Tag nach dem Wechsel, Tag vor allen Verletzungen
+SELECT t.as_service();
+INSERT INTO public.daily_checkups (id, patient_id, local_day, pain, wellbeing, motivation, swelling, limitations, mood) VALUES
+  (t.id('dc61_in_old'), t.id('pat_a1'), t.today() - 5, 1, 3, 3, 0, 'none', 3),
+  (t.id('dc61_switch'), t.id('pat_a1'), t.today(), 1, 3, 3, 0, 'none', 3),
+  (t.id('dc61_after'), t.id('pat_a1'), t.today() + 1, 1, 3, 3, 0, 'none', 3),
+  (t.id('dc61_before_all'), t.id('pat_a1'), t.today() - 30, 1, 3, 3, 0, 'none', 3);
+SELECT t.as_admin();
+SELECT t.is((SELECT injury_id FROM public.daily_checkups WHERE id = t.id('dc61_in_old')), :'injury_old'::uuid, 'MINOR-G: Tag in der alten Verletzung -> alte Verletzung');
+SELECT t.is((SELECT injury_id FROM public.daily_checkups WHERE id = t.id('dc61_switch')), t.id('inj_new'), 'MINOR-G: Wechseltag -> NEUE Verletzung (Nutzerentscheid)');
+SELECT t.is((SELECT injury_id FROM public.daily_checkups WHERE id = t.id('dc61_after')), t.id('inj_new'), 'MINOR-G: Tag nach dem Wechsel -> neue Verletzung');
+SELECT t.is((SELECT injury_id FROM public.daily_checkups WHERE id = t.id('dc61_before_all')), :'injury_old'::uuid, 'MINOR-G: Tag vor allen Verletzungen -> fruehesten Verletzung');
+-- Tag nach dem Wechsel bei offener neuer Verletzung
+SELECT t.is(app.injury_for_patient_day(t.id('pat_a1'), t.today() + 5), t.id('inj_new'), 'offene neue Verletzung, spaeterer Tag -> neue Verletzung');
+DELETE FROM public.warning_signs WHERE patient_id = t.id('pat_a1');
+DELETE FROM public.daily_checkups WHERE patient_id = t.id('pat_a1');
+SELECT t.as_user(t.id('anon_a1'), true);
+-- ueber die RPC (Client-Pfad): Wechseltag und Folgetag -> neue Verletzung
+SELECT t.cu('dc61_rpc_switch', t.today());
+SELECT t.is((SELECT injury_id FROM public.daily_checkups WHERE id = t.id('dc61_rpc_switch')), t.id('inj_new'), 'RPC: Check-up am Wechseltag -> neue Verletzung');
+SELECT t.cu('dc61_rpc_late', t.today() - 1);
+SELECT t.is((SELECT injury_id FROM public.daily_checkups WHERE id = t.id('dc61_rpc_late')), :'injury_old'::uuid, 'RPC: verspaeteter Check-up des Vortags (nach dem Wechsel gesendet) -> alte Verletzung');
+-- Frage: aktive Verletzung beim Eingang (B-32), nicht nach Tag
+SELECT public.ask_physio(t.id('q61_after'), 'Frage nach dem Wechsel');
+SELECT t.is((SELECT injury_id FROM public.patient_questions WHERE id = t.id('q61_after')), t.id('inj_new'), 'Frage nach dem Wechsel -> aktive (neue) Verletzung');
+SELECT t.is((SELECT injury_id FROM public.patient_questions WHERE id = t.id('q61_before')), :'injury_old'::uuid, 'Frage vor dem Wechsel behaelt die alte Verletzung');
+-- Client-Wert wird nicht angenommen: kein INSERT-Grant, die RPC kennt keinen injury_id-Parameter
+SELECT t.throws(format('INSERT INTO public.daily_checkups (id, patient_id, injury_id, local_day, pain, wellbeing, motivation, swelling, limitations, mood) VALUES (gen_random_uuid(), %L, %L, current_date, 3, 3, 3, 0, ''none'', 3)',
+                t.id('pat_a1'), :'injury_a3'), '42501', 'Tages-Check-up: direktes INSERT mit gefaelschter injury_id verweigert');
 SELECT t.as_user(t.id('anon_a1'), true);
 -- offline gespeicherte Session des alten Tags mit altem plan_id, nach dem Wechsel gesendet
 INSERT INTO public.training_sessions (id, patient_id, plan_id, local_day, mode)
@@ -60,9 +102,20 @@ SELECT t.is((SELECT injury_id FROM public.session_checkups WHERE id = t.id('sc_n
 SELECT t.as_admin();
 SELECT t.is((SELECT count(*) FROM pg_trigger WHERE tgname = 't20_set_injury_id'
               AND tgrelid IN ('public.training_sessions'::regclass, 'public.exercise_results'::regclass,
-                              'public.session_checkups'::regclass)), 3::bigint,
+                              'public.session_checkups'::regclass, 'public.daily_checkups'::regclass,
+                              'public.patient_questions'::regclass)), 5::bigint,
             'Trigger t20_set_injury_id an allen Tabellen mit injury_id (L2)');
 SELECT t.is((SELECT string_agg(c.relname, ', ') FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
               WHERE n.nspname = 'public' AND a.attname = 'injury_id' AND c.relkind = 'r' AND c.relname NOT IN ('plans')
                 AND NOT EXISTS (SELECT 1 FROM pg_trigger tg WHERE tg.tgrelid = c.oid AND tg.tgname = 't20_set_injury_id')), NULL,
             'Pflichtliste 6.14: jede Patienten-Tabelle mit injury_id hat den Trigger (plans: per RPC)');
+-- Luecke nach close_injury: alle Verletzungen geschlossen, Tag nach dem Ende -> zuletzt gestartete (F3 der Migration 09)
+SELECT t.as_admin();
+UPDATE public.injuries SET closed_on = t.today() + 1 WHERE id = t.id('inj_new');
+SELECT t.is((SELECT count(*) FROM public.injuries WHERE patient_id = t.id('pat_a1') AND closed_on IS NULL), 0::bigint, 'alle Verletzungen des Patienten geschlossen');
+SELECT t.is(app.injury_for_patient_day(t.id('pat_a1'), t.today() + 5), t.id('inj_new'), 'Luecke nach close_injury (Tag nach allen Enden) -> zuletzt gestartete Verletzung');
+SELECT t.is(app.injury_for_patient_day(t.id('pat_a1'), t.today() - 20), :'injury_old'::uuid, 'Tag vor allen Verletzungen -> fruehste');
+SELECT t.as_service();
+INSERT INTO public.daily_checkups (id, patient_id, local_day, pain, wellbeing, motivation, swelling, limitations, mood) VALUES (t.id('dc61_gap'), t.id('pat_a1'), t.today() + 5, 1, 3, 3, 0, 'none', 3);
+SELECT t.as_admin();
+SELECT t.is((SELECT injury_id FROM public.daily_checkups WHERE id = t.id('dc61_gap')), t.id('inj_new'), 'Check-up in der Luecke nach close_injury -> zuletzt gestartete Verletzung, kein Fehler');

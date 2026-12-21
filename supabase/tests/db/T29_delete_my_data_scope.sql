@@ -1,5 +1,5 @@
 -- DB-T29 delete_my_data_scope (Plan 12.2, 6.13, O-9): loescht die Patientendaten (training_sessions,
--- exercise_results, session_checkups (+ Positionen), eigene appointments, consents, account_events; manny_look = null); Physio-Eintraege
+-- exercise_results, session_checkups (+ Positionen), daily_checkups, warning_signs, patient_questions, eigene appointments, consents, account_events; manny_look = null); Physio-Eintraege
 -- bleiben; status = access_deleted, auth_user_id = NULL, offene Einladungen widerrufen, Auth-Konto weg.
 \set ON_ERROR_STOP 1
 \o /dev/null
@@ -13,6 +13,9 @@ CREATE TEMP TABLE other_before AS
   UNION ALL SELECT 'er', count(*) FROM public.exercise_results WHERE patient_id = t.id('pat_a3')
   UNION ALL SELECT 'sc', count(*) FROM public.session_checkups WHERE patient_id = t.id('pat_a3')
   UNION ALL SELECT 'sci', count(*) FROM public.session_checkup_items WHERE patient_id = t.id('pat_a3')
+  UNION ALL SELECT 'dc', count(*) FROM public.daily_checkups WHERE patient_id = t.id('pat_a3')
+  UNION ALL SELECT 'ws', count(*) FROM public.warning_signs WHERE patient_id = t.id('pat_a3')
+  UNION ALL SELECT 'pq', count(*) FROM public.patient_questions WHERE patient_id = t.id('pat_a3')
   UNION ALL SELECT 'apt', count(*) FROM public.appointments WHERE patient_id = t.id('pat_a3')
   UNION ALL SELECT 'c', count(*) FROM public.consents WHERE patient_id = t.id('pat_a3');
 
@@ -23,6 +26,9 @@ SELECT t.is((SELECT count(*) FROM public.training_sessions WHERE patient_id = t.
 SELECT t.is((SELECT count(*) FROM public.exercise_results WHERE patient_id = t.id('pat_a1')), 0::bigint, 'exercise_results geloescht');
 SELECT t.is((SELECT count(*) FROM public.session_checkups WHERE patient_id = t.id('pat_a1')), 0::bigint, 'session_checkups geloescht');
 SELECT t.is((SELECT count(*) FROM public.session_checkup_items WHERE patient_id = t.id('pat_a1')), 0::bigint, 'session_checkup_items geloescht');
+SELECT t.is((SELECT count(*) FROM public.daily_checkups WHERE patient_id = t.id('pat_a1')), 0::bigint, 'daily_checkups geloescht');
+SELECT t.is((SELECT count(*) FROM public.warning_signs WHERE patient_id = t.id('pat_a1')), 0::bigint, 'warning_signs geloescht');
+SELECT t.is((SELECT count(*) FROM public.patient_questions WHERE patient_id = t.id('pat_a1')), 0::bigint, 'patient_questions geloescht');
 SELECT t.is((SELECT count(*) FROM public.appointments WHERE patient_id = t.id('pat_a1') AND created_by_role = 'patient'), 0::bigint, 'eigene Termine geloescht');
 SELECT t.is((SELECT count(*) FROM public.consents WHERE patient_id = t.id('pat_a1')), 0::bigint, 'consents geloescht');
 SELECT t.is((SELECT count(*) FROM public.account_events WHERE patient_id = t.id('pat_a1')), 0::bigint, 'account_events geloescht');
@@ -47,6 +53,9 @@ SELECT t.is((SELECT count(*) FROM (
   UNION ALL SELECT 'er', count(*) FROM public.exercise_results WHERE patient_id = t.id('pat_a3')
   UNION ALL SELECT 'sc', count(*) FROM public.session_checkups WHERE patient_id = t.id('pat_a3')
   UNION ALL SELECT 'sci', count(*) FROM public.session_checkup_items WHERE patient_id = t.id('pat_a3')
+  UNION ALL SELECT 'dc', count(*) FROM public.daily_checkups WHERE patient_id = t.id('pat_a3')
+  UNION ALL SELECT 'ws', count(*) FROM public.warning_signs WHERE patient_id = t.id('pat_a3')
+  UNION ALL SELECT 'pq', count(*) FROM public.patient_questions WHERE patient_id = t.id('pat_a3')
   UNION ALL SELECT 'apt', count(*) FROM public.appointments WHERE patient_id = t.id('pat_a3')
   UNION ALL SELECT 'c', count(*) FROM public.consents WHERE patient_id = t.id('pat_a3')
   EXCEPT SELECT * FROM other_before) x), 0::bigint, 'Daten anderer Patienten unveraendert');

@@ -26,6 +26,7 @@ void main() {
       kTreaterColumns,
       kAppointmentColumns,
       kHistoryColumns,
+      kQuestionColumns,
     ]) {
       expect(cols.contains('*'), isFalse);
       expect(cols.contains(' '), isFalse);
@@ -217,5 +218,45 @@ void main() {
       }),
       throwsA(isA<UnreadableDataException>()),
     );
+  });
+
+  test('Frage an den Physio (patient_questions)', () {
+    final PatientQuestion q = questionFromRow(<String, Object?>{
+      'id': 'q1',
+      'text': 'Wann darf ich joggen?',
+      'created_at': '2026-10-09T08:00:00Z',
+      'status': 'discussed',
+      'discussed_at': '2026-10-13T10:00:00Z',
+    });
+    expect(q.status, QuestionStatus.discussed);
+    expect(q.discussedAt, DateTime.utc(2026, 10, 13, 10));
+    expect(
+      () => questionFromRow(<String, Object?>{
+        'id': 'q1',
+        'text': 'x',
+        'created_at': '2026-10-09T08:00:00Z',
+        'status': 'answered',
+      }),
+      throwsA(isA<UnreadableDataException>()),
+    );
+  });
+
+  test('warning_raised aus der RPC-Antwort (Form unverifiziert, X2-L5)', () {
+    expect(warningRaisedFromRpc(true), isTrue);
+    expect(warningRaisedFromRpc(false), isFalse);
+    expect(warningRaisedFromRpc(<Object?>[true]), isTrue);
+    expect(
+      warningRaisedFromRpc(<String, Object?>{'submit_daily_checkup': true}),
+      isTrue,
+    );
+    for (final Object? other in <Object?>[
+      null,
+      'true',
+      1,
+      <Object?>[true, true],
+      <String, Object?>{'x': true},
+    ]) {
+      expect(warningRaisedFromRpc(other), isFalse, reason: '$other');
+    }
   });
 }

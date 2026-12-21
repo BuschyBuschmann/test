@@ -21,6 +21,7 @@
 import 'app_state.dart';
 import 'clock.dart';
 import 'day_program.dart';
+import 'fallback_today.dart';
 import 'framework.dart';
 import 'path_derivation.dart';
 import 'plan_today.dart';
@@ -54,18 +55,44 @@ class PlanTrainingStep {
 /// (`day.removed`) fallen weg. Unbekannte oder schon gelistete Tausch-Ziele
 /// bleiben unbeachtet. Grundlage für Abhaken, Session-Momentaufnahme und
 /// Anzeige (eine Stelle für alle, Plan F2-4b2 Risiko 5).
+///
+/// [pain] ist der Schmerz aus dem **heutigen** Tages-Check-up (F2-6, 8.7);
+/// ab `kPainShorteningThreshold` ist es die gekürzte Fassung
+/// ([fallbackToday]), sonst (und bei `null`, ohne Check-up) die Füllregel wie
+/// bisher. Heute, Detail, Packliste und Session lesen dieselbe Liste, die
+/// `id`s der Positionen bleiben (Haken und Streak unberührt); nur die
+/// leichtere Variante trägt ihre eigene `id`, schon abgehakte Positionen
+/// bleiben unverändert gelistet.
 List<PlanItem> planItemsForDay({
   required Plan plan,
   required DayProgramState day,
   required int timeChoice,
+  int? pain,
 }) => List<PlanItem>.unmodifiable(<PlanItem>[
   for (final _PlanSlot s in _planSlots(
     plan: plan,
     day: day,
     timeChoice: timeChoice,
+    pain: pain,
   ))
     s.shown,
 ]);
+
+/// Ist die Heute-Liste für [day] gekürzt (Hinweis „Heute etwas kürzer“)?
+/// Nur wahr, wenn [pain] die Schwelle erreicht **und** sich die Liste dadurch
+/// wirklich ändert.
+bool isTodayShortened({
+  required Plan plan,
+  required DayProgramState day,
+  required int timeChoice,
+  required int? pain,
+}) => fallbackToday(
+  plan: plan,
+  localDay: day.dayKey,
+  timeChoice: timeChoice,
+  pain: pain,
+  keepItemIds: day.checked.toSet(),
+).shortened;
 
 /// Ein Platz der Heute-Liste: die Basis-Position der Füllregel ([baseId]) und
 /// die gezeigte Position ([shown], nach einem Tausch die eingetauschte).
@@ -77,37 +104,57 @@ class _PlanSlot {
 }
 
 /// Basis-IDs der Füllregel für [day] (ohne Tausch und Entfernen).
-List<String> _baseIds(Plan plan, DayProgramState day, int timeChoice) =>
-    <String>[
-      for (final PlanItem i in buildTodayPlan(
-        plan: plan,
-        localDay: day.dayKey,
-        timeChoice: timeChoice,
-      ).items)
-        i.id,
-    ];
+List<String> _baseIds(
+  Plan plan,
+  DayProgramState day,
+  int timeChoice,
+  int? pain,
+) => <String>[
+  for (final ShortenedSlot s in _baseSlots(plan, day, timeChoice, pain))
+    s.baseId,
+];
+
+List<ShortenedSlot> _baseSlots(
+  Plan plan,
+  DayProgramState day,
+  int timeChoice,
+  int? pain,
+) => fallbackToday(
+  plan: plan,
+  localDay: day.dayKey,
+  timeChoice: timeChoice,
+  pain: pain,
+  keepItemIds: day.checked.toSet(),
+).slots;
 
 List<_PlanSlot> _planSlots({
   required Plan plan,
   required DayProgramState day,
   required int timeChoice,
+  int? pain,
 }) {
-  final List<PlanItem> base = buildTodayPlan(
-    plan: plan,
-    localDay: day.dayKey,
-    timeChoice: timeChoice,
-  ).items;
-  final Set<String> baseIds = <String>{for (final PlanItem i in base) i.id};
+  final List<ShortenedSlot> base = _baseSlots(plan, day, timeChoice, pain);
+  final Set<String> baseIds = <String>{
+    for (final ShortenedSlot s in base) s.baseId,
+  };
   final List<_PlanSlot> out = <_PlanSlot>[];
-  for (final PlanItem item in base) {
-    PlanItem shown = item;
-    final String? inId = day.swapped[item.id];
+  for (final ShortenedSlot slot in base) {
+    PlanItem shown = slot.shown;
+    final String? inId = day.swapped[slot.baseId];
+    bool swappedIn = false;
     if (inId != null && !baseIds.contains(inId)) {
-      shown = plan.itemById(inId) ?? item;
+      final PlanItem? target = plan.itemById(inId);
+      if (target != null) {
+        shown = target;
+        swappedIn = true;
+      }
     }
     if (day.removed.contains(shown.id)) continue;
+    // Eine entfernte Position bleibt auch dann weg, wenn an ihre Stelle erst
+    // durch die Kürzung eine leichtere Variante tritt.
+    if (!swappedIn && day.removed.contains(slot.baseId)) continue;
     if (out.any((_PlanSlot s) => s.shown.id == shown.id)) continue;
-    out.add(_PlanSlot(item.id, shown));
+    out.add(_PlanSlot(slot.baseId, shown));
   }
   return out;
 }
@@ -127,12 +174,14 @@ PlanItem? planSwapTarget({
   required DayProgramState day,
   required int timeChoice,
   required String itemId,
+  int? pain,
 }) {
   if (day.checked.contains(itemId)) return null;
   final List<_PlanSlot> slots = _planSlots(
     plan: plan,
     day: day,
     timeChoice: timeChoice,
+    pain: pain,
   );
   _PlanSlot? slot;
   for (final _PlanSlot s in slots) {
@@ -142,7 +191,7 @@ PlanItem? planSwapTarget({
   final String slotBase = slot.baseId;
   final Set<String> excluded = <String>{
     for (final _PlanSlot s in slots) s.shown.id,
-    for (final String id in _baseIds(plan, day, timeChoice))
+    for (final String id in _baseIds(plan, day, timeChoice, pain))
       if (id != slotBase) id,
     ...day.removed,
     ...day.checked,
@@ -379,6 +428,7 @@ PlanTrainingStep applySwap(
   required Plan plan,
   required LocalDay forDay,
   required String itemId,
+  int? pain,
 }) {
   final DayProgramState d = s.day;
   if (forDay != d.dayKey || d.checked.contains(itemId)) {
@@ -390,6 +440,7 @@ PlanTrainingStep applySwap(
     day: d,
     timeChoice: timeChoice,
     itemId: itemId,
+    pain: pain,
   );
   if (target == null) return PlanTrainingStep(state: s, applied: false);
   String? slotBase;
@@ -397,6 +448,7 @@ PlanTrainingStep applySwap(
     plan: plan,
     day: d,
     timeChoice: timeChoice,
+    pain: pain,
   )) {
     if (slot.shown.id == itemId) slotBase = slot.baseId;
   }
@@ -421,6 +473,7 @@ PlanTrainingStep applyRemove(
   required Plan plan,
   required LocalDay forDay,
   required String itemId,
+  int? pain,
 }) {
   final DayProgramState d = s.day;
   if (forDay != d.dayKey ||
@@ -432,6 +485,7 @@ PlanTrainingStep applyRemove(
     plan: plan,
     day: d,
     timeChoice: s.prefs.timeChoice,
+    pain: pain,
   ).any((PlanItem i) => i.id == itemId);
   if (!listed) return PlanTrainingStep(state: s, applied: false);
   return PlanTrainingStep(

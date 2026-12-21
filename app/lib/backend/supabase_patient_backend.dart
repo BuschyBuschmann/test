@@ -223,6 +223,16 @@ class SupabasePatientBackend implements PatientBackend {
       ))
         historyFromRow(r),
     ];
+    // Eigene Fragen an den Physio (RLS: nur die des Patienten).
+    final List<PatientQuestion> questions = <PatientQuestion>[
+      for (final Json r in _rows(
+        await _client
+            .from('patient_questions')
+            .select(kQuestionColumns)
+            .order('created_at'),
+      ))
+        questionFromRow(r),
+    ];
 
     return (
       framework: Framework(
@@ -233,6 +243,7 @@ class SupabasePatientBackend implements PatientBackend {
         treaters: treaters,
         appointments: appointments,
         history: history,
+        questions: questions,
       ),
       versionBefore: versionBefore,
       versionAfter: versionAfter,
@@ -262,7 +273,7 @@ class SupabasePatientBackend implements PatientBackend {
   ];
 
   @override
-  Future<void> send(OutboxEntry entry) => _guard(() async {
+  Future<SendAnswer> send(OutboxEntry entry) => _guard(() async {
     final Json p = entry.payload;
     switch (entry.kind) {
       case OutboxKind.trainingSessionUpsert:
@@ -293,7 +304,13 @@ class SupabasePatientBackend implements PatientBackend {
       case OutboxKind.sessionCheckupSubmit:
         await _client.rpc('submit_session_checkup', params: _prefixed(p));
       case OutboxKind.dailyCheckupSubmit:
-        await _client.rpc('submit_daily_checkup', params: _prefixed(p));
+        // Rückkanal (F2-6b2): `warning_raised` zur Sitzung; der Rest der
+        // Antwort wird nicht gelesen.
+        final Object? answer = await _client.rpc(
+          'submit_daily_checkup',
+          params: _prefixed(p),
+        );
+        return SendAnswer(warningRaised: warningRaisedFromRpc(answer));
       case OutboxKind.questionSubmit:
         await _client.rpc('ask_physio', params: _prefixed(p));
       case OutboxKind.appointmentUpsert:
@@ -312,6 +329,7 @@ class SupabasePatientBackend implements PatientBackend {
       case OutboxKind.mannyLookSet:
         await _client.rpc('set_manny_look', params: _prefixed(p));
     }
+    return SendAnswer.none;
   });
 
   Future<void> _insertIgnoringDuplicates(String table, Json row) async {

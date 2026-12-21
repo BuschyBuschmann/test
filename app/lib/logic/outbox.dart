@@ -32,6 +32,13 @@
 //    `foreign_training_session`), wird es ebenso gehalten statt verworfen.
 // Endgültig entfernt werden gehaltene Einträge nur durch Erfolg oder „Alles
 // löschen“ (wie zurückgestellte).
+//
+// Frage an den Physio (F2-6b2, Nutzerentscheid zu Ergänzung 5, offene
+// Entscheidung 3): Eine dauerhaft abgelehnte Frage wird nicht verworfen,
+// sondern gehalten ([kHeldQuestionMarker]); sie hängt an keiner Session, wird
+// nie freigegeben und verschwindet nur mit „Alles löschen“ bzw. Neubindung.
+// Die übrigen Fehlerklassen bleiben unverändert (`already_submitted` beim
+// Tages-Check-up = Erfolg, `invalid_local_day` = zurückgestellt).
 import 'backend_failure.dart';
 import 'json_support.dart';
 
@@ -117,6 +124,9 @@ class OutboxEntry {
   final String? blockedBy;
 
   bool get isBlocked => blockedBy != null;
+
+  /// Eine dauerhaft abgelehnte Frage, die bis „Alles löschen“ gehalten wird.
+  bool get isHeldQuestion => blockedBy == kHeldQuestionMarker;
 
   /// Session-ID, wenn dies ein `training_session_upsert` ist.
   String? get upsertSessionId => kind == OutboxKind.trainingSessionUpsert
@@ -251,6 +261,16 @@ class Outbox {
   Outbox hold(String entryId, {String? lastError}) {
     final OutboxEntry? target = byId(entryId);
     if (target == null) return this;
+    if (target.kind == OutboxKind.questionSubmit) {
+      // Frage: an keiner Session, gehalten bis „Alles löschen“.
+      return replace(
+        target.copyWith(
+          attempts: target.attempts + 1,
+          lastError: lastError,
+          blockedBy: kHeldQuestionMarker,
+        ),
+      );
+    }
     final String? session = target.upsertSessionId ?? _dependency(target);
     if (session == null) return this;
     final OutboxEntry held = target.copyWith(
@@ -365,6 +385,33 @@ class Outbox {
 // Fehlerklassen (Plan 8.11)
 // ---------------------------------------------------------------------------
 
+/// `blockedBy` einer dauerhaft abgelehnten Frage (keine Session-ID: die
+/// Session-IDs sind UUIDs, dieser Wert kollidiert nie mit ihnen; so gibt
+/// [Outbox.releaseSession] die Frage nie frei).
+const String kHeldQuestionMarker = 'question';
+
+/// Antwort des Servers auf einen gesendeten Eintrag, soweit die App sie
+/// braucht (F2-6b2, Rückkanal). Nur `submit_daily_checkup` liefert etwas:
+/// `warning_raised` (Warnzeichen mit `notify_patient` für genau diesen
+/// Check-up). Ein als Erfolg gewerteter Fehler (`23505`,
+/// `already_submitted`) liefert [none]. Kein Wert, kein Grund, keine Zahl.
+class SendAnswer {
+  const SendAnswer({this.warningRaised = false});
+
+  static const SendAnswer none = SendAnswer();
+
+  final bool warningRaised;
+}
+
+/// Ein erfolgreich gesendeter Eintrag mit der Antwort des Servers
+/// ([OutboxSender] meldet ihn synchron, bevor er die Warteschlange verlässt).
+class OutboxDelivery {
+  const OutboxDelivery(this.entry, this.answer);
+
+  final OutboxEntry entry;
+  final SendAnswer answer;
+}
+
 /// Was mit einem Eintrag nach einer Antwort geschieht.
 enum OutboxVerdict {
   /// Gesendet oder idempotent bereits vorhanden: entfernen.
@@ -381,11 +428,14 @@ enum OutboxVerdict {
   defer,
 
   /// Dauerhaft (`42501`, andere 4xx): verwerfen; blockiert die folgenden nicht.
+  /// Nicht für Fragen an den Physio (die werden gehalten, [hold]).
   discard,
 
   /// Session dauerhaft abgelehnt bzw. Ergebnis ohne Session (F2-3K): nicht
   /// verwerfen, sondern mit den abhängigen Einträgen halten, bis die Session
   /// neu aufgebaut ist ([Outbox.hold]). Blockiert unabhängige Einträge nicht.
+  /// Eine dauerhaft abgelehnte Frage wird ebenso gehalten, aber nie
+  /// freigegeben ([kHeldQuestionMarker]).
   hold,
 }
 
@@ -422,6 +472,8 @@ OutboxVerdict classifyFailure(OutboxKind kind, BackendFailure failure) {
               failure.hasMessage('foreign_training_session'))) {
         return OutboxVerdict.hold;
       }
+      // Frage an den Physio: halten bis „Alles löschen“ (Nutzerentscheid).
+      if (kind == OutboxKind.questionSubmit) return OutboxVerdict.hold;
       return OutboxVerdict.discard;
   }
 }

@@ -30,7 +30,7 @@ class FakePatientBackendDelegate implements PatientBackend {
   Future<MannyLook?> fetchMannyLook() => inner.fetchMannyLook();
 
   @override
-  Future<void> send(OutboxEntry entry) => inner.send(entry);
+  Future<SendAnswer> send(OutboxEntry entry) => inner.send(entry);
 
   @override
   Future<DeleteResult> deleteMyData() => inner.deleteMyData();

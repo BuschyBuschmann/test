@@ -119,6 +119,7 @@ void main() {
         'curaone.outbox.v1',
         'curaone.deletion.v1',
         'curaone.session.v1',
+        'curaone.checkup.v1',
       });
     });
 

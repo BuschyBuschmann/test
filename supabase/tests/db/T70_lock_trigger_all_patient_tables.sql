@@ -7,7 +7,7 @@
 SELECT t.seed_base();
 CREATE TEMP TABLE locked (tbl text);
 INSERT INTO locked VALUES ('training_sessions'), ('exercise_results'), ('session_checkups'), ('session_checkup_items'),
-  ('appointments'), ('consents');
+  ('appointments'), ('consents'), ('daily_checkups'), ('warning_signs'), ('patient_questions');
 CREATE TEMP TABLE not_locked (tbl text, why text);
 INSERT INTO not_locked VALUES ('patients', 'nur RPCs und Physio'), ('injuries', 'nur Physio/RPC'), ('plans', 'nur RPC'),
   ('invitations', 'nur RPC'), ('treaters', 'nur Physio'), ('history_entries', 'nur Physio'), ('account_events', 'nur redeem_invitation');
@@ -36,6 +36,8 @@ SELECT t.throws(format('INSERT INTO public.training_sessions (id, patient_id, pl
 SELECT t.throws(format('INSERT INTO public.exercise_results (id, patient_id, training_session_id, local_day, status) VALUES (gen_random_uuid(), %L, %L, current_date, ''done'')', t.id('pat_a1'), t.id('ts_pat_a1')), '42501', 'access_deleted: exercise_results');
 SELECT t.throws(format('INSERT INTO public.appointments (patient_id, starts_at, title) VALUES (%L, now(), ''x'')', t.id('pat_a1')), '42501', 'access_deleted: appointments');
 SELECT t.throws(format('SELECT public.submit_session_checkup(%L, %L, %L, 3, ''[]'')', gen_random_uuid(), t.id('ts_pat_a1'), t.today()), '42501', 'access_deleted: session_checkups (submit_session_checkup)');
+SELECT t.throws(format('SELECT public.submit_daily_checkup(%L, %L, 3, 3, 3, 0, ''none'', 3)', gen_random_uuid(), t.today() - 3), '42501', 'access_deleted: daily_checkups (submit_daily_checkup)', 'not_allowed');
+SELECT t.throws(format('SELECT public.ask_physio(%L, ''Frage'')', gen_random_uuid()), '42501', 'access_deleted: patient_questions (ask_physio)', 'not_allowed');
 SELECT t.throws('SELECT public.accept_consent(''physio_sharing'', ''physio_sharing-9'')', '42501', 'access_deleted: consents (accept_consent)');
 -- Trigger allein (ohne RLS): eine Definer-Funktion (nur in dieser Test-Datenbank) schreibt im Namen
 -- des Patienten, nachdem dessen Status gewechselt hat -> die Sperre verweigert
@@ -61,3 +63,6 @@ SELECT t.lives(format('INSERT INTO public.training_sessions (id, patient_id, pla
 SELECT t.lives(format('INSERT INTO public.training_sessions (id, patient_id, plan_id, local_day, mode) VALUES (%L, %L, %L, current_date, ''guided'')', t.id('ts_seed70'), t.id('pat_a1'), :'plan_a1'), 'Seed: Session fuer Check-up trotz access_deleted');
 SELECT t.lives(format('INSERT INTO public.session_checkups (id, patient_id, training_session_id, local_day, rating) VALUES (%L, %L, %L, current_date, 3)', t.id('sc_seed70'), t.id('pat_a1'), t.id('ts_seed70')), 'Seed schreibt session_checkups trotz access_deleted');
 SELECT t.lives(format('INSERT INTO public.session_checkup_items (checkup_id, patient_id, plan_item_id) VALUES (%L, %L, gen_random_uuid())', t.id('sc_seed70'), t.id('pat_a1')), 'Seed schreibt session_checkup_items trotz access_deleted');
+SELECT t.lives(format('INSERT INTO public.daily_checkups (id, patient_id, local_day, pain, wellbeing, motivation, swelling, limitations, mood) VALUES (%L, %L, %L, 8, 3, 3, 0, ''none'', 3)', t.id('dc_seed70'), t.id('pat_a1'), t.today() - 3), 'Seed schreibt daily_checkups (und per Trigger warning_signs) trotz access_deleted');
+SELECT t.ok(EXISTS (SELECT 1 FROM public.warning_signs WHERE trigger_checkup_id = t.id('dc_seed70') AND reason_code = 'pain_high'), 'Seed-Check-up loest den Trigger aus (pain_high)');
+SELECT t.lives(format('INSERT INTO public.patient_questions (id, patient_id, text) VALUES (%L, %L, ''Frage'')', t.id('q_seed70'), t.id('pat_a1')), 'Seed schreibt patient_questions trotz access_deleted');

@@ -28,14 +28,18 @@ LATERAL (
   UNION ALL SELECT 'exercise_results', x.id FROM public.exercise_results x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
   UNION ALL SELECT 'session_checkups', x.id FROM public.session_checkups x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
   UNION ALL SELECT 'session_checkup_items', x.checkup_id FROM public.session_checkup_items x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
+  UNION ALL SELECT 'daily_checkups', x.id FROM public.daily_checkups x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
+  UNION ALL SELECT 'warning_signs', x.id FROM public.warning_signs x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
+  UNION ALL SELECT 'patient_questions', x.id FROM public.patient_questions x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
 ) x;
 GRANT SELECT ON t.practice_rows TO PUBLIC;
 
--- Vollstaendigkeit: jede Tabelle in public ist eingeordnet (redeem_attempts: ohne Praxisbezug, kein Recht)
+-- Vollstaendigkeit: jede Tabelle in public ist eingeordnet (redeem_attempts, warning_rules: ohne
+-- Praxisbezug, kein Recht fuer API-Rollen)
 SELECT t.is((SELECT string_agg(c.relname, ', ') FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
               WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v', 'p')
                 AND c.relname NOT IN (SELECT DISTINCT tbl FROM t.practice_rows)
-                AND c.relname <> 'redeem_attempts'), NULL, 'jede Tabelle in public ist eingeordnet und hat Testzeilen beider Praxen');
+                AND c.relname NOT IN ('redeem_attempts', 'warning_rules')), NULL, 'jede Tabelle in public ist eingeordnet und hat Testzeilen beider Praxen');
 SELECT t.is((SELECT count(DISTINCT tbl) FROM t.practice_rows WHERE practice = 'B'),
             (SELECT count(DISTINCT tbl) FROM t.practice_rows WHERE practice = 'A'), 'beide Praxen haben Zeilen in denselben Tabellen');
 
@@ -54,6 +58,9 @@ BEGIN
                  format('%s sieht Patienten der eigenen Praxis', v_physio));
   END LOOP;
 END $$;
+-- Regeltabelle: auch fuer den Physio nicht lesbar
+SELECT t.as_user(t.id('phys_a1'));
+SELECT t.throws('SELECT 1 FROM public.warning_rules', '42501', 'Physio: warning_rules nicht lesbar (kein Recht)');
 -- Hilfsfunktionen fuer fremde Patienten
 SELECT t.as_user(t.id('phys_a1'));
 SELECT t.is(app.physio_can_see_patient(t.id('pat_b1')), false, 'physio_can_see_patient(fremd) = false');

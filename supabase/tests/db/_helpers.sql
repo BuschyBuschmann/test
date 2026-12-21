@@ -226,9 +226,38 @@ BEGIN
   RETURN v;
 END $$;
 
+-- Tages-Check-ups (L5) --------------------------------------------------------
+-- Tag n der Testfolgen: t.d(n) = heute - 40 + n (liegt in der Vergangenheit; mit t.prep_checkups
+-- ist die Bindung 60 Tage zurueckgesetzt, damit die Tagesgrenze 6.7 Nr. 3 die Tage annimmt).
+CREATE OR REPLACE FUNCTION t.d(n integer) RETURNS date LANGUAGE sql STABLE AS $$ SELECT t.today() - 40 + n $$;
+
+-- Patient ohne Check-ups und Warnzeichen (auch ohne den Check-up aus seed_base); Bindung 60 Tage zurueck.
+-- Danach Sitzung des Patienten wieder mit t.as_user setzen.
+CREATE OR REPLACE FUNCTION t.prep_checkups(p_patient text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM t.as_admin();
+  DELETE FROM public.warning_signs WHERE patient_id = t.id(p_patient);
+  DELETE FROM public.daily_checkups WHERE patient_id = t.id(p_patient);
+  UPDATE public.patients SET bound_at = bound_at - interval '60 days' WHERE id = t.id(p_patient);
+END $$;
+
+-- Tages-Check-up ueber die RPC im Namen des Patienten (die Sitzung muss der Patient sein);
+-- Rueckgabe warning_raised. Die ID ist t.id(p_name).
+CREATE OR REPLACE FUNCTION t.cu(p_name text, p_day date, p_pain integer DEFAULT 2, p_mood integer DEFAULT 3,
+  p_swelling integer DEFAULT 0) RETURNS boolean LANGUAGE sql AS $$
+  SELECT public.submit_daily_checkup(t.id(p_name), p_day, p_pain, 3, 3, p_swelling, 'none', p_mood)
+$$;
+
+-- Menge der Warnzeichen eines Patienten als Text 'reason@Tag,...' (Tag relativ zu t.d(0)); in der
+-- Admin-Sitzung lesen.
+CREATE OR REPLACE FUNCTION t.signs(p_patient text) RETURNS text LANGUAGE sql STABLE AS $$
+  SELECT coalesce(string_agg(ws.reason_code || '@' || (ws.local_day - t.d(0)), ',' ORDER BY ws.reason_code, ws.local_day), '')
+    FROM public.warning_signs ws WHERE ws.patient_id = t.id(p_patient)
+$$;
+
 -- Basis-Fixture: 2 Praxen, 3 Physios, Uebungen, Vorlagen, 4 Patienten (3 gebunden) mit Daten
--- (Session, Ergebnis, Check-up samt Position je gebundenem Patienten).
--- Nur Testdaten.
+-- (Session, Ergebnis, Check-up samt Position, Tages-Check-up mit Warnzeichen und eine Frage je
+-- gebundenem Patienten). Nur Testdaten.
 CREATE OR REPLACE FUNCTION t.seed_base() RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
   r text;
@@ -298,6 +327,9 @@ BEGIN
     -- Check-up nach der Einheit samt Position (nur ueber die RPC, L4)
     PERFORM public.submit_session_checkup(t.id('sc_' || v_pat), t.id('ts_' || v_pat), t.today(), 4,
       jsonb_build_array(jsonb_build_object('plan_item_id', v_item, 'difficulty', 'right')));
+    -- Tages-Check-up (L5) ueber die RPC: Schmerz 7 und Schwellung 3 -> zwei Warnzeichen; eine Frage
+    PERFORM public.submit_daily_checkup(t.id('dc_' || v_pat), t.today(), 7, 3, 3, 3, 'mild', 4);
+    PERFORM public.ask_physio(t.id('q_' || v_pat), 'Frage (Test) ' || v_pat);
     INSERT INTO public.appointments (id, patient_id, starts_at, title)
     VALUES (t.id('apt_pat_' || v_pat), t.id(v_pat), now() + interval '2 days', 'eigener Termin');
     PERFORM public.accept_consent('physio_sharing', 'physio_sharing-2');

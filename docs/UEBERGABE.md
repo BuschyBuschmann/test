@@ -66,3 +66,8 @@ Bekannte Grenzen/MINOR: `se-count-0_320`/HC-Gate-Bilder fehlen; `sh-d-finish` Ka
 1. Folgepaket „Plan Ausschnitt 2 v2.3“: Zählung des Wochenziels (8.3/B-23) und RTS-Regel.
 2. L3 fortsetzen (F2-4a, F2-4b), dann L4 bis L9. Vorher die Frage zur übersprungenen Phase klären.
 3. Ggf. ein volles `shoot.mjs` und `main_smoke.mjs`.
+
+## L5-Stand (Tages-Check-up, Warnzeichen, Kürzung, Frage an den Physio; Plan `docs/plan/f2-6-plan.md`, Brief `docs/design/design-brief-v3-ergaenzung-5.md` E-V3-9, freigegeben)
+Erledigt und verifiziert: F2-6a/aK Migration 09 + DB-Tests (84 Dateien, 1470 Prüfungen, F2-6aR-Review ohne BLOCKER/MAJOR; `warning_raised` nur für eigene Warnzeichen des gesendeten Check-ups), F2-6b1 Logik (`daily_checkup_draft`, `fallback_today`, `checkup_store`), F2-6b2 Schreibwege/Rückkanal/Fake/Kürzung verdrahtet (2648 Tests, 538 Goldens unverändert).
+Entscheide: Wechseltag gehört zur neuen Verletzung; fester Hinweis oben; Notfall-Zeile im Frage-Feld vorerst nicht angezeigt; abgelehnte Frage wird gehalten bis „Alles löschen“.
+Offen: F2-6c1 (Check-up-UI, Kürzung; Entwurf im Speicher halten, `isTodayShortened` in `TodayData`), F2-6c2 (Frage an meinen Physio; Speicherschlüssel für Fragetext-Entwurf), F2-6d (Szenarien/Goldens/Matrix), F2-L5R (Review ∥ Design-Abnahme, inkl. Review von F2-6b2). L7-Auflagen siehe Plan (Wechseltag umhängen, `ask_physio` ohne aktive Verletzung). Extern: X2-3 (Migration 08+09 `supabase db push`), X2-L5 (Rückgabeform `warning_raised` am echten Stack), X2-9.

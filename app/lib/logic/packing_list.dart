@@ -95,14 +95,17 @@ List<PackingEntry> packingList({
 /// Tausch-Ziel für die Position [itemId] am Tag [day], wenn ihr Material
 /// fehlt (V2-45): dieselbe Regel wie Tauschen auf Heute ([planSwapTarget]).
 /// `null`: kein Kandidat (Hinweistext statt Knopf).
+/// [pain] wie bei [planSwapTarget] (Schmerz des heutigen Tages-Check-ups).
 PlanItem? packingSwapTarget({
   required Plan plan,
   required DayProgramState day,
   required int timeChoice,
   required String itemId,
+  int? pain,
 }) => planSwapTarget(
   plan: plan,
   day: day,
   timeChoice: timeChoice,
   itemId: itemId,
+  pain: pain,
 );
