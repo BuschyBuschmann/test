@@ -3,12 +3,17 @@
 //  (a) Fake-Uhr mit CanvasKit: rendert Flutter weiter, folgen Dart-Timer?
 //  (b) Browser-Signal Hoher Kontrast (forced-colors) und Bewegung reduzieren
 //      (prefers-reduced-motion): kommt es als Systemsignal an, wirkt es?
+//  (c) Physio-Vorschau (F2-7e, optional): dieselben Browser-Signale (forced-colors,
+//      prefers-reduced-motion) und Fake-Uhr im Physio-Bereich.
 // Aufruf: node tool/screens/web_checks.mjs [--base=http://127.0.0.1:8765]
+//         [--physio-base=http://127.0.0.1:8767]  (Build von lib/main_physio_preview.dart)
+//         [--physio-only]  nur Teil (c), ohne Build der Patienten-Vorschau
 import crypto from 'node:crypto';
 
 import { launch, openScenario } from './lib.mjs';
 
 const base = (process.argv.find((a) => a.startsWith('--base=')) ?? '').slice(7) || 'http://127.0.0.1:8765';
+const physioBase = (process.argv.find((a) => a.startsWith('--physio-base=')) ?? '').slice(14);
 const NOW = '2026-10-07T23:59:50+02:00';
 const results = [];
 const check = (name, ok, detail) => {
@@ -25,6 +30,8 @@ const browser = await launch();
 const ctxOptions = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, timezoneId: 'Europe/Berlin', locale: 'de-DE' };
 
 // (a) Fake-Uhr --------------------------------------------------------------
+const patientPart = !process.argv.includes('--physio-only');
+if (patientPart) {
 {
   const ctx = await browser.newContext(ctxOptions);
   const s = await openScenario(ctx, base, { scenario: 'cmp-snackbar' }, { clock: 'fixed', now: NOW });
@@ -76,6 +83,29 @@ const ctxOptions = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1
   } catch (e) {
     info('(b) prefers-contrast: more', 'nicht emulierbar: ' + e.message.split('\n')[0]);
   }
+}
+}
+// (c) Physio-Vorschau --------------------------------------------------------
+if (physioBase) {
+  const desk = { ...ctxOptions, viewport: { width: 1280, height: 800 } };
+  const q = { scenario: 'ph-list', a11y: 1, dumpText: 1 };
+  const normal = await openScenario(await browser.newContext(desk), physioBase, q, { clock: 'fixed', now: '2026-12-21T11:00:00+01:00' });
+  check('(c) Physio: Szenario rendert und wird ruhig, kein Skriptfehler', normal.ready && normal.settled !== false && !normal.error, normal.error ?? '');
+  check(
+    '(c) Physio: Text-Sonde liefert Texte mit deckendem Untergrund',
+    (normal.dump?.texts?.length ?? 0) > 0 && normal.dump.texts.every((t) => t.ground === 'opaque' && /^#[0-9A-F]{6}$/.test(t.groundColor ?? '')),
+  );
+  const forced = await openScenario(await browser.newContext({ ...desk, forcedColors: 'active' }), physioBase, { scenario: 'ph-list' });
+  check('(c) Physio: forced-colors: active kommt als highContrast=true an', forced.env?.system.highContrast === true);
+  const a = md5(await normal.page.screenshot());
+  const b = md5(await forced.page.screenshot());
+  check('(c) Physio: forced-colors: Darstellung weicht ab', a !== b);
+  const reduced = await openScenario(await browser.newContext({ ...desk, reducedMotion: 'reduce' }), physioBase, { scenario: 'ph-list' });
+  check('(c) Physio: prefers-reduced-motion: reduce kommt an', reduced.env?.system.disableAnimations === true || reduced.env?.system.reduceMotion === true);
+  const clk = await openScenario(await browser.newContext(desk), physioBase, { scenario: 'ph-login-empty' }, { clock: 'fixed', now: '2026-12-21T11:00:00+01:00' });
+  check('(c) Physio: setFixedTime: Szenario rendert und wird ruhig', clk.ready);
+  const hc = await openScenario(await browser.newContext(desk), physioBase, { scenario: 'ph-list', hc: 1, scale: 2 }, { clock: 'fixed', now: '2026-12-21T11:00:00+01:00' });
+  check('(c) Physio: Override hc=1 und scale=2 wirken (Umgebung meldet sie)', hc.env?.override.hc === true && hc.env?.override.scale === 2);
 }
 await browser.close();
 const bad = results.filter((r) => r.ok === false);

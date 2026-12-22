@@ -6,7 +6,7 @@ SELECT t.seed_base();
 CREATE TEMP TABLE covered (fn text);
 INSERT INTO covered VALUES ('create_patient'), ('regenerate_invitation'), ('accept_consent'), ('save_plan'),
   ('set_current_phase'), ('set_manny_look'), ('get_my_manny_look'), ('redeem_invitation'), ('delete_my_data'),
-  ('submit_session_checkup'), ('submit_daily_checkup'), ('ask_physio');
+  ('submit_session_checkup'), ('submit_daily_checkup'), ('ask_physio'), ('set_main_physio');
 GRANT SELECT ON covered TO PUBLIC;
 SELECT t.is((SELECT string_agg(p.proname, ', ') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
               WHERE n.nspname = 'public' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
@@ -25,6 +25,7 @@ SELECT t.throws('SELECT public.get_my_manny_look()', '42501', 'get_my_manny_look
 SELECT t.throws(format('SELECT public.submit_session_checkup(%L, %L, current_date, 3, ''[]'')', gen_random_uuid(), t.id('ts_pat_a1')), '42501', 'submit_session_checkup -> 42501', 'not_allowed');
 SELECT t.throws(format('SELECT public.submit_daily_checkup(%L, current_date, 3, 3, 3, 0, ''none'', 3)', gen_random_uuid()), '42501', 'submit_daily_checkup -> 42501', 'not_allowed');
 SELECT t.throws(format('SELECT public.ask_physio(%L, ''Frage'')', gen_random_uuid()), '42501', 'ask_physio -> 42501', 'not_allowed');
+SELECT t.throws(format('SELECT public.set_main_physio(%L, %L)', t.id('pat_a1'), t.id('phys_a1')), '42501', 'set_main_physio -> 42501', 'not_allowed');
 -- erlaubt: redeem_invitation (Ergebniscode) und delete_my_data (already_deleted)
 SELECT t.is(public.redeem_invitation('ZZZZZ-ZZZZZ'), 'invalid', 'redeem_invitation erlaubt (Ergebnis invalid)');
 SELECT t.is(public.delete_my_data(), 'already_deleted', 'delete_my_data erlaubt (already_deleted)');

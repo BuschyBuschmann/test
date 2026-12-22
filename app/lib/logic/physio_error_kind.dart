@@ -1,0 +1,100 @@
+// Abbildung der Fehler im Physio-Bereich auf Schlüssel (Plan F2-7). Die Texte
+// stehen später in `strings_physio_de.dart`; hier nie Nutzdaten (Namen,
+// Verletzungen, Plan-, Akte- oder Warnungsdaten, Passwörter) und keine
+// Meldungstexte des Servers im Ergebnis. Eingabe ist [BackendFailure] (die
+// Abbildung der Paket-Exceptions macht `lib/backend/supabase_errors.dart`).
+// Reine Dart-Logik.
+import 'backend_failure.dart';
+
+enum PhysioErrorKind {
+  /// Keine Verbindung: sicher nichts passiert.
+  offline,
+
+  /// Zeitüberschreitung nach dem Senden: Ergebnis unklar.
+  timeout,
+  invalidCredentials,
+  rateLimited,
+  sessionExpired,
+  notPhysio,
+
+  /// Recht fehlt (`42501`, `not_allowed`, fremde ID).
+  notAllowed,
+  conflict,
+  planClosed,
+  foreignId,
+  invalidPayload,
+  currentPhaseRequired,
+  invalidRelease,
+  invalidEasierVariant,
+  idempotencyMismatch,
+  patientNotInvitable,
+  invalidLocalDay,
+
+  /// 5xx oder vorübergehend nicht erreichbar.
+  server,
+  unknown,
+}
+
+/// Wo der Fehler auftrat: bei der Anmeldung bedeutet eine Ablehnung „falsche
+/// Daten“, sonst „Sitzung abgelaufen“.
+enum PhysioOperation { signIn, other }
+
+/// Wahr, wenn [failure] einen Wert aus [codes] als Meldungscode nennt.
+bool _says(BackendFailure f, String code) => f.hasMessage(code);
+
+PhysioErrorKind physioErrorKindOf(
+  BackendFailure failure, {
+  PhysioOperation operation = PhysioOperation.other,
+}) {
+  if (failure.kind == FailureKind.unreachable) return PhysioErrorKind.offline;
+  if (failure.httpStatus == 429 ||
+      _says(failure, 'over_request_rate_limit') ||
+      _says(failure, 'over_email_send_rate_limit')) {
+    return PhysioErrorKind.rateLimited;
+  }
+  if (operation == PhysioOperation.signIn) {
+    if (failure.kind == FailureKind.rejected ||
+        failure.kind == FailureKind.auth) {
+      return PhysioErrorKind.invalidCredentials;
+    }
+  } else if (failure.kind == FailureKind.auth) {
+    return PhysioErrorKind.sessionExpired;
+  }
+  if (_says(failure, 'conflict')) return PhysioErrorKind.conflict;
+  if (_says(failure, 'plan_closed')) return PhysioErrorKind.planClosed;
+  if (_says(failure, 'foreign_id') ||
+      _says(failure, 'foreign_template') ||
+      _says(failure, 'foreign_plan')) {
+    return PhysioErrorKind.foreignId;
+  }
+  if (_says(failure, 'current_phase_required')) {
+    return PhysioErrorKind.currentPhaseRequired;
+  }
+  if (_says(failure, 'invalid_release')) return PhysioErrorKind.invalidRelease;
+  if (_says(failure, 'invalid_easier_variant')) {
+    return PhysioErrorKind.invalidEasierVariant;
+  }
+  if (_says(failure, 'idempotency_mismatch')) {
+    return PhysioErrorKind.idempotencyMismatch;
+  }
+  if (_says(failure, 'patient_not_invitable')) {
+    return PhysioErrorKind.patientNotInvitable;
+  }
+  if (_says(failure, 'invalid_local_day') ||
+      _says(failure, 'local_day_mismatch')) {
+    return PhysioErrorKind.invalidLocalDay;
+  }
+  if (_says(failure, 'invalid_payload') ||
+      _says(failure, 'first_name_required') ||
+      _says(failure, 'injury_or_template_required') ||
+      _says(failure, 'id_required') ||
+      _says(failure, 'invalid_value')) {
+    return PhysioErrorKind.invalidPayload;
+  }
+  if (failure.sqlState == '42501' || _says(failure, 'not_allowed')) {
+    return PhysioErrorKind.notAllowed;
+  }
+  if (failure.kind == FailureKind.timeout) return PhysioErrorKind.timeout;
+  if (failure.kind == FailureKind.server) return PhysioErrorKind.server;
+  return PhysioErrorKind.unknown;
+}

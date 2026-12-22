@@ -5,6 +5,7 @@
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
 import '../../theme/cura_metrics.dart';
 import 'focus_ring.dart';
@@ -26,6 +27,7 @@ class CuraPressable extends StatefulWidget {
     this.toggled,
     this.onAccessibilityFocus,
     this.role = SemanticsRole.none,
+    this.customSemanticsActions,
   });
 
   /// `null` = nicht bedienbar (kein Fokus, kein Tipp).
@@ -67,6 +69,10 @@ class CuraPressable extends StatefulWidget {
   /// Zustand „ausgewählt“.
   final SemanticsRole role;
 
+  /// Zusätzliche Aktionen für den Screenreader (z. B. „Nach oben“ an einer
+  /// Zeile, die sich verschieben lässt).
+  final Map<CustomSemanticsAction, VoidCallback>? customSemanticsActions;
+
   @override
   State<CuraPressable> createState() => _CuraPressableState();
 }
@@ -104,6 +110,7 @@ class _CuraPressableState extends State<CuraPressable> {
         selected: widget.selected,
         toggled: widget.toggled,
         onDidGainAccessibilityFocus: widget.onAccessibilityFocus,
+        customSemanticsActions: widget.customSemanticsActions,
         label: label,
         hint: widget.semanticHint,
         excludeSemantics: widget.excludeChildSemantics ?? label != null,

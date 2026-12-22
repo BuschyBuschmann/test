@@ -78,6 +78,8 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
 | DB-T45 | `T45_seed_writes_without_binding.sql` | 6.1 Nr. 5 (MINOR-C), 6.3 |
 | DB-T46 | `T46_save_plan_foreign_ids.sql` | 6.7 |
 | DB-T47 | `T47_redeem_attempts_cleanup.sql` | 6.2 |
+| DB-T48 | `T48_main_physio_same_practice.sql` | 6.4, N-4 (L6, F2-7a): `set_main_physio` nur innerhalb der Praxis, kein Orakel, idempotent, jeder Status |
+| DB-T49 | `T49_main_physio_no_access_change.sql` | 6.4, N-4 (L6): Wechsel des Hauptphysios ändert weder Sichtbarkeit noch Schreibrechte |
 | DB-T52 | `T52_question_insert_own_only.sql` | 6.4, 6.10 (L5): `ask_physio`, `patient_questions` |
 | DB-T54 | `T54_question_text_limits.sql` | 6.10, O-34 (L5): Länge 1 bis 500 Zeichen |
 | DB-T55 | `T55_daily_checkup_once_per_day.sql` | 6.4, 6.9 (L5): `already_submitted` |
@@ -95,6 +97,7 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
 | DB-T68a | `T68a_patient_can_see_exercise.sql` | 6.1 Nr. 5, 6.7 Nr. 2/5 (a, b) |
 | DB-T70 | `T70_lock_trigger_all_patient_tables.sql` | 6.3, 6.14 |
 | DB-T71 | `T71_delete_scope_new_tables.sql` | 6.13, 6.14 |
+| DB-T72 | `T72_views_security_invoker.sql` | 6.1 (L6, vorgezogen aus L7): jede Sicht `security_invoker`, keine materialisierten Sichten |
 | DB-T73 | `T73_session_update_columns_only.sql` | 6.2 |
 | DB-T74 | `T74_plan_closed_read_only.sql` | 6.7 |
 | DB-T76 | `T76_templates_practice_scope.sql` | 6.2 |
@@ -107,6 +110,7 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
 | DB-T83 | `T83_late_checkup_accepted.sql` | 6.7 Nr. 3, B-35, MAJOR-B (L5): verspätete Check-ups, Tagesgrenze |
 | DB-T84 | `T84_mood_warnings_one_notification.sql` | 6.9, N-16 (L5, nur Trigger-Teil; `v_wellbeing_overview` in L7) |
 | DB-T85 | `T85_manny_look_patient_only.sql` | 6.4, 6.13, O-41, NIT-1 (N-17) |
+| DB-T86 | `T86_patient_list_view.sql` | 6.9, N-4, N-16, O-30 (L6, F2-7a): Sicht `v_patient_list` (Spalten, Isolation, letzter Termin, Einladung, Warnzählung, ohne/mit mehreren Verletzungen) |
 | SR-MINOR-1 | `race/TSR_M1_lock_order_patient_before_invitation.sh` | Sicherheitsreview F2-1R MINOR-1 (Sperrreihenfolge Patient vor Einladung) |
 | SR-MINOR-2 | `TSR_M2_privileged_session_positive_list.sql` | F2-1R MINOR-2 (`app.is_privileged_session()` als Positivliste) |
 | SR-NIT-1 | `TSR_N1_no_status_oracle.sql` | F2-1R NIT-1 (kein Statusorakel über t10, create_patient fremde id) |
@@ -199,3 +203,33 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
 - Der Patient liest `daily_checkups` und `patient_questions` (eigene), aber **nie** `warning_signs`.
 - MINOR-G: `daily_checkups.injury_id` folgt `local_day` (Wechseltag = neue Verletzung, vor allen
   Verletzungen = früheste); `patient_questions` bleiben bei der beim Eingang aktiven Verletzung.
+
+## Hinweise für L6 (App, `set_main_physio`, `v_patient_list`, Migration 10)
+
+- **`set_main_physio(p_patient_id, p_physio_id)`** (`void`): setzt `patients.main_physio_id` auf einen
+  Physio der Praxis des Aufrufers; gleicher Wert erneut = Erfolg; jeder Patientenstatus. Fehler
+  (Meldungstext = Code): 42501 `not_allowed` (Aufrufer kein Physio der Praxis des Patienten, unbekannte
+  oder fremde Patienten-ID, Ziel-Physio unbekannt oder in fremder Praxis: jeweils dieselbe Antwort),
+  22023 `invalid_value` (`p_physio_id` NULL; ein Hauptphysio wird nur gewechselt, nie entfernt).
+  Prüfreihenfolge: Aufrufer, Wert, Ziel, erst dann Sperre und Schreiben (T48, T49).
+- **Sicht `v_patient_list`** (`security_invoker`, nur `SELECT` für `authenticated`): eine Zeile je
+  Patient der Praxis des Aufrufers; Patient, anonyme Sitzung und ungebundene Sitzung sehen 0 Zeilen,
+  `anon` ist verweigert. Spalten: `patient_id, practice_id, first_name, last_name, status,
+  main_physio_id, bound_at, created_at, injury_id, injury_label, injury_started_on, phase_title,
+  phase_position, phase_count, last_appointment_at, invitation_expires_at, unseen_warning_count,
+  unseen_warning_reasons`.
+  - Ohne aktive Verletzung sind `injury_*`, `phase_*` NULL; ohne Plan der aktiven Verletzung ebenso.
+    `phase_position` ist die gespeicherte, 0-basierte `phases.position`; `phase_count` zählt alle
+    Phasen des Plans (0 bei Plan ohne Phasen, NULL ohne Plan).
+  - `last_appointment_at`: letzter vergangener Termin mit `created_by_role = 'physio'`, gemessen an der
+    Uhr `app.utc_now()` über den Helfer `app.patient_list_now()` (als `security_invoker`-Sicht läuft
+    jeder Funktionsaufruf mit den Rechten des Aufrufers, `app.utc_now()` ist für `authenticated`
+    nicht ausführbar). Der Helfer liefert nur die Uhrzeit.
+  - `invitation_expires_at`: `expires_at` der offenen Einladung (nicht eingelöst, nicht widerrufen), sonst
+    NULL; „abgelaufen“ bewertet die App mit ihrer Uhr.
+  - `unseen_warning_count`: Warnzeichen mit `seen_at IS NULL` über alle Verletzungen des Patienten;
+    Stimmungs-Zeichen desselben `trigger_checkup_id` zählen einmal (6.9, N-16); `unseen_warning_reasons`:
+    verschiedene `reason_code`-Werte, sortiert, nie NULL (leer ohne Meldung). Keine Texte, keine Messwerte.
+  - Katalogtests, die die Sicht kennen: T01 (Rechte-Inventar), T03/T04 (Katalogschleifen), T05 (RPC-Liste),
+    T06, T08 (Tabellenliste), T09 (Sichten über `invitations` nur `security_invoker`, nie über
+    `code_hmac`/`redeemed_by`), T37, T72, T81.

@@ -1,0 +1,601 @@
+// Supabase-Anbindung des Physio-Bereichs hinter [PhysioBackend] (Plan F2-7, 2
+// unten). Nur hier, in den Nachbardateien und in den Einstiegen wird
+// `supabase_flutter` importiert. Nicht gegen einen echten Stack ausgeführt
+// (X2-L6): Form der `TABLE`-Antworten, Auth-Fehlercodes und Sitzungserneuerung
+// sind angenommen, die Abbildung der Zeilen ist unit-getestet.
+//
+// Sicherheit (L6-A2, Risiko 4): Anmelden gelingt für jedes Auth-Konto; erst die
+// `physios`-Zeile entscheidet. Fehlt sie oder scheitert die Prüfung, wird die
+// Sitzung sofort lokal beendet. RLS bleibt die eigentliche Grenze.
+import 'dart:async';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../logic/account.dart' show SessionRefresh;
+import '../logic/backend_failure.dart';
+import '../logic/framework.dart';
+import '../logic/json_support.dart';
+import '../logic/new_patient_form.dart';
+import '../logic/physio_patient_list.dart';
+import 'physio_backend.dart';
+import 'physio_row_mapping.dart';
+import 'row_mapping.dart'
+    show
+        kHistoryColumns,
+        kInjuryColumns,
+        kPhaseColumns,
+        kPlanColumns,
+        kPlanItemColumns,
+        kTreaterColumns,
+        historyFromRow,
+        injuryFromRow,
+        planFromRows,
+        treaterFromRow;
+import 'supabase_errors.dart';
+
+class SupabasePhysioBackend implements PhysioBackend {
+  SupabasePhysioBackend(
+    this._client, {
+    this.requestTimeout = const Duration(seconds: 20),
+  });
+
+  final SupabaseClient _client;
+
+  /// Zeitlimit je Anfrage (technischer Richtwert wie in der Patienten-App).
+  final Duration requestTimeout;
+
+  Future<T> _guard<T>(Future<T> Function() op) =>
+      guardBackend<T>(op, timeout: requestTimeout);
+
+  List<Json> _rows(Object? r) {
+    if (r is! List) unreadable('Liste erwartet');
+    return <Json>[for (final Object? item in r) asJson(item, 'Zeile')];
+  }
+
+  static const BackendFailure _notAllowed = BackendFailure(
+    FailureKind.rejected,
+    sqlState: '42501',
+    message: 'not_allowed',
+  );
+
+  // -------------------------------------------------------------------------
+  // Sitzung
+  // -------------------------------------------------------------------------
+
+  @override
+  bool get hasSession => _client.auth.currentSession != null;
+
+  @override
+  Stream<PhysioAuthEvent> get authEvents => _client.auth.onAuthStateChange
+      .where((AuthState s) => s.event == AuthChangeEvent.signedOut)
+      .map((_) => PhysioAuthEvent.signedOut);
+
+  @override
+  Future<SessionRestore> restoreSession() => _guard(() async {
+    final User? user = _client.auth.currentSession?.user;
+    if (user == null) return SessionRestore.none;
+    if (user.isAnonymous) return const SessionRestore(RestoreKind.anonymous);
+    final PhysioProfile? profile = await _profileOf(user);
+    if (profile == null) {
+      await signOut();
+      return const SessionRestore(RestoreKind.notPhysio);
+    }
+    _acceptedUserId = user.id;
+    return SessionRestore(RestoreKind.physio, profile);
+  });
+
+  @override
+  Future<PhysioProfile> signIn(String email, String password) async {
+    final AuthResponse response;
+    // Die Anfrage läuft nach dem Zeitlimit weiter; deshalb merken.
+    Future<AuthResponse>? attempt;
+    try {
+      response = await _guard(
+        () => attempt = _client.auth.signInWithPassword(
+          email: email,
+          password: password,
+        ),
+      );
+    } on BackendFailure catch (f) {
+      if (f.kind == FailureKind.timeout && attempt != null) {
+        unawaited(_dropLateSignIn(attempt!));
+      }
+      // Ergebnis unklar (Zeitüberschreitung, Server, Netz): eine dabei doch
+      // entstandene Passwort-Sitzung nie ungeprüft zurücklassen. Eine
+      // anonyme Patientensitzung bleibt unberührt.
+      if (_unclear(f) && _hasPasswordSession) await signOut();
+      rethrow;
+    }
+    final User? user = response.user;
+    _acceptedUserId = user?.id;
+    try {
+      if (user == null || user.isAnonymous) throw const NotPhysioException();
+      final PhysioProfile? profile = await _guard(() => _profileOf(user));
+      if (profile == null) throw const NotPhysioException();
+      return profile;
+    } on Object {
+      // Nie ungeprüft angemeldet bleiben (L6-A2).
+      await signOut();
+      rethrow;
+    }
+  }
+
+  /// Konto der übernommenen Sitzung (in Prüfung oder geprüft).
+  String? _acceptedUserId;
+
+  /// Eine Anmeldung, deren Zeitlimit schon ablief: Kommt ihre Antwort doch
+  /// noch, hat `supabase_flutter` die Sitzung bereits gespeichert, ohne dass
+  /// die Rolle geprüft wäre. Sie wird sofort wieder abgemeldet (L6-A2), außer
+  /// dasselbe Konto ist inzwischen durch einen neuen Versuch angemeldet.
+  ///
+  /// Bewusst so: `supabase_flutter` kennt nur eine Sitzung. Überschreibt die
+  /// späte Antwort eines anderen Kontos die inzwischen geprüfte neue Sitzung,
+  /// bleibt danach keine Sitzung (weder gemischt noch ungeprüft); die App
+  /// erhält das Abmelde-Ereignis und die Person meldet sich neu an. Das
+  /// Wiederherstellen der überschriebenen Sitzung aus ihrem Refresh-Token
+  /// wäre Komfort auf Kosten eines weiteren ungeprüften Zustands.
+  Future<void> _dropLateSignIn(Future<AuthResponse> attempt) async {
+    final AuthResponse late;
+    try {
+      late = await attempt;
+    } on Object {
+      return; // Gescheitert: keine Sitzung entstanden.
+    }
+    final String? token = late.session?.accessToken;
+    if (token == null || late.user?.id == _acceptedUserId) return;
+    if (_client.auth.currentSession?.accessToken != token) return;
+    await signOut();
+  }
+
+  static bool _unclear(BackendFailure f) =>
+      f.kind == FailureKind.timeout ||
+      f.kind == FailureKind.server ||
+      f.kind == FailureKind.unreachable;
+
+  bool get _hasPasswordSession {
+    final User? u = _client.auth.currentUser;
+    return u != null && !u.isAnonymous;
+  }
+
+  /// `physios`-Zeile des Kontos plus Praxisname; `null` ohne Zeile.
+  Future<PhysioProfile?> _profileOf(User user) async {
+    final List<Json> physios = _rows(
+      await _client
+          .from('physios')
+          .select(kPhysioColumns)
+          .eq('id', user.id)
+          .limit(1),
+    );
+    if (physios.isEmpty) return null;
+    final List<Json> practices = _rows(
+      await _client
+          .from('practices')
+          .select(kPracticeColumns)
+          .eq('id', reqString(physios.first, 'practice_id'))
+          .limit(1),
+    );
+    if (practices.isEmpty) return null;
+    return physioProfileFromRows(
+      physios.first,
+      practices.first,
+      email: user.email,
+    );
+  }
+
+  @override
+  Future<void> signOut() async {
+    _acceptedUserId = null;
+    try {
+      await _client.auth.signOut(scope: SignOutScope.local);
+    } on Exception {
+      // Offline schlägt die Abmeldung am Server fehl; lokal ist die Sitzung
+      // trotzdem verworfen.
+    }
+  }
+
+  @override
+  Future<SessionRefresh> refreshSession() async {
+    try {
+      await _client.auth.refreshSession().timeout(requestTimeout);
+      return SessionRefresh.refreshed;
+    } on AuthSessionMissingException {
+      return SessionRefresh.accountGone;
+    } on AuthRetryableFetchException {
+      return SessionRefresh.unavailable;
+    } on AuthException catch (e) {
+      return kAccountGoneAuthCodes.contains(e.code)
+          ? SessionRefresh.accountGone
+          : SessionRefresh.unavailable;
+    } on Exception {
+      return SessionRefresh.unavailable;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Liste, Patientenseite
+  // -------------------------------------------------------------------------
+
+  @override
+  Future<List<PatientListRow>> loadPatientList() => _guard(() async {
+    return <PatientListRow>[
+      for (final Json r in _rows(
+        await _client.from('v_patient_list').select(kPatientListColumns),
+      ))
+        PatientListRow.fromViewRow(r),
+    ];
+  });
+
+  @override
+  Future<List<PracticePhysio>> loadPracticePhysios() => _guard(() async {
+    return <PracticePhysio>[
+      for (final Json r in _rows(
+        await _client
+            .from('physios')
+            .select(kPhysioColumns)
+            .order('display_name'),
+      ))
+        practicePhysioFromRow(r),
+    ];
+  });
+
+  @override
+  Future<PatientOverview?> loadPatient(String patientId) => _guard(() async {
+    final List<Json> rows = _rows(
+      await _client
+          .from('v_patient_list')
+          .select(kPatientListColumns)
+          .eq('patient_id', patientId)
+          .limit(1),
+    );
+    if (rows.isEmpty) return null;
+    final PatientListRow row = PatientListRow.fromViewRow(rows.first);
+    Injury? injury;
+    int phases = 0;
+    int items = 0;
+    final String? injuryId = row.injuryId;
+    if (injuryId != null) {
+      final List<Json> injuries = _rows(
+        await _client
+            .from('injuries')
+            .select(kInjuryColumns)
+            .eq('id', injuryId)
+            .limit(1),
+      );
+      if (injuries.isNotEmpty) injury = injuryFromRow(injuries.first);
+      final List<Json> plans = _rows(
+        await _client
+            .from('plans')
+            .select('id')
+            .eq('injury_id', injuryId)
+            .limit(1),
+      );
+      if (plans.isNotEmpty) {
+        final String planId = reqString(plans.first, 'id');
+        phases = _rows(
+          await _client.from('phases').select('id').eq('plan_id', planId),
+        ).length;
+        items = _rows(
+          await _client.from('plan_items').select('id').eq('plan_id', planId),
+        ).length;
+      }
+    }
+    Future<int> count(String table) async => _rows(
+      await _client.from(table).select('id').eq('patient_id', patientId),
+    ).length;
+    return PatientOverview(
+      row: row,
+      referenceDate: injury?.referenceDate,
+      phaseCount: phases,
+      itemCount: items,
+      treaterCount: await count('treaters'),
+      appointmentCount: await count('appointments'),
+      historyCount: await count('history_entries'),
+    );
+  });
+
+  @override
+  Future<void> setMainPhysio(String patientId, String physioId) =>
+      _guard(() async {
+        await _client.rpc(
+          'set_main_physio',
+          params: <String, Object?>{
+            'p_patient_id': patientId,
+            'p_physio_id': physioId,
+          },
+        );
+      });
+
+  /// Zwei Schreibvorgänge nacheinander (Patient, Verletzung), **nicht atomar**:
+  /// Scheitert der zweite, steht der neue Nachname schon. Das Formular behält
+  /// seine Eingaben, „Speichern“ schreibt beide noch einmal mit festen Werten;
+  /// die Wiederholung ist deshalb gefahrlos und endet vollständig.
+  @override
+  Future<void> updatePatientData(String patientId, PatientDataChange change) =>
+      _guard(() async {
+        final List<Json> patients = _rows(
+          await _client
+              .from('patients')
+              .update(<String, Object?>{'last_name': change.lastName})
+              .eq('id', patientId)
+              .select('id'),
+        );
+        if (patients.isEmpty) throw _notAllowed;
+        final List<Json> injuries = _rows(
+          await _client
+              .from('injuries')
+              .update(<String, Object?>{
+                'label': change.injuryLabel,
+                'reference_date': change.referenceDate.toString(),
+              })
+              .eq('id', change.injuryId)
+              .eq('patient_id', patientId)
+              .select('id'),
+        );
+        if (injuries.isEmpty) throw _notAllowed;
+      });
+
+  // -------------------------------------------------------------------------
+  // Neuer Patient, Einladung
+  // -------------------------------------------------------------------------
+
+  @override
+  Future<NewPatientResult> createPatient(NewPatientRequest request) =>
+      _guard(() async {
+        final Object? answer = await _client.rpc(
+          'create_patient',
+          params: request.toRpcParams(),
+        );
+        try {
+          return newPatientFromRpc(answer);
+        } on UnreadableDataException {
+          // Unbekannte Antwortform: Ergebnis unklar (der Patient kann
+          // angelegt sein); die Wiederholung mit derselben ID ist sicher.
+          throw const BackendFailure(
+            FailureKind.timeout,
+            message: 'unknown_create_patient_result',
+          );
+        }
+      });
+
+  @override
+  Future<InvitationCode> regenerateInvitation(String patientId) =>
+      _guard(() async {
+        final Object? answer = await _client.rpc(
+          'regenerate_invitation',
+          params: <String, Object?>{'p_patient_id': patientId},
+        );
+        try {
+          return invitationFromRpc(answer, 'regenerate_invitation');
+        } on UnreadableDataException {
+          throw const BackendFailure(
+            FailureKind.timeout,
+            message: 'unknown_regenerate_result',
+          );
+        }
+      });
+
+  @override
+  Future<List<PlanTemplateOption>> loadTemplates() => _guard(() async {
+    return <PlanTemplateOption>[
+      for (final Json r in _rows(
+        await _client
+            .from('plan_templates')
+            .select(kTemplateColumns)
+            .order('name'),
+      ))
+        templateFromRow(r),
+    ];
+  });
+
+  // -------------------------------------------------------------------------
+  // Plan-Editor
+  // -------------------------------------------------------------------------
+
+  @override
+  Future<PlanEditData?> loadPlanForEdit(String patientId) => _guard(() async {
+    final List<Json> patients = _rows(
+      await _client
+          .from('patients')
+          .select(kPatientNameColumns)
+          .eq('id', patientId)
+          .limit(1),
+    );
+    if (patients.isEmpty) return null;
+    final Json patient = patients.first;
+    final List<ExerciseOption> exercises = <ExerciseOption>[
+      for (final Json r in _rows(
+        await _client
+            .from('exercises')
+            .select(kExerciseOptionColumns)
+            .order('name'),
+      ))
+        exerciseOptionFromRow(r),
+    ];
+    final List<Json> injuryRows = _rows(
+      await _client
+          .from('injuries')
+          .select(kInjuryColumns)
+          .eq('patient_id', patientId)
+          .isFilter('closed_on', null)
+          .limit(1),
+    );
+    final Injury? injury = injuryRows.isEmpty
+        ? null
+        : injuryFromRow(injuryRows.first);
+    Plan? plan;
+    if (injury != null) {
+      // Ändert jemand den Plan während des Ladens, passen Phasen und
+      // Positionen evtl. nicht zusammen: bis zu drei Versuche, bis die
+      // Version vor und nach dem Lesen übereinstimmt.
+      for (int attempt = 0; attempt < 3; attempt++) {
+        final List<Json> planRows = _rows(
+          await _client
+              .from('plans')
+              .select(kPlanColumns)
+              .eq('injury_id', injury.id)
+              .limit(1),
+        );
+        if (planRows.isEmpty) break;
+        final String planId = reqString(planRows.first, 'id');
+        final List<Json> phaseRows = _rows(
+          await _client
+              .from('phases')
+              .select(kPhaseColumns)
+              .eq('plan_id', planId)
+              .order('position'),
+        );
+        final List<Json> itemRows = _rows(
+          await _client
+              .from('plan_items')
+              .select(kPlanItemColumns)
+              .eq('plan_id', planId)
+              .order('position'),
+        );
+        plan = planFromRows(planRows.first, phaseRows, itemRows);
+        final List<Json> after = _rows(
+          await _client.from('plans').select('version').eq('id', planId),
+        );
+        if (after.isNotEmpty &&
+            reqInt(after.first, 'version') == plan.version) {
+          break;
+        }
+      }
+    }
+    return PlanEditData(
+      patientId: patientId,
+      firstName: reqString(patient, 'first_name'),
+      lastName: optStringOrNull(patient, 'last_name'),
+      injury: injury,
+      plan: plan,
+      exercises: exercises,
+    );
+  });
+
+  @override
+  Future<int> savePlan(String patientId, int expectedVersion, Json payload) =>
+      _guard(() async {
+        final Object? answer = await _client.rpc(
+          'save_plan',
+          params: <String, Object?>{
+            'p_patient_id': patientId,
+            'p_expected_version': expectedVersion,
+            'p_plan': payload,
+          },
+        );
+        try {
+          return intFromRpc(answer, 'save_plan');
+        } on UnreadableDataException {
+          // Gespeichert ist evtl. schon: der Editor klärt das beim nächsten
+          // Versuch über den Konflikt-Abgleich.
+          throw const BackendFailure(
+            FailureKind.timeout,
+            message: 'unknown_save_plan_result',
+          );
+        }
+      });
+
+  // -------------------------------------------------------------------------
+  // Akte (direkt unter RLS, Client-IDs, A10)
+  // -------------------------------------------------------------------------
+
+  @override
+  Future<PhysioRecord> loadRecord(String patientId) => _guard(() async {
+    final List<Treater> treaters = <Treater>[
+      for (final Json r in _rows(
+        await _client
+            .from('treaters')
+            .select(kTreaterColumns)
+            .eq('patient_id', patientId)
+            .order('name'),
+      ))
+        treaterFromRow(r),
+    ];
+    final List<PhysioAppointment> appointments = <PhysioAppointment>[
+      for (final Json r in _rows(
+        await _client
+            .from('appointments')
+            .select(kPhysioAppointmentColumns)
+            .eq('patient_id', patientId)
+            .order('starts_at'),
+      ))
+        physioAppointmentFromRow(r),
+    ];
+    final List<HistoryEntry> history = <HistoryEntry>[
+      for (final Json r in _rows(
+        await _client
+            .from('history_entries')
+            .select(kHistoryColumns)
+            .eq('patient_id', patientId)
+            .order('occurred_on', ascending: false),
+      ))
+        historyFromRow(r),
+    ];
+    return PhysioRecord(
+      treaters: treaters,
+      appointments: appointments,
+      history: history,
+    );
+  });
+
+  /// Einfügen mit Client-ID; existiert die Zeile schon (`23505`, z. B. weil
+  /// eine frühere Antwort verloren ging), werden die Werte gesetzt. Das
+  /// Ändern muss eine Zeile treffen, sonst fehlt das Recht (RLS).
+  Future<void> _save(
+    String table,
+    String id,
+    String patientId,
+    Json values,
+  ) async {
+    try {
+      await _client.from(table).insert(<String, Object?>{
+        'id': id,
+        'patient_id': patientId,
+        ...values,
+      });
+      return;
+    } on PostgrestException catch (e) {
+      if (e.code != '23505') rethrow;
+    }
+    await _update(table, id, values);
+  }
+
+  Future<void> _update(String table, String id, Json values) async {
+    final List<Json> rows = _rows(
+      await _client.from(table).update(values).eq('id', id).select('id'),
+    );
+    if (rows.isEmpty) throw _notAllowed;
+  }
+
+  /// Löschen ist idempotent: trifft es keine Zeile (schon gelöscht), gilt es
+  /// als erledigt.
+  Future<void> _delete(String table, String id) async {
+    await _client.from(table).delete().eq('id', id);
+  }
+
+  @override
+  Future<void> saveTreater(String patientId, TreaterInput input) =>
+      _guard(() => _save('treaters', input.id, patientId, input.toValues()));
+
+  @override
+  Future<void> deleteTreater(String id) =>
+      _guard(() => _delete('treaters', id));
+
+  @override
+  Future<void> saveAppointment(String patientId, AppointmentInput input) =>
+      _guard(
+        () => _save('appointments', input.id, patientId, input.toValues()),
+      );
+
+  @override
+  Future<void> deleteAppointment(String id) =>
+      _guard(() => _delete('appointments', id));
+
+  @override
+  Future<void> saveHistoryEntry(String patientId, HistoryInput input) => _guard(
+    () => _save('history_entries', input.id, patientId, input.toValues()),
+  );
+
+  @override
+  Future<void> deleteHistoryEntry(String id) =>
+      _guard(() => _delete('history_entries', id));
+}

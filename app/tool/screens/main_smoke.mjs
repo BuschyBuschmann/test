@@ -6,6 +6,12 @@
 //   flutter build web --release --no-web-resources-cdn -t lib/main.dart --output=<Verzeichnis>
 //   (cd <Verzeichnis> && python3 -m http.server 8766 --bind 127.0.0.1) &
 //   CHROME_EXECUTABLE=... node tool/screens/main_smoke.mjs [--base=http://127.0.0.1:8766] [--out=DIR]
+//
+// Mit `--physio-base=http://127.0.0.1:8768` zusätzlich (`--physio-only` lässt den Teil der Patienten-App aus) der Produktions-Einstieg
+// des Physio-Bereichs (F2-7e): ohne Konfiguration zeigt `lib/main_physio.dart`
+// „Zugang nicht eingerichtet“ (kein Demo-Modus, A8) und lädt keine Fake-Daten:
+//   flutter build web --release --no-web-resources-cdn -t lib/main_physio.dart --output=build/physio_web
+//   (cd build/physio_web && python3 -m http.server 8768 --bind 127.0.0.1) &
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -16,6 +22,7 @@ const arg = (name, fallback) => {
   return hit ? hit.slice(name.length + 3) : fallback;
 };
 const base = arg('base', 'http://127.0.0.1:8766');
+const physioBase = arg('physio-base', '');
 const outDir = path.resolve(arg('out', 'build/screens/main'));
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -51,6 +58,7 @@ const seen = async (text, timeout = 15000) =>
     .waitFor({ state: 'attached', timeout })
     .then(() => true, () => false);
 
+if (!process.argv.includes('--physio-only')) {
 await open();
 check('main.dart startet: Onboarding Schritt 1 von 5 (Look-Wahl)', (await seen('Schritt 1 von 5')) && (await seen('Wie soll Manny aussehen?')));
 await waitForImages(page);
@@ -98,5 +106,31 @@ await placeholder2.dispatchEvent('click');
 check('Reload: Schritt 1 wieder da', await seen2('Schritt 1 von 5'));
 check('Reload: kein Hinweis mehr', !(await seen2('nicht lesbar', 4000)));
 check('keine Seiten- oder Konsolenfehler', errors.length === 0, errors.slice(0, 3).join(' | '));
+
+}
+
+// Physio-Einstieg (Produktion, ohne Konfiguration) -----------------------------
+if (physioBase) {
+  const perrors = [];
+  const ctx3 = await browser.newContext({ viewport: { width: 1280, height: 800 }, timezoneId: 'Europe/Berlin', locale: 'de-DE' });
+  const page3 = await ctx3.newPage();
+  page3.on('pageerror', (e) => perrors.push(String(e)));
+  page3.on('console', (m) => {
+    if (m.type() === 'error') perrors.push(m.text());
+  });
+  await page3.goto(physioBase + '/');
+  const placeholder3 = page3.locator('flt-semantics-placeholder');
+  await placeholder3.waitFor({ state: 'attached', timeout: 30000 });
+  await placeholder3.dispatchEvent('click');
+  const seen3 = (text, timeout = 15000) =>
+    page3.locator(`[aria-label*="${text}"], :text("${text}")`).first().waitFor({ state: 'attached', timeout }).then(() => true, () => false);
+  check('Physio main_physio.dart startet: „Zugang nicht eingerichtet“', await seen3('Zugang nicht eingerichtet'));
+  check('Physio: keine Anmeldung ohne Konfiguration (kein Demo-Modus)', !(await seen3('Passwort', 1500)));
+  check('Physio: keine Fake-Daten im Produktions-Bundle (Jonas Keller)', !(await seen3('Jonas Keller', 1500)));
+  check('Physio: Titel der Seite gesetzt', (await page3.title()).length > 0, await page3.title());
+  await page3.screenshot({ path: path.join(outDir, 'physio-nicht-eingerichtet.png') });
+  check('Physio: keine Seiten- oder Konsolenfehler', perrors.length === 0, perrors.slice(0, 3).join(' | '));
+  await ctx3.close();
+}
 await browser.close();
 process.exit(failed ? 1 : 0);

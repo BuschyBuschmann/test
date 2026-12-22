@@ -16,7 +16,15 @@ SELECT t.throws('SELECT code_hmac FROM public.invitations', '42501', 'service_ro
 SELECT t.as_anon();
 SELECT t.throws('SELECT code_hmac FROM public.invitations', '42501', 'anon: SELECT code_hmac verweigert');
 SELECT t.as_admin();
+-- Sichten ueber invitations (v_patient_list, F2-7a): nie ueber code_hmac oder redeemed_by, immer security_invoker
 SELECT t.is((SELECT count(*) FROM pg_depend d JOIN pg_rewrite rw ON rw.oid = d.objid
               JOIN pg_class v ON v.oid = rw.ev_class
-             WHERE d.refobjid = 'public.invitations'::regclass AND v.oid <> 'public.invitations'::regclass),
-            0::bigint, 'keine Sicht haengt von invitations ab');
+              JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
+             WHERE d.refobjid = 'public.invitations'::regclass AND v.oid <> 'public.invitations'::regclass
+               AND a.attname IN ('code_hmac', 'redeemed_by')),
+            0::bigint, 'keine Sicht haengt von invitations.code_hmac oder redeemed_by ab');
+SELECT t.is((SELECT string_agg(DISTINCT v.relname, ',') FROM pg_depend d JOIN pg_rewrite rw ON rw.oid = d.objid
+              JOIN pg_class v ON v.oid = rw.ev_class
+             WHERE d.refobjid = 'public.invitations'::regclass AND v.oid <> 'public.invitations'::regclass
+               AND NOT coalesce(v.reloptions @> ARRAY['security_invoker=true'], false)),
+            NULL, 'jede Sicht ueber invitations ist security_invoker');

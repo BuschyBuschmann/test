@@ -64,6 +64,11 @@ abstract final class Moss {
 
   // --- In beiden Themen gleich ----------------------------------------------------
   static const Color onLead = Color(0xFFFFFFFF);
+
+  /// Kachel und Module des QR-Codes: Schwarz auf Weiß in jedem Thema, damit
+  /// jeder Scanner den Code liest (Brief E-V3-10, 7.3).
+  static const Color qrTile = Color(0xFFFFFFFF);
+  static const Color qrModule = Color(0xFF000000);
   static const Color onLead2 = Color(0xFFE4EBC9);
 
   /// Kupfer: nur auf `ink`-Feld (hell) bzw. `raised`/`card` (dunkel).

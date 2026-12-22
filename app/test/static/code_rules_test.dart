@@ -1,4 +1,4 @@
-// Test C (Plan 12.3): statische Code-Regeln 1–23 gegen `lib/` (seit V3-8 auf
+// Test C (Plan 12.3): statische Code-Regeln 1–26 gegen `lib/` (seit V3-8 auf
 // Design-Brief v3 umgestellt). Ein Selbsttest je Regel prüft Beispielcode
 // (Verstoß wird erkannt, erlaubte Form nicht), damit die Regeln auch dann
 // belastbar sind, wenn `lib/` sauber ist.
@@ -1152,6 +1152,252 @@ void main() {
           'lib/logic/b.dart': "import 'a.dart'; import 'dart:async';",
         }),
         isEmpty,
+      );
+    });
+  });
+  group('Selbsttest Physio-Bereich (F2-7, Regeln 24 bis 26, 8, 10, 17)', () {
+    List<int> lines(List<Violation> v) =>
+        v.map((Violation x) => x.line).toList();
+
+    test(
+      'Regel 24: lib/physio importiert aus lib/ui nur components/routes',
+      () {
+        final List<Violation> v = checkRule24(<String, String>{
+          'lib/physio/a.dart':
+              "import '../ui/components/notice_card.dart';\n"
+              "import '../ui/routes/cura_sheet_route.dart';\n"
+              "import '../ui/today/today_page.dart';\n"
+              "import '../state/app_scope.dart';\n"
+              "import '../l10n/strings_de.dart';\n"
+              "import '../l10n/strings_physio_de.dart';\n",
+        });
+        expect(lines(v), <int>[3, 4, 5]);
+      },
+    );
+
+    test('Regel 24: qr_flutter nur in der QR-Kachel', () {
+      const String qr = "import 'package:qr_flutter/qr_flutter.dart';";
+      final List<Violation> v = checkRule24(<String, String>{
+        'lib/ui/components/access_tile.dart': qr,
+        'lib/ui/components/anders.dart': qr,
+        'lib/physio/invite/access_screen.dart': qr,
+        'lib/ui/today/b.dart': "import 'package:qr/qr.dart';",
+        'lib/ui/access_tile.dart': qr,
+        'lib/logic/ok.dart': "// import 'package:qr_flutter/qr_flutter.dart';",
+      });
+      expect(v.map((Violation x) => x.path), <String>[
+        'lib/ui/components/anders.dart',
+        'lib/physio/invite/access_screen.dart',
+        'lib/ui/today/b.dart',
+        'lib/ui/access_tile.dart',
+      ]);
+    });
+
+    test('Regel 24 (M4): aus routes/ nur die Routenbausteine', () {
+      final List<Violation> v = checkRule24(<String, String>{
+        'lib/physio/a.dart':
+            "import '../ui/routes/cura_sheet_route.dart';\n"
+            "import '../ui/routes/app_routes.dart';\n"
+            "import '../ui/routes/cura_date_picker.dart';\n"
+            "import '../ui/routes/neu_route.dart';\n",
+      });
+      expect(v.map((Violation x) => x.line), <int>[2, 4]);
+    });
+
+    test(
+      'Regel 24: Patienten-App importiert nichts aus dem Physio-Bereich',
+      () {
+        final List<Violation> v = checkRule24(<String, String>{
+          'lib/ui/x.dart': "import '../physio/state/physio_session.dart';",
+          'lib/state/y.dart':
+              "import 'package:curaone/backend/physio_backend.dart';",
+          'lib/data/z.dart': "import '../l10n/strings_physio_de.dart';",
+          'lib/logic/ok.dart': "import 'clock.dart';",
+        });
+        expect(v.map((Violation x) => x.path), <String>[
+          'lib/ui/x.dart',
+          'lib/state/y.dart',
+          'lib/data/z.dart',
+        ]);
+      },
+    );
+
+    test('Regel 24: main.dart erreicht lib/physio auch nicht transitiv', () {
+      final List<Violation> v = checkRule24(<String, String>{
+        'lib/main.dart': "import 'app.dart';",
+        'lib/app.dart': "import 'backend/b.dart';",
+        'lib/backend/b.dart': "import '../physio/state/physio_session.dart';",
+        'lib/physio/state/physio_session.dart': '',
+      });
+      expect(v, hasLength(1));
+      expect(
+        v.single.message,
+        contains('lib/main.dart -> lib/app.dart -> lib/backend/b.dart'),
+      );
+      expect(
+        checkRule24(<String, String>{
+          'lib/main.dart': "import 'app.dart';",
+          'lib/app.dart': "import 'dart:async';",
+        }),
+        isEmpty,
+      );
+    });
+
+    test(
+      'Regel 24: Physio-Bereich erreicht lib/dev nicht (auch transitiv)',
+      () {
+        final List<Violation> v = checkRule24(<String, String>{
+          'lib/main_physio.dart': "import 'physio/x.dart';",
+          'lib/physio/x.dart': "import '../backend/c.dart';",
+          'lib/backend/c.dart': "import '../dev/physio_fake_backend.dart';",
+          'lib/dev/physio_fake_backend.dart': '',
+        });
+        expect(v.map((Violation x) => x.path).toSet(), <String>{
+          'lib/main_physio.dart',
+          'lib/physio/x.dart',
+        });
+        // umgekehrt darf der Fake die Physio-Schicht kennen
+        expect(
+          checkRule24(<String, String>{
+            'lib/dev/physio_fake_backend.dart':
+                "import '../backend/physio_backend.dart';",
+            'lib/backend/physio_backend.dart': '',
+          }),
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'Regel 24: Physio-Bereich erreicht Patienten-Zustand nicht (transitiv)',
+      () {
+        final List<Violation> v = checkRule24(<String, String>{
+          'lib/physio/x.dart': "import '../ui/components/a.dart';",
+          'lib/ui/components/a.dart': "import 'm.dart';",
+          'lib/ui/components/m.dart': "import '../../state/app_scope.dart';",
+          'lib/state/app_scope.dart': '',
+        });
+        expect(v, hasLength(1));
+        expect(
+          v.single.message,
+          contains('lib/physio/x.dart -> lib/ui/components/a.dart'),
+        );
+        expect(
+          checkRule24(<String, String>{
+            'lib/main_physio.dart': "import 'backend/y.dart';",
+            'lib/backend/y.dart': "import '../ui/chat/c.dart';",
+            'lib/ui/chat/c.dart': '',
+          }).single.path,
+          'lib/main_physio.dart',
+        );
+        expect(
+          checkRule24(<String, String>{
+            'lib/physio/x.dart': "import '../ui/components/a.dart';",
+            'lib/ui/components/a.dart': "import '../../theme/t.dart';",
+            'lib/theme/t.dart': '',
+          }),
+          isEmpty,
+        );
+      },
+    );
+
+    test('Regel 25: Chat-Begriffe nur als freigegebene Texte', () {
+      const String strings =
+          "abstract final class SP {\n"
+          "  static const String navChats = 'Chats';\n"
+          "  static const String chatsTitle = 'Chats kommen später';\n"
+          "  static const String chatBody = 'Kein Chat hier';\n"
+          "}\n";
+      final List<Violation> v = checkRule25(<String, String>{
+        'lib/l10n/strings_physio_de.dart': strings,
+        'lib/physio/shell/nav.dart':
+            "final a = SP.navChats;\n"
+            "final b = SP.chatsTitle;\n"
+            "final c = CuraIcons.chat;\n"
+            "// Chat im Kommentar ist erlaubt\n"
+            "final d = ChatMessage();\n"
+            "import '../../ui/chat/chat_model.dart';\n"
+            "final e = OutboxKind.question;\n"
+            "final f = RecordRepository();\n"
+            "final g = MannyAvatar();\n"
+            "enum Dest { patients, chats }\n",
+        'lib/ui/chat/elsewhere.dart': 'final chat = 1;',
+      });
+      expect(
+        v
+            .where((Violation x) => x.path == 'lib/l10n/strings_physio_de.dart')
+            .map((Violation x) => x.line),
+        <int>[4, 4],
+      );
+      expect(
+        lines(
+          v
+              .where((Violation x) => x.path == 'lib/physio/shell/nav.dart')
+              .toList(),
+        ).toSet(),
+        <int>{5, 6, 7, 8, 9, 10},
+      );
+      expect(v.where((Violation x) => x.path.startsWith('lib/ui')), isEmpty);
+    });
+
+    test('Regel 26: keine Logs, keine Patienten-Schlüssel und -Speicher', () {
+      final List<Violation> v = checkRule26(<String, String>{
+        'lib/physio/a.dart':
+            "void f(String pw) {\n"
+            "  print(pw);\n"
+            "  debugPrint('x');\n"
+            "  log('y');\n"
+            "  final k = 'curaone.theme';\n"
+            "  SharedPreferences.getInstance();\n"
+            "}\n"
+            "import '../data/display_store.dart';\n"
+            "import '../data/key_value_store.dart';\n"
+            "final ok = _log; // print(\n",
+        'lib/ui/b.dart': "print('erlaubt außerhalb');",
+      });
+      expect(lines(v), <int>[2, 3, 4, 6, 5, 8]);
+    });
+
+    test('Regel 8: strings_physio_de.dart darf Literale enthalten', () {
+      expect(
+        checkRule8(<String, String>{
+          'lib/l10n/strings_physio_de.dart': "final w = Text('Zwei Wörter');",
+        }),
+        isEmpty,
+      );
+      expect(
+        checkRule8(<String, String>{
+          'lib/physio/a.dart': "final w = Text('Zwei Wörter');",
+        }),
+        hasLength(1),
+      );
+    });
+
+    test('Regel 10: Ton auch in strings_physio_de.dart, „Patient“ erlaubt', () {
+      final List<Violation> v = checkRule10(<String, String>{
+        'lib/l10n/strings_physio_de.dart':
+            "const a = 'Neuer Patient';\n"
+            "const b = 'Geben Sie Ihr Passwort ein';\n"
+            "const c = 'Anamnese';\n"
+            "const d = 'Diagnose';\n",
+      });
+      expect(lines(v), <int>[2, 2, 3, 4]);
+      // in strings_de.dart bleibt „Patient“ verboten
+      expect(
+        checkRule10(<String, String>{
+          'lib/l10n/strings_de.dart': "const a = 'Neuer Patient';",
+        }),
+        hasLength(1),
+      );
+    });
+
+    test('Regel 17: DateTime.now auch in lib/physio verboten', () {
+      expect(
+        checkRule17(<String, String>{
+          'lib/physio/state/a.dart': 'final t = DateTime.now();',
+          'lib/main_physio.dart': 'final t = DateTime.now;',
+        }).map((Violation x) => x.path),
+        <String>['lib/physio/state/a.dart'],
       );
     });
   });

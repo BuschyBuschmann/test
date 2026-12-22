@@ -236,18 +236,21 @@ void main() {
     });
   });
 
-  test('main.dart und lib/ (außer lib/dev und main_preview) importieren lib/dev nicht', () {
+  test('main.dart und lib/ (außer lib/dev, main_preview und main_physio_preview) importieren lib/dev nicht', () {
     final List<String> offenders = <String>[];
     for (final FileSystemEntity e in Directory(
       'lib',
     ).listSync(recursive: true)) {
       if (e is! File || !e.path.endsWith('.dart')) continue;
       final String path = e.path.replaceAll('\\', '/');
-      if (path.startsWith('lib/dev/') || path == 'lib/main_preview.dart') {
+      if (path.startsWith('lib/dev/') ||
+          path == 'lib/main_preview.dart' ||
+          path == 'lib/main_physio_preview.dart') {
         continue;
       }
-      if (RegExp(r'''(?:import|export|part)\s+['"][^'"]*(dev/|main_preview)''')
-          .hasMatch(e.readAsStringSync())) {
+      if (RegExp(
+        r'''(?:import|export|part)\s+['"][^'"]*(dev/|main_preview|main_physio_preview)''',
+      ).hasMatch(e.readAsStringSync())) {
         offenders.add(path);
       }
     }

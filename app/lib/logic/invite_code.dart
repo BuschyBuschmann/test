@@ -75,3 +75,17 @@ String? inviteCodeFromLink(Uri link) {
   final String n = normalizeInviteCode(value);
   return n.isEmpty ? null : n;
 }
+
+/// Einladungslink für einen Code (Plan 6.6, F2-7b1): `<BASIS>/?einladung=XXXXX-XXXXX`
+/// mit Basis, sonst `curaone://einladung?code=XXXXX-XXXXX`. Gegenrichtung zu
+/// [inviteCodeFromLink]. Ein ungültiger Code ergibt `null` (nie ein Link mit
+/// Unsinn). Eine Basis ohne Inhalt gilt als fehlend; ein abschließender `/`
+/// der Basis wird nicht verdoppelt.
+String? inviteLinkFor(String code, {String? base}) {
+  final String? formatted = formatInviteCode(code);
+  if (formatted == null) return null;
+  final String b = (base ?? '').trim();
+  if (b.isEmpty) return 'curaone://einladung?code=$formatted';
+  final String root = b.endsWith('/') ? b.substring(0, b.length - 1) : b;
+  return '$root/?einladung=$formatted';
+}

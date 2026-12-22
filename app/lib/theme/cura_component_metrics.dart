@@ -423,3 +423,121 @@ abstract final class CuraQuestionDim {
   /// Unter dieser Breite stehen Hinweis und Zähler untereinander.
   static const double stackBelowWidth = 360;
 }
+
+/// Maße des Physio-Bereichs (Brief E-V3-10, 1 bis 8). Schwellen der Breite
+/// (840 dp Seitenleiste, 1200 dp Inhalt) stehen in `CuraSize`.
+abstract final class CuraPhysioDim {
+  /// Wartezeit, bevor die Trefferzahl der Suche angesagt wird.
+  static const Duration searchAnnounceDelay = Duration(milliseconds: 400);
+
+  /// Seitenrand ab der Seitenleiste (Handy: `CuraSpace.pageMargin`).
+  static const double pageMarginWide = 24;
+
+  /// Zwischen 600 und 839 dp bleibt es eine Spalte, höchstens so breit.
+  static const double singleColumnMax = 640;
+
+  /// Ab dieser Breite (und unter [wideMaxTextScale]) gilt die Tabelle bzw.
+  /// das Zweispalten-Layout.
+  static const double tableFromWidth = 1024;
+
+  /// Mehrspaltig nur bei Schrift unter 130 %.
+  static const double wideMaxTextScale = 1.3;
+
+  // Anmeldung: Karte 400 dp, oben bündig bei 15 % der Höhe.
+  static const double loginCardWidth = 400;
+  static const double loginTopShare = 0.15;
+  static const double signOutButtonWidth = 200;
+
+  // Seitenleiste: Zeile 48 dp Hit (Optik 40), Balken 3 dp links.
+  static const double sideNavRowVisible = 40;
+  static const double sideNavBarWidth = 3;
+
+  // Seitenpanel (FormPanel ab 840 dp): 400 dp, unter 1200 dp Breite 360 dp.
+  static const double panelWidth = 400;
+
+  /// Unter dieser Fensterbreite steht der Zusatz einer Auswahlzeile (Chip)
+  /// unter dem Text.
+  static const double choiceStackBelow = 360;
+  static const double panelWidthNarrow = 360;
+  static const double panelNarrowBelow = 1200;
+
+  // Warnmarker: Höhe 28, Rand 2 dp, Symbol 16 dp.
+  static const double warnMarkerHeight = 28;
+  static const double warnMarkerBorder = 2;
+  static const double warnMarkerIcon = 16;
+
+  // Auswahlzeile (Radio): Zeile 56 dp, Feld 24 dp.
+  static const double choiceRowHeight = 56;
+  static const double radioField = 24;
+  static const double radioDot = 12;
+
+  // Patientenzeile und Tabelle.
+  static const double patientRowMin = 64;
+  static const double tableHeadHeight = 40;
+  // Spalten der Tabelle (Brief 6.2 nennt 280/160/240/160 dp; neben der
+  // Seitenleiste bleiben bei 1024 dp nur 736 dp, deshalb sind die festen
+  // Spalten schmaler und die Tabelle gilt erst ab genug Inhaltsbreite).
+  static const double colPatient = 240;
+  static const double colInjuryMin = 160;
+  static const double colLastAppointment = 140;
+  static const double colWarning = 220;
+  static const double colMainPhysio = 140;
+  static const double colChevron = 48;
+  static const double colGap = 12;
+  static const double searchHeight = 48;
+
+  // Ladezustand: fünf statische Zeilen, Ring nach 300 ms.
+  static const int loadingRows = 5;
+  static const double loadingRowHeight = 64;
+
+  // Skip-Link.
+  static const double skipLinkHeight = 48;
+
+  // Akte-Pflege (Brief 10.3): vergangene Termine zeigen höchstens so viele,
+  // der Rest hinter „Alle anzeigen“.
+  static const int recordPastVisible = 5;
+
+  // Patientenseite: Spalten ab 1024 dp.
+  static const double pageColumnGap = 16;
+
+  /// Code der Zugangsanzeige: Abstand der Zeichen.
+  static const double codeLetterSpacing = 2;
+
+  /// Kachel des QR-Codes (Brief 7.3): 264 dp, darin Ruhezone von vier Modulen
+  /// ringsum; der Code selbst wird nie kleiner als [qrMinSize].
+  static const double qrTile = 264;
+  static const int qrQuietModules = 4;
+  static const double qrMinSize = 200;
+
+  /// Breite des Formulars „Neuer Patient“ am Rechner.
+  static const double newPatientFormWidth = 480;
+
+  // Plan-Editor (Brief E-V3-10, 9): Ziehgriff 48 dp, Zeile mindestens 64 dp,
+  // Variante 16 dp eingerückt, Spalten ab 1024 dp mit 24 dp Abstand.
+  static const double planGrip = 48;
+  static const double planRowMin = 64;
+  static const double planRowIndent = 16;
+  static const double planColumnGap = 24;
+
+  /// Breite der Nummer im Phasenkopf („1“ in Condensed 28).
+  static const double planPhaseNumber = 32;
+
+  /// Zwei Zahlenfelder stehen ab dieser Breite nebeneinander (Brief 9.3).
+  static const double planFieldPairMinWidth = 360;
+
+  /// Drei Freischaltungs-Kacheln stehen ab dieser Breite nebeneinander.
+  static const double planTilesRowMinWidth = 480;
+
+  /// Ab dieser Fensterbreite (und unter [wideMaxTextScale]) steht rechts neben
+  /// dem Plan die Spalte mit Katalog bzw. Position; ab [planSideWideMin] ist
+  /// sie [planSideWidth] breit, darunter [planSideWidthNarrow].
+  static const double planTwoColumnMin = 1024;
+  static const double planSideWideMin = 1200;
+  static const double planSideWidth = 400;
+  static const double planSideWidthNarrow = 360;
+
+  /// Ab dieser Breite der Plan-Spalte stehen „Nach oben“ und „Nach unten“ in
+  /// der Zeile (E-V3-10a Nr. 7); darunter Griff, Tastatur und „Position“.
+  static const double planRowMovesMin = 560;
+  static const double planSaveWidth = 200;
+}

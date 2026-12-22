@@ -3,6 +3,7 @@ import 'package:curaone/logic/invite_code.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  inviteLinkTests();
   group('Normalisierung', () {
     test('Großschreibung, Leerzeichen und Bindestriche entfernen', () {
       expect(normalizeInviteCode(' abcde-fghjk '), 'ABCDEFGHJK');
@@ -94,6 +95,51 @@ void main() {
         inviteCodeFromLink(Uri.parse('https://x.org/?einladung=ab')),
         'AB',
       );
+    });
+  });
+}
+
+void inviteLinkTests() {
+  group('inviteLinkFor (F2-7b1)', () {
+    test('mit Basis: <BASIS>/?einladung=XXXXX-XXXXX', () {
+      expect(
+        inviteLinkFor('abcdefghjk', base: 'https://cura.example/app'),
+        'https://cura.example/app/?einladung=ABCDE-FGHJK',
+      );
+    });
+
+    test('abschließender Schrägstrich der Basis wird nicht verdoppelt', () {
+      expect(
+        inviteLinkFor('ABCDE-FGHJK', base: 'https://cura.example/'),
+        'https://cura.example/?einladung=ABCDE-FGHJK',
+      );
+    });
+
+    test('ohne oder mit leerer Basis: curaone://einladung?code=...', () {
+      expect(
+        inviteLinkFor('ABCDEFGHJK'),
+        'curaone://einladung?code=ABCDE-FGHJK',
+      );
+      expect(
+        inviteLinkFor('ABCDEFGHJK', base: '  '),
+        'curaone://einladung?code=ABCDE-FGHJK',
+      );
+    });
+
+    test('ungültiger Code ergibt keinen Link', () {
+      expect(inviteLinkFor('ABC'), isNull);
+      expect(inviteLinkFor('ABCDE-FGHJU'), isNull);
+    });
+
+    test('Gegenprobe: inviteCodeFromLink liest beide Formen zurück', () {
+      for (final String? base in <String?>['https://cura.example', null]) {
+        final String link = inviteLinkFor('0123456789', base: base)!;
+        expect(inviteCodeFromLink(Uri.parse(link)), '0123456789');
+        expect(
+          formatInviteCode(inviteCodeFromLink(Uri.parse(link))!),
+          '01234-56789',
+        );
+      }
     });
   });
 }

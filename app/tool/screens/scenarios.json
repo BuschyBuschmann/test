@@ -408,5 +408,168 @@
     "minRatio": 4.5,
     "minRatioIcon": 3,
     "textTolerance": 12
+  },
+  "physio": {
+    "_hinweis": "Physio-Szenarien (F2-7e). Einstieg lib/main_physio_preview.dart (eigene Registry lib/dev/scenarios_physio.dart, nicht in kScenarios). Test test/dev/physio_scenarios_test.dart hält die Liste und die Größen mit der Registry gleich. Browser-Prüfung: tool/screens/physio_checks.mjs.",
+    "entry": "lib/main_physio_preview.dart",
+    "viewports": [
+      {
+        "name": "390x844",
+        "w": 390,
+        "h": 844
+      },
+      {
+        "name": "320x568",
+        "w": 320,
+        "h": 568
+      },
+      {
+        "name": "1024x768",
+        "w": 1024,
+        "h": 768
+      },
+      {
+        "name": "1280x800",
+        "w": 1280,
+        "h": 800
+      }
+    ],
+    "variants": {
+      "normal": {},
+      "scale2": {
+        "scale": 2
+      },
+      "hc": {
+        "hc": 1
+      },
+      "dark": {
+        "theme": "dark"
+      },
+      "rm": {
+        "rm": 1
+      }
+    },
+    "scenarios": [
+      "ph-list",
+      "ph-list-practice",
+      "ph-list-search",
+      "ph-list-no-match",
+      "ph-list-no-match-practice",
+      "ph-list-empty-mine",
+      "ph-list-empty-practice",
+      "ph-list-loading",
+      "ph-list-error-offline",
+      "ph-list-error",
+      "ph-list-deleting",
+      "ph-patient",
+      "ph-patient-invited",
+      "ph-patient-code-expired",
+      "ph-patient-deleted",
+      "ph-patient-closed",
+      "ph-patient-loading",
+      "ph-patient-error",
+      "ph-patient-main-physio",
+      "ph-patient-data",
+      "ph-patient-data-invalid",
+      "ph-patient-regenerate-dialog",
+      "ph-patient-regenerate-invited-dialog",
+      "ph-patient-new-code",
+      "ph-patient-new-code-error",
+      "ph-new-empty",
+      "ph-new-valid",
+      "ph-new-issues",
+      "ph-new-more",
+      "ph-new-templates",
+      "ph-new-template-chosen",
+      "ph-new-templates-failed",
+      "ph-new-saving",
+      "ph-new-error",
+      "ph-new-error-server",
+      "ph-new-qr",
+      "ph-new-expired",
+      "ph-login-empty",
+      "ph-login-filled",
+      "ph-login-password-shown",
+      "ph-login-issues",
+      "ph-login-invalid",
+      "ph-login-busy",
+      "ph-login-offline",
+      "ph-login-rate-limited",
+      "ph-login-not-physio",
+      "ph-login-failed",
+      "ph-login-expired",
+      "ph-login-not-configured",
+      "ph-login-restoring",
+      "ph-account",
+      "ph-account-other-physio",
+      "ph-exercises",
+      "ph-chats",
+      "ph-plan",
+      "ph-plan-end",
+      "ph-plan-item",
+      "ph-plan-item-invalid",
+      "ph-plan-catalog",
+      "ph-plan-added",
+      "ph-plan-unsaved",
+      "ph-plan-saved",
+      "ph-plan-saving",
+      "ph-plan-validation",
+      "ph-plan-conflict",
+      "ph-plan-conflict-reload",
+      "ph-plan-closed",
+      "ph-plan-save-error",
+      "ph-plan-leave-dialog",
+      "ph-plan-nav-dialog",
+      "ph-plan-skip-warning",
+      "ph-plan-empty",
+      "ph-plan-templates",
+      "ph-plan-none",
+      "ph-plan-loading",
+      "ph-plan-error",
+      "ph-plan-error-server",
+      "ph-record",
+      "ph-record-end",
+      "ph-record-empty",
+      "ph-record-loading",
+      "ph-record-error-offline",
+      "ph-record-error",
+      "ph-record-treater-new",
+      "ph-record-treater-invalid",
+      "ph-record-treater-filled",
+      "ph-record-treater-edit",
+      "ph-record-treater-delete-dialog",
+      "ph-record-treater-error",
+      "ph-record-treater-saving",
+      "ph-record-treater-discard",
+      "ph-record-appt-new",
+      "ph-record-appt-invalid",
+      "ph-record-appt-edit",
+      "ph-record-history-new",
+      "ph-record-history-invalid",
+      "ph-record-history-edit"
+    ],
+    "phoneOnly": [
+      "ph-plan-leave-dialog"
+    ],
+    "desktopOnly": [
+      "ph-plan-nav-dialog"
+    ],
+    "core": [
+      "ph-login-empty",
+      "ph-login-invalid",
+      "ph-account",
+      "ph-list",
+      "ph-list-practice",
+      "ph-patient",
+      "ph-new-valid",
+      "ph-new-qr",
+      "ph-plan",
+      "ph-plan-item",
+      "ph-plan-conflict",
+      "ph-plan-validation",
+      "ph-record",
+      "ph-record-treater-new",
+      "ph-record-appt-new"
+    ]
   }
 }

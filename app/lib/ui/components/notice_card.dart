@@ -109,7 +109,8 @@ class NoticeCard extends StatelessWidget {
                     children: <Widget>[
                       if (title != null)
                         Text(title!, style: t.heading.copyWith(color: c.text1)),
-                      Text(message, style: t.body.copyWith(color: c.text1)),
+                      if (message.isNotEmpty)
+                        Text(message, style: t.body.copyWith(color: c.text1)),
                     ],
                   ),
                 ),

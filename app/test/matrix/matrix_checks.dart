@@ -1525,6 +1525,36 @@ List<Finding> checkChatFooter(WidgetTester tester, Scenario scenario) {
         ];
 }
 
+/// Der Text je Farbe eines `TextSpan`-Baums in der Reihenfolge des ersten
+/// Auftretens, wie ihn `text_probe.dart` je Farbe bildet.
+List<String> _colorTexts(InlineSpan root) {
+  final List<Color?> colors = <Color?>[];
+  final List<StringBuffer> texts = <StringBuffer>[];
+  void visit(InlineSpan span, TextStyle? inherited) {
+    final TextStyle? style = span.style == null
+        ? inherited
+        : (inherited?.merge(span.style) ?? span.style);
+    if (span is TextSpan && (span.text?.trim().isNotEmpty ?? false)) {
+      final Color? col = style?.color;
+      int i = colors.indexWhere((Color? x) => x == col);
+      if (i < 0) {
+        colors.add(col);
+        texts.add(StringBuffer());
+        i = colors.length - 1;
+      }
+      texts[i].write(span.text);
+    }
+    if (span is TextSpan) {
+      for (final InlineSpan child in span.children ?? const <InlineSpan>[]) {
+        visit(child, style);
+      }
+    }
+  }
+
+  visit(root, null);
+  return <String>[for (final StringBuffer b in texts) b.toString()];
+}
+
 /// Eine leere oder unvollständige Sonde ist nie grün (L1K). Gegenprobe mit einem
 /// unabhängigen Zähler: Jeder auf der Bühne gebaute, nicht leere `RichText`
 /// (`find.byType`, kennt Offstage und inaktive `IndexedStack`-Ziele) muss in der
@@ -1541,8 +1571,14 @@ List<Finding> checkProbeNotEmpty(WidgetTester tester, TextProbe probe) {
     if (r is! RenderParagraph || !r.attached || !r.hasSize) continue;
     final String plain = r.text.toPlainText(includePlaceholders: false);
     if (plain.trim().isEmpty) continue;
+    // Mehrfarbige `TextSpan`s liefert die Sonde je Farbe (R-V3 MINOR-3):
+    // erwartet werden dann die Farbtexte, nicht der ganze Satz (F2-7e: Zahlen
+    // in `text1`, Einheit in `text2`).
+    final List<String> parts = _colorTexts(r.text);
     expected++;
-    missing[plain] = (missing[plain] ?? 0) + 1;
+    for (final String part in parts.length > 1 ? parts : <String>[plain]) {
+      missing[part] = (missing[part] ?? 0) + 1;
+    }
   }
   for (final ProbedText t in probe.texts) {
     final int? n = missing[t.text];

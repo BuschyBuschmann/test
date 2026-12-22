@@ -325,6 +325,74 @@ abstract final class CuraIcons {
     face5,
   ];
 
+  // Physio-Bereich (Brief E-V3-10, 1.2). Bewusst **nicht** in [all]: die
+  // Bauteil-Tafel (Golden `components_*`) bleibt byte-gleich; die Symbole
+  // stehen in [physio] und werden vor ihrem ersten Golden (F2-7e) aufgenommen.
+  static final CuraIconData users = _icon(
+    'users',
+    <String>[
+      'M2.5 20.5v-.5a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v.5',
+      'M16 3.9a3.5 3.5 0 0 1 0 6.7',
+      'M21.5 20.5v-.5a5 5 0 0 0-3.5-4.8',
+    ],
+    circles: <(double, double, double)>[(9, 7.5, 3.5)],
+  );
+  static final CuraIconData search = _icon(
+    'search',
+    <String>['M20.5 20.5l-4.5-4.5'],
+    circles: <(double, double, double)>[(11, 11, 7)],
+  );
+  static final CuraIconData eye = _icon(
+    'eye',
+    <String>['M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7-10-7-10-7z'],
+    circles: <(double, double, double)>[(12, 12, 3)],
+  );
+  static final CuraIconData eyeOff = _icon('eyeOff', <String>[
+    'M9.9 5.2A9.6 9.6 0 0 1 12 5c6.3 0 10 7 10 7a17 17 0 0 1-2.8 3.6',
+    'M6.5 6.6A16.6 16.6 0 0 0 2 12s3.7 7 10 7a9.7 9.7 0 0 0 5.3-1.6',
+    'M9.9 9.9a3 3 0 0 0 4.2 4.2',
+    'M3 3l18 18',
+  ]);
+  static final CuraIconData share = _icon(
+    'share',
+    <String>['M8.6 13.5l6.8 4', 'M15.4 6.5l-6.8 4'],
+    circles: <(double, double, double)>[(18, 5, 3), (6, 12, 3), (18, 19, 3)],
+  );
+  static final CuraIconData copy = _icon('copy', <String>[
+    'M10 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z',
+    'M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
+  ]);
+  static final CuraIconData grip = _icon('grip', <String>[
+    'M9 6h.01',
+    'M15 6h.01',
+    'M9 12h.01',
+    'M15 12h.01',
+    'M9 18h.01',
+    'M15 18h.01',
+  ]);
+  static final CuraIconData arrowDown = _icon('arrowDown', <String>[
+    'M12 5v14',
+    'M19 12l-7 7-7-7',
+  ]);
+  static final CuraIconData logOut = _icon('logOut', <String>[
+    'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4',
+    'M16 17l5-5-5-5',
+    'M21 12H9',
+  ]);
+
+  /// Die neun Symbole des Physio-Bereichs (Tests, spätere Tafel).
+  static final List<CuraIconData> physio = <CuraIconData>[
+    users,
+    search,
+    eye,
+    eyeOff,
+    share,
+    copy,
+    grip,
+    arrowDown,
+    logOut,
+  ];
+
   /// Alle Symbole (Tafel, Tests).
   static final List<CuraIconData> all = <CuraIconData>[
     check,

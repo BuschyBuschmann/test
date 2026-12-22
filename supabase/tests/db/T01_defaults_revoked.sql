@@ -48,6 +48,7 @@ INSERT INTO expected VALUES
   ('public.plan_templates', NULL, 'SELECT', 'authenticated'),
   ('public.plan_templates', NULL, 'INSERT', 'authenticated'),
   ('public.plan_templates', NULL, 'DELETE', 'authenticated'),
+  ('public.v_patient_list', NULL, 'SELECT', 'authenticated'),            -- Sicht (security_invoker), F2-7a
   -- Spalten-Grants
   ('public.patients', 'id', 'SELECT', 'authenticated'),
   ('public.patients', 'practice_id', 'SELECT', 'authenticated'),
@@ -101,6 +102,7 @@ INSERT INTO expected VALUES
   ('public.submit_session_checkup(uuid,uuid,date,integer,jsonb)', NULL, 'EXECUTE', 'authenticated'),
   ('public.submit_daily_checkup(uuid,date,integer,integer,integer,integer,text,integer)', NULL, 'EXECUTE', 'authenticated'),
   ('public.ask_physio(uuid,text)', NULL, 'EXECUTE', 'authenticated'),
+  ('public.set_main_physio(uuid,uuid)', NULL, 'EXECUTE', 'authenticated'),
   ('public.set_manny_look(text)', NULL, 'EXECUTE', 'authenticated'),
   ('public.get_my_manny_look()', NULL, 'EXECUTE', 'authenticated'),
   -- Hilfsfunktionen fuer Policies (6.1 Nr. 5); nicht die internen
@@ -111,7 +113,8 @@ INSERT INTO expected VALUES
   ('app.physio_can_see_patient(uuid)', NULL, 'EXECUTE', 'authenticated'),
   ('app.current_injury_id(uuid)', NULL, 'EXECUTE', 'authenticated'),
   ('app.current_plan_id(uuid)', NULL, 'EXECUTE', 'authenticated'),
-  ('app.patient_can_see_exercise(uuid)', NULL, 'EXECUTE', 'authenticated');
+  ('app.patient_can_see_exercise(uuid)', NULL, 'EXECUTE', 'authenticated'),
+  ('app.patient_list_now()', NULL, 'EXECUTE', 'authenticated');       -- Uhr fuer die Sicht v_patient_list (F2-7a)
 
 CREATE TEMP TABLE actual AS
 WITH roles AS (

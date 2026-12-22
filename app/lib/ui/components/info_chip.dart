@@ -20,7 +20,7 @@ enum InfoChipTone { neutral, board, waiting }
 class InfoChip extends StatelessWidget {
   const InfoChip({
     super.key,
-    required this.icon,
+    this.icon,
     required this.label,
     this.tone = InfoChipTone.neutral,
     this.iconColor,
@@ -29,7 +29,9 @@ class InfoChip extends StatelessWidget {
     this.semanticLabel,
   });
 
-  final CuraIconData icon;
+  /// `null` nur bei reinen Beziehungen ohne Status („Leichtere Variante von …“):
+  /// dort trägt das Wort allein, ein allgemeines Info-Symbol sagt nichts.
+  final CuraIconData? icon;
   final String label;
   final InfoChipTone tone;
 
@@ -78,12 +80,14 @@ class InfoChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              CuraIcon(
-                icon,
-                color: iconColor ?? ink,
-                size: iconSize ?? CuraIconSize.row,
-              ),
-              const SizedBox(width: CuraSpace.s1 + CuraSpace.s1),
+              if (icon != null) ...<Widget>[
+                CuraIcon(
+                  icon!,
+                  color: iconColor ?? ink,
+                  size: iconSize ?? CuraIconSize.row,
+                ),
+                const SizedBox(width: CuraSpace.s1 + CuraSpace.s1),
+              ],
               Flexible(
                 child: Text(label, style: t.bodyStrong.copyWith(color: ink)),
               ),

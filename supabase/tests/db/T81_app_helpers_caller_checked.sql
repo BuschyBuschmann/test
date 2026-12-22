@@ -56,6 +56,11 @@ SELECT t.ok(NOT has_function_privilege('authenticated', p.oid, 'EXECUTE'), 'kein
   FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace
    AND p.proname IN ('active_injury_id_internal', 'injury_for_patient_day', 'is_privileged_session', 'utc_now', 'utc_today', 'invite_pepper',
                      'invite_code_hmac', 'new_invitation', 'copy_template_into_plan', 'on_rebind', 'check_local_day_immediate', 'normalize_invite_code');
+-- app.patient_list_now (F2-7a): fuer authenticated ausfuehrbar, liefert nur die Uhrzeit (Uhr der Sicht v_patient_list)
+SELECT t.ok(has_function_privilege('authenticated', 'app.patient_list_now()'::regprocedure, 'EXECUTE') AND NOT has_function_privilege('anon', 'app.patient_list_now()'::regprocedure, 'EXECUTE'), 'patient_list_now: nur authenticated');
+SELECT t.as_user(t.id('anon_a1'), true);
+SELECT t.ok(app.patient_list_now() IS NOT NULL, 'patient_list_now liefert nur die Uhrzeit (kein Patientenbezug)');
+SELECT t.as_admin();
 -- config.toml: [api] schemas = ["public"]
 SELECT t.is((regexp_match(:'cfg', '\[api\][^\[]*?\n\s*schemas\s*=\s*(\[[^\]]*\])'))[1], '["public"]', 'config.toml: [api] schemas = ["public"]');
 SELECT t.ok(:'cfg' !~ '"app"', 'config.toml nennt das Schema app nicht');

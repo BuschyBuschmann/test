@@ -1,4 +1,4 @@
-// Statische Code-Regeln 1–23 (Plan 12.3, Test C; seit V3-8 auf Design-Brief v3
+// Statische Code-Regeln 1–26 (Plan 12.3, Test C; seit V3-8 auf Design-Brief v3
 // umgestellt) als prüfbare Funktionen.
 // Jede Regel bekommt die Dateien als `Map<Pfad, Quelltext>` (Pfade relativ zum
 // Paketstamm, mit `/`, z. B. `lib/ui/components/glass_card.dart`) und liefert
@@ -24,6 +24,9 @@ const Set<String> kStatusTokenAllowlist = <String>{
   'lib/ui/messages/contact_row.dart', // Ungelesen-Zähler
   'lib/ui/path/path_error_view.dart', // Fehleransicht Pfad
   'lib/ui/data_sheet/delete_error_notice.dart', // Löschfehler im Dialog
+  // Plan-Editor (F2-7d1, Brief 9.2): Rand 2 dp einer Position mit Prüffehler;
+  // der Fehler steht zusätzlich als Symbol und Text in der Zeile (nie nur Farbe).
+  'lib/ui/components/plan_item_row.dart',
 };
 
 /// Regel 5: Dateien, die `lead`/`reward` (Füllfarben) als Textfarbe verwenden
@@ -56,6 +59,12 @@ const Set<String> kMaxLinesAllowlist = <String>{
 const Set<String> kNumberLiteralExempt = <String>{};
 
 const String kStringsFile = 'lib/l10n/strings_de.dart';
+
+/// Texte des Physio-Bereichs (Plan F2-7, 2 (e)).
+const String kPhysioStringsFile = 'lib/l10n/strings_physio_de.dart';
+
+/// Textdateien, in denen sichtbare Texte als Literale stehen dürfen (Regel 8).
+const Set<String> kStringsFiles = <String>{kStringsFile, kPhysioStringsFile};
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -481,7 +490,7 @@ RegExp? _hiddenTextNames(String code) {
 List<Violation> checkRule8(Map<String, String> files) {
   final List<Violation> out = <Violation>[];
   _stripped(files).forEach((String path, String code) {
-    if (path == kStringsFile) return;
+    if (kStringsFiles.contains(path)) return;
     // Lücke 1 (MINOR-6): Konstanten mit Satztext außerhalb von
     // strings_de.dart, die als Text benutzt werden (`const _t = 'Zwei Wörter';
     // Text(_t)`), gelten wie ein Literal an der Stelle der Verwendung.
@@ -620,47 +629,56 @@ final RegExp _r10Watch = RegExp(
   caseSensitive: false,
 );
 
-List<Violation> checkRule10(Map<String, String> files) {
+// Physio-Bereich (Plan F2-7, 2 (e)): gleiche Prüfung, nur „Patient“ ist dort
+// Fachwort der Oberfläche („Meine Patienten“, „Neuer Patient“; Brief
+// E-V3-10, 11) und deshalb nicht in Stufe 1.
+final RegExp _r10ClinicalPhysio = RegExp(
+  r'\b(?:indikation|therapieplan|compliance|proband|adh[äa]e?renz|'
+  r'kontraindikation|behandlungsplan|klient|rehabilitand|pathologi|anamnes)',
+  caseSensitive: false,
+);
+
+List<Violation> checkRule10(Map<String, String> files) => <Violation>[
+  ..._checkTone(files, kStringsFile, _r10Clinical),
+  ..._checkTone(files, kPhysioStringsFile, _r10ClinicalPhysio),
+];
+
+List<Violation> _checkTone(
+  Map<String, String> files,
+  String file,
+  RegExp clinical,
+) {
   final List<Violation> out = <Violation>[];
-  final String? raw = files[kStringsFile];
+  final String? raw = files[file];
   if (raw == null) return out;
   final String code = stripComments(raw);
   for (final (String text, int offset) in extractStringLiterals(code)) {
     final int line = lineOf(code, offset);
     for (final RegExpMatch m in _r10Ihr.allMatches(text)) {
-      out.add(
-        Violation(
-          10,
-          kStringsFile,
-          line,
-          'Sie-Form „${m.group(0)}“ in „$text“',
-        ),
-      );
+      out.add(Violation(10, file, line, 'Sie-Form „${m.group(0)}“ in „$text“'));
     }
     for (final RegExpMatch m in _r10Sie.allMatches(text)) {
       final String before = text.substring(0, m.start).trimRight();
       final bool sentenceStart =
           before.isEmpty || '.!?\n„"»('.contains(before[before.length - 1]);
       if (!sentenceStart) {
-        out.add(
-          Violation(10, kStringsFile, line, '„Sie“ mitten im Satz in „$text“'),
-        );
+        out.add(Violation(10, file, line, '„Sie“ mitten im Satz in „$text“'));
       } else if (!kSieAllowlist.containsKey(text)) {
         out.add(
           Violation(
             10,
-            kStringsFile,
+            file,
             line,
             '„Sie“ am Satzanfang in „$text“ (mehrdeutig, Allowlist mit Begründung nötig)',
           ),
         );
       }
     }
-    for (final RegExpMatch m in _r10Clinical.allMatches(text)) {
+    for (final RegExpMatch m in clinical.allMatches(text)) {
       out.add(
         Violation(
           10,
-          kStringsFile,
+          file,
           line,
           'klinischer Begriff „${m.group(0)}“ in „$text“',
         ),
@@ -671,7 +689,7 @@ List<Violation> checkRule10(Map<String, String> files) {
         out.add(
           Violation(
             10,
-            kStringsFile,
+            file,
             line,
             'Beobachtungsbegriff „${m.group(0)}“ in „$text“ (nur mit '
             'begründetem Allowlist-Eintrag erlaubt)',
@@ -979,7 +997,8 @@ List<Violation> checkRule17(Map<String, String> files) {
     final bool uiSide =
         inDir(path, 'lib/ui') ||
         inDir(path, 'lib/theme') ||
-        inDir(path, 'lib/state');
+        inDir(path, 'lib/state') ||
+        inDir(path, 'lib/physio');
     final bool logic =
         inDir(path, 'lib/logic') && !kSystemClockFiles.contains(path);
     if (!uiSide && !logic) return;
@@ -1270,6 +1289,331 @@ List<Violation> checkRule23(Map<String, String> files) {
   ];
 }
 
+// ---------------------------------------------------------------------------
+// Physio-Bereich (Plan F2-7, 2 „Statische Regeln“; L6-A13)
+// ---------------------------------------------------------------------------
+
+/// Dateien der Physio-Schicht außerhalb von `lib/physio/**`.
+const Set<String> kPhysioLayerFiles = <String>{
+  'lib/main_physio.dart',
+  kPhysioStringsFile,
+  'lib/backend/physio_backend.dart',
+  'lib/backend/physio_bootstrap.dart',
+  'lib/backend/physio_row_mapping.dart',
+  'lib/backend/supabase_physio_backend.dart',
+};
+
+/// Routenbausteine aus `lib/ui/routes/`, die `lib/physio/**` importieren darf
+/// (Plan F2-7, E9). Nicht dabei: `app_routes.dart` (Ziele der Patienten-App).
+const Set<String> kPhysioRouteFiles = <String>{
+  'lib/ui/routes/cura_date_picker.dart',
+  'lib/ui/routes/cura_dialog_route.dart',
+  'lib/ui/routes/cura_fullscreen_route.dart',
+  'lib/ui/routes/cura_page_route.dart',
+  'lib/ui/routes/cura_sheet_route.dart',
+  'lib/ui/routes/cura_time_picker.dart',
+  'lib/ui/routes/route_focus.dart',
+};
+
+/// Verzeichnisse nur der Patienten-App; der Physio-Bereich erreicht sie auch
+/// transitiv nicht.
+const List<String> kPatientAppOnly = <String>[
+  'lib/state',
+  'lib/ui/chat',
+  'lib/ui/home',
+  'lib/ui/messages',
+  'lib/ui/record',
+  'lib/ui/start',
+];
+
+/// Gehört [path] zum Physio-Bereich (ohne den Fake in `lib/dev/`)?
+bool isPhysioFile(String path) =>
+    inDir(path, 'lib/physio') || kPhysioLayerFiles.contains(path);
+
+/// Direkte Importe einer Datei innerhalb von `lib/` mit Zeile.
+List<(String, int)> _libImports(String path, String code) => <(String, int)>[
+  for (final RegExpMatch m in _importUri.allMatches(code))
+    if (_resolveImport(path, m.group(1)!) case final String t)
+      (t, lineOf(code, m.start)),
+];
+
+/// Erste Importkette von [from] zu einer Datei, für die [hit] gilt (Suche in
+/// der Breite über `lib/`), sonst `null`.
+List<String>? _reach(
+  Map<String, String> code,
+  String from,
+  bool Function(String) hit,
+) {
+  final Set<String> seen = <String>{from};
+  final List<List<String>> queue = <List<String>>[
+    <String>[from],
+  ];
+  while (queue.isNotEmpty) {
+    final List<String> chain = queue.removeAt(0);
+    final String current = chain.last;
+    for (final (String target, int _) in _libImports(
+      current,
+      code[current] ?? '',
+    )) {
+      if (!seen.add(target)) continue;
+      final List<String> next = <String>[...chain, target];
+      if (hit(target)) return next;
+      if (code.containsKey(target)) queue.add(next);
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Regel 24: Importgrenzen Physio/Patienten-App (Plan F2-7, 2 (a), (b), (d));
+// dazu `qr_flutter` nur in der QR-Kachel (UI-L6-73, E-V3-10a Nr. 11)
+// ---------------------------------------------------------------------------
+
+/// Einzige Datei, die das QR-Paket importieren darf.
+const String kQrTileFile = 'lib/ui/components/access_tile.dart';
+
+final RegExp _qrImport = RegExp(
+  r'''\b(?:import|export)\s+['"]package:qr(?:_flutter)?/[^'"]*['"]''',
+);
+
+List<Violation> checkRule24(Map<String, String> files) {
+  final List<Violation> out = <Violation>[];
+  final Map<String, String> code = _stripped(files);
+  code.forEach((String path, String src) {
+    if (path != kQrTileFile) {
+      for (final RegExpMatch m in _qrImport.allMatches(src)) {
+        out.add(
+          Violation(
+            24,
+            path,
+            lineOf(src, m.start),
+            'QR-Paket nur in $kQrTileFile (AccessTile)',
+          ),
+        );
+      }
+    }
+    final bool physio = inDir(path, 'lib/physio');
+    final bool patientSide =
+        inDir(path, 'lib/ui') ||
+        inDir(path, 'lib/state') ||
+        inDir(path, 'lib/data');
+    for (final (String target, int line) in _libImports(path, src)) {
+      if (physio) {
+        if (inDir(target, 'lib/ui') &&
+            !inDir(target, 'lib/ui/components') &&
+            !kPhysioRouteFiles.contains(target)) {
+          out.add(
+            Violation(
+              24,
+              path,
+              line,
+              'lib/physio importiert aus lib/ui nur components/ und die '
+              'Routenbausteine aus routes/ ($target)',
+            ),
+          );
+        }
+        if (inDir(target, 'lib/state')) {
+          out.add(
+            Violation(
+              24,
+              path,
+              line,
+              'lib/physio importiert keinen Zustand der Patienten-App ($target)',
+            ),
+          );
+        }
+      }
+      if ((physio || kPhysioLayerFiles.contains(path)) &&
+          target == kStringsFile) {
+        out.add(
+          Violation(
+            24,
+            path,
+            line,
+            'Physio-Texte nur aus $kPhysioStringsFile, nicht aus $kStringsFile',
+          ),
+        );
+      }
+      if (patientSide && isPhysioFile(target)) {
+        out.add(
+          Violation(
+            24,
+            path,
+            line,
+            'Patienten-App importiert nichts aus dem Physio-Bereich ($target)',
+          ),
+        );
+      }
+    }
+  });
+  // Transitiv: die Patienten-App erreicht den Physio-Bereich nicht, der
+  // Physio-Bereich erreicht `lib/dev/` nicht (kein Fake im Produkt).
+  if (code.containsKey('lib/main.dart')) {
+    final List<String>? chain = _reach(code, 'lib/main.dart', isPhysioFile);
+    if (chain != null) {
+      out.add(
+        Violation(
+          24,
+          'lib/main.dart',
+          1,
+          'main.dart erreicht den Physio-Bereich: ${chain.join(' -> ')}',
+        ),
+      );
+    }
+  }
+  // Transitiv: der Physio-Bereich und `main_physio.dart` erreichen weder den
+  // Zustand der Patienten-App (`lib/state/`) noch deren Oberflächen (Chat,
+  // Start, Heute, Akte …), damit Manny und Patientendaten draußen bleiben.
+  for (final String path in code.keys) {
+    if (!isPhysioFile(path) && path != 'lib/main_physio.dart') continue;
+    final List<String>? chain = _reach(
+      code,
+      path,
+      (String t) => kPatientAppOnly.any((String d) => inDir(t, d)),
+    );
+    // Direkte Importe meldet schon der Zeilenvergleich oben.
+    if (chain != null && chain.length > 2) {
+      out.add(
+        Violation(
+          24,
+          path,
+          1,
+          'Physio-Bereich erreicht die Patienten-App: ${chain.join(' -> ')}',
+        ),
+      );
+    }
+  }
+  for (final String path in code.keys) {
+    if (!isPhysioFile(path)) continue;
+    final List<String>? chain = _reach(
+      code,
+      path,
+      (String t) => inDir(t, 'lib/dev'),
+    );
+    if (chain != null) {
+      out.add(
+        Violation(
+          24,
+          path,
+          1,
+          'Physio-Bereich erreicht lib/dev/: ${chain.join(' -> ')}',
+        ),
+      );
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Regel 25: keine Chat-Begriffe im Physio-Bereich (Plan F2-7, 2 (c); O-27)
+// ---------------------------------------------------------------------------
+
+/// Präzisierung (Nutzerentscheid zu Brief E-V3-10, 2026-12-21): ausgenommen
+/// sind genau diese Texte in `strings_physio_de.dart` (Zielname und Titel des
+/// Platzhalters), die Namen der Konstanten mit diesen Werten und das Symbol
+/// `CuraIcons.chat` des Ziels (Brief E-V3-10, 3). Gemeint sind Chat-Modelle
+/// und -Logik.
+const Set<String> kPhysioChatTexts = <String>{'Chats', 'Chats kommen später'};
+
+final RegExp _r25Term = RegExp(
+  r'chat|manny|outbox|recordrepository',
+  caseSensitive: false,
+);
+final RegExp _r25Icon = RegExp(r'\bCuraIcons\s*\.\s*chat\b');
+
+/// Namen der Konstanten in [strings], deren Wert ein ausgenommener Text ist.
+Set<String> _exemptChatConstants(String strings) => <String>{
+  for (final RegExpMatch m in RegExp(
+    r'''\bconst\s+(?:String\s+)?(\w+)\s*=\s*(['"])([^'"]*)\2\s*;''',
+  ).allMatches(strings))
+    if (kPhysioChatTexts.contains(m.group(3))) m.group(1)!,
+};
+
+String _blank(String s) => s.replaceAll(RegExp(r'[^\n]'), ' ');
+
+List<Violation> checkRule25(Map<String, String> files) {
+  final List<Violation> out = <Violation>[];
+  final Map<String, String> code = _stripped(files);
+  final Set<String> names = _exemptChatConstants(
+    code[kPhysioStringsFile] ?? '',
+  );
+  final RegExp? exemptNames = names.isEmpty
+      ? null
+      : RegExp('\\b(?:${names.join('|')})\\b');
+  code.forEach((String path, String src) {
+    if (!isPhysioFile(path)) return;
+    String scan = src.replaceAllMapped(_r25Icon, (Match m) => _blank(m[0]!));
+    if (exemptNames != null) {
+      scan = scan.replaceAllMapped(exemptNames, (Match m) => _blank(m[0]!));
+    }
+    if (path == kPhysioStringsFile) {
+      for (final String text in kPhysioChatTexts) {
+        scan = scan.replaceAllMapped(
+          RegExp('([\'"])${RegExp.escape(text)}\\1'),
+          (Match m) => _blank(m[0]!),
+        );
+      }
+    }
+    _addMatches(
+      out,
+      25,
+      path,
+      scan,
+      _r25Term,
+      'kein Chat-Begriff und kein Chat-Modell im Physio-Bereich (Ausnahme: '
+      '„Chats“/„Chats kommen später“ in $kPhysioStringsFile)',
+    );
+  });
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Regel 26: Physio-Bereich ohne Logausgaben und ohne Patientenspeicher
+// (KONVENTIONEN: keine Werte, Passwörter oder Namen in Logs; L6-A14)
+// ---------------------------------------------------------------------------
+
+final RegExp _r26Log = RegExp(
+  r'\b(?:print|debugPrint|log)\s*\(|dart:developer|\bSharedPreferences\b',
+);
+final RegExp _r26Key = RegExp(r'''['"]curaone\.''');
+
+List<Violation> checkRule26(Map<String, String> files) {
+  final List<Violation> out = <Violation>[];
+  _stripped(files).forEach((String path, String src) {
+    if (!isPhysioFile(path)) return;
+    _addMatches(
+      out,
+      26,
+      path,
+      src,
+      _r26Log,
+      'keine Ausgaben in Logs und kein direkter Gerätespeicher',
+    );
+    _addMatches(
+      out,
+      26,
+      path,
+      src,
+      _r26Key,
+      'keine Speicherschlüssel der Patienten-App (curaone.*)',
+    );
+    for (final (String target, int line) in _libImports(path, src)) {
+      if (inDir(target, 'lib/data') &&
+          target != 'lib/data/key_value_store.dart') {
+        out.add(
+          Violation(
+            26,
+            path,
+            line,
+            'kein Speicher der Patienten-App im Physio-Bereich ($target)',
+          ),
+        );
+      }
+    }
+  });
+  return out;
+}
+
 /// Alle Regeln in Reihenfolge.
 final Map<int, List<Violation> Function(Map<String, String>)> kRules =
     <int, List<Violation> Function(Map<String, String>)>{
@@ -1296,4 +1640,7 @@ final Map<int, List<Violation> Function(Map<String, String>)> kRules =
       21: checkRule21,
       22: checkRule22,
       23: checkRule23,
+      24: checkRule24,
+      25: checkRule25,
+      26: checkRule26,
     };

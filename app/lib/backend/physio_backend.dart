@@ -1,0 +1,480 @@
+// Die eine Schnittstelle des Physio-Bereichs zum Backend (Plan F2-7, 2 unten).
+// Ohne Supabase-Typen: die Umsetzung steht in `supabase_physio_backend.dart`,
+// Tests und Szenarien nutzen `PhysioFakeBackend` (lib/dev). Der Physio-Bereich
+// ist nur online (E6): kein Zwischenspeicher, keine Warteschlange.
+//
+// Fehler: [BackendFailure] (Netz, Server, abgelehnt; 401 als
+// [FailureKind.auth]) und [NotPhysioException] (Anmeldung gelang, aber das
+// Konto hat keine `physios`-Zeile; die Sitzung ist dann schon beendet).
+// Meldungstexte und `toString` enthalten nie Nutzdaten (A14).
+import '../logic/account.dart' show SessionRefresh;
+import '../logic/clock.dart';
+import '../logic/framework.dart';
+import '../logic/json_support.dart';
+import '../logic/new_patient_form.dart';
+import '../logic/physio_patient_list.dart';
+import '../logic/plan_draft.dart' show ExerciseDefaults;
+
+// ---------------------------------------------------------------------------
+// Konto und Sitzung
+// ---------------------------------------------------------------------------
+
+/// Angemeldeter Physio: Zeile aus `physios` plus Praxisname und E-Mail des
+/// Auth-Kontos.
+class PhysioProfile {
+  const PhysioProfile({
+    required this.id,
+    required this.displayName,
+    required this.practiceId,
+    required this.practiceName,
+    this.email,
+  });
+
+  final String id;
+  final String displayName;
+  final String practiceId;
+  final String practiceName;
+  final String? email;
+
+  @override
+  String toString() => 'PhysioProfile($id)';
+}
+
+/// Die Anmeldung gelang, das Konto hat aber keinen Zugang zum Physio-Bereich
+/// (keine `physios`-Zeile, z. B. eine anonyme Patientensitzung). Die
+/// Umsetzung hat die Sitzung vor dem Werfen beendet (L6-A2).
+class NotPhysioException implements Exception {
+  const NotPhysioException();
+
+  @override
+  String toString() => 'NotPhysioException';
+}
+
+enum RestoreKind {
+  /// Keine gespeicherte Sitzung.
+  none,
+
+  /// Gespeicherte Sitzung ist anonym (Patienten-App am selben Ursprung): wird
+  /// nicht übernommen und nicht beendet (sie gehört dem Patienten, Risiko 6).
+  anonymous,
+
+  /// Gespeicherte Sitzung eines Physios.
+  physio,
+
+  /// Gespeicherte Sitzung eines Kontos ohne `physios`-Zeile: beendet.
+  notPhysio,
+}
+
+class SessionRestore {
+  const SessionRestore(this.kind, [this.profile]);
+
+  static const SessionRestore none = SessionRestore(RestoreKind.none);
+
+  final RestoreKind kind;
+
+  /// Nur bei [RestoreKind.physio].
+  final PhysioProfile? profile;
+}
+
+/// Ereignis der Sitzung von außen (nicht vom Physio ausgelöst).
+enum PhysioAuthEvent {
+  /// Die Sitzung ist weg (Erneuerung gescheitert, in einem anderen Fenster
+  /// abgemeldet).
+  signedOut,
+}
+
+/// Ein Physio der eigenen Praxis (Auswahl „Hauptphysio“).
+class PracticePhysio {
+  const PracticePhysio({required this.id, required this.displayName});
+
+  final String id;
+  final String displayName;
+}
+
+// ---------------------------------------------------------------------------
+// Plan-Editor
+// ---------------------------------------------------------------------------
+
+/// Übung aus Katalog (`practiceId == null`) oder eigener Praxis, mit den
+/// Vorgaben für neue Positionen (Spalten `default_*`, `pause_sec`).
+class ExerciseOption {
+  const ExerciseOption({
+    required this.id,
+    required this.name,
+    required this.defaults,
+    this.practiceId,
+    this.isExample = false,
+    this.materials = const <String>[],
+    this.locations = const <String>[],
+  });
+
+  final String id;
+  final String name;
+  final String? practiceId;
+  final bool isExample;
+  final List<String> materials;
+  final List<String> locations;
+  final ExerciseDefaults defaults;
+
+  bool get isCatalog => practiceId == null;
+}
+
+/// Plan-Vorlage (`plan_templates`): CuraOne-Beispiele (`practiceId == null`)
+/// und eigene der Praxis.
+class PlanTemplateOption {
+  const PlanTemplateOption({
+    required this.id,
+    required this.name,
+    required this.payload,
+    this.injuryLabel,
+    this.practiceId,
+    this.isExample = false,
+  });
+
+  final String id;
+  final String name;
+  final String? injuryLabel;
+  final String? practiceId;
+  final bool isExample;
+
+  /// `{"phases": [...]}` mit 0-basierten Indizes (Migration 05).
+  final Json payload;
+
+  bool get isCuraOneExample => practiceId == null;
+
+  int get phaseCount => optJsonList(payload, 'phases').length;
+
+  int get itemCount {
+    int n = 0;
+    for (final Json p in optJsonList(payload, 'phases')) {
+      n += optJsonList(p, 'items').length;
+    }
+    return n;
+  }
+}
+
+/// Alles, was der Plan-Editor zum Start braucht. Ohne aktive Verletzung oder
+/// ohne Plan ist der Editor nur lesend (A12).
+class PlanEditData {
+  const PlanEditData({
+    required this.patientId,
+    required this.firstName,
+    required this.exercises,
+    this.lastName,
+    this.injury,
+    this.plan,
+  });
+
+  final String patientId;
+  final String firstName;
+  final String? lastName;
+  final Injury? injury;
+  final Plan? plan;
+
+  /// Katalog und Praxis, nach Name.
+  final List<ExerciseOption> exercises;
+
+  bool get readOnly =>
+      injury == null ||
+      plan == null ||
+      plan!.closed ||
+      injury!.closedOn != null;
+}
+
+// ---------------------------------------------------------------------------
+// Neuer Patient, Einladung
+// ---------------------------------------------------------------------------
+
+/// Code einer neuen Einladung (Klartext nur in der Antwort, nie gespeichert).
+class InvitationCode {
+  const InvitationCode({required this.code, required this.expiresAt});
+
+  final String code;
+  final DateTime expiresAt;
+
+  @override
+  String toString() => 'InvitationCode(…)';
+}
+
+class NewPatientResult {
+  const NewPatientResult({required this.patientId, required this.invitation});
+
+  final String patientId;
+  final InvitationCode invitation;
+
+  @override
+  String toString() => 'NewPatientResult($patientId)';
+}
+
+// ---------------------------------------------------------------------------
+// Patientenseite, Patientendaten
+// ---------------------------------------------------------------------------
+
+/// Kopf der Patientenseite: die Zeile der Sicht plus Bezugsdatum und Zahlen.
+class PatientOverview {
+  const PatientOverview({
+    required this.row,
+    this.referenceDate,
+    this.phaseCount = 0,
+    this.itemCount = 0,
+    this.treaterCount = 0,
+    this.appointmentCount = 0,
+    this.historyCount = 0,
+  });
+
+  final PatientListRow row;
+
+  /// Bezugsdatum der aktiven Verletzung („Woche N“).
+  final LocalDay? referenceDate;
+  final int phaseCount;
+  final int itemCount;
+  final int treaterCount;
+  final int appointmentCount;
+  final int historyCount;
+}
+
+/// Patientendaten ändern (Nachname, Verletzungsname, Bezugsdatum; Spalten-
+/// Grants `patients(first_name, last_name)`, `injuries(label,
+/// reference_date)`). Werte sind schon getrimmt; `lastName == null` löscht ihn.
+class PatientDataChange {
+  const PatientDataChange({
+    required this.injuryId,
+    required this.injuryLabel,
+    required this.referenceDate,
+    this.lastName,
+  });
+
+  final String? lastName;
+  final String injuryId;
+  final String injuryLabel;
+  final LocalDay referenceDate;
+
+  @override
+  String toString() => 'PatientDataChange($injuryId)';
+}
+
+// ---------------------------------------------------------------------------
+// Akte
+// ---------------------------------------------------------------------------
+
+/// Termin aus Sicht des Physios: mit Autor (`created_by`), damit nur eigene
+/// Termine bearbeitbar sind (RLS, A10).
+class PhysioAppointment {
+  const PhysioAppointment({
+    required this.id,
+    required this.startsAt,
+    required this.title,
+    required this.author,
+    this.createdBy,
+    this.treaterId,
+    this.location,
+  });
+
+  final String id;
+  final DateTime startsAt;
+  final String title;
+  final AppointmentAuthor author;
+  final String? createdBy;
+  final String? treaterId;
+  final String? location;
+
+  /// Policy `appointments_update`: nur selbst angelegte Physio-Termine.
+  bool isEditableBy(String physioId) =>
+      author == AppointmentAuthor.physio && createdBy == physioId;
+
+  PhysioAppointment withoutTreater() => PhysioAppointment(
+    id: id,
+    startsAt: startsAt,
+    title: title,
+    author: author,
+    createdBy: createdBy,
+    location: location,
+  );
+}
+
+class PhysioRecord {
+  const PhysioRecord({
+    this.treaters = const <Treater>[],
+    this.appointments = const <PhysioAppointment>[],
+    this.history = const <HistoryEntry>[],
+  });
+
+  final List<Treater> treaters;
+  final List<PhysioAppointment> appointments;
+  final List<HistoryEntry> history;
+}
+
+/// Behandler schreiben (Client-ID, Werte getrimmt).
+class TreaterInput {
+  const TreaterInput({
+    required this.id,
+    required this.role,
+    required this.name,
+    this.phone,
+    this.email,
+    this.address,
+    this.note,
+  });
+
+  final String id;
+  final String role;
+  final String name;
+  final String? phone;
+  final String? email;
+  final String? address;
+  final String? note;
+
+  Json toValues() => <String, Object?>{
+    'role': role,
+    'name': name,
+    'phone': phone,
+    'email': email,
+    'address': address,
+    'note': note,
+  };
+
+  Treater toTreater() => Treater(
+    id: id,
+    role: role,
+    name: name,
+    phone: phone,
+    email: email,
+    address: address,
+    note: note,
+  );
+
+  @override
+  String toString() => 'TreaterInput($id)';
+}
+
+/// Termin schreiben; nur die Spalten mit UPDATE-Grant (Migration 03).
+class AppointmentInput {
+  const AppointmentInput({
+    required this.id,
+    required this.title,
+    required this.startsAt,
+    this.treaterId,
+    this.location,
+  });
+
+  final String id;
+  final String title;
+  final DateTime startsAt;
+  final String? treaterId;
+  final String? location;
+
+  Json toValues() => <String, Object?>{
+    'treater_id': treaterId,
+    'starts_at': startsAt.toUtc().toIso8601String(),
+    'title': title,
+    'location': location,
+  };
+
+  @override
+  String toString() => 'AppointmentInput($id)';
+}
+
+/// Eintrag der Krankengeschichte schreiben.
+class HistoryInput {
+  const HistoryInput({
+    required this.id,
+    required this.kind,
+    required this.title,
+    this.occurredOn,
+    this.note,
+  });
+
+  final String id;
+  final String kind;
+  final String title;
+  final LocalDay? occurredOn;
+  final String? note;
+
+  Json toValues() => <String, Object?>{
+    'kind': kind,
+    'title': title,
+    'occurred_on': occurredOn?.toString(),
+    'note': note,
+  };
+
+  HistoryEntry toEntry() => HistoryEntry(
+    id: id,
+    kind: kind,
+    title: title,
+    occurredOn: occurredOn,
+    note: note,
+  );
+
+  @override
+  String toString() => 'HistoryInput($id)';
+}
+
+// ---------------------------------------------------------------------------
+// Schnittstelle
+// ---------------------------------------------------------------------------
+
+abstract class PhysioBackend {
+  /// Prüft eine gespeicherte Sitzung beim Start (Rollenprüfung wie bei
+  /// [signIn]; eine anonyme Sitzung wird weder übernommen noch beendet).
+  Future<SessionRestore> restoreSession();
+
+  /// E-Mail und Passwort, danach **Rollenprüfung**: ohne `physios`-Zeile
+  /// wird die Sitzung beendet und [NotPhysioException] geworfen. Scheitert
+  /// die Rollenprüfung selbst (Netz), wird die Sitzung ebenfalls beendet und
+  /// der Fehler weitergereicht (nie ungeprüft angemeldet).
+  Future<PhysioProfile> signIn(String email, String password);
+
+  /// Meldet lokal ab; wirft nicht (offline gelingt es lokal).
+  Future<void> signOut();
+
+  /// Erneuert die Sitzung nach einem 401.
+  Future<SessionRefresh> refreshSession();
+
+  /// Gibt es (noch) eine Sitzung? Prüft nur lokal, ohne Netz.
+  bool get hasSession;
+
+  /// Ereignisse von außen (Sitzung weg).
+  Stream<PhysioAuthEvent> get authEvents;
+
+  /// Alle Patienten der Praxis (`v_patient_list`).
+  Future<List<PatientListRow>> loadPatientList();
+
+  /// Physios der eigenen Praxis, nach Name.
+  Future<List<PracticePhysio>> loadPracticePhysios();
+
+  /// Kopf der Patientenseite; `null`, wenn der Patient nicht (mehr) zur
+  /// Praxis gehört.
+  Future<PatientOverview?> loadPatient(String patientId);
+
+  /// Plan samt Version, Verletzung und Übungen; `null` wie [loadPatient].
+  Future<PlanEditData?> loadPlanForEdit(String patientId);
+
+  /// Vorlagen: CuraOne-Beispiele und eigene der Praxis.
+  Future<List<PlanTemplateOption>> loadTemplates();
+
+  /// `save_plan`; liefert die neue Version.
+  Future<int> savePlan(String patientId, int expectedVersion, Json payload);
+
+  /// `create_patient`; idempotent über `request.id`.
+  Future<NewPatientResult> createPatient(NewPatientRequest request);
+
+  /// `regenerate_invitation`.
+  Future<InvitationCode> regenerateInvitation(String patientId);
+
+  /// `set_main_physio`.
+  Future<void> setMainPhysio(String patientId, String physioId);
+
+  /// Patientendaten (direkt unter RLS).
+  Future<void> updatePatientData(String patientId, PatientDataChange change);
+
+  /// Akte des Patienten.
+  Future<PhysioRecord> loadRecord(String patientId);
+
+  /// Anlegen oder Ändern mit Client-ID (doppelte ID = schon angelegt).
+  Future<void> saveTreater(String patientId, TreaterInput input);
+  Future<void> deleteTreater(String id);
+  Future<void> saveAppointment(String patientId, AppointmentInput input);
+  Future<void> deleteAppointment(String id);
+  Future<void> saveHistoryEntry(String patientId, HistoryInput input);
+  Future<void> deleteHistoryEntry(String id);
+}

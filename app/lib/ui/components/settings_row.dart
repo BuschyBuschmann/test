@@ -20,6 +20,7 @@ class SettingsRow extends StatelessWidget {
     this.onPressed,
     this.semanticLabel,
     this.focusNode,
+    this.stackLongValue = false,
   });
 
   final String title;
@@ -35,6 +36,38 @@ class SettingsRow extends StatelessWidget {
   /// Für die Fokusrückgabe nach einem Sheet (Brief 9).
   final FocusNode? focusNode;
 
+  /// Passen Titel und Wert nicht in eine Zeile, steht der Wert linksbündig
+  /// unter dem Titel statt rechts umzubrechen (Physio, Zeile „Akte“).
+  final bool stackLongValue;
+
+  /// Breite von [text] in einer Zeile.
+  static double _lineWidth(BuildContext context, String text, TextStyle style) {
+    final TextPainter p = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final double w = p.width.ceilToDouble() + 1;
+    p.dispose();
+    return w;
+  }
+
+  /// Titel und Wert brauchen zusammen mehr als eine Zeile von [width].
+  bool _stacks(BuildContext context, CuraTypography t, double width) {
+    if (!stackLongValue || value == null) return false;
+    final double free =
+        width -
+        (icon == null ? 0 : CuraDim.rowIcon + CuraSpace.s3) -
+        (onPressed == null ? 0 : CuraSpace.s2 + CuraIconSize.row) -
+        CuraSpace.s3;
+    final double valueWidth = _lineWidth(context, value!, t.secondary);
+    return valueWidth > width * CuraDim.settingsValueMaxShare ||
+        _lineWidth(context, title, t.body) + valueWidth > free;
+  }
+
   @override
   Widget build(BuildContext context) {
     final CuraColors c = CuraColors.of(context);
@@ -47,37 +80,55 @@ class SettingsRow extends StatelessWidget {
           vertical: CuraSpace.s2,
         ),
         child: LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints box) => Row(
-            children: <Widget>[
-              if (icon != null) ...<Widget>[
-                CuraIcon(icon!, color: c.text1, size: CuraDim.rowIcon),
-                const SizedBox(width: CuraSpace.s3),
-              ],
-              // Der Titel nimmt den Rest; der Wert steht rechtsbündig direkt
-              // vor dem Pfeil (höchstens die halbe Zeile), alle Pfeile stehen
-              // so in einer Spalte.
-              Expanded(
-                child: Text(title, style: t.body.copyWith(color: c.text1)),
-              ),
-              if (value != null) ...<Widget>[
-                const SizedBox(width: CuraSpace.s3),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: box.maxWidth * CuraDim.settingsValueMaxShare,
-                  ),
-                  child: Text(
-                    value!,
-                    textAlign: TextAlign.end,
-                    style: t.secondary.copyWith(color: c.text2),
-                  ),
+          builder: (BuildContext context, BoxConstraints box) {
+            final bool stacked = _stacks(context, t, box.maxWidth);
+            final Widget name = Text(
+              title,
+              style: t.body.copyWith(color: c.text1),
+            );
+            return Row(
+              children: <Widget>[
+                if (icon != null) ...<Widget>[
+                  CuraIcon(icon!, color: c.text1, size: CuraDim.rowIcon),
+                  const SizedBox(width: CuraSpace.s3),
+                ],
+                // Der Titel nimmt den Rest; der Wert steht rechtsbündig direkt
+                // vor dem Pfeil (höchstens die halbe Zeile), alle Pfeile stehen
+                // so in einer Spalte.
+                Expanded(
+                  child: stacked
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            name,
+                            Text(
+                              value!,
+                              style: t.secondary.copyWith(color: c.text2),
+                            ),
+                          ],
+                        )
+                      : name,
                 ),
+                if (value != null && !stacked) ...<Widget>[
+                  const SizedBox(width: CuraSpace.s3),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: box.maxWidth * CuraDim.settingsValueMaxShare,
+                    ),
+                    child: Text(
+                      value!,
+                      textAlign: TextAlign.end,
+                      style: t.secondary.copyWith(color: c.text2),
+                    ),
+                  ),
+                ],
+                if (onPressed != null) ...<Widget>[
+                  const SizedBox(width: CuraSpace.s2),
+                  CuraIcon(CuraIcons.chevronRight, color: c.text2),
+                ],
               ],
-              if (onPressed != null) ...<Widget>[
-                const SizedBox(width: CuraSpace.s2),
-                CuraIcon(CuraIcons.chevronRight, color: c.text2),
-              ],
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
