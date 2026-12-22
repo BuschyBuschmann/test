@@ -21,6 +21,8 @@ BEGIN
     PERFORM t.is(t.val(format('WITH u AS (UPDATE public.appointments SET title = ''neu'' WHERE id = %L RETURNING 1) SELECT count(*) FROM u', t.id('aptn_' || p))), '1', p || ': Termin aendern');
     PERFORM t.is(t.val(format('WITH d AS (DELETE FROM public.appointments WHERE id = %L RETURNING 1) SELECT count(*) FROM d', t.id('aptn_' || p))), '1', p || ': Termin loeschen');
     PERFORM t.is(t.val(format('WITH u AS (UPDATE public.patients SET last_name = ''Muster'' WHERE id = %L RETURNING 1) SELECT count(*) FROM u', t.id(p))), '1', p || ': Nachname pflegen');
+    PERFORM t.lives(format('INSERT INTO public.practice_notes (id, patient_id, text) VALUES (%L, %L, ''Notiz'')', t.id('nn_' || p), t.id(p)), p || ': Notiz anlegen (L7)');
+    PERFORM t.is(t.val(format('SELECT count(*) FROM public.practice_notes WHERE id = %L', t.id('nn_' || p))), '1', p || ': Notiz lesbar');
   END LOOP;
 END $$;
 SELECT t.as_admin();

@@ -108,9 +108,23 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
 | DB-T81 | `T81_app_helpers_caller_checked.sql` | 6.1 Nr. 5 (MAJOR-A, MINOR-C, MINOR-9) |
 | DB-T82 | `T82_checkup_warnings_order_independent.sql` | 6.9, MINOR-5 (L5): Reihenfolgeunabhängigkeit |
 | DB-T83 | `T83_late_checkup_accepted.sql` | 6.7 Nr. 3, B-35, MAJOR-B (L5): verspätete Check-ups, Tagesgrenze |
-| DB-T84 | `T84_mood_warnings_one_notification.sql` | 6.9, N-16 (L5, nur Trigger-Teil; `v_wellbeing_overview` in L7) |
+| DB-T84 | `T84_mood_warnings_one_notification.sql` | 6.9, N-16 (L5 Trigger-Teil; L7 zusätzlich `v_warning_messages`: eine Meldung mit drei Tagen) |
 | DB-T85 | `T85_manny_look_patient_only.sql` | 6.4, 6.13, O-41, NIT-1 (N-17) |
 | DB-T86 | `T86_patient_list_view.sql` | 6.9, N-4, N-16, O-30 (L6, F2-7a): Sicht `v_patient_list` (Spalten, Isolation, letzter Termin, Einladung, Warnzählung, ohne/mit mehreren Verletzungen) |
+| DB-T50 | `T50_practice_notes_rls.sql` | 6.2, O-26 (L7, F2-8a): Notizen nur Physio der Praxis, Autor/Zeit/`injury_id` serverseitig, 2000 Zeichen, unveränderbar |
+| DB-T51 | `T51_notes_questions_views.sql` | 6.9 (L7): `v_practice_notes`, `v_patient_questions` (Namen, Praxistrennung) |
+| DB-T53 | `T53_mark_question_discussed.sql` | 6.4, 6.10 (L7): Frage als besprochen setzen und zurücknehmen |
+| DB-T62 | `T62_start_new_injury.sql` | 6.4, 6.8, O-29 (L7): neue Verletzung, Idempotenz, Konflikt, Eingaben |
+| DB-T79 | `T79_ask_physio_order.sql` | 6.10 (L7, Auflagen 2 und 3 aus L5): vorhandene ID vor Text, Unicode-Leerraum, Frage in der Lücke |
+| DB-T87 | `T87_new_injury_reassigns_checkups.sql` | 6.9 (L7, Auflage 1): Wechseltag-Check-ups umhängen, Warnzeichen neu bewerten |
+| DB-T88 | `T88_expected_warnings_equal_trigger.sql` | 6.9 (L7): Sollmenge `app.expected_checkup_warnings` = Trigger-Ergebnis |
+| DB-T89 | `T89_mark_warnings_seen.sql` | 6.4, 6.9, O-11 (L7): „gesehen“ nur für übergebene Zeichen |
+| DB-T90 | `T90_overview_views.sql` | 6.9, O-30, O-31 (L7): Inhalt der Übersichts-Sichten |
+| DB-T91 | `T91_warning_messages_detail.sql` | 6.9, N-16 (L7): Meldungsdetail (Schmerz, Vortag, Kette) |
+| DB-T92 | `T92_blank_text_fixture.sql` | L5-Auflage 3 (L7): `app.is_blank_text` = `kBlankCodeUnits` (Fixture `fixtures/blank_text/`) |
+| DB-T93 | `race/T93_new_injury_concurrency.sh` | 6.8 (L7): zwei `start_new_injury` gleichzeitig |
+| DB-T94 | `T94_overview_views_first_binding.sql` | F2-8aK: Zählbeginn ab erster Bindung (Neubindung ändert ihn nicht), `planned_count >= done_count`, gelöschte Übung behält ihren Namen |
+| DB-T95 | `race/T95_checkup_vs_new_injury.sh` | F2-8aK: Tages-Check-up gegen `start_new_injury`, beide Reihenfolgen (Sperrart und Ergebnis) |
 | SR-MINOR-1 | `race/TSR_M1_lock_order_patient_before_invitation.sh` | Sicherheitsreview F2-1R MINOR-1 (Sperrreihenfolge Patient vor Einladung) |
 | SR-MINOR-2 | `TSR_M2_privileged_session_positive_list.sql` | F2-1R MINOR-2 (`app.is_privileged_session()` als Positivliste) |
 | SR-NIT-1 | `TSR_N1_no_status_oracle.sql` | F2-1R NIT-1 (kein Statusorakel über t10, create_patient fremde id) |
@@ -233,3 +247,68 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
   - Katalogtests, die die Sicht kennen: T01 (Rechte-Inventar), T03/T04 (Katalogschleifen), T05 (RPC-Liste),
     T06, T08 (Tabellenliste), T09 (Sichten über `invitations` nur `security_invoker`, nie über
     `code_hmac`/`redeemed_by`), T37, T72, T81.
+
+## Hinweise für L7 (App, Migration 11: Übersicht, Notizen, neue Verletzung)
+
+Nutzerentscheidungen: keine Verletzung wird ohne neue abgeschlossen (kein `close_injury`); ein Warnzeichen
+gilt als gesehen, wenn die Übersicht es anzeigt (App ruft `mark_warnings_seen`); Notizen höchstens 2000
+Zeichen, nicht änderbar und nicht löschbar; Kachel „Übungen gut/schlecht“ = letzte 30 Tage.
+Fehlercodes sind der Meldungstext (`RAISE EXCEPTION '<code>'`).
+
+### RPCs (alle `authenticated`, kein `anon`; Aufrufer wird zuerst geprüft)
+- **`mark_question_discussed(p_question_id uuid, p_discussed boolean) → void`**: nur Physio der Praxis des
+  Patienten der Frage. `true` setzt `status='discussed'`, `discussed_at` (Serverzeit), `discussed_by` (Aufrufer);
+  `false` setzt auf `open` zurück (`discussed_*` NULL). Gleicher Zustand erneut = Erfolg ohne Änderung.
+  Fehler: 42501 `not_allowed` (unbekannte, fremde und NULL-ID gleich; Frage inzwischen gelöscht), 22023 `invalid_value` (`NULL`-Wert).
+- **`mark_warnings_seen(p_patient_id uuid, p_sign_ids uuid[]) → void`**: setzt `seen_at` nur für die übergebenen Zeichen
+  dieses Patienten mit `seen_at IS NULL` (praxisweit). Fremde/unbekannte IDs werden still übergangen, leere Liste = Erfolg.
+  Die App übergibt die **angezeigten** `sign_ids` (aus `v_warning_messages`). Fehler: 42501 `not_allowed`, 22023 `invalid_value` (Liste `NULL`).
+- **`start_new_injury(p_patient_id uuid, p_id uuid, p_expected_injury_id uuid, p_label text, p_template_id uuid, p_local_day date, p_reference_date date DEFAULT NULL) → void`**:
+  `p_id` = ID der **neuen** Verletzung (Client-ID). `p_expected_injury_id` = die beim Öffnen als aktiv gesehene Verletzung (NULL: keine).
+  Schließt die aktive Verletzung (`closed_on = p_local_day`) und ihren Plan (`closed = true`), legt Verletzung
+  (`started_on = p_local_day`, `reference_date = coalesce(p_reference_date, p_local_day)`) und neuen Plan an, kopiert bei
+  `p_template_id` die Vorlage (Katalog oder eigene Praxis); `p_label` leer/NULL → Name der Vorlage; weder Name noch Vorlage → Fehler.
+  Danach werden Tages-Check-ups ab dem Wechseltag der neuen Verletzung zugeordnet und `pain_rise`/`mood_low_streak` neu bewertet
+  (`pain_high`/`swelling_severe` und `seen_at` bleiben). Jeder Patientenstatus. Eine Transaktion.
+  Prüfreihenfolge: Aufrufer (42501 `not_allowed`), `id_required` (22023), Sperren, **vorhandene `p_id`** (gleicher Patient = Erfolg ohne Wirkung,
+  anderer Patient P0001 `idempotency_mismatch`; bewusst vor den Eingabeprüfungen, damit die Wiederholung nach verlorener Antwort auch bei
+  inzwischen abgelaufenem Tag gelingt), `injury_or_template_required` (22023), `invalid_local_day` (22023; ±1 Tag um das UTC-Datum, nicht vor `started_on`/`closed_on` einer Verletzung),
+  `foreign_template` (42501; fremde und unbekannte Vorlage gleich), `conflict` (P0001, aktive Verletzung ≠ erwartete).
+- **`ask_physio`** (ersetzt): vorhandene `p_id` vor Text/Länge geprüft; Unicode-Leerraum nach `kBlankCodeUnits` ist leer (`invalid_text`);
+  `no_active_injury` nur noch bei Patient ohne jede Verletzung (sonst zuletzt gestartete, auch für Notizen).
+- **`practice_notes`** (Tabelle, direktes `INSERT`/`SELECT` für Physios der Praxis): Client liefert `id`, `patient_id`, `text` (1 bis 2000 Zeichen,
+  Fehler 22023 `invalid_text`/`text_too_long`, 42501 `not_allowed` bei fremdem Patienten); `author_id`, `created_at`, `injury_id` setzt der Server.
+  Kein UPDATE/DELETE. Gleiche `id` erneut = 23505 (die App behandelt das als Wiederholung).
+
+### Sichten (`security_invoker`, nur `SELECT` für `authenticated`; Patient, anonym, ungebunden und fremde Praxis: 0 Zeilen, `anon` verweigert)
+- **`v_wellbeing_overview`** (je Patient der Praxis): `patient_id, injury_id, last_local_day, pain, wellbeing, motivation, swelling, limitations, mood, unseen_warning_count`
+  (Werte des jüngsten Check-ups der aktiven Verletzung, sonst NULL; Zählung wie `v_patient_list`).
+- **`v_warning_messages`** (je Meldung, über alle Verletzungen): `patient_id, reason_code, injury_id, created_at, local_days date[], sign_ids uuid[], checkup_ids uuid[], unseen, pain, previous_pain`.
+  Stimmungs-Zeichen mit gleicher `trigger_checkup_id` = eine Meldung; `pain`/`previous_pain` nur bei `pain_high`/`pain_rise`/`swelling_severe` (Vortag derselben Verletzung, sonst NULL); Arrays aufsteigend nach Tag.
+- **`v_pain_trend`** (je Tages-Check-up): `patient_id, injury_id, local_day, pain, wellbeing, motivation, swelling, limitations, mood`; Fenster setzt die App.
+- **`v_training_since_last_appointment`** (je Patient mit aktiver Verletzung): `patient_id, injury_id, last_appointment_at, counted_from date, counted_from_reason ('appointment'|'binding'|'injury_start'), training_days, streak_after, streak_local_day, skipped jsonb`;
+  `skipped` = `[{"exercise_name","skip_reason" (null möglich),"local_day"}]`, neueste zuerst, `[]` ohne. `streak_after`: zuletzt gemeldeter Wert aller Sessions (bleibt über einen Wechsel).
+  Ohne Physio-Termin zählt ab dem Tag der **ersten** Bindung (`counted_from_reason = 'binding'`), nicht der letzten: eine Neubindung (Gerätewechsel) ändert den Zählbeginn nicht.
+  Grundlage ist die neue Spalte `patients.first_bound_at` (Migration 11; Trigger `t05_keep_first_bound_at`, einmal gesetzt unveränderlich, für `authenticated` lesbar wie `bound_at`;
+  `delete_my_data` lässt sie stehen, Backfill: frühestes `account_events.kind='bound'`, sonst `bound_at`). Rückgabeform der Sicht unverändert.
+- **`v_training_days`** (je Tag mit mindestens einem erledigten Ergebnis, je Verletzung): `patient_id, injury_id, local_day, done_count, planned_count (NULL ohne Angabe), rating (NULL ohne Check-up)`.
+  Vertrag: `planned_count` ist **NULL oder ≥ `done_count`** (an einem Tag mit mehreren Sessions und geändertem Plan können mehr verschiedene Positionen erledigt sein als eine Session hatte;
+  dann gilt `planned_count = done_count`). „3 von 2“ entsteht nie. Typ unverändert (`integer`).
+- **`v_exercise_feedback`** (**je Tag und Übung**, nicht je Übung; die App bildet „letzte 30 Tage“): `patient_id, injury_id, exercise_key, exercise_id (NULL möglich), exercise_name, local_day, easy_count, right_count, hard_count, pain_count, weight_increased_count`.
+- **`v_injury_history`** (je Verletzung): `patient_id, injury_id, label, reference_date, started_on, closed_on, plan_id, current_phase_id, phases jsonb [{id, position, title, planned_weeks, item_count}], training_days, note_count`.
+  `training_days` zählt nur Tage zwischen `started_on` und `closed_on` (aktive Verletzung nach oben offen); die Ergebnisse werden über `patient_id` gelesen (Index `exercise_results_patient_day_idx`; Abfrage je Patient ≈ 6 ms bei 60 000 Ergebnissen).
+- **`v_practice_notes`**: `id, patient_id, injury_id, injury_label, author_id, author_name, created_at, text` (`author_name` NULL, wenn der Physio gelöscht ist).
+- **`v_patient_questions`**: Spalten von `patient_questions` plus `injury_label`, `discussed_by_name`.
+
+### Bekannte Punkte (Review F2-8aR, NITPICK, bewusst nicht geändert)
+- N1: `submit_daily_checkup`: Wiederholung derselben ID liefert `warning_raised` aus den vorhandenen Zeichen; wurde ein `pain_rise` inzwischen durch einen Wechsel gelöscht, ist die Antwort `false`.
+- N2: `start_new_injury`: Namens- und Datumsgrenzen entsprechen `create_patient` (Name getrimmt, Tag ±1 um das UTC-Datum), nicht strenger.
+- N3: doppelte `p_id` in `start_new_injury` (Wiederholung) wird vor den Eingabeprüfungen beantwortet (Annahme A1); eine Wiederholung mit anderen Parametern ändert nichts und wird nicht gemeldet.
+- N4: `app.expected_checkup_warnings` wertet die aktuell aktive Regelversion; eine künftige Regelversion bewertet beim Wechsel auch ältere Check-ups neu.
+- Wettlauf Check-up gegen Wechsel: `race/T95_checkup_vs_new_injury.sh` (beide Reihenfolgen). Der Advisory-Lock in `start_new_injury` ist gegen den RPC-Weg des Check-ups redundant zur Zeilensperre (FOR SHARE/FOR UPDATE) und deshalb nicht einzeln durch einen Test erkennbar; das Entfernen von `FOR UPDATE` oder beider Sperren schlägt fehl.
+
+### Sonstiges
+- `t.seed_base()` legt je Patient (auch `pat_a2`) eine Notiz an (`note_<patient>`, Text `Notiz (Test) <patient>`).
+- Fixture `fixtures/blank_text/blank_code_units.json` (Codepunkte aus `kBlankCodeUnits`); DB-T92 vergleicht sie mit `app/lib/logic/text_trim.dart` und `app.is_blank_text`. Ändert sich die Dart-Liste, muss die Fixture und die Migration mitziehen.
+- `app.set_injury_id()`: Zweig Fragen/Notizen nimmt bei geschlossenen Verletzungen die zuletzt gestartete.
+- Interne Helfer ohne EXECUTE für API-Rollen: `app.is_blank_text`, `app.keep_first_bound_at`, `app.set_note_author`, `app.expected_checkup_warnings`, `app.reassign_checkups_after_injury_change`.

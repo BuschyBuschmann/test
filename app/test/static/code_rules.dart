@@ -1,4 +1,4 @@
-// Statische Code-Regeln 1–26 (Plan 12.3, Test C; seit V3-8 auf Design-Brief v3
+// Statische Code-Regeln 1–27 (Plan 12.3, Test C; seit V3-8 auf Design-Brief v3
 // umgestellt) als prüfbare Funktionen.
 // Jede Regel bekommt die Dateien als `Map<Pfad, Quelltext>` (Pfade relativ zum
 // Paketstamm, mit `/`, z. B. `lib/ui/components/glass_card.dart`) und liefert
@@ -1614,6 +1614,32 @@ List<Violation> checkRule26(Map<String, String> files) {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// Regel 27: `.order(` nennt die Richtung (`ascending:`) ausdrücklich; der
+// Standard von postgrest-dart ist absteigend (Review F2-8K, Befund 13)
+// ---------------------------------------------------------------------------
+
+final RegExp _r27Order = RegExp(r'\.order\s*\(');
+
+List<Violation> checkRule27(Map<String, String> files) {
+  final List<Violation> out = <Violation>[];
+  _stripped(files).forEach((String path, String src) {
+    for (final Call call in findCalls(src, _r27Order)) {
+      if (call.named('ascending') == null) {
+        out.add(
+          Violation(
+            27,
+            path,
+            lineOf(src, call.start),
+            '.order(…) ohne ausdrückliches ascending: (Standard ist absteigend)',
+          ),
+        );
+      }
+    }
+  });
+  return out;
+}
+
 /// Alle Regeln in Reihenfolge.
 final Map<int, List<Violation> Function(Map<String, String>)> kRules =
     <int, List<Violation> Function(Map<String, String>)>{
@@ -1643,4 +1669,5 @@ final Map<int, List<Violation> Function(Map<String, String>)> kRules =
       24: checkRule24,
       25: checkRule25,
       26: checkRule26,
+      27: checkRule27,
     };

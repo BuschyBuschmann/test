@@ -20,7 +20,7 @@ SELECT t.throws(format('UPDATE public.warning_signs SET seen_at = now() WHERE id
 SELECT t.throws(format('DELETE FROM public.warning_signs WHERE id = %L', :'ws_a1'), '42501', 'Patient: DELETE -> 42501');
 SELECT t.as_user(t.id('phys_a1'));
 SELECT t.throws(pg_temp.ins(t.id('pat_a1'), :'dc_a1'::uuid), '42501', 'Physio: INSERT warning_signs -> 42501');
-SELECT t.throws(format('UPDATE public.warning_signs SET seen_at = now() WHERE id = %L', :'ws_a1'), '42501', 'Physio: UPDATE -> 42501 (mark_warnings_seen folgt in L7)');
+SELECT t.throws(format('UPDATE public.warning_signs SET seen_at = now() WHERE id = %L', :'ws_a1'), '42501', 'Physio: direktes UPDATE -> 42501 (Schreibweg ist mark_warnings_seen, DB-T89)');
 SELECT t.throws(format('DELETE FROM public.warning_signs WHERE id = %L', :'ws_a1'), '42501', 'Physio: DELETE -> 42501');
 SELECT t.as_anon();
 SELECT t.throws(pg_temp.ins(t.id('pat_a1'), :'dc_a1'::uuid), '42501', 'anon: INSERT -> 42501');

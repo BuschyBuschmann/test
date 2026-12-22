@@ -167,14 +167,14 @@ class SupabasePatientBackend implements PatientBackend {
               .from('phases')
               .select(kPhaseColumns)
               .eq('plan_id', planId)
-              .order('position'),
+              .order('position', ascending: true),
         );
         final List<Json> itemRows = _rows(
           await _client
               .from('plan_items')
               .select(kPlanItemColumns)
               .eq('plan_id', planId)
-              .order('position'),
+              .order('position', ascending: true),
         );
         plan = planFromRows(planRow, phaseRows, itemRows);
         final List<Json> after = _rows(
@@ -201,7 +201,10 @@ class SupabasePatientBackend implements PatientBackend {
 
     final List<Treater> treaters = <Treater>[
       for (final Json r in _rows(
-        await _client.from('treaters').select(kTreaterColumns).order('name'),
+        await _client
+            .from('treaters')
+            .select(kTreaterColumns)
+            .order('name', ascending: true),
       ))
         treaterFromRow(r),
     ];
@@ -210,7 +213,7 @@ class SupabasePatientBackend implements PatientBackend {
         await _client
             .from('appointments')
             .select(kAppointmentColumns)
-            .order('starts_at'),
+            .order('starts_at', ascending: true),
       ))
         appointmentFromRow(r),
     ];
@@ -219,7 +222,7 @@ class SupabasePatientBackend implements PatientBackend {
         await _client
             .from('history_entries')
             .select(kHistoryColumns)
-            .order('occurred_on'),
+            .order('occurred_on', ascending: false),
       ))
         historyFromRow(r),
     ];
@@ -229,7 +232,7 @@ class SupabasePatientBackend implements PatientBackend {
         await _client
             .from('patient_questions')
             .select(kQuestionColumns)
-            .order('created_at'),
+            .order('created_at', ascending: true),
       ))
         questionFromRow(r),
     ];

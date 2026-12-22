@@ -269,4 +269,64 @@ void main() {
       expect(triagePhysio(f, k), _hard);
     }
   });
+
+  test('Kachel höher als Fenster: nur eine Kachel bei 320 dp und 200 %', () {
+    const String tile =
+        'Befinden, Motivation, Warnzeichen. Warnzeichen: Schmerz hoch. '
+        'Befinden gut. Check-up von heute. Details öffnen';
+    Finding big(String label) => Finding(
+      'Ziel nicht vollständig sichtbar',
+      '"$label" ist höher als sein Scrollbereich und passt nie ganz ins '
+          'Sichtfenster',
+    );
+    expect(
+      triagePhysio(big(tile), const TriageCase('ph-ov-mood', _small, 2)),
+      _class('Kachel höher als Fenster'),
+    );
+    expect(
+      triagePhysio(
+        big('Letzte Notiz. Text. Anna Meyer · 21. Dezember. Details öffnen'),
+        const TriageCase('ph-ov-stress', _small, 2),
+      ),
+      _class('Kachel höher als Fenster'),
+    );
+    // Andere Größe, andere Schrift, andere Ziele: hart.
+    expect(
+      triagePhysio(big(tile), const TriageCase('ph-ov-mood', _small, 1)),
+      _hard,
+    );
+    expect(
+      triagePhysio(big(tile), const TriageCase('ph-ov-mood', _phone, 2)),
+      _hard,
+    );
+    expect(
+      triagePhysio(big(tile), const TriageCase('ph-ov-mood', _desk, 2)),
+      _hard,
+    );
+    expect(
+      triagePhysio(
+        big('Kreuzband Basis, 2 von 3'),
+        const TriageCase('ph-plan-added', _small, 2),
+      ),
+      _hard,
+    );
+    expect(
+      triagePhysio(
+        big('Befinden, Motivation, Warnzeichen. Warnzeichen'),
+        const TriageCase('ph-ov-mood', _small, 2),
+      ),
+      _hard,
+    );
+    // Eine andere Prüfung zum selben Ziel bleibt hart.
+    expect(
+      triagePhysio(
+        const Finding(
+          'Tap-Ziel ≥ 48 dp',
+          '"Befinden, Motivation, Warnzeichen. Details öffnen" ist 40 dp hoch',
+        ),
+        const TriageCase('ph-ov-mood', _small, 2),
+      ),
+      _hard,
+    );
+  });
 }

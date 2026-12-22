@@ -31,8 +31,12 @@ LATERAL (
   UNION ALL SELECT 'daily_checkups', x.id FROM public.daily_checkups x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
   UNION ALL SELECT 'warning_signs', x.id FROM public.warning_signs x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
   UNION ALL SELECT 'patient_questions', x.id FROM public.patient_questions x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
-  -- Sicht v_patient_list (F2-7a): erwartete Zeilen = Patienten der Praxis; Schluessel patient_id
-  UNION ALL SELECT 'v_patient_list', id FROM public.patients WHERE practice_id = pr.pid
+  UNION ALL SELECT 'practice_notes', x.id FROM public.practice_notes x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
+  -- Sichten (F2-7a, F2-8a): erwartete Zeilen = Patienten der Praxis; Schluessel patient_id
+  UNION ALL SELECT v.name, id FROM public.patients,
+    (VALUES ('v_patient_list'), ('v_wellbeing_overview'), ('v_warning_messages'), ('v_pain_trend'), ('v_training_since_last_appointment'),
+            ('v_training_days'), ('v_exercise_feedback'), ('v_injury_history'), ('v_practice_notes'), ('v_patient_questions')) v(name)
+    WHERE practice_id = pr.pid
 ) x;
 GRANT SELECT ON t.practice_rows TO PUBLIC;
 
@@ -52,7 +56,7 @@ BEGIN
     PERFORM t.as_user(t.id(v_physio));
     FOR r IN SELECT DISTINCT tbl FROM t.practice_rows ORDER BY 1 LOOP
       PERFORM t.is(t.count(format('SELECT 1 FROM public.%I x WHERE x.%I IN (SELECT id FROM t.practice_rows WHERE practice = %L AND tbl = %L)',
-                                  r.tbl, CASE WHEN r.tbl = 'session_checkup_items' THEN 'checkup_id' WHEN r.tbl = 'v_patient_list' THEN 'patient_id' ELSE 'id' END, v_other, r.tbl)), 0::bigint,
+                                  r.tbl, CASE WHEN r.tbl = 'session_checkup_items' THEN 'checkup_id' WHEN r.tbl LIKE 'v\_%' THEN 'patient_id' ELSE 'id' END, v_other, r.tbl)), 0::bigint,
                    format('%s sieht 0 Zeilen der Praxis %s in %s', v_physio, v_other, r.tbl));
     END LOOP;
     -- Gegenprobe: eigene Praxis sichtbar

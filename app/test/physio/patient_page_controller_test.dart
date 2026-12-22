@@ -37,6 +37,34 @@ void main() {
     expect(c.overview!.historyCount, 1);
   });
 
+  test('Kopf nicht aktuell: Laden scheitert, alter Kopf mit Stand', () async {
+    final PatientPageController c = await page('pat-jonas');
+    expect(c.headerStale, isFalse);
+    expect(c.headerStaleSince, isNull);
+    fake.failNext('loadPatient', PhysioFakeBackend.offline);
+    await c.load();
+    expect(c.state, PageLoadState.ready);
+    expect(c.overview, isNotNull);
+    expect(c.headerStale, isTrue);
+    expect(c.headerStaleSince, kNow);
+    await c.load();
+    expect(c.headerStale, isFalse);
+    expect(c.headerStaleSince, isNull);
+  });
+
+  test('load meldet, ob die Antwort übernommen wurde', () async {
+    final PatientPageController c = PatientPageController(s, 'pat-jonas');
+    final Completer<void> gate = fake.hold('loadPatient');
+    final Future<bool> first = c.load();
+    await Future<void>.delayed(Duration.zero);
+    expect(c.headerLoading, isTrue);
+    final Future<bool> second = c.load();
+    gate.complete();
+    expect(await first, isFalse, reason: 'überholt');
+    expect(await second, isTrue);
+    expect(c.headerLoading, isFalse);
+  });
+
   test('fremde Praxis: nicht gefunden', () async {
     final PatientPageController c = await page('pat-nord');
     expect(c.state, PageLoadState.notFound);

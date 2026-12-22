@@ -891,6 +891,381 @@ abstract final class SP {
       '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
   // -------------------------------------------------------------------------
+  // Patientenübersicht (Brief E-V3-11, Abschnitte 2 bis 9). Alle Wortlaute sind
+  // [Vorschlag], sofern der Brief sie nennt; sie stehen dort im Wortlaut.
+  // -------------------------------------------------------------------------
+  static const String overviewList = 'Übersicht';
+  static const String openDetails = 'Details öffnen';
+  static const String refreshOverview = 'Übersicht aktualisieren';
+  static const String overviewRefreshed = 'Übersicht aktualisiert';
+  static const String overviewLoading = 'Übersicht wird geladen';
+  static const String overviewFailedTitle =
+      'Übersicht konnte nicht geladen werden';
+  static const String historyTitle = 'Historie';
+  static const String editPlan = 'Plan bearbeiten';
+  static const String managementHeading = 'Verwaltung';
+  static const String noActiveInjuryBody =
+      'Frühere Verletzungen stehen in der Historie.';
+  static const String openHistory = 'Historie öffnen';
+
+  /// „Nicht aktuell. Stand: 10:42“.
+  static String staleTitle(int hour, int minute) =>
+      'Nicht aktuell. Stand: ${clock(hour, minute)}';
+  static const String staleBody =
+      'Die Übersicht konnte nicht aktualisiert werden.';
+  static const String tileFailed = 'Konnte nicht geladen werden';
+  static String tileFailedLabel(String title) => '$title. $tileFailed. $retry';
+
+  /// Nicht verbunden (3.1).
+  static String noDataYetTitle(String firstName) =>
+      'Noch keine Daten von $firstName';
+  static String noDataYetBody(String firstName) =>
+      'Check-ups, Trainings und Fragen erscheinen hier, sobald $firstName '
+      'verbunden ist.';
+  static const String noPatientDataTitle = 'Keine Daten vom Patienten';
+  static const String noPatientDataBody =
+      'Der Patient hat seinen Zugang gelöscht. Plan, Akte und Notizen '
+      'bleiben in der Praxis.';
+
+  // Kacheltitel.
+  static const String tileWellbeing = 'Befinden, Motivation, Warnzeichen';
+  static const String tilePain = 'Schmerz, letzte 30 Tage';
+  static const String tileTrainingAppointment =
+      'Training seit dem letzten Termin';
+  static const String tileTrainingBinding = 'Training seit der Verbindung';
+  static const String tileTrainingInjury =
+      'Training seit Beginn der Verletzung';
+  static const String tileExercises = 'Übungen gut/schlecht';
+  static const String tilePhase = 'Phase und nächstes Ziel';
+  static const String tileQuestions = 'Fragen des Patienten';
+  static const String tileNote = 'Letzte Notiz';
+  static const String notesTitle = 'Notizen';
+
+  // Kachel 2.
+  static const String noNewWarnings = 'Keine neuen Warnzeichen';
+  static const String noCheckupYet = 'Noch kein Check-up';
+  static const String lineWellbeing = 'Befinden';
+  static const String lineMotivation = 'Motivation';
+  static const String lineMood = 'Stimmung';
+  static const String lineSwelling = 'Schwellung';
+  static const String lineLimitation = 'Einschränkung';
+
+  /// Wörter der Skalen: dieselben wie im Check-up der Patienten-App
+  /// (`strings_de.dart`, `rating1` bis `rating5`, `dcLevel…`); ein Test
+  /// vergleicht beide Quellen.
+  static const List<String> ratingWords = <String>[
+    'sehr schlecht',
+    'schlecht',
+    'okay',
+    'gut',
+    'sehr gut',
+  ];
+  static const List<String> levelWords = <String>[
+    'keine',
+    'leicht',
+    'deutlich',
+    'stark',
+  ];
+  static String ratingWord(int n) =>
+      ratingWords[(n < 1
+              ? 1
+              : n > 5
+              ? 5
+              : n) -
+          1];
+  static String levelWord(int n) =>
+      levelWords[n < 0
+          ? 0
+          : n > 3
+          ? 3
+          : n];
+
+  static String _checkupOf(int daysAgo, String date) => switch (daysAgo) {
+    0 => 'Check-up von heute',
+    1 => 'Check-up von gestern',
+    _ => 'Check-up vom $date',
+  };
+
+  /// „Check-up vom 20. Nov.“ (Anzeige).
+  static String checkupOf(
+    int daysAgo,
+    int year,
+    int month,
+    int day,
+    int currentYear,
+  ) => _checkupOf(daysAgo, dateShort(year, month, day, currentYear));
+
+  /// „Check-up vom 20. November“ (Kachellabel für den Screenreader).
+  static String checkupOfSpoken(
+    int daysAgo,
+    int year,
+    int month,
+    int day,
+    int currentYear,
+  ) => _checkupOf(daysAgo, dateSpoken(year, month, day, currentYear));
+
+  // Kachel 3.
+  static const String noCheckupIn30 = 'Kein Check-up in den letzten 30 Tagen';
+  static const String painOfTenToday = ' von 10 heute';
+  static String painOfTenOn(String date) => ' von 10 am $date';
+  static String painBefore(int pain, String date) => 'Davor $pain am $date';
+  static String painHighest(int pain, String date) =>
+      'Höchster Wert $pain am $date';
+  static const String today = 'heute';
+  static String painTodaySpoken(int pain) => '$pain von 10 heute';
+  static String painOnSpoken(int pain, String date) => '$pain von 10 am $date';
+
+  // Kachel 4.
+  static String trainingRatio(int done, int days) => '$done${ofDays(days)}';
+  static String dotJoin(List<String> parts) => parts.join(subtitleSeparator);
+  static String ofDays(int n) => ' von $n ${n == 1 ? 'Tag' : 'Tagen'}';
+  static const String appointmentWasToday = 'Letzter Termin war heute';
+  static const String noTrainingYet = 'Noch kein Training';
+  static String streakDays(int n) => 'Streak $n ${n == 1 ? 'Tag' : 'Tage'}';
+  static String streakStale(int n, String date) =>
+      '${streakDays(n)}, Stand $date';
+  static String skippedCount(int n, List<String> reasons) =>
+      '$n übersprungen: ${reasons.join(', ')}';
+  static const List<String> skipReasonWords = <String>[
+    'Zeit',
+    'Schmerz',
+    'Material fehlte',
+    'Anderes',
+  ];
+  static const String skipNoReason = 'ohne Angabe';
+
+  // Kachel 5.
+  static const String noRatingYet = 'Noch keine Bewertung';
+  static String andMore(int n) => 'und $n weitere';
+  static const String ratingPain = 'Schmerz';
+  static const String ratingHard = 'schwer';
+  static const String ratingRight = 'passend';
+  static const String ratingEasy = 'leicht';
+  static String ratingCount(int n, String word) => '$n× $word';
+  static String weightIncreased(int n) => 'Gewicht erhöht: $n×';
+
+  // Kachel 6.
+  static const String noPhaseInPlan = 'Noch keine Phase im Plan';
+  static const String noCurrentPhase = 'Keine aktuelle Phase';
+  static const String phasePrefix = 'Phase ';
+  static String phaseOf(int total) => ' von $total';
+  static String weekPlanned(int? week, int? planned) {
+    if (week != null && planned != null) {
+      return 'Woche $week, geplant bis Woche $planned';
+    }
+    if (week != null) return 'Woche $week';
+    return 'Geplant bis Woche $planned';
+  }
+
+  static String nextGoal(String title) => 'Nächstes Ziel: $title';
+  static const String lastPhaseInPlan = 'Letzte Phase im Plan';
+
+  // Kachel 7 und 8.
+  static const String noOpenQuestions = 'Keine offenen Fragen';
+  static const String openSuffix = ' offen';
+  static const String noNoteYet = 'Noch keine Notiz';
+  static const String unknownAuthor = 'Physio der Praxis';
+  static String noteMeta(String author, String date, String? injury) =>
+      injury == null
+      ? '$author$subtitleSeparator$date'
+      : '$author$subtitleSeparator$date$subtitleSeparator$injury';
+
+  // Details.
+  static const String groupNew = 'Neu';
+  static const String groupSeen = 'Schon gesehen';
+  static const String noWarnings = 'Keine Warnzeichen';
+  static const String groupHistoryOfDays = 'Verlauf';
+  static const String patientDoesNotSee =
+      'Der Patient sieht diese Meldung nicht.';
+  static String painValueOfTen(int pain) => '$pain von 10';
+  static String painRise(int from, int to) => 'von $from auf $to zum Vortag';
+  static const String moodDaysInRow = 'mindestens 5 Tage in Folge';
+  static String joinDays(List<String> days) => days.length < 2
+      ? days.join()
+      : '${days.sublist(0, days.length - 1).join(', ')} und ${days.last}';
+  static String wellbeingLine(
+    String wellbeing,
+    String motivation,
+    String mood,
+  ) => 'Befinden $wellbeing · Motivation $motivation · Stimmung $mood';
+  static String bodyLine(String swelling, String limitation) =>
+      'Schwellung $swelling · Einschränkung $limitation';
+  static String daysWithCheckup(int n, int total) =>
+      '$n von $total Tagen mit Check-up. Leere Plätze sind Tage ohne '
+      'Check-up.';
+  static const String zeroIsLine = 'Ein kurzer Strich bedeutet Schmerz 0.';
+  static const String allValues = 'Alle Werte';
+
+  /// Zeile der Wochensicht in „Alle Werte“ („ab 24. Feb.“).
+  static String weekFrom(String date) => 'ab $date';
+  static const String skippedHeading = 'Übersprungen';
+  static const String trainingDaysHeading = 'Trainingstage';
+  static String skippedMeta(String reason, String date) =>
+      '$reason$subtitleSeparator$date';
+  static String trainingDayMeta(int done, int? planned, String? rating) {
+    final String base = planned == null
+        ? '$done ${done == 1 ? 'Übung' : 'Übungen'}'
+        : '$done von $planned ${planned == 1 ? 'Übung' : 'Übungen'}';
+    return rating == null ? base : '$base$subtitleSeparator$rating';
+  }
+
+  static const String last30Days = 'Letzte 30 Tage';
+  static const String questionsHint =
+      'Der Patient sieht, wenn eine Frage besprochen ist. Antworten kannst '
+      'du hier nicht.';
+  static const String groupOpen = 'Offen';
+  static const String groupDiscussed = 'Besprochen';
+  static String askedOn(String date) => 'Gestellt am $date';
+  static String discussedOn(String date, String? by) =>
+      by == null ? 'Besprochen am $date' : 'Besprochen am $date von $by';
+  static const String markDiscussed = 'Als besprochen markieren';
+  static const String reopen = 'Wieder öffnen';
+  static const String questionSaveFailed = 'Konnte nicht gespeichert werden';
+  static const String markedDiscussedAnnounce = 'Als besprochen markiert';
+  static const String reopenedAnnounce = 'Wieder offen';
+  static const String noQuestions = 'Keine Fragen';
+  static const String noteVisibleHint =
+      'Alle Physios deiner Praxis sehen die Notiz, der Patient nicht. Nach '
+      'dem Speichern lässt sie sich nicht ändern.';
+  static const String previousNotes = 'Bisherige Notizen';
+  static const String detailLoading = 'Wird geladen';
+
+  // -------------------------------------------------------------------------
+  // Notiz (Brief E-V3-11, 4.7); Wortlaute [Vorschlag], soweit der Brief sie
+  // nicht nennt.
+  // -------------------------------------------------------------------------
+  static const String noteNew = 'Neue Notiz';
+  static const String noteSave = 'Notiz speichern';
+  static const String noteSaved = 'Notiz gespeichert';
+  static const String noteEmptyHint = 'Schreib zuerst eine Notiz';
+  static const String noteSaveFailed = 'Notiz konnte nicht gespeichert werden';
+  static String noteCharsLeft(int n) =>
+      n == 1 ? 'Noch 1 Zeichen' : 'Noch $n Zeichen';
+  static String noteTooLong(int over) => 'Zu lang: $over Zeichen zu viel';
+
+  // -------------------------------------------------------------------------
+  // Historie (Brief E-V3-11, 5)
+  // -------------------------------------------------------------------------
+  static const String historyLoading = 'Historie wird geladen';
+  static const String historyLoadFailed =
+      'Historie konnte nicht geladen werden';
+  static const String historyEmpty = 'Noch keine Verletzung';
+  static const String historyDataDeleted =
+      'Trainings und Check-ups hat der Patient gelöscht.';
+  static const String injuryActive = 'aktiv';
+  static const String histTraining = 'Trainingstreue';
+  static const String histPain = 'Schmerz';
+  static const String histPhases = 'Phasen';
+  static const String histNotes = 'Notizen';
+  static const String noTrainings = 'keine Trainings';
+  static const String noCheckupShort = 'kein Check-up';
+  static const String noPlanShort = 'kein Plan';
+  static const String noneShort = 'keine';
+
+  /// „1 Tag“, „47 Tage“.
+  static String daysCount(int n) => '$n ${n == 1 ? 'Tag' : 'Tage'}';
+
+  /// „seit 3. Nov. · 50 Tage“ (laufend) bzw. „3. Nov. bis 19. Dez. · 47 Tage“.
+  static String injurySince(String from, int days) =>
+      'seit $from$subtitleSeparator${daysCount(days)}';
+  static String injuryRange(String from, String to, int days) =>
+      '$from bis $to$subtitleSeparator${daysCount(days)}';
+
+  /// „31 von 50 Tagen (62 %)“.
+  static String trainingShare(int done, int days, int percent) =>
+      '$done${ofDays(days)} ($percent %)';
+  static String painFirstLast(int first, int last) =>
+      'zuerst $first, zuletzt $last';
+  static String phasesOfCount(int number, int total) => '$number von $total';
+  static String phasesCount(int n) => '$n ${phasesWord(n)}';
+  static String injuryCardLabel(String label, String status, String period) =>
+      '$label. $status. $period';
+
+  // Detail einer Verletzung.
+  static String injuryReference(String date) => 'Verletzung oder OP am $date';
+  static const String painCourse = 'Schmerzverlauf';
+  static String painCourseSummary(int first, int last, int high, String date) =>
+      'Zuerst $first, zuletzt $last, höchster Wert $high am $date';
+  static const String painCourseWeekly =
+      'Bei mehr als 60 Tagen zeigt jede Säule den höchsten Wert einer Woche.';
+  static const String phasesHeading = 'Phasen';
+  static const String notesHeading = 'Notizen';
+  static const String noNotesShort = 'Noch keine Notizen';
+
+  // -------------------------------------------------------------------------
+  // Neue Verletzung (Brief E-V3-11, 6)
+  // -------------------------------------------------------------------------
+  static const String newInjuryTitle = 'Neue Verletzung';
+  static const String newInjuryCreate = 'Neue Verletzung anlegen';
+  static const String newInjuryCreated = 'Neue Verletzung angelegt';
+  static const String newInjuryFailed =
+      'Neue Verletzung konnte nicht angelegt werden';
+  static const String newInjuryClockBody =
+      'Prüfe Datum und Uhrzeit deines Geräts. Deine Eingaben bleiben '
+      'erhalten.';
+  static String newInjuryCloses(String label) =>
+      '$label wird heute abgeschlossen.';
+  static String closeInjuryTitle(String label) => '$label abschließen?';
+  static const String closeInjuryTitleBlank = 'Verletzung abschließen?';
+  static const String closeInjuryBody =
+      'Der bisherige Plan bleibt in der Historie und lässt sich nicht mehr '
+      'ändern. Der Patient sieht ab jetzt den neuen Plan. Ein Check-up von '
+      'heute zählt zur neuen Verletzung.';
+  static const String injurySwitchedTitle =
+      'Die Verletzung wurde inzwischen gewechselt';
+  static const String injurySwitchedBody =
+      'Lade die Historie neu, bevor du eine weitere anlegst.';
+
+  /// Datum mit Wochentag („Mo, 21. Dez.“).
+  static String weekdayDate(int year, int month, int day, int currentYear) =>
+      '${weekdaysShort[DateTime(year, month, day).weekday - 1]}, '
+      '${dateShort(year, month, day, currentYear)}';
+
+  static const List<String> monthsLong = <String>[
+    'Januar',
+    'Februar',
+    'März',
+    'April',
+    'Mai',
+    'Juni',
+    'Juli',
+    'August',
+    'September',
+    'Oktober',
+    'November',
+    'Dezember',
+  ];
+
+  /// Datum für den Screenreader mit ausgeschriebenem Monat („20. Dezember“).
+  static String dateSpoken(int year, int month, int day, int currentYear) {
+    final String base = '$day. ${monthsLong[month - 1]}';
+    return year == currentYear ? base : '$base $year';
+  }
+
+  /// Sätze eines Kachellabels, durch Punkt getrennt. Endet ein Teil schon auf
+  /// „.“, „?“ oder „!“ (Abkürzung, Frage des Patienten), kommt kein zweiter
+  /// Punkt dazu.
+  static String sentences(List<String> parts) {
+    final StringBuffer b = StringBuffer();
+    for (int i = 0; i < parts.length; i++) {
+      final String p = parts[i];
+      if (i > 0) b.write(' ');
+      b.write(p);
+      if (i < parts.length - 1 && !_endsSentence(p)) b.write('.');
+    }
+    return b.toString();
+  }
+
+  static bool _endsSentence(String p) =>
+      p.endsWith('.') || p.endsWith('?') || p.endsWith('!');
+
+  /// Wörter einer Zeile, durch Komma getrennt.
+  static String commaList(List<String> parts) => parts.join(listJoin);
+
+  /// „Wort, Wert“ in einem Satz des Kachellabels.
+  static String pairWords(String a, String b) => '$a $b';
+
+  // -------------------------------------------------------------------------
   // Datum (Brief 11: „12. Jan.“ im laufenden Jahr, sonst „12. Jan. 2027“)
   // -------------------------------------------------------------------------
   static const List<String> monthsShort = <String>[

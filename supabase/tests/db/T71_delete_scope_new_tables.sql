@@ -1,6 +1,6 @@
 -- DB-T71 delete_scope_new_tables (Plan 12.2, 6.13, 6.14): jede Tabelle mit patient_id ist im
 -- Loeschumfang oder ausdruecklich "bleibt bei der Praxis"; nach delete_my_data sind die
--- Patienten-Tabellen leer und die Praxis-Tabellen unveraendert. (Notizen ab L7.)
+-- Patienten-Tabellen leer und die Praxis-Tabellen unveraendert (Notizen der Praxis bleiben, L7).
 \set ON_ERROR_STOP 1
 \o /dev/null
 SELECT t.seed_base();
@@ -11,7 +11,8 @@ INSERT INTO deleted_tbl VALUES ('training_sessions', 'true'), ('exercise_results
   ('account_events', 'true'), ('appointments', 'created_by_role = ''patient''');
 CREATE TEMP TABLE kept_tbl (tbl text, cond text);
 INSERT INTO kept_tbl VALUES ('patients', 'true'), ('injuries', 'true'), ('plans', 'true'), ('treaters', 'true'),
-  ('history_entries', 'true'), ('invitations', 'true'), ('appointments', 'created_by_role = ''physio''');
+  ('history_entries', 'true'), ('invitations', 'true'), ('appointments', 'created_by_role = ''physio'''),
+  ('practice_notes', 'true');
 SELECT t.is((SELECT string_agg(c.relname, ', ') FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
               WHERE n.nspname = 'public' AND c.relkind = 'r'
                 AND (EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'patient_id') OR c.relname = 'patients')

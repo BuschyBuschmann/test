@@ -23,10 +23,27 @@
 //   `set_main_physio` (Ziel nur aus der eigenen Praxis, sonst `not_allowed`).
 // * Akte direkt unter RLS: Einfügen mit Client-ID, doppelte ID = Ändern;
 //   Termine ändert nur ihr Autor; Löschen ohne Treffer gilt als erledigt.
+// * Übersicht (Migration 11): die neun Sichten (`v_wellbeing_overview`,
+//   `v_warning_messages` mit Gruppierung der Stimmungszeichen, `v_pain_trend`,
+//   `v_training_since_last_appointment` mit `counted_from`/Grund aus Termin,
+//   erster Bindung oder Verletzungsbeginn, `v_training_days`,
+//   `v_exercise_feedback` je Tag, `v_injury_history`, `v_practice_notes`,
+//   `v_patient_questions`), `mark_warnings_seen` (nur übergebene Zeichen),
+//   `mark_question_discussed` (gleicher Zustand = Erfolg), Notiz anlegen
+//   (Text 1 bis 2000 Zeichen, doppelte ID = Erfolg, Verletzung wie der Server)
+//   und `start_new_injury` (Prüfreihenfolge, Idempotenz über `p_id`,
+//   `conflict`, `invalid_local_day`, Vorlage kopieren, Check-ups ab dem
+//   Wechseltag umhängen, `pain_rise` über die Grenze entfällt; die Neubewertung
+//   der Stimmungsketten ist **nicht** nachgebildet).
 //
 // Für Tests: [failNext] (vor oder nach der Wirkung, z. B. „Antwort verloren“),
-// [hold] (Antwort zurückhalten, für Rennen), [expireSession],
-// [dropSessionLocally], [calls].
+// [hold] (Antwort zurückhalten, für Rennen), [setLatency] (Verzögerung je
+// Operation, für Szenarien), [expireSession], [dropSessionLocally], [calls].
+// Operationen der Übersicht: `loadWellbeing`, `loadWarningNotices`,
+// `loadPainTrend`, `loadTrainingSince`, `loadTrainingDays`,
+// `loadExerciseFeedback`, `loadPlanPhases`, `loadQuestions`, `loadNotes`,
+// `loadInjuryHistory`, `loadInjuryDetail`, `markWarningsSeen`,
+// `setQuestionDiscussed`, `addNote`, `startNewInjury`.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -35,12 +52,20 @@ import '../backend/physio_backend.dart';
 import '../logic/account.dart' show SessionRefresh;
 import '../logic/backend_failure.dart';
 import '../logic/clock.dart';
+import '../logic/daily_checkup_draft.dart' show DailyLimitation;
 import '../logic/framework.dart';
+import '../logic/injury_history.dart';
 import '../logic/json_support.dart';
+import '../logic/new_injury_form.dart';
 import '../logic/new_patient_form.dart';
+import '../logic/note_form.dart';
+import '../logic/pain_series.dart';
+import '../logic/patient_board.dart';
 import '../logic/physio_patient_list.dart';
 import '../logic/physio_warnings.dart';
 import '../logic/plan_draft.dart' show ExerciseDefaults;
+import '../logic/session_checkup_draft.dart' show SkipReason;
+import '../logic/text_trim.dart';
 
 // ---------------------------------------------------------------------------
 // Zeilen des „Servers“
@@ -81,6 +106,7 @@ class FakePatientRow {
     this.mainPhysioId,
     this.status = PatientStatus.invited,
     this.boundAt,
+    this.firstBoundAt,
     DateTime? createdAt,
     this.paramsHash,
   }) : createdAt = createdAt ?? DateTime.utc(2026, 1, 1);
@@ -92,6 +118,10 @@ class FakePatientRow {
   String? mainPhysioId;
   PatientStatus status;
   DateTime? boundAt;
+
+  /// Erste Bindung (Spalte `first_bound_at`, Migration 11): ändert sich bei
+  /// einer Neubindung nicht; ohne Wert gilt [boundAt].
+  DateTime? firstBoundAt;
   final DateTime createdAt;
   String? paramsHash;
 }
@@ -172,6 +202,9 @@ class FakeWarningRow {
     required this.reasonCode,
     this.triggerCheckupId,
     this.seen = false,
+    this.localDay,
+    this.dailyCheckupId,
+    this.createdAt,
   });
 
   final String id;
@@ -179,6 +212,87 @@ class FakeWarningRow {
   final String reasonCode;
   final String? triggerCheckupId;
   bool seen;
+
+  /// Tag und Check-up des Zeichens (Spalten `local_day`, `daily_checkup_id`).
+  final LocalDay? localDay;
+  final String? dailyCheckupId;
+
+  /// Ohne Angabe gilt die Uhr des Servers.
+  final DateTime? createdAt;
+}
+
+/// Zeile mit Besitzer: Patient und Verletzung (bei Check-ups, Trainingstagen,
+/// Bewertungen). Der Inhalt ist das Modell der App.
+class FakeScoped<T> {
+  FakeScoped(this.patientId, this.injuryId, this.value);
+
+  final String patientId;
+  final String injuryId;
+  final T value;
+}
+
+/// Zeile eines Tages-Check-ups (`daily_checkups`, Fake): [value] trägt Tag und
+/// Werte.
+class FakeCheckupRow extends FakeScoped<CheckupDay> {
+  FakeCheckupRow({
+    required this.id,
+    required String patientId,
+    required String injuryId,
+    required CheckupDay value,
+  }) : super(patientId, injuryId, value);
+
+  final String id;
+}
+
+/// Vom Gerät gemeldeter Streak (`training_sessions.streak_after`).
+class FakeStreakRow {
+  FakeStreakRow(this.patientId, this.streakAfter, this.localDay);
+
+  final String patientId;
+  final int streakAfter;
+  final LocalDay localDay;
+}
+
+class FakeQuestionRow {
+  FakeQuestionRow({
+    required this.id,
+    required this.patientId,
+    required this.injuryId,
+    required this.text,
+    required this.createdAt,
+    this.discussedAt,
+    this.discussedBy,
+  });
+
+  final String id;
+  final String patientId;
+  final String injuryId;
+  final String text;
+  final DateTime createdAt;
+  DateTime? discussedAt;
+  String? discussedBy;
+
+  bool get discussed => discussedAt != null;
+}
+
+class FakeNoteRow {
+  FakeNoteRow({
+    required this.id,
+    required this.patientId,
+    required this.injuryId,
+    required this.text,
+    required this.createdAt,
+    this.authorId,
+  });
+
+  final String id;
+  final String patientId;
+  final String injuryId;
+  final String text;
+  final DateTime createdAt;
+
+  /// `null`: Physio gelöscht (`ON DELETE SET NULL`).
+  final String? authorId;
 }
 
 class _Scripted {
@@ -220,6 +334,21 @@ class PhysioFakeBackend implements PhysioBackend {
       <String, (String, PhysioAppointment)>{};
   final Map<String, (String, HistoryEntry)> history =
       <String, (String, HistoryEntry)>{};
+
+  // Übersicht (Migration 11)
+  final List<FakeCheckupRow> checkups = <FakeCheckupRow>[];
+  final List<FakeScoped<TrainingDay>> trainingDays =
+      <FakeScoped<TrainingDay>>[];
+  final List<FakeScoped<SkippedExercise>> skipped =
+      <FakeScoped<SkippedExercise>>[];
+
+  /// Bewertungen je Tag und Übung; [ExerciseFeedback.exerciseId] ist der
+  /// `exercise_key`, [ExerciseFeedback.lastLocalDay] der Tag.
+  final List<FakeScoped<ExerciseFeedback>> feedback =
+      <FakeScoped<ExerciseFeedback>>[];
+  final List<FakeStreakRow> streaks = <FakeStreakRow>[];
+  final Map<String, FakeQuestionRow> questions = <String, FakeQuestionRow>{};
+  final Map<String, FakeNoteRow> notes = <String, FakeNoteRow>{};
 
   // --- Sitzung ---------------------------------------------------------------
 
@@ -269,6 +398,18 @@ class PhysioFakeBackend implements PhysioBackend {
   /// Aufrufe je Operation.
   final Map<String, int> calls = <String, int>{};
 
+  final Map<String, Duration> _latency = <String, Duration>{};
+
+  /// Verzögert jeden Aufruf von [op] um [delay] (Szenarien und Rennen);
+  /// `Duration.zero` hebt es auf.
+  void setLatency(String op, Duration delay) {
+    if (delay == Duration.zero) {
+      _latency.remove(op);
+    } else {
+      _latency[op] = delay;
+    }
+  }
+
   /// Der nächste Aufruf von [op] scheitert mit [failure]. Mit [afterEffect]
   /// wirkt er vorher (Antwort verloren, Zeitüberschreitung).
   void failNext(String op, Object failure, {bool afterEffect = false}) {
@@ -313,7 +454,7 @@ class PhysioFakeBackend implements PhysioBackend {
     bool needsSession = true,
   }) async {
     calls[op] = (calls[op] ?? 0) + 1;
-    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(_latency[op] ?? Duration.zero);
     final List<_Scripted>? queue = _scripted[op];
     final _Scripted? s = (queue == null || queue.isEmpty)
         ? null
@@ -1101,6 +1242,549 @@ class PhysioFakeBackend implements PhysioBackend {
       });
 
   // -------------------------------------------------------------------------
+  // Übersicht (Migration 11)
+  // -------------------------------------------------------------------------
+
+  /// Verletzung eines Tages wie `app.injury_for_patient_day`: die zuletzt
+  /// gestartete mit `started_on <= local_day`, sonst die früheste.
+  FakeInjuryRow? _injuryForDay(String patientId, LocalDay day) {
+    FakeInjuryRow? best;
+    FakeInjuryRow? earliest;
+    for (final FakeInjuryRow i in injuries.values) {
+      if (i.patientId != patientId) continue;
+      if (earliest == null || i.startedOn.isBefore(earliest.startedOn)) {
+        earliest = i;
+      }
+      if (i.startedOn.isAfter(day)) continue;
+      if (best == null || !i.startedOn.isBefore(best.startedOn)) best = i;
+    }
+    return best ?? earliest;
+  }
+
+  /// Gruppierung der Warnzeichen wie `v_warning_messages`: Stimmungszeichen
+  /// mit gleichem `trigger_checkup_id` sind eine Meldung, alle anderen je
+  /// eine.
+  List<WarningNotice> _noticesOf(String patientId) {
+    final Map<String, List<FakeWarningRow>> groups =
+        <String, List<FakeWarningRow>>{};
+    for (final FakeWarningRow w in warnings) {
+      if (w.patientId != patientId) continue;
+      final bool mood = w.reasonCode == WarningReason.moodLowStreak.code;
+      final String key =
+          '${w.reasonCode}|${mood ? (w.triggerCheckupId ?? w.id) : w.id}';
+      (groups[key] ??= <FakeWarningRow>[]).add(w);
+    }
+    CheckupDay? checkupById(String? id) {
+      if (id == null) return null;
+      for (final FakeCheckupRow c in checkups) {
+        if (c.patientId == patientId && c.id == id) return c.value;
+      }
+      return null;
+    }
+
+    final List<WarningNotice> out = <WarningNotice>[];
+    for (final List<FakeWarningRow> rows in groups.values) {
+      rows.sort((FakeWarningRow a, FakeWarningRow b) {
+        final LocalDay? x = a.localDay;
+        final LocalDay? y = b.localDay;
+        if (x != null && y != null) {
+          final int c = x.compareTo(y);
+          if (c != 0) return c;
+        } else if (x != null || y != null) {
+          return x == null ? 1 : -1;
+        }
+        return a.id.compareTo(b.id);
+      });
+      final FakeWarningRow first = rows.first;
+      final bool mood = first.reasonCode == WarningReason.moodLowStreak.code;
+      final CheckupDay? cu = checkupById(first.dailyCheckupId);
+      FakeCheckupRow? scoped;
+      for (final FakeCheckupRow c in checkups) {
+        if (c.patientId == patientId && c.id == first.dailyCheckupId) {
+          scoped = c;
+        }
+      }
+      int? previous;
+      if (!mood && cu != null && scoped != null) {
+        for (final FakeCheckupRow c in checkups) {
+          if (c.patientId == patientId &&
+              c.injuryId == scoped.injuryId &&
+              c.value.day == cu.day.addDays(-1)) {
+            previous = c.value.pain;
+          }
+        }
+      }
+      out.add(
+        WarningNotice(
+          reasonCode: first.reasonCode,
+          createdAt: rows
+              .map((FakeWarningRow w) => w.createdAt ?? now)
+              .reduce((DateTime a, DateTime b) => a.isAfter(b) ? a : b),
+          injuryId: scoped?.injuryId,
+          localDays: <LocalDay>[
+            for (final FakeWarningRow w in rows)
+              if (w.localDay != null) w.localDay!,
+          ],
+          signIds: <String>[for (final FakeWarningRow w in rows) w.id],
+          checkupIds: <String>[
+            for (final FakeWarningRow w in rows)
+              if (w.dailyCheckupId != null) w.dailyCheckupId!,
+          ],
+          unseen: rows.any((FakeWarningRow w) => !w.seen),
+          pain: mood ? null : cu?.pain,
+          previousPain: previous,
+        ),
+      );
+    }
+    return out;
+  }
+
+  @override
+  Future<WellbeingSnapshot> loadWellbeing(String patientId) =>
+      _serve('loadWellbeing', () {
+        if (!_canSee(patientId)) return const WellbeingSnapshot();
+        final FakeInjuryRow? inj = _activeInjury(patientId);
+        CheckupDay? last;
+        for (final FakeCheckupRow c in checkups) {
+          if (c.patientId != patientId || c.injuryId != inj?.id) continue;
+          if (last == null || c.value.day.isAfter(last.day)) last = c.value;
+        }
+        return WellbeingSnapshot(
+          lastLocalDay: last?.day,
+          pain: last?.pain,
+          wellbeing: last?.wellbeing,
+          motivation: last?.motivation,
+          swelling: last?.swelling,
+          limitations: last?.limitations,
+          mood: last?.mood,
+          unseenWarningCount: unseenNoticeCount(_noticesOf(patientId)),
+        );
+      });
+
+  @override
+  Future<List<WarningNotice>> loadWarningNotices(String patientId) =>
+      _serve('loadWarningNotices', () {
+        if (!_canSee(patientId)) return const <WarningNotice>[];
+        return _noticesOf(patientId);
+      });
+
+  @override
+  Future<List<CheckupDay>> loadPainTrend(
+    String patientId,
+    String injuryId,
+    LocalDay from,
+  ) => _serve('loadPainTrend', () {
+    if (!_canSee(patientId)) return const <CheckupDay>[];
+    final List<CheckupDay> out = <CheckupDay>[
+      for (final FakeCheckupRow c in checkups)
+        if (c.patientId == patientId &&
+            c.injuryId == injuryId &&
+            !c.value.day.isBefore(from))
+          c.value,
+    ]..sort((CheckupDay a, CheckupDay b) => a.day.compareTo(b.day));
+    return out;
+  });
+
+  /// `v_training_since_last_appointment` (eine Zeile mit aktiver Verletzung).
+  TrainingSince? _trainingSinceOf(String patientId) {
+    final FakeInjuryRow? inj = _activeInjury(patientId);
+    if (inj == null) return null;
+    DateTime? appt;
+    for (final (String pid, PhysioAppointment a) in appointments.values) {
+      if (pid != patientId || a.author != AppointmentAuthor.physio) continue;
+      if (a.startsAt.isAfter(now)) continue;
+      if (appt == null || a.startsAt.isAfter(appt)) appt = a.startsAt;
+    }
+    final FakePatientRow p = patients[patientId]!;
+    final DateTime? bound = p.firstBoundAt ?? p.boundAt;
+    LocalDay base;
+    TrainingBasis reason;
+    if (appt != null) {
+      base = utcDayOf(appt).addDays(1);
+      reason = TrainingBasis.appointment;
+    } else if (bound != null) {
+      base = utcDayOf(bound);
+      reason = TrainingBasis.binding;
+    } else {
+      base = inj.startedOn;
+      reason = TrainingBasis.injuryStart;
+    }
+    if (base.isBefore(inj.startedOn)) {
+      base = inj.startedOn;
+      reason = TrainingBasis.injuryStart;
+    }
+    final Set<LocalDay> days = <LocalDay>{
+      for (final FakeScoped<TrainingDay> t in trainingDays)
+        if (t.patientId == patientId &&
+            t.injuryId == inj.id &&
+            !t.value.day.isBefore(base))
+          t.value.day,
+    };
+    FakeStreakRow? streak;
+    for (final FakeStreakRow s in streaks) {
+      if (s.patientId != patientId) continue;
+      if (streak == null || !s.localDay.isBefore(streak.localDay)) streak = s;
+    }
+    final List<SkippedExercise> skip = <SkippedExercise>[
+      for (final FakeScoped<SkippedExercise> k in skipped)
+        if (k.patientId == patientId &&
+            k.injuryId == inj.id &&
+            !k.value.localDay.isBefore(base))
+          k.value,
+    ];
+    return TrainingSince(
+      lastAppointmentAt: appt,
+      countedFrom: base,
+      countedFromReason: reason,
+      trainingDays: days.length,
+      streakAfter: streak?.streakAfter,
+      streakLocalDay: streak?.localDay,
+      skipped: skippedNewestFirst(skip),
+    );
+  }
+
+  @override
+  Future<TrainingSince?> loadTrainingSince(String patientId) =>
+      _serve('loadTrainingSince', () {
+        if (!_canSee(patientId)) return null;
+        return _trainingSinceOf(patientId);
+      });
+
+  @override
+  Future<List<TrainingDay>> loadTrainingDays(
+    String patientId,
+    String injuryId,
+    LocalDay from,
+  ) => _serve('loadTrainingDays', () {
+    if (!_canSee(patientId)) return const <TrainingDay>[];
+    final List<TrainingDay> out = <TrainingDay>[
+      for (final FakeScoped<TrainingDay> t in trainingDays)
+        if (t.patientId == patientId &&
+            t.injuryId == injuryId &&
+            !t.value.day.isBefore(from))
+          t.value,
+    ]..sort((TrainingDay a, TrainingDay b) => a.day.compareTo(b.day));
+    return out;
+  });
+
+  @override
+  Future<List<ExerciseFeedback>> loadExerciseFeedback(
+    String patientId,
+    String injuryId,
+    LocalDay from,
+  ) => _serve('loadExerciseFeedback', () {
+    if (!_canSee(patientId)) return const <ExerciseFeedback>[];
+    final List<ExerciseFeedback> out =
+        <ExerciseFeedback>[
+          for (final FakeScoped<ExerciseFeedback> f in feedback)
+            if (f.patientId == patientId &&
+                f.injuryId == injuryId &&
+                f.value.lastLocalDay != null &&
+                !f.value.lastLocalDay!.isBefore(from))
+              f.value,
+        ]..sort(
+          (ExerciseFeedback a, ExerciseFeedback b) =>
+              a.lastLocalDay!.compareTo(b.lastLocalDay!),
+        );
+    return out;
+  });
+
+  /// Eine Zeile von `v_injury_history`.
+  InjuryRecord _recordOf(FakeInjuryRow inj) {
+    final FakePlanRow? plan = _planOf(inj.id);
+    final List<Phase> phases = List<Phase>.of(plan?.phases ?? const <Phase>[])
+      ..sort((Phase a, Phase b) => a.position.compareTo(b.position));
+    final Set<LocalDay> days = <LocalDay>{
+      for (final FakeScoped<TrainingDay> t in trainingDays)
+        if (t.patientId == inj.patientId &&
+            t.injuryId == inj.id &&
+            !t.value.day.isBefore(inj.startedOn) &&
+            (inj.closedOn == null || !t.value.day.isAfter(inj.closedOn!)))
+          t.value.day,
+    };
+    return InjuryRecord(
+      injuryId: inj.id,
+      label: inj.label,
+      startedOn: inj.startedOn,
+      closedOn: inj.closedOn,
+      referenceDate: inj.referenceDate,
+      planId: plan?.id,
+      currentPhaseId: plan?.currentPhaseId,
+      phases: phases,
+      itemCounts: <String, int>{
+        for (final Phase ph in phases)
+          ph.id: (plan?.items ?? const <PlanItem>[])
+              .where((PlanItem i) => i.phaseId == ph.id)
+              .length,
+      },
+      trainingDays: days.length,
+      noteCount: notes.values
+          .where(
+            (FakeNoteRow n) =>
+                n.patientId == inj.patientId && n.injuryId == inj.id,
+          )
+          .length,
+    );
+  }
+
+  @override
+  Future<InjuryRecord?> loadPlanPhases(String patientId, String injuryId) =>
+      _serve('loadPlanPhases', () {
+        if (!_canSee(patientId)) return null;
+        final FakeInjuryRow? inj = injuries[injuryId];
+        if (inj == null || inj.patientId != patientId) return null;
+        return _recordOf(inj);
+      });
+
+  String? _injuryLabel(String injuryId) => injuries[injuryId]?.label;
+
+  PracticeQuestion _questionOf(FakeQuestionRow q) => PracticeQuestion(
+    id: q.id,
+    text: q.text,
+    status: q.discussed ? QuestionStatus.discussed : QuestionStatus.open,
+    createdAt: q.createdAt,
+    discussedAt: q.discussedAt,
+    discussedByName: q.discussedBy == null
+        ? null
+        : physios[q.discussedBy]?.displayName,
+    injuryId: q.injuryId,
+    injuryLabel: _injuryLabel(q.injuryId),
+  );
+
+  PracticeNote _noteOf(FakeNoteRow n) => PracticeNote(
+    id: n.id,
+    text: n.text,
+    createdAt: n.createdAt,
+    authorName: n.authorId == null ? null : physios[n.authorId]?.displayName,
+    injuryId: n.injuryId,
+    injuryLabel: _injuryLabel(n.injuryId),
+  );
+
+  @override
+  Future<List<PracticeQuestion>> loadQuestions(String patientId) =>
+      _serve('loadQuestions', () {
+        if (!_canSee(patientId)) return const <PracticeQuestion>[];
+        final List<FakeQuestionRow> rows =
+            <FakeQuestionRow>[
+              for (final FakeQuestionRow q in questions.values)
+                if (q.patientId == patientId) q,
+            ]..sort(
+              (FakeQuestionRow a, FakeQuestionRow b) =>
+                  a.createdAt.compareTo(b.createdAt),
+            );
+        return <PracticeQuestion>[
+          for (final FakeQuestionRow q in rows) _questionOf(q),
+        ];
+      });
+
+  @override
+  Future<List<PracticeNote>> loadNotes(String patientId) =>
+      _serve('loadNotes', () {
+        if (!_canSee(patientId)) return const <PracticeNote>[];
+        final List<FakeNoteRow> rows =
+            <FakeNoteRow>[
+              for (final FakeNoteRow n in notes.values)
+                if (n.patientId == patientId) n,
+            ]..sort(
+              (FakeNoteRow a, FakeNoteRow b) =>
+                  b.createdAt.compareTo(a.createdAt),
+            );
+        return <PracticeNote>[for (final FakeNoteRow n in rows) _noteOf(n)];
+      });
+
+  @override
+  Future<List<InjuryRecord>> loadInjuryHistory(String patientId) =>
+      _serve('loadInjuryHistory', () {
+        if (!_canSee(patientId)) return const <InjuryRecord>[];
+        return <InjuryRecord>[
+          for (final FakeInjuryRow i in injuries.values)
+            if (i.patientId == patientId) _recordOf(i),
+        ];
+      });
+
+  @override
+  Future<InjuryDetail> loadInjuryDetail(String patientId, String injuryId) =>
+      _serve('loadInjuryDetail', () {
+        final FakeInjuryRow? inj = injuries[injuryId];
+        if (!_canSee(patientId) || inj == null || inj.patientId != patientId) {
+          return InjuryDetail(injuryId: injuryId);
+        }
+        final List<PainPoint> pain = <PainPoint>[
+          for (final FakeCheckupRow c in checkups)
+            if (c.patientId == patientId && c.injuryId == injuryId)
+              c.value.painPoint,
+        ]..sort((PainPoint a, PainPoint b) => a.day.compareTo(b.day));
+        final List<FakeNoteRow> rows =
+            <FakeNoteRow>[
+              for (final FakeNoteRow n in notes.values)
+                if (n.patientId == patientId && n.injuryId == injuryId) n,
+            ]..sort(
+              (FakeNoteRow a, FakeNoteRow b) =>
+                  b.createdAt.compareTo(a.createdAt),
+            );
+        return InjuryDetail(
+          injuryId: injuryId,
+          pain: pain,
+          notes: <PracticeNote>[for (final FakeNoteRow n in rows) _noteOf(n)],
+        );
+      });
+
+  @override
+  Future<void> markWarningsSeen(String patientId, List<String> signIds) =>
+      _serve('markWarningsSeen', () {
+        if (!_canSee(patientId)) throw _notAllowed;
+        final Set<String> ids = signIds.toSet();
+        for (final FakeWarningRow w in warnings) {
+          if (w.patientId == patientId && ids.contains(w.id)) w.seen = true;
+        }
+      });
+
+  @override
+  Future<void> setQuestionDiscussed(String questionId, bool discussed) =>
+      _serve('setQuestionDiscussed', () {
+        final FakeQuestionRow? q = questions[questionId];
+        if (q == null || !_canSee(q.patientId)) throw _notAllowed;
+        if (q.discussed == discussed) return;
+        q.discussedAt = discussed ? now : null;
+        q.discussedBy = discussed ? _userId : null;
+      });
+
+  @override
+  Future<void> addNote(String patientId, NoteRequest request) =>
+      _serve('addNote', () {
+        if (!_canSee(patientId)) throw _notAllowed;
+        if (isBlankText(request.text)) {
+          throw _rejected('invalid_text', '22023');
+        }
+        if (request.text.runes.length > kNoteMaxLength) {
+          throw _rejected('text_too_long', '22023');
+        }
+        if (notes.containsKey(request.id)) return; // 23505 = Wiederholung
+        FakeInjuryRow? target = _activeInjury(patientId);
+        if (target == null) {
+          for (final FakeInjuryRow i in injuries.values) {
+            if (i.patientId != patientId) continue;
+            if (target == null || i.startedOn.isAfter(target.startedOn)) {
+              target = i;
+            }
+          }
+        }
+        if (target == null) throw _rejected('no_active_injury', '42501');
+        notes[request.id] = FakeNoteRow(
+          id: request.id,
+          patientId: patientId,
+          injuryId: target.id,
+          text: request.text,
+          createdAt: now,
+          authorId: _userId,
+        );
+      });
+
+  @override
+  Future<void> startNewInjury(NewInjuryRequest r) =>
+      _serve('startNewInjury', () {
+        final String? practice = _practice;
+        if (!_canSee(r.patientId) || practice == null) throw _notAllowed;
+        if (r.id.isEmpty) throw _rejected('id_required', '22023');
+        final FakeInjuryRow? existing = injuries[r.id];
+        if (existing != null) {
+          if (existing.patientId == r.patientId) return;
+          throw _rejected('idempotency_mismatch');
+        }
+        final String? labelIn = trimmedOrNull(r.label);
+        if (labelIn == null && r.templateId == null) {
+          throw _rejected('injury_or_template_required', '22023');
+        }
+        final LocalDay today = LocalDay.from(now);
+        if (r.localDay.isBefore(today.addDays(-1)) ||
+            r.localDay.isAfter(today.addDays(1))) {
+          throw _rejected('invalid_local_day', '22023');
+        }
+        PlanTemplateOption? template;
+        if (r.templateId != null) {
+          for (final PlanTemplateOption t in templates) {
+            if (t.id == r.templateId &&
+                (t.practiceId == null || t.practiceId == practice)) {
+              template = t;
+            }
+          }
+          if (template == null) throw _rejected('foreign_template', '42501');
+        }
+        final String? label = labelIn ?? trimmedOrNull(template?.injuryLabel);
+        if (label == null) {
+          throw _rejected('injury_or_template_required', '22023');
+        }
+        final FakeInjuryRow? active = _activeInjury(r.patientId);
+        if (active?.id != r.expectedInjuryId) throw _rejected('conflict');
+        for (final FakeInjuryRow i in injuries.values) {
+          if (i.patientId != r.patientId) continue;
+          if (r.localDay.isBefore(i.startedOn) ||
+              (i.closedOn != null && r.localDay.isBefore(i.closedOn!))) {
+            throw _rejected('invalid_local_day', '22023');
+          }
+        }
+        if (active != null) {
+          active.closedOn = r.localDay;
+          final FakePlanRow? old = _planOf(active.id);
+          if (old != null) old.closed = true;
+        }
+        injuries[r.id] = FakeInjuryRow(
+          id: r.id,
+          patientId: r.patientId,
+          label: label,
+          referenceDate: r.referenceDate ?? r.localDay,
+          startedOn: r.localDay,
+        );
+        final String planId = _newId('plan');
+        final FakePlanRow plan = FakePlanRow(
+          id: planId,
+          patientId: r.patientId,
+          injuryId: r.id,
+        );
+        plans[planId] = plan;
+        if (template != null) _copyTemplate(plan, template.payload);
+        _reassignCheckups(r.patientId);
+      });
+
+  /// `app.reassign_checkups_after_injury_change`: Check-ups folgen der
+  /// Verletzung ihres Tages; `pain_rise` entfällt, wenn der Vortag jetzt zu
+  /// einer anderen Verletzung gehört.
+  void _reassignCheckups(String patientId) {
+    for (int k = 0; k < checkups.length; k++) {
+      final FakeCheckupRow c = checkups[k];
+      if (c.patientId != patientId) continue;
+      final FakeInjuryRow? target = _injuryForDay(patientId, c.value.day);
+      if (target != null && target.id != c.injuryId) {
+        checkups[k] = FakeCheckupRow(
+          id: c.id,
+          patientId: patientId,
+          injuryId: target.id,
+          value: c.value,
+        );
+      }
+    }
+    warnings.removeWhere((FakeWarningRow w) {
+      if (w.patientId != patientId ||
+          w.reasonCode != WarningReason.painRise.code ||
+          w.dailyCheckupId == null) {
+        return false;
+      }
+      FakeCheckupRow? cu;
+      for (final FakeCheckupRow c in checkups) {
+        if (c.patientId == patientId && c.id == w.dailyCheckupId) cu = c;
+      }
+      if (cu == null) return false;
+      for (final FakeCheckupRow c in checkups) {
+        if (c.patientId == patientId &&
+            c.value.day == cu.value.day.addDays(-1)) {
+          return c.injuryId != cu.injuryId;
+        }
+      }
+      return false;
+    });
+  }
+
+  // -------------------------------------------------------------------------
   // Beispielbestand für Szenarien und Tests
   // -------------------------------------------------------------------------
 
@@ -1396,6 +2080,8 @@ class PhysioFakeBackend implements PhysioBackend {
         patientId: 'pat-jonas',
         reasonCode: 'pain_high',
         triggerCheckupId: 'dc-1',
+        localDay: today.addDays(-1),
+        dailyCheckupId: 'dc-pat-jonas-1',
       ),
       for (int k = 0; k < 3; k++)
         FakeWarningRow(
@@ -1403,14 +2089,19 @@ class PhysioFakeBackend implements PhysioBackend {
           patientId: 'pat-mia',
           reasonCode: 'mood_low_streak',
           triggerCheckupId: 'dc-mia',
+          localDay: today.addDays(k - 2),
+          dailyCheckupId: 'dc-pat-mia-${2 - k}',
         ),
       FakeWarningRow(
         id: 'w-seen',
         patientId: 'pat-mia',
         reasonCode: 'swelling_severe',
         seen: true,
+        localDay: today.addDays(-9),
+        dailyCheckupId: 'dc-pat-mia-9',
       ),
     ]);
+    _seedOverview(today);
 
     treaters['tr-1'] = (
       'pat-jonas',
@@ -1455,6 +2146,241 @@ class PhysioFakeBackend implements PhysioBackend {
         title: 'Kreuzbandplastik',
         occurredOn: today.addDays(-40),
       ),
+    );
+  }
+
+  /// Daten für Kacheln, Details und Historie (Szenarien und Tests): Jonas mit
+  /// Check-ups, Training, Bewertungen, Fragen und Notizen; Mia mit
+  /// Stimmungsmeldung und einer früheren, abgeschlossenen Verletzung.
+  void _seedOverview(LocalDay today) {
+    void checkup(
+      String patient,
+      String injury,
+      int daysAgo,
+      int pain, {
+      int wellbeing = 4,
+      int motivation = 3,
+      int swelling = 1,
+      DailyLimitation limitations = DailyLimitation.mild,
+      int mood = 4,
+    }) {
+      checkups.add(
+        FakeCheckupRow(
+          id: 'dc-$patient-$daysAgo',
+          patientId: patient,
+          injuryId: injury,
+          value: CheckupDay(
+            day: today.addDays(-daysAgo),
+            pain: pain,
+            wellbeing: wellbeing,
+            motivation: motivation,
+            swelling: swelling,
+            limitations: limitations,
+            mood: mood,
+          ),
+        ),
+      );
+    }
+
+    const List<int> jonasPain = <int>[
+      3, 8, 5, 4, 4, 5, 6, 5, 4, 3, 5, 6, 7, 6, 5, 4, 3, 2, 4, 5, 6, 5, 4, 3, //
+      4, 5, 6,
+    ];
+    for (int d = 0; d < jonasPain.length; d++) {
+      if (d % 6 == 4) continue; // Tage ohne Check-up
+      checkup(
+        'pat-jonas',
+        'inj-pat-jonas',
+        d,
+        jonasPain[d],
+        swelling: d == 0 ? 0 : 1,
+        limitations: d < 3 ? DailyLimitation.none : DailyLimitation.mild,
+      );
+    }
+    for (int d = 0; d < 3; d++) {
+      checkup('pat-mia', 'inj-pat-mia', d, 4, mood: 1, wellbeing: 2);
+    }
+    checkup('pat-mia', 'inj-pat-mia', 9, 6, swelling: 3);
+
+    const List<int> trained = <int>[1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14];
+    for (final int d in trained) {
+      trainingDays.add(
+        FakeScoped<TrainingDay>(
+          'pat-jonas',
+          'inj-pat-jonas',
+          TrainingDay(
+            day: today.addDays(-d),
+            doneCount: 3,
+            plannedCount: 4,
+            rating: d.isEven ? 4 : null,
+          ),
+        ),
+      );
+    }
+    for (final (int d, String name, String? reason) in <(int, String, String?)>[
+      (1, 'Wadenheben', 'material'),
+      (2, 'Brücke', null),
+      (6, 'Kniebeuge am Stuhl', 'pain'),
+    ]) {
+      skipped.add(
+        FakeScoped<SkippedExercise>(
+          'pat-jonas',
+          'inj-pat-jonas',
+          SkippedExercise(
+            exerciseName: name,
+            localDay: today.addDays(-d),
+            reason: reason == null
+                ? null
+                : SkipReason.values.firstWhere(
+                    (SkipReason r) => r.wire == reason,
+                  ),
+          ),
+        ),
+      );
+    }
+    streaks.add(FakeStreakRow('pat-jonas', 12, today.addDays(-1)));
+
+    void rated(
+      int daysAgo,
+      String key,
+      String name, {
+      int easy = 0,
+      int right = 0,
+      int hard = 0,
+      int pain = 0,
+      int weight = 0,
+    }) {
+      feedback.add(
+        FakeScoped<ExerciseFeedback>(
+          'pat-jonas',
+          'inj-pat-jonas',
+          ExerciseFeedback(
+            exerciseId: key,
+            exerciseName: name,
+            easyCount: easy,
+            rightCount: right,
+            hardCount: hard,
+            painCount: pain,
+            weightIncreasedCount: weight,
+            lastLocalDay: today.addDays(-daysAgo),
+          ),
+        ),
+      );
+    }
+
+    rated(2, 'ex-kniebeuge', 'Kniebeuge am Stuhl', pain: 1);
+    rated(4, 'ex-kniebeuge', 'Kniebeuge am Stuhl', hard: 1);
+    rated(9, 'ex-kniebeuge', 'Kniebeuge am Stuhl', right: 2, weight: 1);
+    rated(3, 'ex-wadenheben', 'Wadenheben', right: 1);
+    rated(8, 'ex-wadenheben', 'Wadenheben', easy: 2);
+    rated(5, 'ex-bruecke', 'Brücke', hard: 1);
+    rated(40, 'ex-bruecke', 'Brücke', pain: 3);
+    rated(6, 'item-geloescht', 'Gelöschte Übung', right: 1);
+
+    DateTime ago(int days) => now.subtract(Duration(days: days));
+    for (final FakeQuestionRow q in <FakeQuestionRow>[
+      FakeQuestionRow(
+        id: 'q-1',
+        patientId: 'pat-jonas',
+        injuryId: 'inj-pat-jonas',
+        text: 'Darf ich wieder joggen?',
+        createdAt: ago(12),
+      ),
+      FakeQuestionRow(
+        id: 'q-2',
+        patientId: 'pat-jonas',
+        injuryId: 'inj-pat-jonas',
+        text: 'Wie lange brauche ich die Schiene noch?',
+        createdAt: ago(5),
+      ),
+      FakeQuestionRow(
+        id: 'q-3',
+        patientId: 'pat-jonas',
+        injuryId: 'inj-pat-jonas',
+        text: 'Ist das Ziehen im Knie normal?',
+        createdAt: ago(20),
+        discussedAt: ago(15),
+        discussedBy: 'ph-anna',
+      ),
+    ]) {
+      questions[q.id] = q;
+    }
+    for (final FakeNoteRow n in <FakeNoteRow>[
+      FakeNoteRow(
+        id: 'n-1',
+        patientId: 'pat-jonas',
+        injuryId: 'inj-pat-jonas',
+        text: 'Kniebeuge sauber. Treppe abwärts noch unsicher.',
+        createdAt: ago(6),
+        authorId: 'ph-anna',
+      ),
+      FakeNoteRow(
+        id: 'n-2',
+        patientId: 'pat-jonas',
+        injuryId: 'inj-pat-jonas',
+        text: 'Belastung steigern.\nNächste Woche Krafttest.',
+        createdAt: ago(2),
+        authorId: 'ph-ben',
+      ),
+    ]) {
+      notes[n.id] = n;
+    }
+
+    // Mia: frühere, abgeschlossene Verletzung mit Plan, Training und Notiz.
+    injuries['inj-pat-mia-alt'] = FakeInjuryRow(
+      id: 'inj-pat-mia-alt',
+      patientId: 'pat-mia',
+      label: 'Schulter',
+      referenceDate: today.addDays(-300),
+      startedOn: today.addDays(-300),
+      closedOn: today.addDays(-36),
+    );
+    plans['plan-pat-mia-alt'] = FakePlanRow(
+      id: 'plan-pat-mia-alt',
+      patientId: 'pat-mia',
+      injuryId: 'inj-pat-mia-alt',
+      closed: true,
+      currentPhaseId: 'ph-alt-2',
+      phases: <Phase>[
+        const Phase(
+          id: 'ph-alt-1',
+          position: 0,
+          title: 'Mobilisation',
+          plannedWeeks: 3,
+        ),
+        const Phase(
+          id: 'ph-alt-2',
+          position: 1,
+          title: 'Kräftigung',
+          plannedWeeks: 6,
+        ),
+      ],
+    );
+    for (final (int d, int pain) in <(int, int)>[
+      (299, 7),
+      (298, 6),
+      (290, 5),
+      (270, 3),
+      (250, 2),
+    ]) {
+      checkup('pat-mia', 'inj-pat-mia-alt', d, pain);
+    }
+    for (final int d in <int>[295, 280, 260, 255]) {
+      trainingDays.add(
+        FakeScoped<TrainingDay>(
+          'pat-mia',
+          'inj-pat-mia-alt',
+          TrainingDay(day: today.addDays(-d), doneCount: 2),
+        ),
+      );
+    }
+    notes['n-mia-alt'] = FakeNoteRow(
+      id: 'n-mia-alt',
+      patientId: 'pat-mia',
+      injuryId: 'inj-pat-mia-alt',
+      text: 'Beweglichkeit wieder frei.',
+      createdAt: ago(40),
+      authorId: 'ph-ben',
     );
   }
 }

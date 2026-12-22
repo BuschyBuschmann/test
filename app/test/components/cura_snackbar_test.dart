@@ -394,6 +394,63 @@ void main() {
       await tester.pump();
       expect(find.byType(CuraSnackbar), findsNothing);
     });
+    testWidgets(
+      'dismissOnInteraction mit Bedienhilfe: endet beim Fokuswechsel, '
+      'sonst nicht',
+      (WidgetTester tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(accessibleNavigation: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        final FocusNode a = FocusNode(debugLabel: 'a');
+        final FocusNode b = FocusNode(debugLabel: 'b');
+        addTearDown(a.dispose);
+        addTearDown(b.dispose);
+        final SnackbarController c = SnackbarController();
+        addTearDown(c.dispose);
+        await pumpApp(
+          tester,
+          Stack(
+            children: <Widget>[
+              Column(
+                children: <Widget>[
+                  Focus(focusNode: a, child: const SizedBox(width: 10)),
+                  Focus(focusNode: b, child: const SizedBox(width: 10)),
+                ],
+              ),
+              Positioned.fill(
+                child: SnackbarHost(controller: c, bottomOffset: 100),
+              ),
+            ],
+          ),
+        );
+        a.requestFocus();
+        await tester.pump();
+        c.show(
+          const CuraSnackbarMessage(
+            text: 'Gespeichert.',
+            dismissOnInteraction: true,
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 30));
+        expect(find.byType(CuraSnackbar), findsOneWidget);
+        b.requestFocus();
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(CuraSnackbar), findsNothing);
+
+        // Ohne das Merkmal bleibt sie trotz Fokuswechsel stehen.
+        c.show(const CuraSnackbarMessage(text: 'Eingetragen.'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        a.requestFocus();
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(CuraSnackbar), findsOneWidget);
+      },
+    );
   });
 
   group('Semantik und Bewegung', () {

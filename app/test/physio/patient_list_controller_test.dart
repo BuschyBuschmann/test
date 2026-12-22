@@ -46,7 +46,9 @@ void main() {
     final PatientListRow jonas = row('pat-jonas');
     expect(jonas.injuryLabel, 'Kreuzband');
     expect(jonas.phaseTitle, 'Belastung');
+    // 0-basiert: Position 1 ist „Phase 2“ von 2.
     expect(jonas.phasePosition, 1);
+    expect(jonas.phaseNumber, 2);
     expect(jonas.phaseCount, 2);
     // nur vergangene Termine eines Physios zählen
     expect(jonas.lastAppointmentAt, kNow.subtract(const Duration(days: 3)));

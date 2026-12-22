@@ -10,8 +10,13 @@
 import '../logic/account.dart' show SessionRefresh;
 import '../logic/clock.dart';
 import '../logic/framework.dart';
+import '../logic/injury_history.dart';
 import '../logic/json_support.dart';
+import '../logic/new_injury_form.dart';
 import '../logic/new_patient_form.dart';
+import '../logic/note_form.dart';
+import '../logic/pain_series.dart';
+import '../logic/patient_board.dart';
 import '../logic/physio_patient_list.dart';
 import '../logic/plan_draft.dart' show ExerciseDefaults;
 
@@ -410,6 +415,32 @@ class HistoryInput {
 }
 
 // ---------------------------------------------------------------------------
+// Übersicht, Historie (Migration 11)
+// ---------------------------------------------------------------------------
+
+/// Schmerzverlauf und Notizen **einer** Verletzung (Detail der Historie).
+/// Gesundheitsdaten und Notiztexte: nie in `toString`.
+class InjuryDetail {
+  const InjuryDetail({
+    required this.injuryId,
+    this.pain = const <PainPoint>[],
+    this.notes = const <PracticeNote>[],
+  });
+
+  final String injuryId;
+
+  /// Alle Check-up-Tage der Verletzung (aufsteigend nach Tag); den Zeitraum
+  /// der Reihe wählt die Anzeige.
+  final List<PainPoint> pain;
+
+  /// Notizen der Verletzung, neueste zuerst.
+  final List<PracticeNote> notes;
+
+  @override
+  String toString() => 'InjuryDetail($injuryId)';
+}
+
+// ---------------------------------------------------------------------------
 // Schnittstelle
 // ---------------------------------------------------------------------------
 
@@ -477,4 +508,84 @@ abstract class PhysioBackend {
   Future<void> deleteAppointment(String id);
   Future<void> saveHistoryEntry(String patientId, HistoryInput input);
   Future<void> deleteHistoryEntry(String id);
+
+  // -------------------------------------------------------------------------
+  // Übersicht (Sichten und RPCs aus Migration 11, Plan F2-8, 1.6)
+  // -------------------------------------------------------------------------
+  //
+  // Alle Lesewege filtern nach `patientId` (und, wo es um die aktive Verletzung
+  // geht, nach `injuryId`); Spalten einzeln. Ein Patient außerhalb der Praxis
+  // liefert wie bei RLS leere Ergebnisse. „Heute“ kennt das Backend nicht: die
+  // Fenster (`from`) setzt der Aufrufer mit seiner Uhr (R2-23).
+
+  /// Kachel 2: jüngster Tages-Check-up der aktiven Verletzung und Zahl
+  /// ungesehener Meldungen (`v_wellbeing_overview`). Ohne Zeile ein leerer
+  /// [WellbeingSnapshot].
+  Future<WellbeingSnapshot> loadWellbeing(String patientId);
+
+  /// Kachel 2, Detail: alle Meldungen über alle Verletzungen, gruppiert
+  /// (`v_warning_messages`), unsortiert (Reihenfolge: `orderWarningNotices`).
+  Future<List<WarningNotice>> loadWarningNotices(String patientId);
+
+  /// Kacheln 2 (Verlauf) und 3: Tages-Check-ups der Verletzung ab [from],
+  /// aufsteigend nach Tag (`v_pain_trend`).
+  Future<List<CheckupDay>> loadPainTrend(
+    String patientId,
+    String injuryId,
+    LocalDay from,
+  );
+
+  /// Kachel 4: Zählung seit dem letzten Termin (`v_training_since_last_
+  /// appointment`); `null` ohne aktive Verletzung.
+  Future<TrainingSince?> loadTrainingSince(String patientId);
+
+  /// Kachel 4, Detail: Trainingstage der Verletzung ab [from]
+  /// (`v_training_days`), aufsteigend nach Tag.
+  Future<List<TrainingDay>> loadTrainingDays(
+    String patientId,
+    String injuryId,
+    LocalDay from,
+  );
+
+  /// Kachel 5: **Tageszeilen** der Bewertungen ab [from] (`v_exercise_
+  /// feedback`); Fenster und Zusammenfassen: `exerciseFeedbackOfDays`.
+  Future<List<ExerciseFeedback>> loadExerciseFeedback(
+    String patientId,
+    String injuryId,
+    LocalDay from,
+  );
+
+  /// Kachel 6: Plan und Phasen der Verletzung samt Zahl der Übungen je Phase
+  /// (eine Zeile von `v_injury_history`); `null`, wenn es sie nicht gibt.
+  Future<InjuryRecord?> loadPlanPhases(String patientId, String injuryId);
+
+  /// Kachel 7: Fragen aller Verletzungen (`v_patient_questions`), älteste
+  /// zuerst.
+  Future<List<PracticeQuestion>> loadQuestions(String patientId);
+
+  /// Kachel 8: Notizen aller Verletzungen (`v_practice_notes`), neueste zuerst.
+  Future<List<PracticeNote>> loadNotes(String patientId);
+
+  /// Historie: alle Verletzungen (`v_injury_history`), unsortiert (Reihenfolge:
+  /// `sortInjuries`).
+  Future<List<InjuryRecord>> loadInjuryHistory(String patientId);
+
+  /// Historie, Detail: Schmerzverlauf und Notizen einer Verletzung.
+  Future<InjuryDetail> loadInjuryDetail(String patientId, String injuryId);
+
+  /// `mark_warnings_seen`: nur die übergebenen (angezeigten) Zeichen dieses
+  /// Patienten.
+  Future<void> markWarningsSeen(String patientId, List<String> signIds);
+
+  /// `mark_question_discussed`; gleicher Zustand erneut ist Erfolg.
+  Future<void> setQuestionDiscussed(String questionId, bool discussed);
+
+  /// Notiz anlegen (direkt unter RLS, Client-ID). Eine doppelte ID (`23505`,
+  /// Wiederholung nach verlorener Antwort) gilt als Erfolg.
+  Future<void> addNote(String patientId, NoteRequest request);
+
+  /// `start_new_injury`; idempotent über `request.id` (gleicher Patient =
+  /// Erfolg ohne Wirkung). Fehler: `conflict`, `idempotency_mismatch`,
+  /// `invalid_local_day`, `foreign_template`, `injury_or_template_required`.
+  Future<void> startNewInjury(NewInjuryRequest request);
 }

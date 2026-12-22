@@ -387,7 +387,7 @@ class _PatientListPageState extends State<PatientListPage> {
       final String? injury = active
           ? (r.injuryLabel == null
                 ? SP.noInjury
-                : SP.injuryPhase(r.injuryLabel!, r.phasePosition))
+                : SP.injuryPhase(r.injuryLabel!, r.phaseNumber))
           : null;
       final int? days = daysSinceLastAppointment(r, now);
       final String? last = active

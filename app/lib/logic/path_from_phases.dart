@@ -5,6 +5,7 @@ import 'clock.dart';
 import 'framework.dart';
 import 'path_generator.dart' show kTrainingDaysPerWeek;
 import 'path_model.dart';
+import 'phase_summary.dart' show weekNumberSince;
 
 /// Anzeigestatus einer Unit im Phasenpfad.
 enum PhaseUnitStatus {
@@ -204,8 +205,7 @@ PhasePath buildPathFromPhases({
       (lastDoneInCurrent >= 0 ? lastDoneInCurrent : firstOfCurrent);
 
   // Kopfzeile: Kalenderwoche seit reference_date, begrenzt auf 1..Summe.
-  final int days = referenceDate.daysUntil(today);
-  int week = days < 0 ? 1 : days ~/ 7 + 1;
+  int week = weekNumberSince(referenceDate, today) ?? 1;
   if (week > globalWeek) week = globalWeek;
 
   return PhasePath(

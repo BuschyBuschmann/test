@@ -541,3 +541,88 @@ abstract final class CuraPhysioDim {
   static const double planRowMovesMin = 560;
   static const double planSaveWidth = 200;
 }
+
+/// Patientenübersicht (Brief E-V3-11, 1, 2, 4.2): Kacheln, Raster und die
+/// Schmerzgrafik `PainBars`. Alle Maße stehen hier; Komponenten und Seiten
+/// verwenden nur diese Werte.
+abstract final class CuraOverviewDim {
+  /// Drei Spalten ab dieser Fensterbreite (und unter 130 % Schrift).
+  static const double threeColumnsFrom = 1024;
+
+  /// Ab dieser Fensterbreite gelten die weiteren Maße (16 statt 12).
+  static const double roomyFrom = 1200;
+
+  /// Abstand zwischen Kacheln und Innenabstand der Kachel: Handy und ab
+  /// [roomyFrom] 16, von 1024 bis 1199 dp 12.
+  static const double gap = 16;
+  static const double gapTight = 12;
+  static const double tilePadding = 16;
+  static const double tilePaddingTight = 12;
+
+  /// Mindesthöhe einer Kachel beim ersten Laden (kein Springen des Rasters).
+  static const double placeholderMinHeight = 120;
+
+  /// Chevron oben rechts in der Kachel.
+  static const double chevron = 20;
+
+  /// Breite der Kernzahl (Condensed) bis zum folgenden Text.
+  static const double coreGap = 4;
+
+  // Schmerzgrafik: Höhe in der Kachel (Handy 48, Rechner 72 bis 120) und im
+  // Detail (160); Lücke zwischen Säulen 4 dp, unter 300 dp Breite 2 dp.
+  static const int painSlots = 30;
+  static const double painMinHeightPhone = 48;
+  static const double painMinHeightDesktop = 72;
+  static const double painMaxHeightDesktop = 120;
+  static const double painDetailHeight = 160;
+  static const double painGap = 4;
+  static const double painGapNarrow = 2;
+  static const double painNarrowBelow = 300;
+  static const double painBarRadius = 2;
+
+  /// Ein Schmerzwert 0 ist ein Strich dieser Höhe.
+  static const double painZeroHeight = 2;
+
+  /// Strich unter der Grundlinie bei der jüngsten Säule (nicht nur Farbe).
+  static const double painLeadMark = 3;
+
+  /// Höchster Schmerzwert der Skala.
+  static const int painMax = 10;
+
+  /// Breite der Hilfslinien-Beschriftung im Detail.
+  static const double painAxisLabelWidth = 24;
+
+  /// Hilfslinien im Detail bei diesen Werten.
+  static const List<int> painGuides = <int>[5, 10];
+
+  /// Höchstbreite einer Spalte bei einspaltigem Aufbau.
+  static const double singleColumnMax = 640;
+
+  /// Zeilenzahl der Vorschau: Frage 2, Notiz 3.
+  static const int questionPreviewLines = 2;
+  static const int notePreviewLines = 3;
+  static const double previewFlexMinWidth = 1;
+
+  /// Fest sichtbare Zahl der Einträge in Detail-Listen vor „Alle anzeigen“.
+  static const int detailWarningsVisible = 5;
+  static const int detailCheckupsVisible = 7;
+  static const int detailCheckupsMax = 30;
+  static const int detailQuestionsDiscussedVisible = 5;
+  static const int detailTrainingDaysVisible = 7;
+
+  /// Zeilenabstand zwischen Wertzeilen.
+  static const double valueLineGap = 4;
+
+  /// Unter dieser Fensterbreite stehen „Historie“ und „Plan bearbeiten“
+  /// untereinander (auch ab 130 % Schrift).
+  static const double buttonsStackBelow = 360;
+
+  /// Notizfeld (Brief 4.7): mindestens 92 dp, wächst bis 8 Zeilen.
+  static const double noteFieldMinHeight = 92;
+  static const int noteFieldStartLines = 3;
+  static const int noteFieldMaxLines = 8;
+
+  /// Abstand zwischen dem Seitenende und der Snackbar, solange sie steht
+  /// (zusätzlich zu ihrer Höhe).
+  static const double snackbarClearance = 12;
+}

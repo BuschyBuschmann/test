@@ -13,9 +13,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../logic/account.dart' show SessionRefresh;
 import '../logic/backend_failure.dart';
+import '../logic/clock.dart' show LocalDay;
 import '../logic/framework.dart';
+import '../logic/injury_history.dart';
 import '../logic/json_support.dart';
+import '../logic/new_injury_form.dart';
 import '../logic/new_patient_form.dart';
+import '../logic/note_form.dart';
+import '../logic/pain_series.dart';
+import '../logic/patient_board.dart';
 import '../logic/physio_patient_list.dart';
 import 'physio_backend.dart';
 import 'physio_row_mapping.dart';
@@ -232,7 +238,7 @@ class SupabasePhysioBackend implements PhysioBackend {
         await _client
             .from('physios')
             .select(kPhysioColumns)
-            .order('display_name'),
+            .order('display_name', ascending: true),
       ))
         practicePhysioFromRow(r),
     ];
@@ -381,7 +387,7 @@ class SupabasePhysioBackend implements PhysioBackend {
         await _client
             .from('plan_templates')
             .select(kTemplateColumns)
-            .order('name'),
+            .order('name', ascending: true),
       ))
         templateFromRow(r),
     ];
@@ -407,7 +413,7 @@ class SupabasePhysioBackend implements PhysioBackend {
         await _client
             .from('exercises')
             .select(kExerciseOptionColumns)
-            .order('name'),
+            .order('name', ascending: true),
       ))
         exerciseOptionFromRow(r),
     ];
@@ -442,14 +448,14 @@ class SupabasePhysioBackend implements PhysioBackend {
               .from('phases')
               .select(kPhaseColumns)
               .eq('plan_id', planId)
-              .order('position'),
+              .order('position', ascending: true),
         );
         final List<Json> itemRows = _rows(
           await _client
               .from('plan_items')
               .select(kPlanItemColumns)
               .eq('plan_id', planId)
-              .order('position'),
+              .order('position', ascending: true),
         );
         plan = planFromRows(planRows.first, phaseRows, itemRows);
         final List<Json> after = _rows(
@@ -506,7 +512,7 @@ class SupabasePhysioBackend implements PhysioBackend {
             .from('treaters')
             .select(kTreaterColumns)
             .eq('patient_id', patientId)
-            .order('name'),
+            .order('name', ascending: true),
       ))
         treaterFromRow(r),
     ];
@@ -516,7 +522,7 @@ class SupabasePhysioBackend implements PhysioBackend {
             .from('appointments')
             .select(kPhysioAppointmentColumns)
             .eq('patient_id', patientId)
-            .order('starts_at'),
+            .order('starts_at', ascending: true),
       ))
         physioAppointmentFromRow(r),
     ];
@@ -598,4 +604,249 @@ class SupabasePhysioBackend implements PhysioBackend {
   @override
   Future<void> deleteHistoryEntry(String id) =>
       _guard(() => _delete('history_entries', id));
+
+  // -------------------------------------------------------------------------
+  // Übersicht (Sichten und RPCs aus Migration 11)
+  // -------------------------------------------------------------------------
+
+  /// Alle Zeilen einer Sicht für einen Patienten; [refine] ergänzt Filter und
+  /// Sortierung. Spalten stehen einzeln (nie `select=*`).
+  Future<List<Json>> _viewRows(
+    String view,
+    String columns,
+    String patientId, {
+    PostgrestTransformBuilder<PostgrestList> Function(
+      PostgrestFilterBuilder<PostgrestList> q,
+    )?
+    refine,
+  }) async {
+    final PostgrestFilterBuilder<PostgrestList> q = _client
+        .from(view)
+        .select(columns)
+        .eq('patient_id', patientId);
+    return _rows(await (refine == null ? q : refine(q)));
+  }
+
+  @override
+  Future<WellbeingSnapshot> loadWellbeing(String patientId) => _guard(() async {
+    final List<Json> rows = await _viewRows(
+      'v_wellbeing_overview',
+      kWellbeingColumns,
+      patientId,
+    );
+    return rows.isEmpty
+        ? const WellbeingSnapshot()
+        : WellbeingSnapshot.fromViewRow(rows.first);
+  });
+
+  @override
+  Future<List<WarningNotice>> loadWarningNotices(String patientId) =>
+      _guard(() async {
+        return <WarningNotice>[
+          for (final Json r in await _viewRows(
+            'v_warning_messages',
+            kWarningMessageColumns,
+            patientId,
+          ))
+            WarningNotice.fromViewRow(r),
+        ];
+      });
+
+  @override
+  Future<List<CheckupDay>> loadPainTrend(
+    String patientId,
+    String injuryId,
+    LocalDay from,
+  ) => _guard(() async {
+    return <CheckupDay>[
+      for (final Json r in await _viewRows(
+        'v_pain_trend',
+        kPainTrendColumns,
+        patientId,
+        refine: (q) => q
+            .eq('injury_id', injuryId)
+            .gte('local_day', from.toString())
+            .order('local_day', ascending: true),
+      ))
+        CheckupDay.fromViewRow(r),
+    ];
+  });
+
+  @override
+  Future<TrainingSince?> loadTrainingSince(String patientId) =>
+      _guard(() async {
+        final List<Json> rows = await _viewRows(
+          'v_training_since_last_appointment',
+          kTrainingSinceColumns,
+          patientId,
+          refine: (q) => q.limit(1),
+        );
+        return rows.isEmpty ? null : TrainingSince.fromViewRow(rows.first);
+      });
+
+  @override
+  Future<List<TrainingDay>> loadTrainingDays(
+    String patientId,
+    String injuryId,
+    LocalDay from,
+  ) => _guard(() async {
+    return <TrainingDay>[
+      for (final Json r in await _viewRows(
+        'v_training_days',
+        kTrainingDayColumns,
+        patientId,
+        refine: (q) => q
+            .eq('injury_id', injuryId)
+            .gte('local_day', from.toString())
+            .order('local_day', ascending: true),
+      ))
+        TrainingDay.fromViewRow(r),
+    ];
+  });
+
+  @override
+  Future<List<ExerciseFeedback>> loadExerciseFeedback(
+    String patientId,
+    String injuryId,
+    LocalDay from,
+  ) => _guard(() async {
+    return <ExerciseFeedback>[
+      for (final Json r in await _viewRows(
+        'v_exercise_feedback',
+        kExerciseFeedbackColumns,
+        patientId,
+        refine: (q) => q
+            .eq('injury_id', injuryId)
+            .gte('local_day', from.toString())
+            .order('local_day', ascending: true),
+      ))
+        ExerciseFeedback.fromViewRow(r),
+    ];
+  });
+
+  @override
+  Future<InjuryRecord?> loadPlanPhases(String patientId, String injuryId) =>
+      _guard(() async {
+        final List<Json> rows = await _viewRows(
+          'v_injury_history',
+          kInjuryHistoryColumns,
+          patientId,
+          refine: (q) => q.eq('injury_id', injuryId).limit(1),
+        );
+        return rows.isEmpty ? null : InjuryRecord.fromViewRow(rows.first);
+      });
+
+  @override
+  Future<List<PracticeQuestion>> loadQuestions(String patientId) =>
+      _guard(() async {
+        return <PracticeQuestion>[
+          for (final Json r in await _viewRows(
+            'v_patient_questions',
+            kPatientQuestionColumns,
+            patientId,
+            refine: (q) => q.order('created_at', ascending: true),
+          ))
+            PracticeQuestion.fromViewRow(r),
+        ];
+      });
+
+  @override
+  Future<List<PracticeNote>> loadNotes(String patientId) => _guard(() async {
+    return <PracticeNote>[
+      for (final Json r in await _viewRows(
+        'v_practice_notes',
+        kPracticeNoteColumns,
+        patientId,
+        refine: (q) => q.order('created_at', ascending: false),
+      ))
+        PracticeNote.fromViewRow(r),
+    ];
+  });
+
+  @override
+  Future<List<InjuryRecord>> loadInjuryHistory(String patientId) =>
+      _guard(() async {
+        return <InjuryRecord>[
+          for (final Json r in await _viewRows(
+            'v_injury_history',
+            kInjuryHistoryColumns,
+            patientId,
+            refine: (q) => q.order('started_on', ascending: false),
+          ))
+            InjuryRecord.fromViewRow(r),
+        ];
+      });
+
+  @override
+  Future<InjuryDetail> loadInjuryDetail(String patientId, String injuryId) =>
+      _guard(() async {
+        final List<PainPoint> pain = <PainPoint>[
+          for (final Json r in await _viewRows(
+            'v_pain_trend',
+            kPainTrendColumns,
+            patientId,
+            refine: (q) =>
+                q.eq('injury_id', injuryId).order('local_day', ascending: true),
+          ))
+            CheckupDay.fromViewRow(r).painPoint,
+        ];
+        final List<PracticeNote> notes = <PracticeNote>[
+          for (final Json r in await _viewRows(
+            'v_practice_notes',
+            kPracticeNoteColumns,
+            patientId,
+            refine: (q) => q
+                .eq('injury_id', injuryId)
+                .order('created_at', ascending: false),
+          ))
+            PracticeNote.fromViewRow(r),
+        ];
+        return InjuryDetail(injuryId: injuryId, pain: pain, notes: notes);
+      });
+
+  @override
+  Future<void> markWarningsSeen(String patientId, List<String> signIds) =>
+      _guard(() async {
+        await _client.rpc(
+          'mark_warnings_seen',
+          params: <String, Object?>{
+            'p_patient_id': patientId,
+            'p_sign_ids': signIds,
+          },
+        );
+      });
+
+  @override
+  Future<void> setQuestionDiscussed(String questionId, bool discussed) =>
+      _guard(() async {
+        await _client.rpc(
+          'mark_question_discussed',
+          params: <String, Object?>{
+            'p_question_id': questionId,
+            'p_discussed': discussed,
+          },
+        );
+      });
+
+  /// Einfügen mit Client-ID unter RLS; `author_id`, `created_at` und
+  /// `injury_id` setzt der Server. Eine doppelte ID heißt: eine frühere
+  /// Antwort ging verloren, die Notiz steht schon (Erfolg).
+  @override
+  Future<void> addNote(String patientId, NoteRequest request) =>
+      _guard(() async {
+        try {
+          await _client.from('practice_notes').insert(<String, Object?>{
+            'id': request.id,
+            'patient_id': patientId,
+            'text': request.text,
+          });
+        } on PostgrestException catch (e) {
+          if (e.code != '23505') rethrow;
+        }
+      });
+
+  @override
+  Future<void> startNewInjury(NewInjuryRequest request) => _guard(() async {
+    await _client.rpc('start_new_injury', params: request.toRpcParams());
+  });
 }

@@ -10,7 +10,8 @@ INSERT INTO locked VALUES ('training_sessions'), ('exercise_results'), ('session
   ('appointments'), ('consents'), ('daily_checkups'), ('warning_signs'), ('patient_questions');
 CREATE TEMP TABLE not_locked (tbl text, why text);
 INSERT INTO not_locked VALUES ('patients', 'nur RPCs und Physio'), ('injuries', 'nur Physio/RPC'), ('plans', 'nur RPC'),
-  ('invitations', 'nur RPC'), ('treaters', 'nur Physio'), ('history_entries', 'nur Physio'), ('account_events', 'nur redeem_invitation');
+  ('invitations', 'nur RPC'), ('treaters', 'nur Physio'), ('history_entries', 'nur Physio'), ('account_events', 'nur redeem_invitation'),
+  ('practice_notes', 'nur Physio (Trigger t10_set_note_author)');
 GRANT SELECT ON locked, not_locked TO PUBLIC;
 SELECT t.is((SELECT string_agg(c.relname, ', ') FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
               JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname IN ('patient_id', 'id') AND (a.attname = 'patient_id' OR c.relname = 'patients')

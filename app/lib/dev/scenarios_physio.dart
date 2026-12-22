@@ -6,6 +6,7 @@
 import 'physio_preview.dart';
 import 'scenarios_physio_list.dart';
 import 'scenarios_physio_login.dart';
+import 'scenarios_physio_overview.dart';
 import 'scenarios_physio_plan.dart';
 
 export 'physio_preview.dart' show PhysioScenario, PhysioSizes, PhysioStart;
@@ -16,6 +17,7 @@ final List<PhysioScenario> kPhysioScenarios = <PhysioScenario>[
   ...kPhysioListScenarios,
   ...kPhysioPlanScenarios,
   ...kPhysioRecordScenarios,
+  ...kPhysioOverviewScenarios,
 ];
 
 PhysioScenario? physioScenarioById(String id) {

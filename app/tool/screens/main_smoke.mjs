@@ -127,6 +127,7 @@ if (physioBase) {
   check('Physio main_physio.dart startet: „Zugang nicht eingerichtet“', await seen3('Zugang nicht eingerichtet'));
   check('Physio: keine Anmeldung ohne Konfiguration (kein Demo-Modus)', !(await seen3('Passwort', 1500)));
   check('Physio: keine Fake-Daten im Produktions-Bundle (Jonas Keller)', !(await seen3('Jonas Keller', 1500)));
+  check('Physio: keine Fake-Daten der Übersicht im Produktions-Bundle (Frage des Patienten)', !(await seen3('Darf ich wieder joggen', 1500)));
   check('Physio: Titel der Seite gesetzt', (await page3.title()).length > 0, await page3.title());
   await page3.screenshot({ path: path.join(outDir, 'physio-nicht-eingerichtet.png') });
   check('Physio: keine Seiten- oder Konsolenfehler', perrors.length === 0, perrors.slice(0, 3).join(' | '));

@@ -104,6 +104,12 @@ if (physioBase) {
   check('(c) Physio: prefers-reduced-motion: reduce kommt an', reduced.env?.system.disableAnimations === true || reduced.env?.system.reduceMotion === true);
   const clk = await openScenario(await browser.newContext(desk), physioBase, { scenario: 'ph-login-empty' }, { clock: 'fixed', now: '2026-12-21T11:00:00+01:00' });
   check('(c) Physio: setFixedTime: Szenario rendert und wird ruhig', clk.ready);
+  // Übersicht (F2-8d): Stresszustand, mit Text-Sonde und Kontrast-Override.
+  const ov = await openScenario(await browser.newContext(desk), physioBase, { scenario: 'ph-ov-stress', a11y: 1, dumpText: 1 }, { clock: 'fixed', now: '2026-12-21T11:00:00+01:00' });
+  check('(c) Physio: Übersicht (Stresszustand) rendert und wird ruhig', ov.ready && ov.settled !== false && !ov.error, ov.error ?? '');
+  check('(c) Physio: Übersicht: Texte mit deckendem Untergrund', (ov.dump?.texts?.length ?? 0) > 0 && ov.dump.texts.every((t) => t.ground === 'opaque' && /^#[0-9A-F]{6}$/.test(t.groundColor ?? '')));
+  const ovHc = await openScenario(await browser.newContext({ ...desk, forcedColors: 'active' }), physioBase, { scenario: 'ph-ov-stress' });
+  check('(c) Physio: Übersicht: forced-colors kommt an und rendert', ovHc.ready && ovHc.env?.system.highContrast === true);
   const hc = await openScenario(await browser.newContext(desk), physioBase, { scenario: 'ph-list', hc: 1, scale: 2 }, { clock: 'fixed', now: '2026-12-21T11:00:00+01:00' });
   check('(c) Physio: Override hc=1 und scale=2 wirken (Umgebung meldet sie)', hc.env?.override.hc === true && hc.env?.override.scale === 2);
 }

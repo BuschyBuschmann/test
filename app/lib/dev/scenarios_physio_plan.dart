@@ -11,7 +11,13 @@ final List<PhysioScenario> kPhysioPlanScenarios = <PhysioScenario>[
   PhysioScenario('ph-plan', steps: openPlanSteps(kJonas)),
   PhysioScenario(
     'ph-plan-end',
-    steps: <PhysioStep>[...openPlanSteps(kJonas), const PhysioStep.scroll()],
+    steps: <PhysioStep>[
+      ...openPlanSteps(kJonas),
+      // Erst der Plan, dann scrollen: Die Patientenseite darunter ist jetzt
+      // auch scrollbar und stünde sonst in der Reihenfolge vorn.
+      const PhysioStep.waitFor(SP.addPhase),
+      const PhysioStep.scroll(),
+    ],
   ),
   PhysioScenario(
     'ph-plan-item',
@@ -175,14 +181,24 @@ final List<PhysioScenario> kPhysioPlanScenarios = <PhysioScenario>[
       const PhysioStep.waitFor('Kreuzband Basis', contains: true),
     ],
   ),
-  PhysioScenario('ph-plan-none', steps: openPlanSteps(kIda)),
+  // E-V3-11: ohne aktive Verletzung gibt es kein „Plan bearbeiten“. Der leere
+  // Editor ist erreichbar, wenn die Verletzung aktiv ist, der Plan aber fehlt
+  // (Altdaten): Ida mit wieder geöffneter Verletzung und ohne Plan.
+  PhysioScenario(
+    'ph-plan-none',
+    prepare: (PhysioFakeBackend f) {
+      f.injuries['inj-pat-ida']!.closedOn = null;
+      f.plans.remove('plan-pat-ida');
+    },
+    steps: openPlanSteps(kIda),
+  ),
   PhysioScenario(
     'ph-plan-loading',
     loops: true,
     prepare: (PhysioFakeBackend f) => f.hold('loadPlanForEdit'),
     steps: <PhysioStep>[
       ...openPatientSteps(kJonas),
-      const PhysioStep.tap(SP.rowPlan),
+      const PhysioStep.tap(SP.editPlan),
     ],
   ),
   PhysioScenario(
@@ -206,7 +222,11 @@ final List<PhysioScenario> kPhysioRecordScenarios = <PhysioScenario>[
   PhysioScenario('ph-record', steps: openRecordSteps(kJonas)),
   PhysioScenario(
     'ph-record-end',
-    steps: <PhysioStep>[...openRecordSteps(kJonas), const PhysioStep.scroll()],
+    steps: <PhysioStep>[
+      ...openRecordSteps(kJonas),
+      const PhysioStep.waitFor(SP.addAppointment),
+      const PhysioStep.scroll(),
+    ],
   ),
   PhysioScenario('ph-record-empty', steps: openRecordSteps(kLea)),
   PhysioScenario(

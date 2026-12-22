@@ -26,6 +26,19 @@ SELECT t.ok(NOT has_table_privilege('anon', 'public.v_patient_list', 'SELECT'), 
 -- Wirkung: ein Physio ohne Rechte auf eine zugrunde liegende Spalte/Zeile sieht sie nicht, auch nicht
 -- ueber die Sicht (Besitzer der Sicht ist postgres, wuerde alles sehen)
 SELECT t.is((SELECT relowner::regrole::text FROM pg_class WHERE oid = 'public.v_patient_list'::regclass), 'postgres', 'Besitzer der Sicht: postgres');
+-- alle Sichten der Uebersicht (F2-8a): security_invoker, nur SELECT fuer authenticated, Besitzer postgres
+CREATE TEMP TABLE views72 (v text);
+INSERT INTO views72 VALUES ('v_patient_list'), ('v_wellbeing_overview'), ('v_warning_messages'), ('v_pain_trend'),
+  ('v_training_since_last_appointment'), ('v_training_days'), ('v_exercise_feedback'), ('v_injury_history'),
+  ('v_practice_notes'), ('v_patient_questions');
+GRANT SELECT ON views72 TO PUBLIC;
+SELECT t.is((SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'v'),
+            (SELECT count(*) FROM views72), 'jede Sicht in public ist in diesem Test eingeordnet (10)');
+SELECT t.ok(EXISTS (SELECT 1 FROM pg_class WHERE oid = ('public.' || v)::regclass AND relkind = 'v' AND reloptions @> ARRAY['security_invoker=true']), v || ': security_invoker = true') FROM views72;
+SELECT t.ok(has_table_privilege('authenticated', 'public.' || v, 'SELECT') AND NOT has_table_privilege('authenticated', 'public.' || v, 'INSERT')
+            AND NOT has_table_privilege('authenticated', 'public.' || v, 'UPDATE') AND NOT has_table_privilege('authenticated', 'public.' || v, 'DELETE')
+            AND NOT has_table_privilege('anon', 'public.' || v, 'SELECT'), v || ': nur SELECT fuer authenticated, nichts fuer anon') FROM views72;
+SELECT t.is((SELECT relowner::regrole::text FROM pg_class WHERE oid = ('public.' || v)::regclass), 'postgres', v || ': Besitzer postgres') FROM views72;
 SELECT t.as_user(t.id('phys_b1'));
 SELECT t.is(t.count('SELECT patient_id FROM public.v_patient_list'), 1::bigint, 'Physio B: Sicht liefert nur die eigene Praxis');
 SELECT t.is(t.count('SELECT patient_id FROM public.v_patient_list WHERE practice_id <> ' || quote_literal(t.id('practice_b'))), 0::bigint, 'Physio B: keine Zeile der Praxis A');

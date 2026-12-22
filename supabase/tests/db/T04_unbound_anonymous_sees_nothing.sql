@@ -43,3 +43,8 @@ SELECT t.throws(format('INSERT INTO public.warning_signs (patient_id, source, la
                 '42501', 'ungebunden: INSERT warning_signs verweigert');
 SELECT t.throws(format('INSERT INTO public.appointments (patient_id, starts_at, title) VALUES (%L, now(), ''x'')', t.id('pat_a1')),
                 '42501', 'ungebunden: INSERT appointments verweigert');
+SELECT t.throws(format('INSERT INTO public.practice_notes (id, patient_id, text) VALUES (%L, %L, ''x'')', gen_random_uuid(), t.id('pat_a1')),
+                '42501', 'ungebunden: INSERT practice_notes verweigert');
+SELECT t.throws(format('SELECT public.mark_question_discussed(%L, true)', t.id('q_pat_a1')), '42501', 'ungebunden: mark_question_discussed verweigert', 'not_allowed');
+SELECT t.throws(format('SELECT public.mark_warnings_seen(%L, ARRAY[]::uuid[])', t.id('pat_a1')), '42501', 'ungebunden: mark_warnings_seen verweigert', 'not_allowed');
+SELECT t.throws(format('SELECT public.start_new_injury(%L, %L, NULL, ''Knie'', NULL, %L)', t.id('pat_a1'), gen_random_uuid(), t.today()), '42501', 'ungebunden: start_new_injury verweigert', 'not_allowed');

@@ -77,6 +77,9 @@ void main() {
       'idempotency_mismatch': PhysioErrorKind.idempotencyMismatch,
       'patient_not_invitable': PhysioErrorKind.patientNotInvitable,
       'invalid_local_day': PhysioErrorKind.invalidLocalDay,
+      'invalid_text': PhysioErrorKind.invalidText,
+      'text_too_long': PhysioErrorKind.textTooLong,
+      'invalid_value': PhysioErrorKind.invalidValue,
     };
     for (final MapEntry<String, PhysioErrorKind> e in cases.entries) {
       expect(

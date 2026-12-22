@@ -41,6 +41,7 @@ SELECT t.is((SELECT count(*) FROM public.plans WHERE patient_id = t.id('pat_a1')
 SELECT t.ok((SELECT count(*) FROM public.phases ph JOIN public.plans pl ON pl.id = ph.plan_id WHERE pl.patient_id = t.id('pat_a1')) > 0, 'Phasen bleiben');
 SELECT t.is((SELECT count(*) FROM public.treaters WHERE patient_id = t.id('pat_a1')), 1::bigint, 'Behandler bleiben');
 SELECT t.is((SELECT count(*) FROM public.history_entries WHERE patient_id = t.id('pat_a1')), 1::bigint, 'Krankengeschichte bleibt');
+SELECT t.is((SELECT count(*) FROM public.practice_notes WHERE patient_id = t.id('pat_a1')), 1::bigint, 'Notizen der Praxis bleiben (L7)');
 SELECT t.is((SELECT count(*) FROM public.appointments WHERE patient_id = t.id('pat_a1') AND created_by_role = 'physio'), 1::bigint, 'Physio-Termine bleiben');
 -- Status und Bindung
 SELECT t.is((SELECT status FROM public.patients WHERE id = t.id('pat_a1')), 'access_deleted', 'status = access_deleted');

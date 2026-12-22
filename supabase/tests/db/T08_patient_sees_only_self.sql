@@ -19,7 +19,9 @@ BEGIN
   -- ohne Recht bzw. ohne Policy fuer Patienten (warning_signs: auch die eigenen nicht, C-3, DB-T58;
   -- warning_rules: kein Recht)
   FOREACH tbl IN ARRAY ARRAY['practices', 'physios', 'invitations', 'redeem_attempts', 'plan_templates',
-                             'warning_signs', 'warning_rules', 'v_patient_list'] LOOP
+                             'warning_signs', 'warning_rules', 'v_patient_list', 'practice_notes', 'v_wellbeing_overview',
+                             'v_warning_messages', 'v_pain_trend', 'v_training_since_last_appointment', 'v_training_days',
+                             'v_exercise_feedback', 'v_injury_history', 'v_practice_notes', 'v_patient_questions'] LOOP
     PERFORM t.ok(t.sees_nothing(format('SELECT 1 FROM public.%I', tbl)), format('Patient sieht nichts in %s', tbl));
   END LOOP;
 END $$;
@@ -33,5 +35,7 @@ SELECT t.is((SELECT string_agg(c.relname, ', ') FROM pg_class c JOIN pg_namespac
                 AND c.relname NOT IN ('injuries', 'plans', 'treaters', 'appointments', 'history_entries', 'consents',
                   'account_events', 'training_sessions', 'exercise_results', 'session_checkups', 'session_checkup_items', 'practices', 'physios', 'invitations',
                   'daily_checkups', 'patient_questions', 'warning_signs', 'warning_rules',
-                  'redeem_attempts', 'plan_templates', 'patients', 'phases', 'plan_items', 'exercises', 'v_patient_list')),
+                  'redeem_attempts', 'plan_templates', 'patients', 'phases', 'plan_items', 'exercises', 'v_patient_list', 'practice_notes', 'v_wellbeing_overview',
+                  'v_warning_messages', 'v_pain_trend', 'v_training_since_last_appointment', 'v_training_days',
+                  'v_exercise_feedback', 'v_injury_history', 'v_practice_notes', 'v_patient_questions')),
             NULL, 'jede Tabelle in public ist in diesem Test eingeordnet');

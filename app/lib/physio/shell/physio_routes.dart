@@ -27,14 +27,16 @@ abstract final class PhysioRoutes {
   static String plan(String id) => '/patients/$id/plan';
   static String record(String id) => '/patients/$id/record';
   static String access(String id) => '/patients/$id/access';
+  static String history(String id) => '/patients/$id/history';
 
-  /// Ohne Leiste am Handy: Neuer Patient, Zugangsanzeige, Plan, Akte.
+  /// Ohne Leiste am Handy: Neuer Patient, Zugangsanzeige, Plan, Akte, Historie.
   static bool hidesNavOnPhone(String? name) =>
       name != null &&
       (name == newPatient ||
           name.endsWith('/access') ||
           name.endsWith('/plan') ||
-          name.endsWith('/record'));
+          name.endsWith('/record') ||
+          name.endsWith('/history'));
 }
 
 Route<T> physioRoute<T>(

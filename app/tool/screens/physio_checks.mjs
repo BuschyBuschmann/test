@@ -294,6 +294,94 @@ for (const [name, opts] of [
   await ctx.close();
 }
 
+// 5b Übersicht, Detail, Notiz, Historie, Neue Verletzung (F2-8d) -----------------
+const TILES = ['Befinden, Motivation, Warnzeichen', 'Schmerz, letzte 30 Tage', 'Übungen gut/schlecht', 'Phase und nächstes Ziel', 'Fragen des Patienten', 'Letzte Notiz'];
+for (const [name, opts] of [
+  ['Rechner', desktop],
+  ['Handy', phone],
+]) {
+  let ctx = await browser.newContext(opts);
+  let page = (await openLogin(ctx)).page;
+  await signIn(page);
+  await seen(page, 'Jonas Keller');
+  await click(page, button(page, 'Jonas Keller', false));
+  let all = true;
+  for (const t of TILES) all = (await seen(page, t, 8000)) && all;
+  check(`Übersicht (${name}): Kacheln für Befinden, Schmerz, Übungen, Phase, Fragen, Notiz sind da`, all);
+  check(`Übersicht (${name}): Kachel „Training“ ist da`, await seen(page, 'Training seit', 3000));
+  await shot(page, `overview-${name === 'Rechner' ? 'desktop' : 'phone'}`);
+
+  // Detail öffnen und mit Esc schließen.
+  await click(page, button(page, 'Fragen des Patienten', false), 700);
+  check(`Detail (${name}): Fragen öffnen mit Gruppe „Offen“`, await seen(page, 'Als besprochen markieren', 6000));
+  await page.keyboard.press('Escape');
+  check(`Detail (${name}): Esc schließt das Detail`, await gone(page, 'Als besprochen markieren'));
+
+  // Notiz anlegen.
+  await click(page, button(page, 'Letzte Notiz', false), 700);
+  check(`Notiz (${name}): Panel „Neue Notiz“ öffnet`, await seen(page, 'Neue Notiz', 6000));
+  await fill(page, 0, 'Belastung im Alltag steigern, Treppe beobachten.');
+  await shot(page, `note-${name === 'Rechner' ? 'desktop' : 'phone'}`);
+  await click(page, button(page, 'Notiz speichern'), 300);
+  check(`Notiz (${name}): „Notiz gespeichert“ erscheint`, await seen(page, 'Notiz gespeichert', 8000));
+  const noteTile = await seen(page, 'Belastung im Alltag', 8000);
+  check(`Notiz (${name}): neue Notiz steht in der Kachel`, noteTile);
+
+  // Mit eingeschalteter Bedienhilfe (a11y=1) bleibt die Bestätigung stehen und
+  // liegt auf dem Handy über dem Fußknopf des nächsten Panels (Beobachtung im
+  // Bericht F2-8d): Historie und Neue Verletzung laufen deshalb in frischer Sitzung.
+  await ctx.close();
+  ctx = await browser.newContext(opts);
+  page = (await openLogin(ctx)).page;
+  await signIn(page);
+  await seen(page, 'Jonas Keller');
+  await click(page, button(page, 'Jonas Keller', false));
+  await seen(page, 'Letzte Notiz');
+  // Historie und Neue Verletzung.
+  await click(page, button(page, 'Historie', false), 700);
+  check(`Historie (${name}): Seite öffnet mit der aktiven Verletzung`, (await seen(page, 'Kreuzband', 6000)) && (await seen(page, 'Neue Verletzung', 3000)));
+  await shot(page, `history-${name === 'Rechner' ? 'desktop' : 'phone'}`);
+  await click(page, button(page, 'Neue Verletzung', false), 700);
+  check(`Neue Verletzung (${name}): Panel mit Feld „Verletzung“ und Plan-Vorlage`, await seen(page, 'Plan-Vorlage', 5000));
+  await fill(page, 0, 'Meniskus');
+  await click(page, button(page, 'Neue Verletzung anlegen'), 500);
+  check(`Neue Verletzung (${name}): Rückfrage nennt die zu schließende Verletzung`, await seen(page, 'Kreuzband abschließen?', 6000));
+  await shot(page, `new-injury-dialog-${name === 'Rechner' ? 'desktop' : 'phone'}`);
+  // Der zweite Knopf mit demselben Namen gehört zur Rückfrage.
+  const sel = ROLES.map((r) => `flt-semantics[role="${r}"][aria-label="Neue Verletzung anlegen"], flt-semantics[role="${r}"]:text-is("Neue Verletzung anlegen")`).join(', ');
+  await click(page, page.locator(sel).last(), 900);
+  check(`Neue Verletzung (${name}): „Neue Verletzung angelegt“ erscheint`, await seen(page, 'Neue Verletzung angelegt', 10000));
+  check(`Neue Verletzung (${name}): neue Verletzung Meniskus steht in der Historie`, await seen(page, 'Meniskus', 5000));
+  await ctx.close();
+}
+
+// 5c Messung „Kacheln ohne Scrollen“ (Brief UI-L7-46, Stresszustand) -----------
+for (const [w, h] of [
+  [1280, 800],
+  [1024, 768],
+]) {
+  const ctx = await browser.newContext({ ...desktop, viewport: { width: w, height: h } });
+  const s = await openScenario(ctx, base, { scenario: 'ph-ov-stress', a11y: 1 }, { clock: 'fixed', now: '2026-12-21T11:00:00+01:00' });
+  const page = s.page;
+  check(`Kacheln ohne Scrollen ${w}x${h}: Szenario rendert`, s.ready && !s.error, s.error ?? '');
+  await seen(page, 'Details öffnen', 8000);
+  await page.waitForTimeout(600);
+  const boxes = await page.evaluate(() =>
+    [...document.querySelectorAll('flt-semantics')]
+      .filter((e) => /Details öffnen$/.test(e.getAttribute('aria-label') || e.textContent || ''))
+      .map((e) => {
+        const r = e.getBoundingClientRect();
+        return { label: (e.getAttribute('aria-label') || e.textContent || '').slice(0, 30), top: r.top, bottom: r.bottom, w: r.width };
+      })
+      .filter((b) => b.w > 40),
+  );
+  const bottom = boxes.reduce((m, b) => Math.max(m, b.bottom), 0);
+  info(`Kacheln ohne Scrollen ${w}x${h}`, `${boxes.length} Kacheln, größte Unterkante ${bottom.toFixed(0)} px von ${h} px`);
+  check(`Kacheln ohne Scrollen ${w}x${h}: alle 7 Kacheln im Bild`, boxes.length >= 7 && bottom <= h, `${boxes.length} Kacheln, Unterkante ${bottom.toFixed(0)} px von ${h} px`);
+  await shot(page, `overview-stress-${w}x${h}`);
+  await ctx.close();
+}
+
 // 6 Hoher Kontrast und 200 % Schrift laufen (Systemsignale) ---------------------
 {
   const ctx = await browser.newContext({ ...desktop, forcedColors: 'active' });

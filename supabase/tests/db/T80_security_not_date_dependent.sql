@@ -1,8 +1,8 @@
 -- DB-T80 security_not_date_dependent (Plan 12.2, 6.7 Nr. 2/3, MAJOR-2): keine Policy und keine in
 -- Policies verwendete Hilfsfunktion (rekursiv) nutzt Datums-/Uhrzeitfunktionen; create_patient lehnt
 -- local_day ausserhalb +-1 Tag um das UTC-Datum ab (Fixture d). Fixtures c/e/f/g stimmen mit den
--- Zeitzonendaten von Postgres ueberein. (storage.objects: Stack, L8/L9; start_new_injury: L7;
--- submit_daily_checkup: L5.)
+-- Zeitzonendaten von Postgres ueberein. (storage.objects: Stack, L8/L9; submit_daily_checkup: L5.)
+-- Ab L7: start_new_injury lehnt local_day ausserhalb +-1 Tag um das UTC-Datum ab (Fixture d).
 \set ON_ERROR_STOP 1
 \o /dev/null
 \set fx_c `cat "$SUPABASE_DIR/tests/fixtures/local_day/c_timezones_midnight.json"`
@@ -73,3 +73,27 @@ SELECT t.is(((:'fx_f'::jsonb -> 'session_start' ->> 'utc_instant')::timestamptz 
             'Fixture f: Session-Start bestimmt den Tag');
 SELECT t.is(((:'fx_g'::jsonb -> 'case' ->> 'utc_instant')::timestamptz AT TIME ZONE 'Europe/Berlin')::date, (:'fx_g'::jsonb -> 'expect' ->> 'local_day')::date,
             'Fixture g: 00:10 gehoert zum neuen Tag');
+
+-- start_new_injury (L7): sofortiger Aufruf, gleiche +-1-Grenze wie create_patient (Fixture d); je Fall ein
+-- eigener Patient mit Verletzungsbeginn am 2026-07-14, damit der Wechseltag nie vor started_on liegt
+SELECT t.as_admin();
+SELECT t.set_clock((:'fx_d'::jsonb ->> 'server_utc_instant')::timestamptz);
+SELECT set_config('fx.d', :'fx_d', false);
+DO $$
+DECLARE c jsonb; i integer := 0; v_inj uuid; v_sql text;
+BEGIN
+  FOR c IN SELECT jsonb_array_elements(current_setting('fx.d')::jsonb -> 'cases') LOOP
+    i := i + 1;
+    PERFORM t.as_user(t.id('phys_a1'));
+    PERFORM public.create_patient(t.id('p80_' || i), 'Fix', 'Knie', NULL, '2026-07-14');
+    SELECT inj.id INTO v_inj FROM public.injuries inj WHERE inj.patient_id = t.id('p80_' || i) AND inj.closed_on IS NULL;
+    v_sql := format('SELECT public.start_new_injury(%L, %L, %L, ''Neu'', NULL, %L)', t.id('p80_' || i), t.id('i80_' || i), v_inj, c ->> 'local_day');
+    IF c ->> 'immediate' = 'accepted' THEN
+      PERFORM t.lives(v_sql, 'start_new_injury angenommen: ' || (c ->> 'local_day'));
+    ELSE
+      PERFORM t.throws(v_sql, '22023', 'start_new_injury invalid_local_day: ' || (c ->> 'local_day'), 'invalid_local_day');
+    END IF;
+  END LOOP;
+END $$;
+SELECT t.as_admin();
+SELECT t.reset_clock();

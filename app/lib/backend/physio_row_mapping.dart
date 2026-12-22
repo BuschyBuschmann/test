@@ -13,6 +13,35 @@ const String kPatientListColumns =
     'phase_title,phase_position,phase_count,last_appointment_at,'
     'invitation_expires_at,unseen_warning_count,unseen_warning_reasons';
 
+/// Spalten der Sichten aus Migration 11 (Vertrag: `supabase/tests/README.md`,
+/// „Hinweise für L7“; ein Test gleicht sie mit der Migration ab).
+const String kWellbeingColumns =
+    'patient_id,injury_id,last_local_day,pain,wellbeing,motivation,swelling,'
+    'limitations,mood,unseen_warning_count';
+const String kWarningMessageColumns =
+    'patient_id,reason_code,injury_id,created_at,local_days,sign_ids,'
+    'checkup_ids,unseen,pain,previous_pain';
+const String kPainTrendColumns =
+    'patient_id,injury_id,local_day,pain,wellbeing,motivation,swelling,'
+    'limitations,mood';
+const String kTrainingSinceColumns =
+    'patient_id,injury_id,last_appointment_at,counted_from,'
+    'counted_from_reason,training_days,streak_after,streak_local_day,skipped';
+const String kTrainingDayColumns =
+    'patient_id,injury_id,local_day,done_count,planned_count,rating';
+const String kExerciseFeedbackColumns =
+    'patient_id,injury_id,exercise_key,exercise_id,exercise_name,local_day,'
+    'easy_count,right_count,hard_count,pain_count,weight_increased_count';
+const String kInjuryHistoryColumns =
+    'patient_id,injury_id,label,reference_date,started_on,closed_on,plan_id,'
+    'current_phase_id,phases,training_days,note_count';
+const String kPracticeNoteColumns =
+    'id,patient_id,injury_id,injury_label,author_id,author_name,created_at,'
+    'text';
+const String kPatientQuestionColumns =
+    'id,patient_id,injury_id,injury_label,text,created_at,status,'
+    'discussed_at,discussed_by,discussed_by_name';
+
 const String kPhysioColumns = 'id,practice_id,display_name';
 const String kPracticeColumns = 'id,name';
 

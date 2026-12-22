@@ -30,6 +30,16 @@ enum PhysioErrorKind {
   patientNotInvitable,
   invalidLocalDay,
 
+  /// Text nur aus Leerraum (`invalid_text`, F2-8: Server prüft mit
+  /// `is_blank_text`).
+  invalidText,
+
+  /// Text über der Höchstlänge (`text_too_long`).
+  textTooLong,
+
+  /// Eingabewert fehlt oder ist `NULL` (`invalid_value`).
+  invalidValue,
+
   /// 5xx oder vorübergehend nicht erreichbar.
   server,
   unknown,
@@ -84,11 +94,13 @@ PhysioErrorKind physioErrorKindOf(
       _says(failure, 'local_day_mismatch')) {
     return PhysioErrorKind.invalidLocalDay;
   }
+  if (_says(failure, 'invalid_text')) return PhysioErrorKind.invalidText;
+  if (_says(failure, 'text_too_long')) return PhysioErrorKind.textTooLong;
+  if (_says(failure, 'invalid_value')) return PhysioErrorKind.invalidValue;
   if (_says(failure, 'invalid_payload') ||
       _says(failure, 'first_name_required') ||
       _says(failure, 'injury_or_template_required') ||
-      _says(failure, 'id_required') ||
-      _says(failure, 'invalid_value')) {
+      _says(failure, 'id_required')) {
     return PhysioErrorKind.invalidPayload;
   }
   if (failure.sqlState == '42501' || _says(failure, 'not_allowed')) {

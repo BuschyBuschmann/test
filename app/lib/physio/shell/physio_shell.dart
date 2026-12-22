@@ -55,6 +55,9 @@ class _PhysioShellState extends State<PhysioShell> {
   final SnackbarController _snackbars = SnackbarController();
   final PhysioUnsavedGuard _guard = PhysioUnsavedGuard();
   final PhysioFooterHeight _footer = PhysioFooterHeight();
+  // Gemessene Höhe der sichtbaren Snackbar (0: keine): Seiten lassen am Ende
+  // so viel Platz, damit sie nichts verdeckt.
+  final ValueNotifier<double> _snackbarHeight = ValueNotifier<double>(0);
   // Am Rand des Inhalts führt Tab weiter in die Navigation der Shell.
   final FocusScopeNode _contentScope = FocusScopeNode(
     debugLabel: 'Physio-Inhalt',
@@ -70,6 +73,7 @@ class _PhysioShellState extends State<PhysioShell> {
     _snackbars.dispose();
     _contentScope.dispose();
     _footer.dispose();
+    _snackbarHeight.dispose();
     _topName.dispose();
     super.dispose();
   }
@@ -194,6 +198,9 @@ class _PhysioShellState extends State<PhysioShell> {
                       controller: _snackbars,
                       // Über dem festen Fußknopf, nicht darauf.
                       bottomOffset: _footer.value,
+                      onHeightChanged: (double h) {
+                        if (mounted) _snackbarHeight.value = h;
+                      },
                     ),
                   ),
                 ),
@@ -262,6 +269,7 @@ class _PhysioShellState extends State<PhysioShell> {
           snackbars: _snackbars,
           guard: _guard,
           footerHeight: _footer,
+          snackbarHeight: _snackbarHeight,
           child: NavigatorPopHandler<Object?>(
             onPopWithResult: (Object? _) => _onSystemBack(),
             child: ColoredBox(

@@ -6,6 +6,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart' show CircularProgressIndicator;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 
 import '../../l10n/strings_physio_de.dart';
@@ -149,10 +150,14 @@ class PhysioShellScope extends InheritedWidget {
     this.keyboardVisible = false,
     this.guard,
     this.footerHeight,
+    this.snackbarHeight,
   });
 
   final PhysioUnsavedGuard? guard;
   final PhysioFooterHeight? footerHeight;
+
+  /// Gemessene Höhe der sichtbaren Snackbar (0: keine).
+  final ValueListenable<double>? snackbarHeight;
 
   /// Ab 840 dp: Seitenleiste statt Leiste (Ergänzung 6, 2).
   final bool wide;
@@ -250,16 +255,25 @@ class PhysioPageFrame extends StatelessWidget {
 /// Überschrift Ebene 1 der Seite (`titleXL`); nimmt beim Öffnen den Fokus
 /// (Ergänzung 6, 2.3: nach einem Zielwechsel liegt der Fokus auf ihr).
 class PhysioHeading extends StatelessWidget {
-  const PhysioHeading({super.key, required this.title, this.autofocus = true});
+  const PhysioHeading({
+    super.key,
+    required this.title,
+    this.autofocus = true,
+    this.focusNode,
+  });
 
   final String title;
   final bool autofocus;
+
+  /// Fokus von außen (nach „Neue Verletzung“ liegt er auf dem Namen).
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     return Focus(
+      focusNode: focusNode,
       autofocus: autofocus,
       skipTraversal: true,
       child: Semantics(

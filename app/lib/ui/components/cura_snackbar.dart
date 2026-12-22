@@ -52,6 +52,7 @@ class CuraSnackbarMessage {
     this.actionSemanticsLabel,
     this.onAction,
     this.onClosed,
+    this.dismissOnInteraction = false,
   }) : assert(actionLabel == null || onAction != null);
 
   final String text;
@@ -69,6 +70,12 @@ class CuraSnackbarMessage {
 
   /// Wird genau einmal aufgerufen, wenn die Snackbar endet.
   final void Function(SnackbarCloseReason reason)? onClosed;
+
+  /// Mit Screenreader (`accessibleNavigation`) läuft kein Timer. Eine
+  /// Meldung ohne Aktion bliebe dann stehen und würde Inhalt verdecken: Sie
+  /// endet beim nächsten Fokuswechsel (und, wenn die Seite es meldet, beim
+  /// Scrollen). Ohne Screenreader gilt weiter die Zeit.
+  final bool dismissOnInteraction;
 }
 
 /// Hält die aktuelle Snackbar; eine neue ersetzt die alte.
@@ -287,11 +294,49 @@ class _SnackbarHostState extends State<SnackbarHost> {
     if (accessible != _accessible) {
       _accessible = accessible;
       _syncTimer();
+      _watchFocus();
     }
+  }
+
+  /// Mit Screenreader endet eine Meldung mit `dismissOnInteraction` beim
+  /// nächsten Fokuswechsel. Die Ausgangslage wird erst nach dem Frame
+  /// erfasst, damit die Rückgabe des Fokus an die Kachel nicht schon zählt.
+  FocusNode? _focusBaseline;
+  bool _focusArmed = false;
+  bool _watchingFocus = false;
+
+  void _watchFocus() {
+    final CuraSnackbarMessage? m = _c.current;
+    final bool want = m != null && m.dismissOnInteraction && _accessible;
+    _focusArmed = false;
+    if (want && !_watchingFocus) {
+      FocusManager.instance.addListener(_onPrimaryFocus);
+      _watchingFocus = true;
+    } else if (!want && _watchingFocus) {
+      FocusManager.instance.removeListener(_onPrimaryFocus);
+      _watchingFocus = false;
+    }
+    if (!want) return;
+    final int serial = _c.serial;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || serial != _c.serial) return;
+      _focusBaseline = FocusManager.instance.primaryFocus;
+      _focusArmed = true;
+    });
+  }
+
+  void _onPrimaryFocus() {
+    if (!_focusArmed) return;
+    if (FocusManager.instance.primaryFocus == _focusBaseline) return;
+    _focusArmed = false;
+    _c.close(SnackbarCloseReason.dismissed);
   }
 
   @override
   void dispose() {
+    if (_watchingFocus) {
+      FocusManager.instance.removeListener(_onPrimaryFocus);
+    }
     _c.removeListener(_onController);
     _timer?.cancel();
     super.dispose();
@@ -305,6 +350,7 @@ class _SnackbarHostState extends State<SnackbarHost> {
       _focus = false;
     }
     _syncTimer();
+    _watchFocus();
     if (!mounted) return;
     if (_c.current == null) widget.onHeightChanged?.call(0);
     // `show` kann mitten im Bauen aufgerufen werden: dann nach dem Frame.

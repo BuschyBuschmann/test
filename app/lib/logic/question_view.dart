@@ -14,6 +14,7 @@
 // Gleiche IDs ersetzen sich (die Server-Zeile gewinnt). Neueste zuerst.
 import 'framework.dart';
 import 'outbox.dart';
+import 'text_trim.dart';
 
 /// Höchstlänge einer Frage in Zeichen (Unicode-Codepunkte wie
 /// `char_length` am Server; O-34 [Vorschlag 500], Nutzerentscheid 500).
@@ -24,12 +25,12 @@ const int kQuestionMaxLength = 500;
 /// Unicode-Codepunkten wie `char_length` am Server.
 int questionLength(String text) => text.trim().runes.length;
 
-/// Kann [text] gesendet werden? Nicht leer (nur Leerzeichen, Tabulatoren
-/// und Zeilenumbrüche gelten als leer, wie `btrim` am Server; die App ist
-/// mit `trim` etwas strenger) und getrimmt höchstens [kQuestionMaxLength]
-/// Zeichen.
+/// Kann [text] gesendet werden? Nicht leer und getrimmt höchstens
+/// [kQuestionMaxLength] Zeichen. „Leer“ ist dieselbe Regel wie am Server
+/// (`is_blank_text`, F2-8): Text nur aus Leerraum im Sinn von
+/// `kBlankCodeUnits` (auch NBSP und `\v`) gilt als leer ([isBlankText]).
 bool isSendableQuestion(String text) =>
-    text.trim().isNotEmpty && questionLength(text) <= kQuestionMaxLength;
+    !isBlankText(text) && questionLength(text) <= kQuestionMaxLength;
 
 /// Zeichenzahl, ab der „noch N Zeichen“ erscheint (90 % der Höchstlänge).
 const int kQuestionHintFromLength = kQuestionMaxLength * 9 ~/ 10;

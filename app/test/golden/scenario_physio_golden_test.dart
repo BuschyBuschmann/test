@@ -7,6 +7,9 @@
 // auf dem Handy dunkel (`_dark`), mit Hohem Kontrast (`_hc`), bei 320 × 568
 // (`_320`) und 200 % Schrift (`_scale2`) und am Rechner bei 1024 × 768
 // (`_1024`), dunkel (`_1280_dark`) und mit Hohem Kontrast (`_1280_hc`).
+// Die Übersicht (`_overview`, F2-8d, UI-L7-46) bekommt zusätzlich 130 %
+// (`_scale13`) und am Rechner 130 % und 200 % (`_1280_scale13`,
+// `_1280_scale2`): ab 130 % steht sie einspaltig.
 // Referenz ist ausschließlich diese Linux-Umgebung; Erzeugung mit
 // `--update-goldens`.
 @Tags(<String>['golden'])
@@ -36,7 +39,11 @@ const Set<String> _core = <String>{
   'ph-record',
   'ph-record-treater-new',
   'ph-record-appt-new',
+  'ph-ov-stress',
 };
+
+/// Übersichts-Szenarien mit den Schriftvarianten 130 % und 200 % am Rechner.
+const Set<String> _overview = <String>{'ph-patient', 'ph-ov-stress'};
 
 void _golden(
   PhysioScenario s,
@@ -68,7 +75,7 @@ void _golden(
 }
 
 void main() {
-  group('Szenario-Goldens Physio (F2-7e, Kandidaten)', () {
+  group('Szenario-Goldens Physio (F2-7e/F2-8d, Kandidaten)', () {
     for (final PhysioScenario s in kPhysioScenarios) {
       final bool phone = PhysioViewports.applies(s, PhysioViewports.phone);
       final bool desktop = PhysioViewports.applies(s, PhysioViewports.desktop);
@@ -80,6 +87,9 @@ void main() {
           _golden(s, '_hc', size: PhysioViewports.phone, hc: true);
           _golden(s, '_320', size: PhysioViewports.phoneSmall);
           _golden(s, '_scale2', size: PhysioViewports.phone, scale: 2);
+          if (_overview.contains(s.id)) {
+            _golden(s, '_scale13', size: PhysioViewports.phone, scale: 1.3);
+          }
         }
       }
       if (desktop) {
@@ -88,6 +98,15 @@ void main() {
           _golden(s, '_1024', size: PhysioViewports.desktopSmall);
           _golden(s, '_1280_dark', size: PhysioViewports.desktop, dark: true);
           _golden(s, '_1280_hc', size: PhysioViewports.desktop, hc: true);
+          if (_overview.contains(s.id)) {
+            _golden(
+              s,
+              '_1280_scale13',
+              size: PhysioViewports.desktop,
+              scale: 1.3,
+            );
+            _golden(s, '_1280_scale2', size: PhysioViewports.desktop, scale: 2);
+          }
         }
       }
     }

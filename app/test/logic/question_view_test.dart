@@ -95,6 +95,11 @@ void main() {
   test('Länge wie char_length, leer nicht sendbar, 500 ja, 501 nein', () {
     expect(isSendableQuestion(''), isFalse);
     expect(isSendableQuestion(' \n\t '), isFalse);
+    // Wie der Server (`is_blank_text`): NBSP, \v u. a. gelten als leer.
+    expect(isSendableQuestion('\u00A0\u00A0'), isFalse);
+    expect(isSendableQuestion('\v'), isFalse);
+    expect(isSendableQuestion('\u200B\u2060\uFEFF'), isFalse);
+    expect(isSendableQuestion('\u00A0Knie\v'), isTrue);
     expect(isSendableQuestion('x' * kQuestionMaxLength), isTrue);
     expect(isSendableQuestion('x' * (kQuestionMaxLength + 1)), isFalse);
     final String emoji = '${'x' * 499}\u{1F600}';

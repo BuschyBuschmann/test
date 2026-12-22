@@ -95,6 +95,9 @@ class PatientListRow {
   final String? injuryLabel;
   final LocalDay? injuryStartedOn;
   final String? phaseTitle;
+
+  /// Position der aktuellen Phase, **0-basiert** wie `phases.position` in
+  /// `v_patient_list` (Migration 10, A2). Angezeigt wird [phaseNumber].
   final int? phasePosition;
   final int? phaseCount;
 
@@ -108,6 +111,10 @@ class PatientListRow {
   /// „Vorname Nachname“ (ohne Nachnamen nur der Vorname).
   String get displayName =>
       lastName == null ? firstName : '$firstName $lastName';
+
+  /// Nummer der aktuellen Phase für die Anzeige, 1-basiert („Phase 1“). Die
+  /// einzige Stelle, die [phasePosition] umrechnet.
+  int? get phaseNumber => phasePosition == null ? null : phasePosition! + 1;
 
   bool isMine(String physioId) => mainPhysioId == physioId;
 

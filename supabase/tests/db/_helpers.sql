@@ -257,7 +257,7 @@ $$;
 
 -- Basis-Fixture: 2 Praxen, 3 Physios, Uebungen, Vorlagen, 4 Patienten (3 gebunden) mit Daten
 -- (Session, Ergebnis, Check-up samt Position, Tages-Check-up mit Warnzeichen und eine Frage je
--- gebundenem Patienten). Nur Testdaten.
+-- gebundenem Patienten; ab L7 eine Notiz je Patient). Nur Testdaten.
 CREATE OR REPLACE FUNCTION t.seed_base() RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
   r text;
@@ -344,6 +344,9 @@ BEGIN
     VALUES (t.id('he_' || v_pat), t.id(v_pat), 'op', 'Eingriff (Test)');
     INSERT INTO public.appointments (id, patient_id, starts_at, title)
     VALUES (t.id('apt_phys_' || v_pat), t.id(v_pat), now() + interval '7 days', 'Physio-Termin');
+    -- Notiz der Praxis (L7): nur der Physio schreibt und liest sie
+    INSERT INTO public.practice_notes (id, patient_id, text)
+    VALUES (t.id('note_' || v_pat), t.id(v_pat), 'Notiz (Test) ' || v_pat);
   END LOOP;
   PERFORM t.as_admin();
 END $$;

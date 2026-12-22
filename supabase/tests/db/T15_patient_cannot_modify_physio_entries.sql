@@ -1,6 +1,7 @@
 -- DB-T15 patient_cannot_modify_physio_entries (Plan 12.2, A-4): Patient aendert keine Behandler,
 -- Krankengeschichte, Physio-Termine, Plaene, Phasen, Positionen, Verletzungen, Uebungen, Vorlagen
--- und keine Stammdaten. (Notizen: L7.)
+-- und keine Stammdaten; Notizen (L7) weder lesen noch schreiben, Fragen nicht als besprochen setzen,
+-- Warnzeichen nicht als gesehen markieren.
 \set ON_ERROR_STOP 1
 \o /dev/null
 SELECT t.seed_base();
@@ -33,7 +34,17 @@ SELECT t.is(t.val(format('WITH u AS (UPDATE public.patients SET first_name = ''X
 SELECT t.throws(format('UPDATE public.patients SET status = ''invited'' WHERE id = %L', t.id('pat_a1')), '42501', 'patients.status UPDATE verweigert');
 SELECT t.throws(format('SELECT public.save_plan(%L, 1, ''{"phases":[],"items":[]}'')', t.id('pat_a1')), '42501', 'save_plan als Patient -> 42501');
 SELECT t.throws(format('SELECT public.set_current_phase(%L, %L)', t.id('pat_a1'), :'phase_a1'), '42501', 'set_current_phase als Patient -> 42501');
+-- Notizen, besprochen, gesehen, neue Verletzung (L7)
+SELECT t.throws(format('INSERT INTO public.practice_notes (id, patient_id, text) VALUES (%L, %L, ''x'')', gen_random_uuid(), t.id('pat_a1')), '42501', 'practice_notes INSERT verweigert');
+SELECT t.throws(format('UPDATE public.practice_notes SET text = ''x'' WHERE id = %L', t.id('note_pat_a1')), '42501', 'practice_notes UPDATE verweigert');
+SELECT t.throws(format('DELETE FROM public.practice_notes WHERE id = %L', t.id('note_pat_a1')), '42501', 'practice_notes DELETE verweigert');
+SELECT t.is(t.count('SELECT 1 FROM public.practice_notes'), 0::bigint, 'practice_notes: Patient sieht 0 Zeilen');
+SELECT t.throws(format('SELECT public.mark_question_discussed(%L, true)', t.id('q_pat_a1')), '42501', 'mark_question_discussed als Patient (eigene Frage) -> 42501', 'not_allowed');
+SELECT t.throws(format('SELECT public.mark_warnings_seen(%L, ARRAY[]::uuid[])', t.id('pat_a1')), '42501', 'mark_warnings_seen als Patient -> 42501', 'not_allowed');
+SELECT t.throws(format('SELECT public.start_new_injury(%L, %L, NULL, ''X'', NULL, %L)', t.id('pat_a1'), gen_random_uuid(), t.today()), '42501', 'start_new_injury als Patient -> 42501', 'not_allowed');
 SELECT t.as_admin();
+SELECT t.is((SELECT status FROM public.patient_questions WHERE id = t.id('q_pat_a1')), 'open', 'Frage unveraendert offen');
+SELECT t.is((SELECT text FROM public.practice_notes WHERE id = t.id('note_pat_a1')), 'Notiz (Test) pat_a1', 'Notiz unveraendert');
 SELECT t.is((SELECT name FROM public.treaters WHERE id = t.id('tr_pat_a1')), 'Dr. Test', 'Behandler unveraendert');
 SELECT t.is((SELECT title FROM public.appointments WHERE id = t.id('apt_phys_pat_a1')), 'Physio-Termin', 'Physio-Termin unveraendert');
 SELECT t.is((SELECT label FROM public.injuries WHERE patient_id = t.id('pat_a1')), 'Knie', 'Verletzung unveraendert');

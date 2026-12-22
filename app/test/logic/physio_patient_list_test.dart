@@ -1,3 +1,4 @@
+import 'package:curaone/l10n/strings_physio_de.dart';
 import 'package:curaone/logic/clock.dart';
 import 'package:curaone/logic/framework.dart';
 import 'package:curaone/logic/json_support.dart';
@@ -58,12 +59,36 @@ void main() {
       expect(r.status, PatientStatus.active);
       expect(r.injuryStartedOn, const LocalDay(2026, 11, 30));
       expect(r.phaseCount, 3);
+      // `phase_position` ist 0-basiert (Migration 10, A2): Position 1 ist
+      // Phase 2.
+      expect(r.phasePosition, 1);
+      expect(r.phaseNumber, 2);
       expect(r.warnings.count, 2);
       expect(r.warnings.reasons, <WarningReason>[
         WarningReason.painRise,
         WarningReason.moodLowStreak,
       ]);
       expect(r.isMine(me), isTrue);
+    });
+
+    test('Position 0 ist Phase 1, ohne Phase bleibt ohne Nummer', () {
+      PatientListRow of(Object? position) =>
+          PatientListRow.fromViewRow(<String, Object?>{
+            'patient_id': 'p3',
+            'first_name': 'Cem',
+            'status': 'active',
+            'phase_position': position,
+          });
+      expect(of(0).phaseNumber, 1);
+      expect(
+        SP.injuryWeekPhase('Kreuzband', 5, of(0).phaseNumber),
+        'Kreuzband\u00A0· Woche\u00A05\u00A0· Phase\u00A01',
+      );
+      expect(
+        SP.injuryPhase('Kreuzband', of(0).phaseNumber),
+        contains('Phase 1'),
+      );
+      expect(of(null).phaseNumber, isNull);
     });
 
     test('Patient ohne aktive Verletzung und ohne Meldungen', () {

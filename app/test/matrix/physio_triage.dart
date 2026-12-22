@@ -9,12 +9,19 @@
 //  * Scroll-Kante: ein Ziel des Scrollinhalts reicht bis an die feste Leiste
 //    bzw. den festen Knopf darunter.
 //  * Scrim: die Fläche hinter einem Panel („Schließen“) reicht an die Leiste.
+//  * Kachel höher als Fenster (F2-8d): eine Kachel der Patientenübersicht ist
+//    bei 320 dp Breite und 200 % Schrift höher als der Scrollbereich (Kachel 2
+//    536 dp, mit vier Warngründen 664 dp bei 488 dp Sichthöhe). Ab 130 % ist
+//    nichts gekürzt (UI-L7-18), die Kachel bleibt ein Ziel (UI-L7-6); sie ist
+//    erreichbar und scrollt durch, nur nie ganz im Bild. Offen für den
+//    `ui-designer`; Richtwert, bis er entschieden hat.
 // Dazu ein Messfall, der kein Abstand ist: die Anmeldung bzw. der Dialog über
 // der Shell (Szenario-Liste). Eine Zeile, die nie ganz ins Sichtfenster passt,
 // und ein verdeckter Fußknopf sind keine Ausnahmen mehr (behoben in F2-7K).
 import 'dart:ui';
 
 import 'package:curaone/dev/physio_fake_backend.dart';
+import 'package:curaone/l10n/strings_physio_de.dart';
 
 import 'matrix_checks.dart';
 
@@ -109,8 +116,40 @@ Rect _rect(String s) {
 Finding _advisory(Finding f, String cls) =>
     Finding(f.check, '[$cls] ${f.message}', advisory: true);
 
+final RegExp _oversize = RegExp(
+  r'^"(.*)" ist höher als sein Scrollbereich und passt nie ganz ins '
+  r'Sichtfenster$',
+  dotAll: true,
+);
+
+/// Titel der Kacheln 2 bis 8 (Kachel 4 in ihren drei Fassungen).
+const List<String> _tileTitles = <String>[
+  SP.tileWellbeing,
+  SP.tilePain,
+  SP.tileTrainingAppointment,
+  SP.tileTrainingBinding,
+  SP.tileTrainingInjury,
+  SP.tileExercises,
+  SP.tilePhase,
+  SP.tileQuestions,
+  SP.tileNote,
+];
+
+/// Das Label einer Kachel: ihr Titel am Anfang, „Details öffnen“ am Ende.
+bool _isTileLabel(String label) =>
+    label.endsWith('. ${SP.openDetails}') && _tileTitles.any(label.startsWith);
+
 /// Ordnet [f] ein; ohne passende freigegebene Klasse bleibt er hart.
 Finding triagePhysio(Finding f, TriageCase k) {
+  final RegExpMatch? big = f.check == 'Ziel nicht vollständig sichtbar'
+      ? _oversize.firstMatch(f.message)
+      : null;
+  if (big != null &&
+      _isTileLabel(big.group(1)!) &&
+      k.scale >= 2 &&
+      k.size.width <= 320) {
+    return _advisory(f, 'Kachel höher als Fenster');
+  }
   final Set<String> overlay = _overlayTargets[k.scenario] ?? const <String>{};
   if (overlay.any((String l) => f.message.startsWith('"$l" Rect')) &&
       ((f.check == 'Inhalt erreichbar' &&

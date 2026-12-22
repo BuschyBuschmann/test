@@ -49,6 +49,17 @@ INSERT INTO expected VALUES
   ('public.plan_templates', NULL, 'INSERT', 'authenticated'),
   ('public.plan_templates', NULL, 'DELETE', 'authenticated'),
   ('public.v_patient_list', NULL, 'SELECT', 'authenticated'),            -- Sicht (security_invoker), F2-7a
+  ('public.practice_notes', NULL, 'SELECT', 'authenticated'),            -- Notizen (L7): Physio der Praxis; Schreibweg direktes INSERT, nie UPDATE/DELETE
+  ('public.practice_notes', NULL, 'INSERT', 'authenticated'),
+  ('public.v_wellbeing_overview', NULL, 'SELECT', 'authenticated'),      -- Sichten der Uebersicht (security_invoker), F2-8a
+  ('public.v_warning_messages', NULL, 'SELECT', 'authenticated'),
+  ('public.v_pain_trend', NULL, 'SELECT', 'authenticated'),
+  ('public.v_training_since_last_appointment', NULL, 'SELECT', 'authenticated'),
+  ('public.v_training_days', NULL, 'SELECT', 'authenticated'),
+  ('public.v_exercise_feedback', NULL, 'SELECT', 'authenticated'),
+  ('public.v_injury_history', NULL, 'SELECT', 'authenticated'),
+  ('public.v_practice_notes', NULL, 'SELECT', 'authenticated'),
+  ('public.v_patient_questions', NULL, 'SELECT', 'authenticated'),
   -- Spalten-Grants
   ('public.patients', 'id', 'SELECT', 'authenticated'),
   ('public.patients', 'practice_id', 'SELECT', 'authenticated'),
@@ -57,6 +68,7 @@ INSERT INTO expected VALUES
   ('public.patients', 'main_physio_id', 'SELECT', 'authenticated'),
   ('public.patients', 'status', 'SELECT', 'authenticated'),
   ('public.patients', 'bound_at', 'SELECT', 'authenticated'),
+  ('public.patients', 'first_bound_at', 'SELECT', 'authenticated'),
   ('public.patients', 'created_at', 'SELECT', 'authenticated'),
   ('public.patients', 'first_name', 'UPDATE', 'authenticated'),
   ('public.patients', 'last_name', 'UPDATE', 'authenticated'),
@@ -103,6 +115,9 @@ INSERT INTO expected VALUES
   ('public.submit_daily_checkup(uuid,date,integer,integer,integer,integer,text,integer)', NULL, 'EXECUTE', 'authenticated'),
   ('public.ask_physio(uuid,text)', NULL, 'EXECUTE', 'authenticated'),
   ('public.set_main_physio(uuid,uuid)', NULL, 'EXECUTE', 'authenticated'),
+  ('public.mark_question_discussed(uuid,boolean)', NULL, 'EXECUTE', 'authenticated'),
+  ('public.mark_warnings_seen(uuid,uuid[])', NULL, 'EXECUTE', 'authenticated'),
+  ('public.start_new_injury(uuid,uuid,uuid,text,uuid,date,date)', NULL, 'EXECUTE', 'authenticated'),
   ('public.set_manny_look(text)', NULL, 'EXECUTE', 'authenticated'),
   ('public.get_my_manny_look()', NULL, 'EXECUTE', 'authenticated'),
   -- Hilfsfunktionen fuer Policies (6.1 Nr. 5); nicht die internen

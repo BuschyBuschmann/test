@@ -25,6 +25,8 @@ SELECT public.submit_session_checkup(t.id('sc_m' || i), t.id('ts_m' || i), t.tod
 -- Tages-Check-ups (fuenf Tage, Schmerz 8: je ein pain_high), eine Warnkette der Stimmung und Fragen
 SELECT public.submit_daily_checkup(t.id('dc_m' || i), t.today() - i, 8, 3, 3, 1, 'mild', 1) FROM generate_series(1, 5) i;
 SELECT public.ask_physio(t.id('q_m' || i), 'Frage ' || i) FROM generate_series(1, 3) i;
+SELECT t.as_user(t.id('phys_a1'));
+INSERT INTO public.practice_notes (id, patient_id, text) SELECT t.id('note_m' || i), t.id('pat_a1'), 'Notiz ' || i FROM generate_series(1, 3) i;
 SELECT t.as_admin();
 SELECT t.ok((SELECT count(*) FROM public.daily_checkups WHERE patient_id = t.id('pat_a1')) = 6
         AND (SELECT count(*) FROM public.warning_signs WHERE patient_id = t.id('pat_a1')) >= 7
@@ -47,3 +49,4 @@ SELECT t.is((SELECT count(*) FROM public.training_sessions WHERE patient_id = t.
           + (SELECT count(*) FROM public.account_events WHERE patient_id = t.id('pat_a1')), 0::bigint, 'alle Patientendaten geloescht');
 SELECT t.is((SELECT status FROM public.patients WHERE id = t.id('pat_a1')), 'access_deleted', 'Status access_deleted');
 SELECT t.is((SELECT count(*) FROM public.appointments WHERE patient_id = t.id('pat_a1')), 1::bigint, 'Physio-Termin bleibt');
+SELECT t.is((SELECT count(*) FROM public.practice_notes WHERE patient_id = t.id('pat_a1')), 4::bigint, 'alle vier Notizen bleiben bei der Praxis');

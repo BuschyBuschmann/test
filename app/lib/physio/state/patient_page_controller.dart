@@ -43,6 +43,12 @@ class PatientPageController extends ChangeNotifier implements SessionBound {
   PatientOverview? _overview;
   int _loadRequest = 0;
 
+  /// Das letzte Laden des Kopfes ist gescheitert, der Kopf stammt noch vom
+  /// Stand [_overviewAt] („Nicht aktuell“).
+  bool _headerStale = false;
+  bool _headerLoading = false;
+  DateTime? _overviewAt;
+
   // Hauptphysio
   PageLoadState _physiosState = PageLoadState.initial;
   List<PracticePhysio> _physios = const <PracticePhysio>[];
@@ -68,6 +74,13 @@ class PatientPageController extends ChangeNotifier implements SessionBound {
   PhysioErrorKind? get error => _error;
   PatientOverview? get overview => _overview;
 
+  /// Der Kopf (Patient, Verletzung, Phase) zeigt einen älteren Stand, weil das
+  /// letzte Aktualisieren scheiterte.
+  bool get headerStale => _headerStale && _overview != null;
+
+  /// Stand des Kopfes, solange [headerStale] gilt; sonst `null`.
+  DateTime? get headerStaleSince => headerStale ? _overviewAt : null;
+
   PageLoadState get physiosState => _physiosState;
   List<PracticePhysio> get physios => _physios;
   ActionState get mainPhysioState => _mainPhysioState;
@@ -86,21 +99,29 @@ class PatientPageController extends ChangeNotifier implements SessionBound {
     if (!_disposed) notifyListeners();
   }
 
-  /// Lädt bzw. aktualisiert den Kopf der Seite.
-  Future<void> load() async {
+  /// Das (zuletzt gestartete) Laden des Kopfes läuft noch.
+  bool get headerLoading => _headerLoading;
+
+  /// Lädt bzw. aktualisiert den Kopf der Seite. `true`, wenn die Antwort dieses
+  /// Aufrufs übernommen wurde (Erfolg oder Fehler); `false`, wenn ein neueres
+  /// Laden sie überholt hat oder die Seite verworfen wurde.
+  Future<bool> load() async {
     final int request = ++_loadRequest;
+    _headerLoading = true;
     if (_overview == null) _state = PageLoadState.loading;
     _changed();
     try {
       final PatientOverview? o = await _session.run(
         (b) => b.loadPatient(patientId),
       );
-      if (request != _loadRequest) return;
+      if (request != _loadRequest) return false;
       _overview = o;
       _state = o == null ? PageLoadState.notFound : PageLoadState.ready;
       _error = null;
+      _headerStale = false;
+      _overviewAt = _session.clock();
     } on Object catch (e) {
-      if (request != _loadRequest) return;
+      if (request != _loadRequest) return false;
       final PhysioErrorKind kind = physioErrorOf(e);
       _error = kind;
       if (kind == PhysioErrorKind.notAllowed) {
@@ -108,9 +129,13 @@ class PatientPageController extends ChangeNotifier implements SessionBound {
         _state = PageLoadState.notFound;
       } else if (_overview == null) {
         _state = PageLoadState.error;
+      } else {
+        _headerStale = true;
       }
     }
+    _headerLoading = false;
     _changed();
+    return true;
   }
 
   // -------------------------------------------------------------------------
@@ -271,6 +296,7 @@ class PatientPageController extends ChangeNotifier implements SessionBound {
   @override
   void discard() {
     _loadRequest++;
+    _headerLoading = false;
     _physiosRequest++;
     _mainPhysioRequest++;
     _regenerateRequest++;

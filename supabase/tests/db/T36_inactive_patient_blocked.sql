@@ -31,6 +31,14 @@ SELECT t.throws(format('INSERT INTO public.training_sessions (id, patient_id, pl
 SELECT t.throws('SELECT public.set_manny_look(''ohne'')', '42501', 'access_deleted: set_manny_look -> 42501');
 SELECT t.throws(format('SELECT public.submit_daily_checkup(%L, %L, 3, 3, 3, 0, ''none'', 3)', gen_random_uuid(), t.today() - 1), '42501', 'access_deleted: submit_daily_checkup -> 42501');
 SELECT t.throws(format('SELECT public.ask_physio(%L, ''Frage'')', gen_random_uuid()), '42501', 'access_deleted: ask_physio -> 42501');
+-- Physio-Wege der Uebersicht (L7) arbeiten unabhaengig vom Patientenstatus (access_deleted): Notiz, Frage
+-- besprochen (Frage ist nach dem Loeschen weg: wie unbekannt), Warnzeichen gesehen, neue Verletzung
+SELECT t.as_user(t.id('phys_a1'));
+SELECT t.lives(format('INSERT INTO public.practice_notes (id, patient_id, text) VALUES (%L, %L, ''Notiz nach Loeschung'')', t.id('note_t36'), t.id('pat_a1')), 'access_deleted: Physio schreibt Notiz');
+SELECT t.throws(format('SELECT public.mark_question_discussed(%L, true)', t.id('q_pat_a1')), '42501', 'access_deleted: Frage ist geloescht -> not_allowed (wie unbekannt)', 'not_allowed');
+SELECT t.lives(format('SELECT public.mark_warnings_seen(%L, ARRAY[]::uuid[])', t.id('pat_a1')), 'access_deleted: mark_warnings_seen ohne Zeichen -> Erfolg');
+SELECT t.lives(format('SELECT public.start_new_injury(%L, %L, %L, ''Neu'', NULL, %L)', t.id('pat_a1'), t.id('inj_t36'),
+                      (SELECT id FROM public.injuries WHERE patient_id = t.id('pat_a1') AND closed_on IS NULL), t.today()), 'access_deleted: Physio startet eine neue Verletzung (jeder Status)');
 -- Schreibsperre ist an der Tabelle aktiv (Katalog, Pflichtliste 6.14; vollstaendig in DB-T70)
 SELECT t.as_admin();
 SELECT t.is((SELECT count(*) FROM pg_trigger WHERE tgname = 't10_lock_patient_for_write' AND tgrelid = 'public.training_sessions'::regclass), 1::bigint, 'Schreibsperre an training_sessions');

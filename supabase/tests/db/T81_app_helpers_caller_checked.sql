@@ -3,7 +3,8 @@
 -- null/false (Physio fremder Praxis, anderer Patient, anonym); gebundener Patient mit eigener ID:
 -- physio_can_see_patient = false, current_injury_id/current_plan_id = eigene Werte; als Patient
 -- scheitern die Physio-Wege; active_injury_id_internal fuer authenticated/anon nicht ausfuehrbar;
--- config.toml exponiert nur public. (practice_notes: L7.)
+-- config.toml exponiert nur public. Notizen (L7): Patient schreibt und liest sie nicht, die internen
+-- Helfer der Uebersicht sind fuer API-Rollen nicht ausfuehrbar.
 \set ON_ERROR_STOP 1
 \o /dev/null
 \set cfg `cat "$SUPABASE_DIR/config.toml"`
@@ -48,6 +49,11 @@ SELECT t.throws(format('SELECT app.active_injury_id_internal(%L)', t.id('pat_a3'
 SELECT t.throws(format('SELECT app.injury_for_patient_day(%L, current_date)', t.id('pat_a3')), '42501', 'authenticated: injury_for_patient_day nicht ausfuehrbar');
 SELECT t.throws('SELECT app.utc_today()', '42501', 'authenticated: app.utc_today nicht ausfuehrbar');
 SELECT t.throws('SELECT app.invite_pepper()', '42501', 'authenticated: app.invite_pepper nicht ausfuehrbar');
+SELECT t.throws('SELECT app.is_blank_text(''x'')', '42501', 'authenticated: app.is_blank_text nicht ausfuehrbar');
+SELECT t.throws(format('SELECT * FROM app.expected_checkup_warnings(%L)', t.id('pat_a1')), '42501', 'authenticated: app.expected_checkup_warnings nicht ausfuehrbar');
+SELECT t.throws(format('SELECT app.reassign_checkups_after_injury_change(%L)', t.id('pat_a1')), '42501', 'authenticated: app.reassign_checkups_after_injury_change nicht ausfuehrbar');
+SELECT t.is(t.count('SELECT 1 FROM public.practice_notes'), 0::bigint, 'Patient: practice_notes 0 Zeilen');
+SELECT t.throws(format('INSERT INTO public.practice_notes (id, patient_id, text) VALUES (gen_random_uuid(), %L, ''x'')', t.id('pat_a1')), '42501', 'Patient: INSERT practice_notes verweigert');
 SELECT t.throws('SELECT value FROM app.secrets', '42501', 'authenticated: app.secrets nicht lesbar');
 SELECT t.as_anon();
 SELECT t.throws(format('SELECT app.active_injury_id_internal(%L)', t.id('pat_a3')), '42501', 'anon: active_injury_id_internal nicht ausfuehrbar');
@@ -55,7 +61,8 @@ SELECT t.as_admin();
 SELECT t.ok(NOT has_function_privilege('authenticated', p.oid, 'EXECUTE'), 'kein EXECUTE fuer authenticated: ' || p.oid::regprocedure::text)
   FROM pg_proc p WHERE p.pronamespace = 'app'::regnamespace
    AND p.proname IN ('active_injury_id_internal', 'injury_for_patient_day', 'is_privileged_session', 'utc_now', 'utc_today', 'invite_pepper',
-                     'invite_code_hmac', 'new_invitation', 'copy_template_into_plan', 'on_rebind', 'check_local_day_immediate', 'normalize_invite_code');
+                     'invite_code_hmac', 'new_invitation', 'copy_template_into_plan', 'on_rebind', 'check_local_day_immediate', 'normalize_invite_code',
+                     'is_blank_text', 'set_note_author', 'expected_checkup_warnings', 'reassign_checkups_after_injury_change', 'set_injury_id');
 -- app.patient_list_now (F2-7a): fuer authenticated ausfuehrbar, liefert nur die Uhrzeit (Uhr der Sicht v_patient_list)
 SELECT t.ok(has_function_privilege('authenticated', 'app.patient_list_now()'::regprocedure, 'EXECUTE') AND NOT has_function_privilege('anon', 'app.patient_list_now()'::regprocedure, 'EXECUTE'), 'patient_list_now: nur authenticated');
 SELECT t.as_user(t.id('anon_a1'), true);

@@ -32,7 +32,7 @@ Future<void> openPlan(
   await tester.pump();
   await tester.tap(who);
   await pumpFrames(tester, 6);
-  final Finder plan = find.text(SP.rowPlan);
+  final Finder plan = find.text(SP.editPlan);
   await tester.ensureVisible(plan);
   await tester.pump();
   await tester.tap(plan);
@@ -100,10 +100,14 @@ void main() {
       WidgetTester tester,
     ) async {
       final PhysioFakeBackend fake = standardFake();
-      await openPlan(tester, await session(fake, tester), patient: 'Ida');
-      expect(find.text(SP.noPlanTitle), findsOneWidget);
-      expect(find.text(SP.save), findsNothing);
-      expect(find.text(SP.addPhase), findsNothing);
+      await pumpPhysio(tester, await session(fake, tester));
+      await tester.tap(find.textContaining('Ida').first);
+      await pumpFrames(tester, 6);
+      // E-V3-11: ohne aktive Verletzung gibt es nichts zu bearbeiten, die
+      // Übersicht zeigt Hinweis und Historie statt „Plan bearbeiten“.
+      expect(find.text(SP.noInjury), findsWidgets);
+      expect(find.text(SP.editPlan), findsNothing);
+      expect(find.text(SP.openHistory), findsOneWidget);
     });
 
     testWidgets(
@@ -339,7 +343,7 @@ void main() {
       await pumpFrames(tester, 6);
       await tester.tap(find.text(SP.done));
       await pumpFrames(tester, 8);
-      final BuildContext ctx = tester.element(find.text(SP.rowPlan).first);
+      final BuildContext ctx = tester.element(find.text(SP.planUnsaved).first);
       expect(
         PhysioShellScope.maybeOf(ctx)!.guard!.hasUnsavedChanges,
         isTrue,
@@ -356,7 +360,7 @@ void main() {
       await tester.tap(find.text(SP.discardConfirm));
       await pumpFrames(tester, 8);
       expect(find.text(SP.planUnsaved), findsNothing);
-      expect(find.text(SP.rowPlan), findsOneWidget);
+      expect(find.text(SP.editPlan), findsOneWidget);
     });
 
     testWidgets('ohne Änderung kein Dialog', (WidgetTester tester) async {

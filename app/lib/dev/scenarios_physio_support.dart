@@ -24,7 +24,7 @@ List<PhysioStep> openPatientSteps(String name, {bool practice = false}) =>
 List<PhysioStep> openPlanSteps(String name, {bool practice = false}) =>
     <PhysioStep>[
       ...openPatientSteps(name, practice: practice),
-      const PhysioStep.tap(SP.rowPlan),
+      const PhysioStep.tap(SP.editPlan),
     ];
 
 /// Akte einer Patientin bzw. eines Patienten.
@@ -50,3 +50,38 @@ List<PhysioStep> newPatientFilledSteps() => <PhysioStep>[
   const PhysioStep.type(0, 'Paula'),
   const PhysioStep.type(1, 'Kreuzband'),
 ];
+
+/// Kachel der Übersicht öffnen (Tipp auf ihren Titel): Detail bzw. Panel.
+List<PhysioStep> openTileSteps(
+  String name,
+  String tileTitle, {
+  bool practice = false,
+}) => <PhysioStep>[
+  ...openPatientSteps(name, practice: practice),
+  PhysioStep.tap(tileTitle),
+];
+
+/// Historie einer Patientin bzw. eines Patienten (F2-8c).
+List<PhysioStep> openHistorySteps(String name, {bool practice = false}) =>
+    <PhysioStep>[
+      ...openPatientSteps(name, practice: practice),
+      const PhysioStep.tap(SP.historyTitle),
+      const PhysioStep.waitFor(SP.historyTitle),
+    ];
+
+/// „Neue Verletzung“ aus der Historie: Panel mit dem Feld „Verletzung“.
+List<PhysioStep> openNewInjurySteps(String name) => <PhysioStep>[
+  ...openHistorySteps(name),
+  const PhysioStep.tap(SP.newInjuryTitle),
+  const PhysioStep.waitFor(SP.injuryLabel),
+];
+
+/// Neue Verletzung „Meniskus“ eingetragen und „Neue Verletzung anlegen“
+/// getippt: die Rückfrage steht (Titel nennt die zu schließende Verletzung).
+List<PhysioStep> newInjuryConfirmSteps(String name, String closing) =>
+    <PhysioStep>[
+      ...openNewInjurySteps(name),
+      const PhysioStep.type(0, 'Meniskus'),
+      const PhysioStep.tap(SP.newInjuryCreate),
+      PhysioStep.waitFor(SP.closeInjuryTitle(closing)),
+    ];

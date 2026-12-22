@@ -12,7 +12,6 @@ import 'package:curaone/ui/components/cura_buttons.dart';
 import 'package:curaone/ui/components/cura_snackbar.dart';
 import 'package:curaone/ui/components/info_chip.dart';
 import 'package:curaone/ui/components/side_nav.dart';
-import 'package:curaone/theme/cura_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -156,6 +155,8 @@ void main() {
     testWidgets('Panel hält den Fokus', (WidgetTester t) async {
       await pumpPhysio(t, await _anna(t, standardFake()), size: kDesk);
       await _openPatient(t, 'Jonas Keller');
+      await t.ensureVisible(find.text(SP.rowPatientData));
+      await t.pump();
       await t.tap(find.text(SP.rowPatientData));
       await pumpFrames(t, 6);
       final List<String> z = await _zones(t, 30);
@@ -401,6 +402,8 @@ void main() {
       final PhysioFakeBackend f = standardFake();
       await pumpPhysio(t, await _anna(t, f), size: kDesk);
       await _openPatient(t, 'Jonas Keller');
+      await t.ensureVisible(find.text(SP.rowRecord));
+      await t.pump();
       await t.tap(find.text(SP.rowRecord));
       await pumpFrames(t, 8);
       await t.ensureVisible(find.text(SP.addHistory));
@@ -516,6 +519,8 @@ void main() {
       final PhysioFakeBackend f = standardFake();
       await pumpPhysio(t, await _anna(t, f), size: kDesk);
       await _openPatient(t, 'Jonas Keller');
+      await t.ensureVisible(find.text(SP.rowPatientData));
+      await t.pump();
       await t.tap(find.text(SP.rowPatientData));
       await pumpFrames(t, 6);
       return f;
@@ -538,6 +543,8 @@ void main() {
       await t.tap(find.text(SP.discardConfirm));
       await pumpFrames(t, 6);
       expect(find.byType(EditableText), findsNothing);
+      await t.ensureVisible(find.text(SP.rowPatientData));
+      await t.pump();
       await t.tap(find.text(SP.rowPatientData));
       await pumpFrames(t, 6);
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -569,6 +576,8 @@ void main() {
       await pumpFrames(t, 6);
       await t.tap(find.text(SP.discardConfirm));
       await pumpFrames(t, 6);
+      await t.ensureVisible(find.text(SP.rowPatientData));
+      await t.pump();
       await t.tap(find.text(SP.rowPatientData));
       await pumpFrames(t, 6);
       expect(find.text(SP.patientDataFailed), findsNothing);
@@ -592,10 +601,10 @@ void main() {
       await pumpPhysio(t, s);
       await _openPatient(t, 'Jonas Keller');
       expect(find.textContaining('Letzter Termin'), findsOneWidget);
-      final InfoChip chip = t.widget<InfoChip>(
-        find.widgetWithText(InfoChip, SP.statusConnected),
-      );
-      expect(chip.icon, CuraIcons.checkCircle);
+      // E-V3-11, Abweichung (a): „Verbunden“ steht nur noch in der Karte
+      // Zugang, nicht mehr als Chip im Kopf.
+      expect(find.widgetWithText(InfoChip, SP.statusConnected), findsNothing);
+      expect(find.textContaining('Verbunden seit'), findsOneWidget);
       expect(find.text('Anna Meyer (du)'), findsOneWidget);
     });
 
@@ -635,7 +644,7 @@ void main() {
 
     testWidgets('Snackbar steht über „Speichern“', (WidgetTester t) async {
       await openPlan(t, await _anna(t, standardFake()), size: Viewports.phone);
-      PhysioShellScope.maybeOf(t.element(find.text(SP.rowPlan)))!.snackbars
+      PhysioShellScope.maybeOf(t.element(_button(SP.save)))!.snackbars
           .show(const CuraSnackbarMessage(text: 'Probe'));
       await pumpFrames(t, 6);
       expect(

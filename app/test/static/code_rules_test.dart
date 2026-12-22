@@ -1,4 +1,4 @@
-// Test C (Plan 12.3): statische Code-Regeln 1–26 gegen `lib/` (seit V3-8 auf
+// Test C (Plan 12.3): statische Code-Regeln 1–27 gegen `lib/` (seit V3-8 auf
 // Design-Brief v3 umgestellt). Ein Selbsttest je Regel prüft Beispielcode
 // (Verstoß wird erkannt, erlaubte Form nicht), damit die Regeln auch dann
 // belastbar sind, wenn `lib/` sauber ist.
@@ -1356,6 +1356,21 @@ void main() {
         'lib/ui/b.dart': "print('erlaubt außerhalb');",
       });
       expect(lines(v), <int>[2, 3, 4, 6, 5, 8]);
+    });
+
+    test('Regel 27: .order( nur mit ausdrücklichem ascending:', () {
+      final List<Violation> v = checkRule27(<String, String>{
+        'lib/backend/a.dart':
+            "final a = c.from('t').select().order('name');\n"
+            "final b = c.from('t').select().order('name', ascending: true);\n"
+            "final d = c.from('t').select()\n"
+            "    .order(\n"
+            "      'x',\n"
+            "    );\n"
+            "// .order('y') im Kommentar\n"
+            "final e = q.order('z', ascending: false);\n",
+      });
+      expect(lines(v), <int>[1, 4]);
     });
 
     test('Regel 8: strings_physio_de.dart darf Literale enthalten', () {

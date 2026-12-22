@@ -40,7 +40,7 @@ SELECT t.throws(format('UPDATE public.patient_questions SET status = ''discussed
 SELECT t.throws(format('DELETE FROM public.patient_questions WHERE id = %L', t.id('q52_a')), '42501', 'Patient: DELETE -> 42501');
 SELECT t.as_user(t.id('phys_a1'));
 SELECT t.throws(format('INSERT INTO public.patient_questions (id, patient_id, text) VALUES (%L, %L, ''direkt'')', gen_random_uuid(), t.id('pat_a1')), '42501', 'Physio: direktes INSERT -> 42501');
-SELECT t.throws(format('UPDATE public.patient_questions SET status = ''discussed'', discussed_at = now() WHERE id = %L', t.id('q52_a')), '42501', 'Physio: UPDATE -> 42501 (mark_question_discussed folgt in L7)');
+SELECT t.throws(format('UPDATE public.patient_questions SET status = ''discussed'', discussed_at = now() WHERE id = %L', t.id('q52_a')), '42501', 'Physio: direktes UPDATE -> 42501 (Schreibweg ist mark_question_discussed, DB-T53)');
 -- Sicht: Patient nur eigene, Physio der Praxis, nicht die fremde Praxis
 SELECT t.as_user(t.id('anon_a3'), true);
 SELECT public.ask_physio(t.id('q52_c'), 'Frage von Clara');

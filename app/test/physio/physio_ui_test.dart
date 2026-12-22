@@ -273,16 +273,18 @@ void main() {
       await pumpPhysio(tester, s);
       await tester.tap(find.textContaining('Jonas Keller'));
       await pumpFrames(tester, 6);
-      expect(find.text(SP.rowPlan), findsOneWidget);
+      expect(find.text(SP.editPlan), findsOneWidget);
       expect(find.text(SP.rowRecord), findsOneWidget);
       expect(find.text(SP.rowPatientData), findsOneWidget);
+      await tester.ensureVisible(find.text(SP.rowMainPhysio));
+      await tester.pump();
       await tester.tap(find.text(SP.rowMainPhysio));
       await pumpFrames(tester, 6);
       PrimaryButton save() => tester.widget<PrimaryButton>(
         find.widgetWithText(PrimaryButton, SP.save),
       );
       expect(save().onPressed, isNull, reason: 'noch nichts geändert');
-      await tester.tap(find.textContaining('Ben'));
+      await tester.tap(find.text('Ben Ott'));
       await pumpFrames(tester, 8);
       expect(fake.calls['setMainPhysio'], isNull, reason: 'nur gewählt');
       expect(find.text(SP.mainPhysioTitle), findsOneWidget);
@@ -343,11 +345,13 @@ void main() {
       await pumpPhysio(tester, s);
       await tester.tap(find.textContaining('Jonas Keller'));
       await pumpFrames(tester, 6);
-      await tester.tap(find.text(SP.rowPlan));
+      await tester.tap(find.text(SP.editPlan));
       await pumpFrames(tester, 6);
       expect(find.text(SP.currentPhaseMark), findsOneWidget);
       await tester.tap(find.text('Jonas Keller'));
       await pumpFrames(tester, 6);
+      await tester.ensureVisible(find.text(SP.rowRecord));
+      await tester.pump();
       await tester.tap(find.text(SP.rowRecord));
       await pumpFrames(tester, 6);
       expect(find.text(SP.treatersHeading), findsOneWidget);

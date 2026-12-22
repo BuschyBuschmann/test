@@ -24,13 +24,11 @@ import '../../theme/cura_component_metrics.dart';
 import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
-import '../../ui/components/choice_row.dart';
 import '../../ui/components/cura_buttons.dart';
 import '../../ui/components/cura_card.dart';
 import '../../ui/components/cura_text_field.dart';
 import '../../ui/components/field_hint.dart';
 import '../../ui/components/form_panel.dart';
-import '../../ui/components/info_chip.dart';
 import '../../ui/components/notice_card.dart';
 import '../../ui/components/settings_row.dart';
 import '../../ui/routes/cura_date_picker.dart';
@@ -43,6 +41,7 @@ import '../state/physio_scope.dart';
 import '../state/physio_session.dart';
 import 'access_screen.dart';
 import 'invite_sharing.dart';
+import 'template_panel.dart';
 
 class NewPatientPage extends StatefulWidget {
   const NewPatientPage({
@@ -182,12 +181,18 @@ class _NewPatientPageState extends State<NewPatientPage> {
       context: context,
       title: SP.templateLabel,
       trigger: _templateRow,
-      bodyBuilder: (BuildContext panel) => _TemplateBody(
-        controller: ctl,
-        onPicked: (PlanTemplateOption? t) {
-          ctl.selectTemplate(t);
-          Navigator.of(panel).pop();
-        },
+      bodyBuilder: (BuildContext panel) => ListenableBuilder(
+        listenable: ctl,
+        builder: (BuildContext _, Widget? _) => TemplatePanelBody(
+          state: ctl.templatesState,
+          templates: ctl.templates,
+          chosenId: ctl.form.templateId,
+          onRetry: ctl.loadTemplates,
+          onPicked: (PlanTemplateOption? t) {
+            ctl.selectTemplate(t);
+            Navigator.of(panel).pop();
+          },
+        ),
       ),
     );
   }
@@ -433,124 +438,6 @@ class _NewPatientPageState extends State<NewPatientPage> {
         ),
         child: CuraCard(child: column),
       ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Panel Plan-Vorlage
-// ---------------------------------------------------------------------------
-
-class _TemplateBody extends StatelessWidget {
-  const _TemplateBody({required this.controller, required this.onPicked});
-
-  final NewPatientController controller;
-
-  /// `null` = „Ohne Vorlage“.
-  final ValueChanged<PlanTemplateOption?> onPicked;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (BuildContext context, _) {
-        switch (controller.templatesState) {
-          case TemplatesState.initial:
-          case TemplatesState.loading:
-            return const PhysioLoadingView(label: SP.templatesLoading, rows: 3);
-          case TemplatesState.error:
-            return NoticeCard(
-              kind: NoticeKind.error,
-              title: SP.templatesFailed,
-              message: '',
-              action: SecondaryButton(
-                label: SP.retry,
-                onPressed: controller.loadTemplates,
-              ),
-            );
-          case TemplatesState.ready:
-            return _list(context);
-        }
-      },
-    );
-  }
-
-  Widget _list(BuildContext context) {
-    final CuraColors col = CuraColors.of(context);
-    final CuraTypography t = CuraTypography.of(context);
-    final List<PlanTemplateOption> examples = <PlanTemplateOption>[
-      for (final PlanTemplateOption o in controller.templates)
-        if (o.isCuraOneExample) o,
-    ];
-    final List<PlanTemplateOption> own = <PlanTemplateOption>[
-      for (final PlanTemplateOption o in controller.templates)
-        if (!o.isCuraOneExample) o,
-    ];
-    final String? chosen = controller.form.templateId;
-    final int total = 1 + examples.length + own.length;
-    int index = 0;
-
-    Widget row(PlanTemplateOption o) {
-      final int position = index++;
-      final String summary = SP.templateSummary(
-        o.injuryLabel,
-        o.phaseCount,
-        o.itemCount,
-      );
-      return Padding(
-        padding: const EdgeInsets.only(bottom: CuraSpace.s2),
-        child: ChoiceRow(
-          title: o.name,
-          subtitle: summary,
-          selected: chosen == o.id,
-          autofocus: chosen == o.id,
-          semanticLabel: SP.choicePosition(o.name, summary, position, total),
-          trailing: o.isCuraOneExample
-              ? InfoChip(icon: CuraIcons.info, label: SP.exampleChip)
-              : null,
-          onSelected: () => onPicked(o),
-        ),
-      );
-    }
-
-    Widget group(String title, List<PlanTemplateOption> items) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          const SizedBox(height: CuraSpace.s3),
-          Semantics(
-            header: true,
-            child: Text(title, style: t.secondary.copyWith(color: col.text2)),
-          ),
-          const SizedBox(height: CuraSpace.s2),
-          for (final PlanTemplateOption o in items) row(o),
-        ],
-      );
-    }
-
-    final int nonePosition = index++;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.only(bottom: CuraSpace.s2),
-          child: ChoiceRow(
-            title: SP.templateWithout,
-            subtitle: SP.templateEmptyPlan,
-            selected: chosen == null,
-            autofocus: chosen == null,
-            semanticLabel: SP.choicePosition(
-              SP.templateWithout,
-              SP.templateEmptyPlan,
-              nonePosition,
-              total,
-            ),
-            onSelected: () => onPicked(null),
-          ),
-        ),
-        if (examples.isNotEmpty) group(SP.templateGroupExamples, examples),
-        if (own.isNotEmpty) group(SP.templateGroupPractice, own),
-      ],
     );
   }
 }
