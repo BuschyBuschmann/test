@@ -53,6 +53,10 @@ import '../logic/account.dart' show SessionRefresh;
 import '../logic/backend_failure.dart';
 import '../logic/clock.dart';
 import '../logic/daily_checkup_draft.dart' show DailyLimitation;
+import '../logic/exercise_assignment.dart';
+import '../logic/exercise_form.dart';
+import '../logic/exercise_image.dart';
+import '../logic/exercise_list.dart' hide kExerciseLocations;
 import '../logic/framework.dart';
 import '../logic/injury_history.dart';
 import '../logic/json_support.dart';
@@ -293,6 +297,43 @@ class FakeNoteRow {
 
   /// `null`: Physio gelöscht (`ON DELETE SET NULL`).
   final String? authorId;
+}
+
+/// Felder einer Übung, die `ExerciseOption` nicht trägt.
+class FakeExerciseExtra {
+  FakeExerciseExtra({
+    required this.description,
+    required this.updatedAt,
+    this.shortInstruction,
+  });
+
+  String description;
+  String? shortInstruction;
+  DateTime updatedAt;
+}
+
+/// Zeile von `exercise_images` (ohne Pfad).
+class FakeImageRow {
+  const FakeImageRow({
+    required this.id,
+    required this.exerciseId,
+    required this.kind,
+    required this.position,
+    this.altText,
+  });
+
+  final String id;
+  final String exerciseId;
+  final ImageKind kind;
+  final int position;
+  final String? altText;
+
+  ExerciseImageInfo get info => ExerciseImageInfo(
+    id: id,
+    position: position,
+    kind: kind,
+    altText: altText,
+  );
 }
 
 class _Scripted {
@@ -1783,6 +1824,485 @@ class PhysioFakeBackend implements PhysioBackend {
       return false;
     });
   }
+
+  // -------------------------------------------------------------------------
+  // Übungen, Baukasten, Zuweisung (Migration 12, Plan F2-9, 2)
+  // -------------------------------------------------------------------------
+
+  /// Felder der Übung, die `ExerciseOption` nicht kennt (nur Fake).
+  final Map<String, FakeExerciseExtra> exerciseExtras =
+      <String, FakeExerciseExtra>{};
+
+  /// Zeilen von `exercise_images` (Dateien gibt es hier nicht).
+  final Map<String, FakeImageRow> exerciseImages = <String, FakeImageRow>{};
+
+  FakeExerciseExtra _extraOf(String id) => exerciseExtras.putIfAbsent(
+    id,
+    () => FakeExerciseExtra(
+      description: 'Ruhig und kontrolliert ausführen.',
+      updatedAt: DateTime.utc(2026),
+    ),
+  );
+
+  ExerciseOption? _exerciseOption(String id) {
+    for (final ExerciseOption e in exercises) {
+      if (e.id == id) return e;
+    }
+    return null;
+  }
+
+  /// Sichtbar wie unter RLS: Katalog und eigene Praxis.
+  ExerciseOption? _visibleExercise(String id) {
+    final String? practice = _practice;
+    final ExerciseOption? e = _exerciseOption(id);
+    if (practice == null || e == null) return null;
+    return e.practiceId == null || e.practiceId == practice ? e : null;
+  }
+
+  ExerciseRecord _recordOfExercise(ExerciseOption e, {bool detail = true}) {
+    final FakeExerciseExtra x = _extraOf(e.id);
+    return ExerciseRecord(
+      id: e.id,
+      name: e.name,
+      practiceId: e.practiceId,
+      description: detail ? x.description : '',
+      shortInstruction: x.shortInstruction,
+      isExample: e.isExample,
+      sets: e.defaults.sets,
+      reps: e.defaults.reps,
+      durationSec: e.defaults.durationSec,
+      weightKg: e.defaults.weightKg,
+      pauseSec: e.defaults.pauseSec,
+      materials: e.materials,
+      locations: e.locations,
+      images: sortedImages(<ExerciseImageInfo>[
+        for (final FakeImageRow i in exerciseImages.values)
+          if (i.exerciseId == e.id) i.info,
+      ]),
+      updatedAt: x.updatedAt.toIso8601String(),
+    );
+  }
+
+  static BackendFailure _check(String code) => _rejected(code, '23514');
+
+  /// Die Trigger `t20_check_exercise` und die `CHECK`s der Tabelle.
+  void _checkExerciseValues(Json v) {
+    void text(String key, int max, {bool required = true}) {
+      final String? t = v[key] as String?;
+      if (t == null) {
+        if (required) throw _rejected('not_null_violation', '23502');
+        return;
+      }
+      if (isBlankText(t)) throw _check('invalid_text');
+      if (t.runes.length > max) throw _check('text_too_long');
+    }
+
+    text('name', 100);
+    text('description', 2000);
+    text('short_instruction', 300, required: false);
+    final List<Object?> materials = (v['materials'] as List<Object?>?) ?? [];
+    if (materials.length > 10) throw _check('too_many_materials');
+    for (final Object? m in materials) {
+      if (m is! String) throw _check('check_violation');
+      if (isBlankText(m)) throw _check('invalid_text');
+      if (m.runes.length > 40) throw _check('text_too_long');
+    }
+    for (final Object? l in (v['locations'] as List<Object?>?) ?? <Object?>[]) {
+      if (!kExerciseLocations.contains(l)) throw _check('check_violation');
+    }
+    for (final String key in <String>[
+      'default_sets',
+      'default_reps',
+      'default_duration_sec',
+      'pause_sec',
+    ]) {
+      final Object? n = v[key];
+      if (n != null && (n is! int || n <= 0 || n > 2147483647)) {
+        throw _check('check_violation');
+      }
+    }
+    final Object? w = v['default_weight_kg'];
+    if (w != null) {
+      if (w is! num) throw _check('check_violation');
+      final double r = (w * 100).round() / 100;
+      if (r >= 10000) throw _rejected('numeric_value_out_of_range', '22003');
+      if (r <= 0) throw _check('check_violation');
+    }
+  }
+
+  void _applyExerciseValues(String id, String? practiceId, Json v) {
+    final double? weight = v['default_weight_kg'] == null
+        ? null
+        : ((v['default_weight_kg']! as num) * 100).round() / 100;
+    final ExerciseOption option = ExerciseOption(
+      id: id,
+      name: v['name']! as String,
+      practiceId: practiceId,
+      materials: <String>[...((v['materials']! as List<Object?>).cast())],
+      locations: <String>[...((v['locations']! as List<Object?>).cast())],
+      defaults: ExerciseDefaults(
+        exerciseId: id,
+        sets: v['default_sets'] as int?,
+        reps: v['default_reps'] as int?,
+        durationSec: v['default_duration_sec'] as int?,
+        weightKg: weight,
+        pauseSec: v['pause_sec'] as int?,
+      ),
+    );
+    final int at = exercises.indexWhere((ExerciseOption e) => e.id == id);
+    if (at < 0) {
+      exercises.add(option);
+    } else {
+      exercises[at] = option;
+    }
+    final FakeExerciseExtra x = _extraOf(id);
+    x.description = v['description']! as String;
+    x.shortInstruction = v['short_instruction'] as String?;
+  }
+
+  /// `updated_at` wächst immer: mindestens eine Mikrosekunde über dem alten
+  /// Wert (Trigger `t40_touch_updated_at`).
+  void _touchExercise(String id) {
+    final FakeExerciseExtra x = _extraOf(id);
+    final DateTime bumped = x.updatedAt.add(const Duration(microseconds: 1));
+    final DateTime n = now;
+    x.updatedAt = n.isAfter(bumped) ? n : bumped;
+  }
+
+  @override
+  Future<List<ExerciseRecord>> loadExercises() => _serve('loadExercises', () {
+    return <ExerciseRecord>[
+      for (final ExerciseOption e in _visibleExercises())
+        _recordOfExercise(e, detail: false),
+    ];
+  });
+
+  @override
+  Future<ExerciseRecord?> loadExercise(String id) => _serve('loadExercise', () {
+    final ExerciseOption? e = _visibleExercise(id);
+    return e == null ? null : _recordOfExercise(e);
+  });
+
+  @override
+  Future<ExerciseRecord> createExercise(ExerciseForm form, String practiceId) =>
+      _serve('createExercise', () {
+        final Json values = form.toInsertPayload(practiceId);
+        if (_practice == null || practiceId != _practice) {
+          throw _rejected('row_level_security', '42501');
+        }
+        _checkExerciseValues(values);
+        final ExerciseOption? existing = _exerciseOption(form.id);
+        if (existing != null) {
+          // 23505: nachlesen, bei gleichem Inhalt Erfolg.
+          final ExerciseOption? seen = _visibleExercise(form.id);
+          if (seen == null || seen.practiceId != practiceId) throw _notAllowed;
+          final ExerciseRecord record = _recordOfExercise(seen);
+          if (form.sameContentAs(record)) return record;
+          throw _rejected('conflict');
+        }
+        _applyExerciseValues(form.id, practiceId, values);
+        _extraOf(form.id).updatedAt = now;
+        return _recordOfExercise(_exerciseOption(form.id)!);
+      });
+
+  @override
+  Future<ExerciseRecord> updateExercise(
+    ExerciseForm form,
+    String expectedUpdatedAt,
+  ) => _serve('updateExercise', () {
+    final ExerciseOption? e = _visibleExercise(form.id);
+    if (e == null || e.practiceId == null) throw _notAllowed;
+    final FakeExerciseExtra x = _extraOf(form.id);
+    if (x.updatedAt.toIso8601String() == expectedUpdatedAt) {
+      final Json values = form.toUpdatePayload();
+      _checkExerciseValues(values);
+      _applyExerciseValues(form.id, e.practiceId, values);
+      _touchExercise(form.id);
+      return _recordOfExercise(_exerciseOption(form.id)!);
+    }
+    final ExerciseRecord current = _recordOfExercise(e);
+    if (form.sameContentAs(current)) return current;
+    throw _rejected('conflict');
+  });
+
+  @override
+  Future<List<AssignTarget>> loadAssignTargets(String exerciseId) =>
+      _serve('loadAssignTargets', () {
+        final String? practice = _practice;
+        if (practice == null) return const <AssignTarget>[];
+        final List<AssignTarget> out = <AssignTarget>[];
+        for (final FakePatientRow p in patients.values) {
+          if (p.practiceId != practice) continue;
+          final FakeInjuryRow? inj = _activeInjury(p.id);
+          final FakePlanRow? plan = inj == null ? null : _planOf(inj.id);
+          final bool open = plan != null && !plan.closed;
+          out.add(
+            AssignTarget(
+              patientId: p.id,
+              displayName: _rowOf(p).displayName,
+              status: p.status,
+              hasActivePlan: open,
+              phases: open
+                  ? <AssignPhase>[
+                      for (final Phase ph in plan.phases)
+                        AssignPhase(
+                          id: ph.id,
+                          title: ph.title,
+                          position: ph.position,
+                        ),
+                    ]
+                  : const <AssignPhase>[],
+              currentPhaseId: open ? plan.currentPhaseId : null,
+              alreadyInPlan:
+                  open &&
+                  plan.items.any((PlanItem i) => i.exerciseId == exerciseId),
+              injuryLabel: inj?.label,
+            ),
+          );
+        }
+        return out;
+      });
+
+  @override
+  Future<void> assignExercise(AssignRequest request) => _serve(
+    'assignExercise',
+    () {
+      final String? practice = _practice;
+      if (practice == null) throw _notAllowed;
+      final ExerciseOption? ex = _visibleExercise(request.exerciseId);
+      if (ex == null) throw _rejected('foreign_id');
+      final List<Json> list = request.assignments;
+      if (list.isEmpty || list.length > kMaxAssignments) {
+        throw _rejected('invalid_payload', '22023');
+      }
+      const Set<String> known = <String>{
+        'item_id',
+        'patient_id',
+        'phase_id',
+        'release',
+        'release_on',
+        'release_with_phase_id',
+        'sets',
+        'reps',
+        'duration_sec',
+        'weight_kg',
+        'pause_sec',
+      };
+      final Set<String> items = <String>{};
+      final Set<String> patientIds = <String>{};
+      for (final Json el in list) {
+        if (!el.keys.every(known.contains)) {
+          throw _rejected('invalid_payload', '22023');
+        }
+        for (final String k in <String>['item_id', 'patient_id', 'phase_id']) {
+          if (el[k] is! String) throw _rejected('invalid_payload', '22023');
+        }
+        if (!items.add(el['item_id']! as String) ||
+            !patientIds.add(el['patient_id']! as String)) {
+          throw _rejected('invalid_payload', '22023');
+        }
+      }
+      for (final String id in patientIds) {
+        if (patients[id]?.practiceId != practice) throw _notAllowed;
+      }
+      // Wiederholung je Element: die item_id gibt es schon.
+      final Set<String> skip = <String>{};
+      for (final Json el in list) {
+        final String itemId = el['item_id']! as String;
+        for (final FakePlanRow plan in plans.values) {
+          for (final PlanItem i in plan.items) {
+            if (i.id != itemId) continue;
+            if (plan.patientId != el['patient_id'] ||
+                i.exerciseId != request.exerciseId) {
+              throw _rejected('foreign_id');
+            }
+            skip.add(itemId);
+          }
+        }
+      }
+      // Prüfung je Patient (alle Fehler sammeln, nichts schreiben).
+      final List<AssignPatientError> errors = <AssignPatientError>[];
+      final Map<String, FakePlanRow> planOf = <String, FakePlanRow>{};
+      for (final Json el in list) {
+        if (skip.contains(el['item_id'])) continue;
+        final String pid = el['patient_id']! as String;
+        final FakeInjuryRow? inj = _activeInjury(pid);
+        final FakePlanRow? plan = inj == null ? null : _planOf(inj.id);
+        final String? reason = _assignReason(el, plan);
+        if (reason != null) {
+          errors.add(AssignPatientError(pid, reason));
+        } else {
+          planOf[pid] = plan!;
+        }
+      }
+      if (errors.isNotEmpty) {
+        final bool dataError =
+            errors.first.code == 'invalid_release' ||
+            errors.first.code == 'invalid_value';
+        throw AssignFailure(
+          FailureKind.rejected,
+          sqlState: dataError ? '22023' : 'P0001',
+          message: errors.first.code,
+          patientErrors: List<AssignPatientError>.unmodifiable(errors),
+        );
+      }
+      final Set<String> touched = <String>{};
+      for (final Json el in list) {
+        if (skip.contains(el['item_id'])) continue;
+        final FakePlanRow plan = planOf[el['patient_id']]!;
+        final String phaseId = el['phase_id']! as String;
+        int pos = -1;
+        for (final PlanItem i in plan.items) {
+          if (i.phaseId == phaseId && i.position > pos) pos = i.position;
+        }
+        T? pick<T>(String key, T? fallback, T? Function(num) conv) =>
+            el.containsKey(key)
+            ? (el[key] == null ? null : conv(el[key]! as num))
+            : fallback;
+        final double? weight = pick<double>(
+          'weight_kg',
+          ex.defaults.weightKg,
+          (num n) => (n * 100).round() / 100,
+        );
+        plan.items = <PlanItem>[
+          ...plan.items,
+          PlanItem(
+            id: el['item_id']! as String,
+            phaseId: phaseId,
+            exerciseId: request.exerciseId,
+            position: pos + 1,
+            sets: pick<int>('sets', ex.defaults.sets, (num n) => n.toInt()),
+            reps: pick<int>('reps', ex.defaults.reps, (num n) => n.toInt()),
+            durationSec: pick<int>(
+              'duration_sec',
+              ex.defaults.durationSec,
+              (num n) => n.toInt(),
+            ),
+            weightKg: weight,
+            pauseSec: pick<int>(
+              'pause_sec',
+              ex.defaults.pauseSec,
+              (num n) => n.toInt(),
+            ),
+            release: el['release'] == 'prepared'
+                ? Release.prepared
+                : Release.active,
+            releaseOn: el['release_on'] == null
+                ? null
+                : LocalDay.tryParse(el['release_on']! as String),
+            releaseWithPhaseId: el['release_with_phase_id'] as String?,
+          ),
+        ];
+        touched.add(plan.id);
+      }
+      for (final String id in touched) {
+        plans[id]!.version++;
+      }
+    },
+  );
+
+  /// Grund, warum die Zuweisung für diesen Patienten scheitert (Priorität wie
+  /// `assign_exercise`); `null` = gültig.
+  String? _assignReason(Json el, FakePlanRow? plan) {
+    if (plan == null || plan.closed) return 'plan_closed';
+    if (plan.phases.isEmpty) return 'no_phase';
+    final String phase = el['phase_id']! as String;
+    final String? withPhase = el['release_with_phase_id'] as String?;
+    bool inPlan(String id) => plan.phases.any((Phase p) => p.id == id);
+    if (!inPlan(phase) || (withPhase != null && !inPlan(withPhase))) {
+      return 'foreign_id';
+    }
+    final Object? releaseRaw = el['release'];
+    final String release = releaseRaw is String ? releaseRaw : 'active';
+    final bool hasOn = el['release_on'] != null;
+    final bool hasWith = withPhase != null;
+    final bool ok = release == 'active'
+        ? !hasOn && !hasWith
+        : release == 'prepared' && hasOn != hasWith;
+    if (!ok) return 'invalid_release';
+    for (final String key in <String>[
+      'sets',
+      'reps',
+      'duration_sec',
+      'weight_kg',
+      'pause_sec',
+    ]) {
+      final Object? n = el[key];
+      if (n == null) continue;
+      if (n is! num) return 'invalid_value';
+      if (key == 'weight_kg') {
+        final double r = (n * 100).round() / 100;
+        if (r <= 0 || r > 9999.99) return 'invalid_value';
+      } else if (n != n.truncate() || n < 1 || n > 2147483647) {
+        return 'invalid_value';
+      }
+    }
+    return null;
+  }
+
+  /// Bildzeilen: nur eigene Übungen, höchstens vier, Beschreibung geprüft.
+  void _checkImageValues(String? alt) {
+    if (alt == null) return;
+    if (isBlankText(alt)) throw _check('invalid_text');
+    if (alt.runes.length > kImageAltMaxLength) throw _check('text_too_long');
+  }
+
+  @override
+  Future<void> addExerciseImage(String exerciseId, ExerciseImageInfo image) =>
+      _serve('addExerciseImage', () {
+        final ExerciseOption? e = _visibleExercise(exerciseId);
+        if (e == null || e.practiceId == null) throw _notAllowed;
+        final int others = exerciseImages.values
+            .where((FakeImageRow i) => i.exerciseId == exerciseId)
+            .where((FakeImageRow i) => i.id != image.id)
+            .length;
+        if (others >= kExerciseMaxImages) throw _rejected('image_limit');
+        _checkImageValues(image.altText);
+        final FakeImageRow? old = exerciseImages[image.id];
+        if (old != null) {
+          // 23505: gehört die Zeile zu dieser Übung, bekommt sie die Werte.
+          if (old.exerciseId != exerciseId) throw _notAllowed;
+        }
+        exerciseImages[image.id] = FakeImageRow(
+          id: image.id,
+          exerciseId: exerciseId,
+          kind: image.kind,
+          position: image.position,
+          altText: image.altText,
+        );
+      });
+
+  @override
+  Future<void> updateExerciseImage(ExerciseImageInfo image) =>
+      _serve('updateExerciseImage', () {
+        final FakeImageRow? old = exerciseImages[image.id];
+        final ExerciseOption? e = old == null
+            ? null
+            : _visibleExercise(old.exerciseId);
+        if (old == null || e == null || e.practiceId == null) {
+          throw _notAllowed;
+        }
+        _checkImageValues(image.altText);
+        exerciseImages[image.id] = FakeImageRow(
+          id: old.id,
+          exerciseId: old.exerciseId,
+          kind: image.kind,
+          position: image.position,
+          altText: image.altText,
+        );
+      });
+
+  @override
+  Future<void> removeExerciseImage(String imageId) =>
+      _serve('removeExerciseImage', () {
+        final FakeImageRow? old = exerciseImages[imageId];
+        final ExerciseOption? e = old == null
+            ? null
+            : _visibleExercise(old.exerciseId);
+        if (old != null && e != null && e.practiceId != null) {
+          exerciseImages.remove(imageId);
+        }
+      });
 
   // -------------------------------------------------------------------------
   // Beispielbestand für Szenarien und Tests

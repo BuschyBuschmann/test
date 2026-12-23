@@ -8,7 +8,12 @@
 // Konto hat keine `physios`-Zeile; die Sitzung ist dann schon beendet).
 // Meldungstexte und `toString` enthalten nie Nutzdaten (A14).
 import '../logic/account.dart' show SessionRefresh;
+import '../logic/backend_failure.dart';
 import '../logic/clock.dart';
+import '../logic/exercise_assignment.dart';
+import '../logic/exercise_form.dart';
+import '../logic/exercise_image.dart';
+import '../logic/exercise_list.dart' hide kExerciseLocations;
 import '../logic/framework.dart';
 import '../logic/injury_history.dart';
 import '../logic/json_support.dart';
@@ -441,6 +446,49 @@ class InjuryDetail {
 }
 
 // ---------------------------------------------------------------------------
+// Übungen, Baukasten, Zuweisung (Migration 12, Plan F2-9, 2)
+// ---------------------------------------------------------------------------
+
+/// Fehler eines Patienten bei `assign_exercise` (DETAIL der Antwort: JSON-Liste
+/// `[{"patient_id": …, "code": …}]`). Der Code ist einer von `plan_closed`,
+/// `no_phase`, `foreign_id`, `invalid_release`, `invalid_value`.
+class AssignPatientError {
+  const AssignPatientError(this.patientId, this.code);
+
+  final String patientId;
+  final String code;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AssignPatientError &&
+      other.patientId == patientId &&
+      other.code == code;
+
+  @override
+  int get hashCode => Object.hash(patientId, code);
+
+  @override
+  String toString() => 'AssignPatientError($patientId, $code)';
+}
+
+/// `assign_exercise` hat alles abgelehnt (alles oder nichts); [patientErrors]
+/// nennt je fehlerhaftem Patienten den Grund. [message] ist nur der Code des
+/// ersten Fehlers (nie die Liste, damit die Fehlerabbildung ihn eindeutig
+/// liest). Ohne Liste (z. B. `foreign_id` für die Übung, `not_allowed`) ist
+/// [patientErrors] leer.
+class AssignFailure extends BackendFailure {
+  const AssignFailure(
+    super.kind, {
+    super.sqlState,
+    super.httpStatus,
+    super.message,
+    this.patientErrors = const <AssignPatientError>[],
+  });
+
+  final List<AssignPatientError> patientErrors;
+}
+
+// ---------------------------------------------------------------------------
 // Schnittstelle
 // ---------------------------------------------------------------------------
 
@@ -588,4 +636,54 @@ abstract class PhysioBackend {
   /// Erfolg ohne Wirkung). Fehler: `conflict`, `idempotency_mismatch`,
   /// `invalid_local_day`, `foreign_template`, `injury_or_template_required`.
   Future<void> startNewInjury(NewInjuryRequest request);
+
+  // -------------------------------------------------------------------------
+  // Übungen und Baukasten (Migration 12, Plan F2-9, 2 „F2-9b2“)
+  // -------------------------------------------------------------------------
+  //
+  // Katalog und Praxis in einer Liste (ohne Beschreibung). Alle Fehler über
+  // [BackendFailure]. Bilddateien (Storage) gehören nicht hierher (F2-9c1);
+  // hier nur die Zeilen von `exercise_images`.
+
+  /// Alle sichtbaren Übungen mit Bildzeilen, ohne Beschreibung; liest die
+  /// Gesamtzahl mit und lädt seitenweise nach, nie still gekürzt.
+  Future<List<ExerciseRecord>> loadExercises();
+
+  /// Eine Übung vollständig (mit Beschreibung, `updatedAt` als Text und
+  /// Bildzeilen); `null`, wenn es sie nicht gibt oder sie nicht sichtbar ist.
+  Future<ExerciseRecord?> loadExercise(String id);
+
+  /// Legt die Übung an (direktes `INSERT` mit Client-ID, nur freigegebene
+  /// Spalten, nie `is_example`). `23505` nach verlorener Antwort: nachlesen;
+  /// bei gleichem Inhalt gilt es als Erfolg, sonst `conflict`. Liefert die
+  /// gespeicherte Übung (mit `updatedAt`).
+  Future<ExerciseRecord> createExercise(ExerciseForm form, String practiceId);
+
+  /// Ändert die Übung nur, wenn `updated_at` noch [expectedUpdatedAt] (Text) ist.
+  /// Trifft es keine Zeile: nachlesen; gleicher Inhalt = Erfolg (verlorene
+  /// Antwort), sonst `conflict`. Liefert die gespeicherte Übung.
+  Future<ExerciseRecord> updateExercise(
+    ExerciseForm form,
+    String expectedUpdatedAt,
+  );
+
+  /// Patienten der Praxis mit aktuellem Plan, Phasen, aktueller Phase und der
+  /// Angabe, ob [exerciseId] schon im Plan steht (alle Statuswerte, die
+  /// Anzeige blendet „Zugang gelöscht“ aus).
+  Future<List<AssignTarget>> loadAssignTargets(String exerciseId);
+
+  /// `assign_exercise`: alles oder nichts. Bei Ablehnung mit Liste wirft sie
+  /// [AssignFailure]. Eine Wiederholung mit denselben `item_id`s legt nichts
+  /// doppelt an.
+  Future<void> assignExercise(AssignRequest request);
+
+  /// Bildzeile anlegen (die Datei liegt schon im Speicher). Pfad und Ersteller
+  /// setzt der Server. `23505` bei gleicher Zeile = Erfolg.
+  Future<void> addExerciseImage(String exerciseId, ExerciseImageInfo image);
+
+  /// Lage, Reihenfolge und Beschreibung einer Bildzeile ändern.
+  Future<void> updateExerciseImage(ExerciseImageInfo image);
+
+  /// Bildzeile löschen (idempotent). Die Datei löscht F2-9c1 danach.
+  Future<void> removeExerciseImage(String imageId);
 }

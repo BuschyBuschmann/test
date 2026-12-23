@@ -25,6 +25,10 @@ SELECT t.throws(format('SELECT public.set_main_physio(%L, %L)', t.id('pat_a1'), 
 SELECT t.throws(format('SELECT public.mark_question_discussed(%L, true)', t.id('q_pat_a1')), '42501', 'Patient: mark_question_discussed (eigene Frage) -> 42501', 'not_allowed');
 SELECT t.throws(format('SELECT public.mark_warnings_seen(%L, ARRAY[]::uuid[])', t.id('pat_a1')), '42501', 'Patient: mark_warnings_seen (eigene ID) -> 42501', 'not_allowed');
 SELECT t.throws(format('SELECT public.start_new_injury(%L, %L, NULL, ''X'', NULL, %L)', t.id('pat_a1'), gen_random_uuid(), t.today()), '42501', 'Patient: start_new_injury (eigene ID) -> 42501', 'not_allowed');
+SELECT t.throws(format('SELECT public.assign_exercise(%L, ''[]'')', t.id('ex_cat1')), '42501', 'Patient: assign_exercise -> 42501', 'not_allowed');
+SELECT t.throws(format('SELECT public.assign_exercise(%L, NULL)', t.id('ex_a1')), '42501', 'Patient mit ungueltigem Payload: assign_exercise zuerst 42501', 'not_allowed');
+SELECT t.throws(format('SELECT public.replace_exercise_image(%L, gen_random_uuid())', t.id('img_a1')), '42501', 'Patient: replace_exercise_image -> 42501', 'not_allowed');
+SELECT t.throws('SELECT public.replace_exercise_image(NULL, NULL)', '42501', 'Patient mit NULL: replace_exercise_image zuerst 42501', 'not_allowed');
 SELECT t.is(public.redeem_invitation('ABCDE-FGHJK'), 'not_allowed', 'Patient (gebunden): redeem_invitation -> not_allowed');
 -- falsche Rolle: Physio ruft Patienten-RPCs
 SELECT t.as_user(t.id('phys_a1'));
@@ -44,6 +48,7 @@ SELECT t.throws(format('SELECT public.set_main_physio(%L, NULL)', t.id('pat_a1')
 SELECT t.throws(format('SELECT public.mark_question_discussed(%L, NULL)', t.id('q_pat_a1')), '42501', 'Patient mit NULL: mark_question_discussed zuerst 42501', 'not_allowed');
 SELECT t.throws(format('SELECT public.mark_warnings_seen(%L, NULL)', t.id('pat_a1')), '42501', 'Patient mit NULL: mark_warnings_seen zuerst 42501', 'not_allowed');
 SELECT t.throws(format('SELECT public.start_new_injury(%L, NULL, NULL, '''', NULL, NULL)', t.id('pat_a1')), '42501', 'Patient mit leeren Werten: start_new_injury zuerst 42501', 'not_allowed');
+SELECT t.throws(format('SELECT public.assign_exercise(%L, ''[]'')', t.id('ex_a1')), '42501', 'Patient: assign_exercise zuerst 42501, nicht invalid_payload', 'not_allowed');
 SELECT t.throws(format('SELECT public.save_plan(%L, 1, NULL)', t.id('pat_a1')), '42501', 'Patient mit ungueltigem Payload: save_plan zuerst 42501');
 SELECT t.throws(format('SELECT public.submit_session_checkup(%L, %L, %L, 9, NULL)', gen_random_uuid(), t.id('ts_pat_a3'), t.today()), '42501', 'Patient, fremde Session, ungueltige Werte: submit_session_checkup zuerst 42501', 'foreign_training_session');
 SELECT t.throws(format('SELECT public.submit_session_checkup(%L, %L, %L, 0, ''{}'')', gen_random_uuid(), t.id('ts_pat_a3'), t.today() - 5), '42501', 'Patient, fremde Session, abweichender Tag und ungueltige Werte: zuerst foreign_training_session (kein Orakel)', 'foreign_training_session');
@@ -55,6 +60,8 @@ SELECT t.throws(format('SELECT public.set_main_physio(%L, %L)', t.id('pat_a1'), 
 SELECT t.throws(format('SELECT public.mark_question_discussed(%L, true)', t.id('q_pat_a1')), '42501', 'anon: mark_question_discussed -> 42501 (kein EXECUTE)');
 SELECT t.throws(format('SELECT public.mark_warnings_seen(%L, ARRAY[]::uuid[])', t.id('pat_a1')), '42501', 'anon: mark_warnings_seen -> 42501 (kein EXECUTE)');
 SELECT t.throws(format('SELECT public.start_new_injury(%L, %L, NULL, ''X'', NULL, %L)', t.id('pat_a1'), gen_random_uuid(), t.today()), '42501', 'anon: start_new_injury -> 42501 (kein EXECUTE)');
+SELECT t.throws(format('SELECT public.assign_exercise(%L, ''[]'')', t.id('ex_a1')), '42501', 'anon: assign_exercise -> 42501 (kein EXECUTE)');
+SELECT t.throws(format('SELECT public.replace_exercise_image(%L, gen_random_uuid())', t.id('img_a1')), '42501', 'anon: replace_exercise_image -> 42501 (kein EXECUTE)');
 SELECT t.throws(format('SELECT public.submit_daily_checkup(%L, %L, 3, 3, 3, 0, ''none'', 3)', gen_random_uuid(), t.today()), '42501', 'anon: submit_daily_checkup -> 42501 (kein EXECUTE)');
 SELECT t.throws(format('SELECT public.ask_physio(%L, ''Frage'')', gen_random_uuid()), '42501', 'anon: ask_physio -> 42501 (kein EXECUTE)');
 SELECT t.throws(format('SELECT public.submit_session_checkup(%L, %L, %L, 3, ''[]'')', gen_random_uuid(), t.id('ts_pat_a1'), t.today()), '42501', 'anon: submit_session_checkup -> 42501 (kein EXECUTE)');

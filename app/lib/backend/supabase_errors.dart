@@ -103,6 +103,61 @@ BackendFailure failureFromAuth(AuthException e) {
   return BackendFailure(kind, httpStatus: http, message: e.message);
 }
 
+/// Abbildung eines Fehlers der Storage-API (Bilder, Plan F2-9). Der Meldungstext
+/// des Servers wird **nie** übernommen (er kann Dateipfade nennen); stattdessen
+/// ein fester Schlüssel: `storage_too_large` (413), `storage_type` (415 bzw.
+/// MIME-Typ), `not_allowed` (403, Richtlinie), `storage_not_found` (404), sonst
+/// `storage_error`. Ohne Statuscode: unklar ([FailureKind.timeout]).
+BackendFailure failureFromStorage(StorageException e) {
+  final int? http = int.tryParse(e.statusCode ?? '');
+  final String text = '${e.message} ${e.error ?? ''}'.toLowerCase();
+  if (http == 401) {
+    return const BackendFailure(
+      FailureKind.auth,
+      httpStatus: 401,
+      message: 'storage_unauthorized',
+    );
+  }
+  if (http == 413 || text.contains('exceeded the maximum allowed size')) {
+    return const BackendFailure(
+      FailureKind.rejected,
+      httpStatus: 413,
+      message: 'storage_too_large',
+    );
+  }
+  if (http == 415 || text.contains('mime type')) {
+    return const BackendFailure(
+      FailureKind.rejected,
+      httpStatus: 415,
+      message: 'storage_type',
+    );
+  }
+  if (http == 403 ||
+      text.contains('row-level security') ||
+      text.contains('unauthorized')) {
+    return const BackendFailure(
+      FailureKind.rejected,
+      httpStatus: 403,
+      message: 'not_allowed',
+    );
+  }
+  if (http == 404) {
+    return const BackendFailure(
+      FailureKind.rejected,
+      httpStatus: 404,
+      message: 'storage_not_found',
+    );
+  }
+  if (http == null) {
+    return const BackendFailure(FailureKind.timeout, message: 'storage_error');
+  }
+  return BackendFailure(
+    _kindOfHttp(http),
+    httpStatus: http,
+    message: 'storage_error',
+  );
+}
+
 /// Führt [operation] aus und bildet jede Exception auf [BackendFailure] ab.
 /// [BindingLostException] und [BackendFailure] bleiben unverändert. Unbekannte
 /// Ausnahmen (Netzwerkfehler der Plattform, die nur im jeweiligen Paket
@@ -122,6 +177,8 @@ Future<T> guardBackend<T>(
     throw failureFromPostgrest(e);
   } on AuthException catch (e) {
     throw failureFromAuth(e);
+  } on StorageException catch (e) {
+    throw failureFromStorage(e);
   } on TimeoutException {
     throw const BackendFailure(FailureKind.timeout, message: 'timeout');
   } on UnreadableDataException catch (e) {

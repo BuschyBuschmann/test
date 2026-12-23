@@ -255,9 +255,13 @@ CREATE OR REPLACE FUNCTION t.signs(p_patient text) RETURNS text LANGUAGE sql STA
     FROM public.warning_signs ws WHERE ws.patient_id = t.id(p_patient)
 $$;
 
+-- Pfad eines Uebungsbildes (wie der Server ihn setzt): <practice>/<exercise>/<image>.jpg
+CREATE OR REPLACE FUNCTION t.image_path(p_practice text, p_exercise text, p_image text) RETURNS text
+LANGUAGE sql IMMUTABLE AS $$ SELECT t.id(p_practice)::text || '/' || t.id(p_exercise)::text || '/' || t.id(p_image)::text || '.jpg' $$;
+
 -- Basis-Fixture: 2 Praxen, 3 Physios, Uebungen, Vorlagen, 4 Patienten (3 gebunden) mit Daten
 -- (Session, Ergebnis, Check-up samt Position, Tages-Check-up mit Warnzeichen und eine Frage je
--- gebundenem Patienten; ab L7 eine Notiz je Patient). Nur Testdaten.
+-- gebundenem Patienten; ab L7 eine Notiz je Patient; ab L8 je ein Bild der Uebungen ex_a1 und ex_b1: img_a1, img_b1). Nur Testdaten.
 CREATE OR REPLACE FUNCTION t.seed_base() RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
   r text;
@@ -302,6 +306,12 @@ BEGIN
     (t.id('tpl_b'), t.id('practice_b'), 'Vorlage B', 'Ruecken', false, jsonb_build_object('phases', jsonb_build_array(
        jsonb_build_object('title', 'Start', 'planned_weeks', 4, 'items', jsonb_build_array(
          jsonb_build_object('exercise_id', t.id('ex_b1'), 'sets', 3, 'reps', 10))))));
+
+  -- ein Bild der Praxisuebung ex_a1 (L8; Pfad und Rolle setzt der Server, Sitzung ist privilegiert)
+  INSERT INTO public.exercise_images (id, exercise_id, kind, position, alt_text)
+  VALUES (t.id('img_a1'), t.id('ex_a1'), 'start', 0, 'Ausgangsposition im Stand');
+  INSERT INTO public.exercise_images (id, exercise_id, kind, position)
+  VALUES (t.id('img_b1'), t.id('ex_b1'), 'other', 0);
 
   PERFORM t.create_patient('phys_a1', 'pat_a1', 'Anna', 'Knie', 'tpl_ex');
   PERFORM t.create_patient('phys_a2', 'pat_a2', 'Ben', 'Schulter');

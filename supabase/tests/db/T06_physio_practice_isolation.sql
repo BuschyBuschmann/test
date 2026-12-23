@@ -14,6 +14,7 @@ LATERAL (
   UNION ALL SELECT 'patients', id FROM public.patients WHERE practice_id = pr.pid
   UNION ALL SELECT 'exercises', id FROM public.exercises WHERE practice_id = pr.pid
   UNION ALL SELECT 'plan_templates', id FROM public.plan_templates WHERE practice_id = pr.pid
+  UNION ALL SELECT 'exercise_images', x.id FROM public.exercise_images x JOIN public.exercises e ON e.id = x.exercise_id WHERE e.practice_id = pr.pid
   UNION ALL SELECT 'injuries', x.id FROM public.injuries x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
   UNION ALL SELECT 'invitations', x.id FROM public.invitations x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid
   UNION ALL SELECT 'plans', x.id FROM public.plans x JOIN public.patients p ON p.id = x.patient_id WHERE p.practice_id = pr.pid

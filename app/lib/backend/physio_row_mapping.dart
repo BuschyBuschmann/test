@@ -1,9 +1,14 @@
 // Abbildung der Datenbankzeilen und RPC-Antworten des Physio-Bereichs (Plan
 // F2-7, 2 unten). Rein; wirft [UnreadableDataException] bei unbrauchbaren
 // Zeilen. Spalten stehen einzeln (Spalten-Grants, nie `select=*`).
+import 'dart:convert';
+
+import '../logic/exercise_image.dart';
+import '../logic/exercise_list.dart' hide kExerciseLocations;
 import '../logic/framework.dart';
 import '../logic/json_support.dart';
 import '../logic/plan_draft.dart' show ExerciseDefaults;
+import '../logic/text_trim.dart' show trimmedOrNull;
 import 'physio_backend.dart';
 
 /// Spalten der Sicht `v_patient_list` (Vertrag aus Migration 10).
@@ -51,6 +56,27 @@ const String kPatientNameColumns = 'id,first_name,last_name';
 const String kExerciseOptionColumns =
     'id,practice_id,name,is_example,materials,locations,default_sets,'
     'default_reps,default_duration_sec,default_weight_kg,pause_sec';
+
+/// Übung ohne Beschreibung (Liste) mit Bildzeilen; kein `storage_path`.
+const String kExerciseListColumns =
+    'id,practice_id,name,is_example,short_instruction,materials,locations,'
+    'default_sets,default_reps,default_duration_sec,default_weight_kg,'
+    'pause_sec,updated_at,exercise_images(id,kind,position,alt_text)';
+
+/// Übung vollständig (Baukasten).
+const String kExerciseDetailColumns =
+    'id,practice_id,name,description,is_example,short_instruction,materials,'
+    'locations,default_sets,default_reps,default_duration_sec,'
+    'default_weight_kg,pause_sec,updated_at,'
+    'exercise_images(id,kind,position,alt_text)';
+
+/// Bildzeile (ohne Pfad).
+const String kExerciseImageColumns = 'id,exercise_id,kind,position,alt_text';
+
+/// Plan, Phasen und Position der Zuweisungsziele.
+const String kAssignPlanColumns =
+    'id,patient_id,injury_id,current_phase_id,closed';
+const String kAssignPhaseColumns = 'id,plan_id,position,title';
 
 const String kTemplateColumns =
     'id,practice_id,name,injury_label,is_example,payload';
@@ -171,4 +197,68 @@ int intFromRpc(Object? answer, String function) {
     return intFromRpc(answer[function], function);
   }
   return unreadable('$function: Zahl erwartet');
+}
+
+ExerciseImageInfo exerciseImageFromRow(Json r) {
+  final ImageKind? kind = ImageKind.fromDb(reqString(r, 'kind'));
+  if (kind == null) unreadable('exercise_images.kind: unbekannter Wert');
+  return ExerciseImageInfo(
+    id: reqString(r, 'id'),
+    position: reqInt(r, 'position'),
+    kind: kind,
+    altText: trimmedOrNull(optStringOrNull(r, 'alt_text')),
+  );
+}
+
+/// Eine Übung aus [kExerciseListColumns] bzw. [kExerciseDetailColumns]. Die
+/// Bilder stehen sortiert (Position, ID); `updated_at` bleibt als Text,
+/// genau wie geliefert (Konfliktschutz, Plan F2-9, 1.2).
+ExerciseRecord exerciseRecordFromRow(Json r) {
+  final Object? stamp = r['updated_at'];
+  return ExerciseRecord(
+    id: reqString(r, 'id'),
+    name: reqString(r, 'name'),
+    practiceId: optStringOrNull(r, 'practice_id'),
+    description: optString(r, 'description', ''),
+    shortInstruction: optStringOrNull(r, 'short_instruction'),
+    isExample: optBool(r, 'is_example', false),
+    sets: optIntOrNull(r, 'default_sets'),
+    reps: optIntOrNull(r, 'default_reps'),
+    durationSec: optIntOrNull(r, 'default_duration_sec'),
+    weightKg: optDoubleOrNull(r, 'default_weight_kg'),
+    pauseSec: optIntOrNull(r, 'pause_sec'),
+    materials: optStringList(r, 'materials'),
+    locations: <String>[
+      for (final String l in optStringList(r, 'locations'))
+        if (kExerciseLocations.contains(l)) l,
+    ],
+    images: sortedImages(<ExerciseImageInfo>[
+      for (final Json i in optJsonList(r, 'exercise_images'))
+        exerciseImageFromRow(i),
+    ]),
+    updatedAt: stamp is String ? stamp : null,
+  );
+}
+
+/// Fehlerliste aus dem DETAIL von `assign_exercise`; `[]` bei unlesbarem oder
+/// fehlendem Text (dann gilt nur der Code der Meldung).
+List<AssignPatientError> assignErrorsFromDetail(String? detail) {
+  if (detail == null || detail.isEmpty) return const <AssignPatientError>[];
+  try {
+    final Object? decoded = jsonDecode(detail);
+    if (decoded is! List) return const <AssignPatientError>[];
+    final List<AssignPatientError> out = <AssignPatientError>[];
+    for (final Object? e in decoded) {
+      if (e is! Map) return const <AssignPatientError>[];
+      final Object? patient = e['patient_id'];
+      final Object? code = e['code'];
+      if (patient is! String || code is! String) {
+        return const <AssignPatientError>[];
+      }
+      out.add(AssignPatientError(patient, code));
+    }
+    return List<AssignPatientError>.unmodifiable(out);
+  } on FormatException {
+    return const <AssignPatientError>[];
+  }
 }

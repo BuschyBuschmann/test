@@ -24,6 +24,7 @@ import '../../ui/components/side_nav.dart';
 import '../../theme/cura_component_metrics.dart';
 import '../../theme/cura_typography.dart';
 import '../account/account_page.dart';
+import '../exercises/exercise_list_page.dart';
 import '../patients/patient_list_page.dart';
 import '../state/physio_scope.dart';
 import 'physio_chrome.dart';
@@ -84,7 +85,7 @@ class _PhysioShellState extends State<PhysioShell> {
         PhysioRoutes.of(d),
         (BuildContext context) => switch (d) {
           PhysioDestination.patients => const PatientListPage(),
-          PhysioDestination.exercises => const ExercisesPage(),
+          PhysioDestination.exercises => const ExerciseListPage(),
           PhysioDestination.messages => const MessagesPage(),
           PhysioDestination.account => const AccountPage(),
         },

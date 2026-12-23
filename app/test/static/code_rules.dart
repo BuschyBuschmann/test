@@ -27,6 +27,9 @@ const Set<String> kStatusTokenAllowlist = <String>{
   // Plan-Editor (F2-7d1, Brief 9.2): Rand 2 dp einer Position mit Prüffehler;
   // der Fehler steht zusätzlich als Symbol und Text in der Zeile (nie nur Farbe).
   'lib/ui/components/plan_item_row.dart',
+  // Übungs-Baukasten (F2-9b3, Brief E-V3-12 4.3): Warnsymbol der Bildzeile
+  // „Hochladen fehlgeschlagen“; der Fehler steht zusätzlich als Wort.
+  'lib/ui/components/image_draft_row.dart',
 };
 
 /// Regel 5: Dateien, die `lead`/`reward` (Füllfarben) als Textfarbe verwenden

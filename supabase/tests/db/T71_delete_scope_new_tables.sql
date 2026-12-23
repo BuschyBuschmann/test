@@ -27,3 +27,10 @@ SELECT t.as_admin();
 SELECT t.is(t.count(format('SELECT 1 FROM public.%I WHERE %s AND patient_id = %L', d.tbl, d.cond, t.id('pat_a1'))), 0::bigint, d.tbl || ': geloescht') FROM deleted_tbl d;
 SELECT t.is(t.count(format('SELECT 1 FROM public.%I WHERE %s AND %s = %L', k.tbl, k.cond, CASE WHEN k.tbl = 'patients' THEN 'id' ELSE 'patient_id' END, t.id('pat_a1'))),
             k.n, k.tbl || ': bleibt bei der Praxis') FROM kept_before k;
+-- L8: Uebungen und Uebungsbilder gehoeren der Praxis (kein Patientenbezug): delete_my_data laesst sie stehen;
+-- die Bildzeile bleibt, der Patient liest sie nicht mehr (Bindung weg, Status access_deleted)
+SELECT t.is(t.count('SELECT 1 FROM public.exercise_images'), 2::bigint, 'exercise_images: beide Bilder der Praxen bleiben nach delete_my_data');
+SELECT t.is(t.count('SELECT 1 FROM public.exercises WHERE practice_id IS NOT NULL'), 3::bigint, 'exercises der Praxen bleiben nach delete_my_data');
+SELECT t.as_user(t.id('anon_a1'), true);
+SELECT t.is(t.count('SELECT 1 FROM public.exercise_images'), 0::bigint, 'nach delete_my_data liest die alte Sitzung keine Bilder');
+SELECT t.is(app.can_read_exercise_image(t.image_path('practice_a', 'ex_a1', 'img_a1')), false, 'nach delete_my_data: kein Zugriff auf Bilddateien');

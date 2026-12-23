@@ -21,6 +21,7 @@ import '../../logic/backend_failure.dart';
 import '../../logic/clock.dart';
 import '../../logic/physio_error_kind.dart';
 import '../../logic/text_trim.dart';
+import 'exercise_list_controller.dart';
 import 'patient_list_controller.dart';
 import 'physio_errors.dart';
 
@@ -102,6 +103,9 @@ class PhysioSession extends ChangeNotifier {
   /// Patientenliste (lebt so lange wie die Sitzung).
   late final PatientListController patients;
 
+  /// Übungsliste (Quelle, Suche und Filter bleiben innerhalb der Sitzung).
+  late final ExerciseListController exercises = ExerciseListController(this);
+
   StreamSubscription<PhysioAuthEvent>? _events;
   final Set<SessionBound> _bound = <SessionBound>{};
 
@@ -139,6 +143,7 @@ class PhysioSession extends ChangeNotifier {
   void _discardAll() {
     _generation++;
     patients.discard();
+    exercises.discard();
     for (final SessionBound s in List<SessionBound>.of(_bound)) {
       s.discard();
     }

@@ -40,6 +40,24 @@ enum PhysioErrorKind {
   /// Eingabewert fehlt oder ist `NULL` (`invalid_value`).
   invalidValue,
 
+  /// Plan ohne Phase (`no_phase`, `assign_exercise`, Migration 12).
+  noPhase,
+
+  /// Mehr Bilder als erlaubt (`image_limit`, Migration 12).
+  imageLimit,
+
+  /// Mehr Materialeinträge als erlaubt (`too_many_materials`).
+  tooManyMaterials,
+
+  /// Wird noch gebraucht (Fremdschlüssel, `23503`): z. B. Übung in Plänen.
+  inUse,
+
+  /// Datei zu groß für den Speicher (Storage, 413).
+  fileTooLarge,
+
+  /// Dateityp nicht erlaubt (Storage, 415 bzw. `invalid_mime_type`).
+  fileTypeNotAllowed,
+
   /// 5xx oder vorübergehend nicht erreichbar.
   server,
   unknown,
@@ -94,6 +112,18 @@ PhysioErrorKind physioErrorKindOf(
       _says(failure, 'local_day_mismatch')) {
     return PhysioErrorKind.invalidLocalDay;
   }
+  if (_says(failure, 'no_phase')) return PhysioErrorKind.noPhase;
+  if (_says(failure, 'image_limit')) return PhysioErrorKind.imageLimit;
+  if (_says(failure, 'too_many_materials')) {
+    return PhysioErrorKind.tooManyMaterials;
+  }
+  if (_says(failure, 'storage_too_large') || failure.httpStatus == 413) {
+    return PhysioErrorKind.fileTooLarge;
+  }
+  if (_says(failure, 'storage_type') || failure.httpStatus == 415) {
+    return PhysioErrorKind.fileTypeNotAllowed;
+  }
+  if (failure.sqlState == '23503') return PhysioErrorKind.inUse;
   if (_says(failure, 'invalid_text')) return PhysioErrorKind.invalidText;
   if (_says(failure, 'text_too_long')) return PhysioErrorKind.textTooLong;
   if (_says(failure, 'invalid_value')) return PhysioErrorKind.invalidValue;

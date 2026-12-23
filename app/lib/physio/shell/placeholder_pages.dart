@@ -1,4 +1,4 @@
-// Platzhalterseiten (Ergänzung 6, 5): „Übungen“ und „Chats“ mit je einer
+// Platzhalterseite (Ergänzung 6, 5): „Chats“ mit einer
 // `NoticeCard info`, ohne Aktion und ohne Manny, mit Überschrift Ebene 1. Dazu
 // die Rückzeile der Unterseiten.
 import 'package:flutter/widgets.dart';
@@ -62,18 +62,6 @@ class _InfoPage extends StatelessWidget {
         ],
       ),
     ),
-  );
-}
-
-class ExercisesPage extends StatelessWidget {
-  const ExercisesPage({super.key});
-
-  @override
-  Widget build(BuildContext context) => _InfoPage(
-    title: SP.navExercises,
-    noticeTitle: SP.exercisesPlaceholderTitle,
-    noticeBody: SP.exercisesPlaceholderBody,
-    icon: CuraIcons.dumbbell,
   );
 }
 

@@ -82,7 +82,7 @@ void main() {
       expect(tester.getSize(find.byType(SideNav)).width, 240);
     });
 
-    testWidgets('Zielwechsel: Übungen und Chats zeigen den Platzhalter', (
+    testWidgets('Zielwechsel: Übungen zeigt die Liste, Chats den Platzhalter', (
       WidgetTester tester,
     ) async {
       final PhysioSession s = (await tester.runAsync(
@@ -91,7 +91,7 @@ void main() {
       await pumpPhysio(tester, s);
       await tester.tap(find.text(SP.navExercises));
       await pumpFrames(tester, 5);
-      expect(find.text(SP.exercisesPlaceholderTitle), findsOneWidget);
+      expect(find.text(SP.exNew), findsOneWidget);
       await tester.tap(find.text(SP.navChats));
       await pumpFrames(tester, 5);
       expect(find.text(SP.chatsPlaceholderTitle), findsOneWidget);

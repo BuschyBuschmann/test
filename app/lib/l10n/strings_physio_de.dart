@@ -127,11 +127,6 @@ abstract final class SP {
   static const String chatsPlaceholderTitle = 'Chats kommen später';
   static const String messagesPlaceholderBody =
       'Nachrichten an Patienten sind in dieser Version noch nicht möglich.';
-  static const String exercisesPlaceholderTitle =
-      'Der Übungs-Baukasten kommt später';
-  static const String exercisesPlaceholderBody =
-      'Beim Bearbeiten eines Plans kannst du schon Übungen aus dem Katalog '
-      'und aus deiner Praxis hinzufügen.';
 
   // -------------------------------------------------------------------------
   // Liste (Brief 6)
@@ -1287,4 +1282,338 @@ abstract final class SP {
     final String base = '$day. ${monthsShort[month - 1]}';
     return year == currentYear ? base : '$base $year';
   }
+
+  // -------------------------------------------------------------------------
+  // Übungen: Liste, Katalog, Baukasten, Zuweisung, Vorschau (L8, Brief
+  // E-V3-12, F2-9b3). Wortlaute [Vorschlag] gelten mit der Freigabe des
+  // Briefs. Zahlen in Texten sind Platzhalter; Grenzen und MB kommen aus
+  // Konstanten der Logik. Bilder-Texte, die erst F2-9c1 verdrahtet, stehen
+  // schon hier, damit die Bausteine vollständig sind.
+  // -------------------------------------------------------------------------
+  static const String exNew = 'Neue Übung';
+  static const String exSourceLabel = 'Quelle';
+  static const String exSourceAll = 'Alle';
+  static const String exSourcePractice = 'Deine Praxis';
+  static const String exSourceCatalog = 'Katalog';
+  static String exSourceState(String name, bool selected) =>
+      selected ? '$name, ausgewählt' : name;
+  static const String exGroupPractice = 'Deine Praxis';
+  static const String exGroupCatalog = 'Katalog von CuraOne';
+  static const String exListLabel = 'Übungen';
+  static const String exFilter = 'Filter';
+  static String exFilterCount(int n) => 'Filter · $n';
+  static String exFilterSemantics(int n) =>
+      n == 0 ? exFilter : 'Filter, $n aktiv';
+  static const String exFilterReset = 'Filter zurücksetzen';
+  static const String exFilterPlace = 'Ort';
+  static const String exFilterImage = 'Bild';
+  static const String exImageAll = 'Alle';
+  static const String exImageWith = 'Mit Bild';
+  static const String exImageWithout = 'Ohne Bild';
+  static String exFilterLine(List<String> places, String? image) => <String>[
+    if (places.isNotEmpty) '$exFilterPlace: ${places.join(', ')}',
+    ?image,
+  ].join(valueSeparator);
+  static const String exNoDefaults = 'Keine Vorgaben';
+  static const String exNoOwn = 'Noch keine eigenen Übungen';
+  static const String exNoMatchFilter =
+      'Mit diesen Filtern gibt es keine Übung.';
+  static const String exNoMatchSource = 'Hier gibt es keine Übung.';
+  static const String exListLoading = 'Übungen werden geladen';
+  static const String exListFailed = 'Übungen konnten nicht geladen werden';
+  static const String exColExercise = 'Übung';
+  static const String exColScope = 'Umfang';
+  static const String exColMaterial = 'Material';
+  static const String exColPlace = 'Ort';
+  static const String exWithImage = 'mit Bild';
+  static String exCountPlain(int total, int own) =>
+      '$total ${exercisesWord(total)} · '
+      '${own == 0 ? 'keine aus deiner Praxis' : '$own aus deiner Praxis'}';
+  static const String exOwnTail = ' aus deiner Praxis';
+  static const String exOwnNone = 'keine aus deiner Praxis';
+
+  /// „Kniebeuge am Stuhl, 3 Sätze zu 12 Wiederholungen, Material Stuhl, Ort
+  /// Zuhause, Beispiel, mit Bild“ (Brief 8, Semantik der Liste).
+  static String exRowSemantics({
+    required String name,
+    String? scope,
+    List<String> materials = const <String>[],
+    List<String> places = const <String>[],
+    bool example = false,
+    bool withImage = false,
+  }) => <String>[
+    name,
+    ?scope,
+    if (materials.isNotEmpty) 'Material ${materials.join(', ')}',
+    if (places.isNotEmpty) 'Ort ${places.map(locationLabel).join(', ')}',
+    if (example) exampleChip,
+    if (withImage) exWithImage,
+  ].join(listJoin);
+  static String exSavedAnnounce(String name) => '$name, gespeichert';
+
+  // Katalog-Übung (nur lesen)
+  static const String exCatalogTitle = 'Katalog-Übung';
+  static const String exCatalogBody =
+      'Diese Übung gehört CuraOne und lässt sich nicht ändern. Lege eine '
+      'Kopie in deiner Praxis an, um sie anzupassen.';
+  static const String exCopyAction = 'Kopie anlegen';
+  static String exCopyName(String name) => '$name (Kopie)';
+  static String exCopyHint(String name) =>
+      'Kopie von $name. Bilder werden nicht übernommen.';
+  static const String exDescriptionHeading = 'Beschreibung';
+  static const String exNoValues = 'Keine Vorgaben';
+
+  // Baukasten
+  static const String exEditTitle = 'Übung ändern';
+  static const String exOwnSubtitle = 'Übung deiner Praxis';
+  static const String exChangesApply =
+      'Änderungen gelten für alle Pläne, in denen die Übung steht.';
+  static const String exSectionExercise = 'Übung';
+  static const String exSectionImages = 'Bilder';
+  static const String exSectionValues = 'Vorgaben';
+  static const String exSectionMaterial = 'Material';
+  static const String exSectionPlace = 'Ort';
+  static const String exSectionAssign = 'Zuweisen';
+  static const String exNameLabel = 'Name';
+  static const String exDescLabel = 'Beschreibung';
+  static const String exDescHelp =
+      'Ausgangsposition, Ablauf und worauf der Patient achten soll';
+  static const String exShortLabel = 'Kurzanleitung für die Session';
+  static const String exShortHelp =
+      'Erscheint in der Session unter dem Namen. Ein bis zwei kurze Sätze.';
+  static const String exRequired = 'Pflichtfeld';
+  static String exRequiredLabel(String label) => '$label, $exRequired';
+  static const String exValuesHelp =
+      'Diese Werte übernimmt der Plan, wenn du die Übung hinzufügst. Leer '
+      'lassen, wenn nichts vorgegeben ist.';
+  static const String exMaterialAdd = 'Material hinzufügen';
+  static const String exMaterialHelp = 'Zum Beispiel Stuhl oder Theraband';
+  static String exMaterialRemove(String m) => '$m entfernen';
+  static String exMaterialAdded(String m) => '$m hinzugefügt';
+  static String exMaterialRemoved(String m) => '$m entfernt';
+  static String exMaterialChipLabel(String m) => '$m, entfernen';
+  static String exMaterialDuplicate(String m) => '$m ist schon dabei';
+  static const String exMaterialSuggestions = 'Schon verwendet';
+  static String exMaterialSuggestionAdd(String m) => '$m hinzufügen';
+  static const String exMaterialListLabel = 'Material';
+  static const String exPlaceHelp = 'Wo der Patient die Übung machen kann';
+  static const String exPlaceGroup = 'Ort, Mehrfachauswahl';
+  static const String exSelectedMark = 'Ausgewählt';
+  static String exPlaceTileLabel(String place, bool selected) =>
+      selected ? '$place, $exSelectedMark' : place;
+  static const String exUnsaved = 'Nicht gespeichert';
+  static const String exPreviewShow = 'Vorschau ansehen';
+
+  // Zeichenzähler
+  static String exCharsLeft(int left) => '$left Zeichen übrig';
+  static String exTooLong(int over) => over == 1
+      ? 'Zu lang: 1 Zeichen zu viel'
+      : 'Zu lang: $over Zeichen zu viel';
+
+  // Bilder (Anzeige und Zustände; Auswahl und Upload verdrahtet F2-9c1)
+  static String exImagesCount(int n, int max) =>
+      n == 1 && max == 1 ? '1 von 1 Bild' : '$n von $max Bildern';
+  static String exImagesRule(int mb) =>
+      'JPEG, PNG oder WebP, höchstens $mb\u00A0MB';
+  static const String exImagesFirstHint =
+      'Das erste Bild erscheint in der Liste und in der Session.';
+  static const String exImageAdd = 'Bild hinzufügen';
+  static String exImageLimitHint(int max) =>
+      'Eine Übung hat höchstens $max Bilder';
+  static String exImageTitle(int n) => 'Bild $n';
+  static String exImageTitleMain(int n) => 'Bild $n · Titelbild';
+  static const String exImageStored = 'Gespeichert';
+  static const String exImagePending = 'Noch nicht hochgeladen';
+  static const String exImageRunning = 'Wird hochgeladen';
+  static const String exImageFailed = 'Hochladen fehlgeschlagen';
+  static const String exImageCancelled = 'Hochladen abgebrochen';
+  static const String exImageReplacing = 'Wird beim Speichern ersetzt';
+  static const String exImageCancel = 'Hochladen abbrechen';
+  static const String exImageReplace = 'Bild ersetzen';
+  static const String exImageRemove = 'Bild entfernen';
+  static const String exImageRemoved = 'Bild entfernt';
+  static const String exImageNoAlt = 'ohne Beschreibung';
+  static const String exImageAltLabel = 'Bildbeschreibung';
+  static const String exImageAltHelp =
+      'Für Screenreader. Beschreibe, was zu sehen ist, zum Beispiel die '
+      'Ausgangsposition.';
+  static String exImageRowSemantics(int n, int total, String state) =>
+      'Bild $n von $total, $state. Doppeltippen zum Bearbeiten';
+  static const String exImageCauseOffline = offlineTitle;
+  static const String exImageCauseTooLarge = 'Datei zu groß';
+  static String exImageProgress(int n, int total) =>
+      'Bild $n von $total wird hochgeladen';
+  static const String exImageWait = 'Warte, bis die Bilder hochgeladen sind';
+  static String exFileTooLarge(String name, int mb) =>
+      '$name ist zu groß. Erlaubt sind höchstens $mb\u00A0MB.';
+  static String exFileFormat(String name) =>
+      '$name hat ein nicht unterstütztes Format. Erlaubt sind JPEG, PNG und '
+      'WebP.';
+  static String exFileUnreadable(String name) =>
+      '$name lässt sich nicht lesen.';
+  static String exFileOverLimit(int n, int max) => n == 1
+      ? '1 Bild wurde nicht hinzugefügt. Eine Übung hat höchstens $max Bilder.'
+      : '$n Bilder wurden nicht hinzugefügt. Eine Übung hat höchstens $max '
+            'Bilder.';
+  static String exImagesAdded(int n) =>
+      n == 1 ? '1 Bild hinzugefügt' : '$n Bilder hinzugefügt';
+  static String exImageMoved(int n, int to) =>
+      'Bild $n nach ${to < n ? 'oben' : 'unten'} verschoben, jetzt Bild $to';
+  static const String exMessageClose = 'Meldung schließen';
+  static const String exImagesAllUploaded = 'Alle Bilder hochgeladen';
+  static String exImagesFailedCount(int n) => n == 1
+      ? '1 Bild konnte nicht hochgeladen werden'
+      : '$n Bilder konnten nicht hochgeladen werden';
+  static String exImagePanelAlt(int n, int total, String text) =>
+      'Bild $n von $total: $text';
+  static const String exMoveUpAtStart = moveUpAtStart;
+
+  // Zuweisen
+  static const String exAssignHelp =
+      'Optional. Die Übung erscheint am Ende der gewählten Phase im Plan der '
+      'Patienten.';
+  static const String exPatientsPick = 'Patienten wählen';
+  static const String exPatientsChange = 'Patienten ändern';
+  static const String exPatientsTitle = 'Patienten';
+  static String exSelectedCount(int n) => '$n ausgewählt';
+  static const String exApply = 'Übernehmen';
+  static const String exNoPhase = 'Plan ohne Phase';
+  static const String exAlreadyInPlan = 'Schon im Plan';
+  static String exPhaseOf(String name) => 'Phase von $name';
+  static const String exUnassign = 'Nicht zuweisen';
+  static const String exStartNow = 'Damit anfangen';
+  static const String exStartNowOn = 'Der Patient sieht die Übung sofort.';
+  static const String exStartNowOff =
+      'Die Übung ist vorbereitet und erscheint später.';
+  static const String exWithPhaseExplain =
+      'Mit Phase: Die Übung erscheint, sobald der Patient die gewählte Phase '
+      'erreicht.';
+  static String exAssignLine(int phase, String title, String effect) =>
+      'Phase $phase · $title · $effect';
+  static const String exEffectNow = 'ab sofort';
+  static String exEffectDate(String date) => 'ab $date';
+  static String exEffectPhase(int phase) => 'mit Phase $phase';
+  static String exEffectLater(int phase) => 'sobald Phase $phase erreicht ist';
+  static const String exEffectEarlier = 'nicht in Heute';
+  static const String exEffectChoose = 'Datum oder Phase wählen';
+  static const String exEffectNoDate = 'Datum fehlt';
+
+  /// Umfang gesprochen: „3 Sätze zu 12 Wiederholungen“.
+  static String exScopeSpoken({
+    int? sets,
+    int? reps,
+    int? durationSec,
+    double? weightKg,
+    int? pauseSec,
+  }) => <String>[
+    if (sets != null && reps != null)
+      '${sets == 1 ? '1 Satz' : '$sets Sätze'} zu '
+          '${reps == 1 ? '1 Wiederholung' : '$reps Wiederholungen'}'
+    else if (sets != null)
+      sets == 1 ? '1 Satz' : '$sets Sätze'
+    else if (reps != null)
+      reps == 1 ? '1 Wiederholung' : '$reps Wiederholungen',
+    if (durationSec != null) '$durationSec Sekunden je Satz',
+    if (weightKg != null) SP.weightKg(weightKg),
+    if (pauseSec != null) 'Pause $pauseSec Sekunden',
+  ].join(listJoin);
+  static String exWillAssign(int n) => n == 1
+      ? 'Ein Patient wird beim Speichern zugewiesen.'
+      : '$n Patienten werden beim Speichern zugewiesen.';
+  static const String exSearchPatient = searchLabel;
+  static const String exNoPatients = 'Keine Patienten in deiner Praxis';
+  static const String exTargetsLoading = 'Patienten werden geladen';
+  static const String exTargetsFailed =
+      'Patienten konnten nicht geladen werden';
+  static String exPatientBlock(String reason) => reason;
+  static const String exBlockNoInjury = noInjury;
+  static const String exBlockNoPhase = exNoPhase;
+  static const String exBlockAccess = statusAccessDeleted;
+  static const String exBlockDeleting = statusDeleting;
+  static String exPatientRowLabel(
+    String name,
+    String? line,
+    bool selected,
+    int index,
+    int total,
+  ) =>
+      '$name${line == null ? '' : ', $line'}, '
+      '${selected ? 'ausgewählt' : 'nicht ausgewählt'}, ${index + 1} von $total';
+  static const String exDateMissingShort = 'fehlt';
+
+  // Speichern, Prüfung und Fehler
+  static const String exValidationTitle =
+      'Die Übung lässt sich noch nicht speichern';
+  static const String exIssueMissing = 'fehlt';
+  static String exIssueTooLong(int max) => 'höchstens $max Zeichen';
+  static const String exIssueNumber = issueNumber;
+  static const String exIssueWeight = issueWeight;
+  static String exIssueImages(int max) => 'höchstens $max Bilder';
+  static String exIssueLine(String field, String message) => '$field: $message';
+  static String exIssuePatient(String name) =>
+      'Patient $name, Phase: $exIssueMissing';
+  static const String exIssueRelease =
+      'Damit anfangen: Ab Datum oder Mit Phase wählen';
+  static const String exIssueDate = 'Datum: fehlt';
+  static const String exIssueDatePast = 'Datum: liegt in der Vergangenheit';
+  static String exIssuePatientBlocked(String name) =>
+      'Patient $name: kann nicht zugewiesen werden';
+  static const String exSaveFailed = 'Übung konnte nicht gespeichert werden';
+  static const String exSaving = 'Übung wird gespeichert';
+  static const String exSavedToast = 'Übung gespeichert';
+  static String exSavedAssigned(int n) => n == 1
+      ? 'Übung gespeichert und 1 Patient zugewiesen'
+      : 'Übung gespeichert und $n Patienten zugewiesen';
+  static String exImagesMissingTitle(int n) => n == 1
+      ? 'Übung gespeichert, 1 Bild fehlt'
+      : 'Übung gespeichert, $n Bilder fehlen';
+  static const String exImagesMissingBody =
+      'Versuche das Hochladen noch einmal.';
+  static const String exAssignPartialTitle =
+      'Übung gespeichert, Zuweisung nicht';
+  static String exAssignPartialBody(int n) =>
+      'Bei ${n == 1 ? '1 Patient' : '$n Patienten'} wurde nichts geändert. '
+      'Die Übung steht in deiner Praxis zur Verfügung.';
+  static const String exAssignFailedTitle = 'Zuweisung nicht möglich';
+  static const String exAssignFailedBody =
+      'Bei keinem Patienten wurde etwas geändert.';
+  static const String exAssignFailedFallback =
+      'Prüfe Phase und Plan der Patienten.';
+  static String exAssignReasonLine(String name, String reason) =>
+      '$name: $reason';
+  static const String exReasonPhaseGone = 'Die Phase gibt es nicht mehr';
+  static const String exReasonPlanClosed = 'Der Plan ist abgeschlossen';
+  static const String exReasonForeign =
+      'Der Patient gehört nicht zu deiner Praxis';
+  static const String exReasonNoPhase = 'Der Plan hat keine Phase';
+  static const String exReasonDatePast = 'Datum liegt in der Vergangenheit';
+  static const String exReasonOther = 'Zuweisung nicht möglich';
+  static const String exConflictTitle = 'Die Übung wurde inzwischen geändert';
+  static const String exConflictBody =
+      'Ein anderer Physio oder ein anderes Fenster hat die Übung gespeichert. '
+      'Lade sie neu, um weiterzuarbeiten. Deine Änderungen gehen dabei '
+      'verloren.';
+  static const String exReloadTitle = 'Übung neu laden?';
+  static const String exReloadBody =
+      'Deine Änderungen an dieser Übung gehen verloren.';
+  static const String exDiscardBody =
+      'Die Übung hat Änderungen, die noch nicht gespeichert sind.';
+  static const String exLoading = 'Übung wird geladen';
+  static const String exLoadFailed = 'Übung konnte nicht geladen werden';
+  static const String exNotFoundTitle = 'Übung nicht gefunden';
+
+  /// Brief: „Sie wurde gelöscht …“; Regel 10 verbietet „Sie“ am Satzanfang.
+  static const String exNotFoundBody =
+      'Die Übung wurde gelöscht oder gehört nicht zu deiner Praxis.';
+  static const String exSaveHintWait = exImageWait;
+  static const String exPreviewTitle = 'Vorschau';
+  static const String exPreviewHint = 'So sieht der Patient die Übung.';
+  static const String exPreviewList = 'Liste';
+  static const String exPreviewDetail = 'Detail';
+  static const String exPreviewSession = 'Session';
+  static const String exPreviewName = 'Name der Übung';
+  static const String exPreviewMode = 'Ansicht der Vorschau';
+  static const String exFilterTitle = 'Filter';
+  static const String exDoneFilter = done;
+  static const String exCountSep = valueSeparator;
 }

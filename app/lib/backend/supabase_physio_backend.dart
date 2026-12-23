@@ -14,6 +14,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../logic/account.dart' show SessionRefresh;
 import '../logic/backend_failure.dart';
 import '../logic/clock.dart' show LocalDay;
+import '../logic/exercise_assignment.dart';
+import '../logic/exercise_form.dart';
+import '../logic/exercise_image.dart';
+import '../logic/exercise_list.dart' hide kExerciseLocations;
 import '../logic/framework.dart';
 import '../logic/injury_history.dart';
 import '../logic/json_support.dart';
@@ -43,12 +47,17 @@ class SupabasePhysioBackend implements PhysioBackend {
   SupabasePhysioBackend(
     this._client, {
     this.requestTimeout = const Duration(seconds: 20),
+    this.exercisePageSize = 500,
   });
 
   final SupabaseClient _client;
 
   /// Zeitlimit je Anfrage (technischer Richtwert wie in der Patienten-App).
   final Duration requestTimeout;
+
+  /// Zeilen je Seite beim Laden der Übungen (PostgREST kappt bei `max_rows`,
+  /// 1000; die Liste lädt nach, bis die Gesamtzahl erreicht ist).
+  final int exercisePageSize;
 
   Future<T> _guard<T>(Future<T> Function() op) =>
       guardBackend<T>(op, timeout: requestTimeout);
@@ -62,6 +71,13 @@ class SupabasePhysioBackend implements PhysioBackend {
     FailureKind.rejected,
     sqlState: '42501',
     message: 'not_allowed',
+  );
+
+  /// Die Übung wurde inzwischen anders geändert (gleiche ID, anderer Inhalt).
+  static const BackendFailure _conflict = BackendFailure(
+    FailureKind.rejected,
+    sqlState: 'P0001',
+    message: 'conflict',
   );
 
   // -------------------------------------------------------------------------
@@ -849,4 +865,267 @@ class SupabasePhysioBackend implements PhysioBackend {
   Future<void> startNewInjury(NewInjuryRequest request) => _guard(() async {
     await _client.rpc('start_new_injury', params: request.toRpcParams());
   });
+
+  // -------------------------------------------------------------------------
+  // Übungen, Baukasten, Zuweisung (Migration 12, Plan F2-9, 2)
+  // -------------------------------------------------------------------------
+
+  @override
+  Future<List<ExerciseRecord>> loadExercises() => _guard(() async {
+    final Map<String, ExerciseRecord> out = <String, ExerciseRecord>{};
+    int from = 0;
+    while (true) {
+      final PostgrestResponse<PostgrestList> page = await _client
+          .from('exercises')
+          .select(kExerciseListColumns)
+          .order('name', ascending: true)
+          .order('id', ascending: true)
+          .range(from, from + exercisePageSize - 1)
+          .count(CountOption.exact);
+      final List<Json> rows = _rows(page.data);
+      for (final Json r in rows) {
+        final ExerciseRecord e = exerciseRecordFromRow(r);
+        out[e.id] = e;
+      }
+      from += rows.length;
+      // Weiter, bis die Gesamtzahl erreicht ist (nie still gekürzt); eine
+      // leere Seite beendet die Schleife, falls inzwischen Zeilen fehlen.
+      if (rows.isEmpty || from >= page.count) break;
+    }
+    return List<ExerciseRecord>.unmodifiable(out.values);
+  });
+
+  Future<ExerciseRecord?> _exerciseById(String id) async {
+    final List<Json> rows = _rows(
+      await _client
+          .from('exercises')
+          .select(kExerciseDetailColumns)
+          .eq('id', id)
+          .limit(1),
+    );
+    return rows.isEmpty ? null : exerciseRecordFromRow(rows.first);
+  }
+
+  @override
+  Future<ExerciseRecord?> loadExercise(String id) =>
+      _guard(() => _exerciseById(id));
+
+  @override
+  Future<ExerciseRecord> createExercise(ExerciseForm form, String practiceId) =>
+      _guard(() async {
+        try {
+          final List<Json> rows = _rows(
+            await _client
+                .from('exercises')
+                .insert(form.toInsertPayload(practiceId))
+                .select(kExerciseDetailColumns),
+          );
+          if (rows.isEmpty) {
+            // Angelegt wird ohne Antwortzeile nicht: Ergebnis unklar, die
+            // Wiederholung mit derselben ID ist sicher.
+            throw const BackendFailure(
+              FailureKind.timeout,
+              message: 'unknown_create_exercise_result',
+            );
+          }
+          return exerciseRecordFromRow(rows.first);
+        } on PostgrestException catch (e) {
+          if (e.code != '23505') rethrow;
+        }
+        // Die ID gibt es schon: eine frühere Antwort ging verloren (gleicher
+        // Inhalt = Erfolg), oder die ID gehört woanders hin.
+        final ExerciseRecord? existing = await _exerciseById(form.id);
+        if (existing == null || existing.practiceId != practiceId) {
+          throw _notAllowed;
+        }
+        if (form.sameContentAs(existing)) return existing;
+        throw _conflict;
+      });
+
+  @override
+  Future<ExerciseRecord> updateExercise(
+    ExerciseForm form,
+    String expectedUpdatedAt,
+  ) => _guard(() async {
+    final List<Json> rows = _rows(
+      await _client
+          .from('exercises')
+          .update(form.toUpdatePayload())
+          .eq('id', form.id)
+          .eq('updated_at', expectedUpdatedAt)
+          .select(kExerciseDetailColumns),
+    );
+    if (rows.isNotEmpty) return exerciseRecordFromRow(rows.first);
+    // Keine Zeile: inzwischen geändert (Konflikt), gelöscht, nicht erlaubt
+    // oder die Antwort eines erfolgreichen Speicherns ging verloren.
+    final ExerciseRecord? current = await _exerciseById(form.id);
+    if (current == null || current.isCatalog) throw _notAllowed;
+    if (form.sameContentAs(current)) return current;
+    throw _conflict;
+  });
+
+  static List<List<String>> _chunks(List<String> ids, [int size = 40]) =>
+      <List<String>>[
+        for (int i = 0; i < ids.length; i += size)
+          ids.sublist(i, i + size > ids.length ? ids.length : i + size),
+      ];
+
+  @override
+  Future<List<AssignTarget>> loadAssignTargets(String exerciseId) =>
+      _guard(() async {
+        final List<PatientListRow> patients = <PatientListRow>[
+          for (final Json r in _rows(
+            await _client.from('v_patient_list').select(kPatientListColumns),
+          ))
+            PatientListRow.fromViewRow(r),
+        ];
+        final List<String> injuryIds = <String>[
+          for (final PatientListRow p in patients)
+            if (p.injuryId != null) p.injuryId!,
+        ];
+        final Map<String, Json> planByInjury = <String, Json>{};
+        for (final List<String> chunk in _chunks(injuryIds)) {
+          for (final Json r in _rows(
+            await _client
+                .from('plans')
+                .select(kAssignPlanColumns)
+                .inFilter('injury_id', chunk),
+          )) {
+            planByInjury[reqString(r, 'injury_id')] = r;
+          }
+        }
+        final List<String> planIds = <String>[
+          for (final Json p in planByInjury.values) reqString(p, 'id'),
+        ];
+        final Map<String, List<AssignPhase>> phasesByPlan =
+            <String, List<AssignPhase>>{};
+        final Set<String> plansWithExercise = <String>{};
+        for (final List<String> chunk in _chunks(planIds)) {
+          for (final Json r in _rows(
+            await _client
+                .from('phases')
+                .select(kAssignPhaseColumns)
+                .inFilter('plan_id', chunk)
+                .order('position', ascending: true),
+          )) {
+            (phasesByPlan[reqString(r, 'plan_id')] ??= <AssignPhase>[]).add(
+              AssignPhase(
+                id: reqString(r, 'id'),
+                title: reqString(r, 'title'),
+                position: reqInt(r, 'position'),
+              ),
+            );
+          }
+          for (final Json r in _rows(
+            await _client
+                .from('plan_items')
+                .select('plan_id')
+                .eq('exercise_id', exerciseId)
+                .inFilter('plan_id', chunk),
+          )) {
+            plansWithExercise.add(reqString(r, 'plan_id'));
+          }
+        }
+        return <AssignTarget>[
+          for (final PatientListRow p in patients)
+            _assignTargetOf(p, planByInjury, phasesByPlan, plansWithExercise),
+        ];
+      });
+
+  AssignTarget _assignTargetOf(
+    PatientListRow p,
+    Map<String, Json> planByInjury,
+    Map<String, List<AssignPhase>> phasesByPlan,
+    Set<String> plansWithExercise,
+  ) {
+    final Json? plan = p.injuryId == null ? null : planByInjury[p.injuryId];
+    final bool open = plan != null && !optBool(plan, 'closed', false);
+    final String? planId = plan == null ? null : reqString(plan, 'id');
+    return AssignTarget(
+      patientId: p.patientId,
+      displayName: p.displayName,
+      status: p.status,
+      hasActivePlan: open,
+      phases: open
+          ? phasesByPlan[planId] ?? const <AssignPhase>[]
+          : const <AssignPhase>[],
+      currentPhaseId: open ? optStringOrNull(plan, 'current_phase_id') : null,
+      alreadyInPlan: open && plansWithExercise.contains(planId),
+      injuryLabel: p.injuryLabel,
+    );
+  }
+
+  @override
+  Future<void> assignExercise(AssignRequest request) => _guard(() async {
+    try {
+      await _client.rpc(
+        'assign_exercise',
+        params: <String, Object?>{
+          'p_exercise_id': request.exerciseId,
+          'p_assignments': request.assignments,
+        },
+      );
+    } on PostgrestException catch (e) {
+      final Object? detail = e.details;
+      final List<AssignPatientError> errors = assignErrorsFromDetail(
+        detail is String ? detail : null,
+      );
+      if (errors.isEmpty) rethrow;
+      final BackendFailure f = failureFromPostgrest(e);
+      throw AssignFailure(
+        f.kind,
+        sqlState: f.sqlState,
+        httpStatus: f.httpStatus,
+        message: e.message,
+        patientErrors: errors,
+      );
+    }
+  });
+
+  @override
+  Future<void> addExerciseImage(String exerciseId, ExerciseImageInfo image) =>
+      _guard(() async {
+        final Json values = <String, Object?>{
+          'kind': image.kind.dbName,
+          'position': image.position,
+          'alt_text': image.altText,
+        };
+        try {
+          await _client.from('exercise_images').insert(<String, Object?>{
+            'id': image.id,
+            'exercise_id': exerciseId,
+            ...values,
+          });
+          return;
+        } on PostgrestException catch (e) {
+          if (e.code != '23505') rethrow;
+        }
+        // Die Zeile gibt es schon (Antwort verloren): gehört sie zu dieser
+        // Übung, bekommt sie die gewünschten Werte, sonst nicht erlaubt.
+        final List<Json> rows = _rows(
+          await _client
+              .from('exercise_images')
+              .select('id,exercise_id')
+              .eq('id', image.id)
+              .limit(1),
+        );
+        if (rows.isEmpty ||
+            reqString(rows.first, 'exercise_id') != exerciseId) {
+          throw _notAllowed;
+        }
+        await _update('exercise_images', image.id, values);
+      });
+
+  @override
+  Future<void> updateExerciseImage(ExerciseImageInfo image) => _guard(
+    () => _update('exercise_images', image.id, <String, Object?>{
+      'kind': image.kind.dbName,
+      'position': image.position,
+      'alt_text': image.altText,
+    }),
+  );
+
+  @override
+  Future<void> removeExerciseImage(String imageId) =>
+      _guard(() => _delete('exercise_images', imageId));
 }

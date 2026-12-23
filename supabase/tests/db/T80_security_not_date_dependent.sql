@@ -34,6 +34,18 @@ SELECT t.is((SELECT string_agg(p.proname, ', ') FROM pg_proc p JOIN policy_funcs
               WHERE p.pronamespace = 'app'::regnamespace AND p.prosrc ~ forbidden.re), NULL,
             'keine in Policies verwendete Hilfsfunktion nutzt Datums- oder Uhrzeitfunktionen');
 SELECT t.ok((SELECT prosrc ~ 'now' FROM pg_proc WHERE oid = 'app.utc_now()'::regprocedure), 'Gegenprobe: das Suchmuster erkennt now() in app.utc_now');
+-- Storage-Policies des Bildbuckets (Nachbildung des Schemas storage, L8) und ihre Hilfsfunktionen: ohne Datum und Uhr
+SELECT t.is((SELECT count(*) FROM pg_policies WHERE schemaname = 'storage' AND policyname LIKE 'exercise_images_objects_%'), 3::bigint,
+            'storage.objects: drei Policies des Bildbuckets (SELECT, INSERT, DELETE; kein UPDATE)');
+SELECT t.is((SELECT string_agg(policyname, ', ') FROM pg_policies, forbidden
+              WHERE schemaname = 'storage' AND (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ~ forbidden.re), NULL,
+            'keine Storage-Policy verwendet Datums- oder Uhrzeitfunktionen');
+SELECT t.is((SELECT string_agg(p.proname, ', ') FROM pg_proc p, forbidden
+              WHERE p.pronamespace = 'app'::regnamespace
+                AND p.proname IN ('can_read_exercise_image', 'can_write_exercise_image', 'can_delete_exercise_image', 'exercise_image_path_ids')
+                AND p.prosrc ~ forbidden.re), NULL, 'die Hilfsfunktionen der Storage-Policies nutzen keine Datums- oder Uhrzeitfunktionen');
+SELECT t.is((SELECT count(*) FROM pg_policies WHERE schemaname = 'storage' AND (coalesce(qual, '') || coalesce(with_check, '')) ~ 'auth\.'), 0::bigint,
+            'Storage-Policies greifen nicht direkt auf auth.* zu');
 -- Datumsfreie Schemafunktion auch fuer auth.*: Policies nutzen auth nur ueber app.uid/app.is_anonymous
 SELECT t.is((SELECT count(*) FROM pg_policies WHERE schemaname IN ('public', 'app') AND (coalesce(qual, '') || coalesce(with_check, '')) ~ 'auth\.'), 0::bigint,
             'Policies greifen nicht direkt auf auth.* zu');

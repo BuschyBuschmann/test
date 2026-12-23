@@ -29,6 +29,9 @@ SELECT t.is((SELECT string_agg(id::text, ',') FROM public.patients), t.id('pat_a
 SELECT t.is((SELECT count(*) FROM public.phases ph WHERE ph.plan_id NOT IN (SELECT id FROM public.plans)), 0::bigint, 'phases: nur eigener Plan');
 SELECT t.is((SELECT count(DISTINCT plan_id) FROM public.plan_items), 1::bigint, 'plan_items: nur eigener Plan');
 SELECT t.is((SELECT string_agg(name, ',' ORDER BY name) FROM public.exercises), 'Bruecke,Kniebeuge', 'exercises: nur Uebungen des eigenen Plans');
+SELECT t.is(t.count('SELECT 1 FROM public.exercise_images'), 0::bigint, 'exercise_images: Anna sieht kein Bild (ihre Uebungen haben keines)');
+SELECT t.as_user(t.id('anon_a3'), true);
+SELECT t.is((SELECT string_agg(id::text, ',') FROM public.exercise_images), t.id('img_a1')::text, 'exercise_images: Clara sieht nur das Bild ihrer Plan-Uebung');
 SELECT t.as_admin();
 SELECT t.is((SELECT string_agg(c.relname, ', ') FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
               WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v', 'p')
@@ -37,5 +40,5 @@ SELECT t.is((SELECT string_agg(c.relname, ', ') FROM pg_class c JOIN pg_namespac
                   'daily_checkups', 'patient_questions', 'warning_signs', 'warning_rules',
                   'redeem_attempts', 'plan_templates', 'patients', 'phases', 'plan_items', 'exercises', 'v_patient_list', 'practice_notes', 'v_wellbeing_overview',
                   'v_warning_messages', 'v_pain_trend', 'v_training_since_last_appointment', 'v_training_days',
-                  'v_exercise_feedback', 'v_injury_history', 'v_practice_notes', 'v_patient_questions')),
+                  'v_exercise_feedback', 'v_injury_history', 'v_practice_notes', 'v_patient_questions', 'exercise_images')),
             NULL, 'jede Tabelle in public ist in diesem Test eingeordnet');

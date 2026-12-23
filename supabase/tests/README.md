@@ -9,7 +9,8 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
 - Läuft nur lokal gegen ein Wegwerf-Postgres (`/usr/lib/postgresql/16`); als root startet der
   Server als Benutzer `postgres`, `PG_WORKDIR` muss für ihn erreichbar sein.
 - `shim/supabase_roles.sql` bildet die Supabase-Rollen, Standard-Grants und `auth.*` nach (Plan 12.1);
-  `shim/test_pepper.sql` setzt einen offensichtlichen Test-Pepper (nie ein echter Wert).
+  seit L8 (Migration 12) auch ein Schema `storage` mit `buckets` und `objects` (RLS an, wie im Stack; ohne
+  Storage-Dienst, Groessen-/Typpruefung und URLs); `shim/test_pepper.sql` setzt einen offensichtlichen Test-Pepper (nie ein echter Wert).
 - `db/_helpers.sql` (Schema `t`, nur in der Test-Vorlage): Prüfungen `t.ok/t.is/t.throws/t.lives`,
   Sitzungswechsel `t.as_*`, Uhr `t.set_clock`, Basis-Fixture `t.seed_base()` (nur Testdaten).
 - Jede Testdatei läuft in einer frischen Datenbank aus der Vorlage; `db/race/*.sh` nutzen zwei
@@ -32,7 +33,7 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
   `warning_signs`, `warning_rules` (kein Recht für API-Rollen) und `patient_questions`; ergänzt
   wurden außerdem T29, T43, T45, T61 (MINOR-G) und `race/T31` (zusätzlich `submit_daily_checkup`
   und `ask_physio` gegen `delete_my_data`).
-- Nicht hier prüfbar (Stack, X2-8): DB-T40 (Seed), DB-T68 und Storage-Teil von DB-T80, echtes
+- Nicht hier prüfbar (Stack, X2-8): DB-T40 (Seed), DB-T68 (Skript `stack/T68_storage_exercise_images.sh` mit Datenblock `stack/T68_data.sql`, nie am Stack ausgeführt; der Datenblock lief lokal gegen die Nachbildung; `stack/T68_stub_selftest.sh` belegt mit curl-Stubs, dass 5xx und Fehlstatus bei signierten URLs, Auflistung und Lesen das Skript scheitern lassen) und Storage-API-Teil von DB-T80, echtes
   Supabase-Auth/GoTrue, PostgREST-Exposition der Schemas (DB-T81 prüft nur `config.toml`).
 
 ## Rückverfolgung DB-Test → Plan Ausschnitt 2 (v2.2)
@@ -95,6 +96,15 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
 | DB-T65 | `T65_plan_item_release.sql` | 6.7, E-30 (N-17) |
 | DB-T66 | `T66_exercise_builder_fields.sql` | 6.2, 6.11 |
 | DB-T68a | `T68a_patient_can_see_exercise.sql` | 6.1 Nr. 5, 6.7 Nr. 2/5 (a, b) |
+| DB-T67 | `T67_assign_exercise_all_or_nothing.sql` | F2-9 1.3, L8 (`assign_exercise`: Alles-oder-nichts, Fehler je Patient, Status, Katalog) |
+| DB-T68b | `T68b_storage_policies_local.sql` | F2-9 1.4/1.6, L8 (Bucket und Storage-Policies gegen die Nachbildung; Stack-Teil: `stack/T68_*.sh`) |
+| DB-T69 | `T69_exercise_images_rows.sql` | F2-9 1.1, L8 (`exercise_images`: Sichtbarkeit, Pfad/Ersteller vom Server, Grenze 4, Alt-Text) |
+| DB-T96 | `T96_assign_exercise_retry.sql` | F2-9 1.3 Nr. 5, L8 (Wiederholung mit denselben IDs, nach Verschieben/Phasen-/Verletzungswechsel) |
+| DB-T97 | `race/T97_assign_vs_save_plan.sh` | F2-9 1.3, L8 (Zuweisung gegen `save_plan`, `start_new_injury`, gegen sich selbst, Sperrreihenfolge) |
+| DB-T97b | `race/T97b_image_limit.sh` | F2-9 1.1, L8 (5. Bild bei gleichzeitigem Upload: `image_limit`) |
+| DB-T99 | `T99_replace_exercise_image.sql` | F2-9 4.4 Option B, L8 (`replace_exercise_image`: Tausch auch bei 4 Bildern, Übernahme/Überschreiben, Wiederholung, Rechte, kein Orakel) |
+| DB-T99b | `race/T99b_replace_vs_insert.sh` | F2-9 4.4, L8 (Tausch gegen Anlegen/Tausch/Doppeltausch/Alt-Text-Änderung/Löschen: Sperrreihenfolge, nie 5 Bilder) |
+| DB-T98 | `T98_exercise_write_rules.sql` | F2-9 1.2, L8 (Spalten-INSERT, Leerraum, Längen 100/2000/300, Material 10×40, `updated_at`-Konfliktschutz) |
 | DB-T70 | `T70_lock_trigger_all_patient_tables.sql` | 6.3, 6.14 |
 | DB-T71 | `T71_delete_scope_new_tables.sql` | 6.13, 6.14 |
 | DB-T72 | `T72_views_security_invoker.sql` | 6.1 (L6, vorgezogen aus L7): jede Sicht `security_invoker`, keine materialisierten Sichten |
@@ -306,6 +316,53 @@ Fehlercodes sind der Meldungstext (`RAISE EXCEPTION '<code>'`).
 - N3: doppelte `p_id` in `start_new_injury` (Wiederholung) wird vor den Eingabeprüfungen beantwortet (Annahme A1); eine Wiederholung mit anderen Parametern ändert nichts und wird nicht gemeldet.
 - N4: `app.expected_checkup_warnings` wertet die aktuell aktive Regelversion; eine künftige Regelversion bewertet beim Wechsel auch ältere Check-ups neu.
 - Wettlauf Check-up gegen Wechsel: `race/T95_checkup_vs_new_injury.sh` (beide Reihenfolgen). Der Advisory-Lock in `start_new_injury` ist gegen den RPC-Weg des Check-ups redundant zur Zeilensperre (FOR SHARE/FOR UPDATE) und deshalb nicht einzeln durch einen Test erkennbar; das Entfernen von `FOR UPDATE` oder beider Sperren schlägt fehl.
+
+## Hinweise für L8 (App, Migration 12: Übungs-Baukasten, Bilder, `assign_exercise`)
+
+### `exercises` (Härtung)
+- INSERT nur noch spaltenweise (`id, practice_id, name, description, default_*, pause_sec, materials, locations, short_instruction`); `is_example`, `created_at`, `updated_at`, `created_by(_role)` setzt der Server oder bleiben unveränderlich (42501 bei Versuch).
+- Trigger `t20_check_exercise` (nur geänderte Texte beim UPDATE; Zählung in Codepunkten): Leerraum (`app.is_blank_text`) → 23514 `invalid_text`; Name > 100, Beschreibung > 2000, Kurzanleitung > 300, Material > 40 Zeichen → 23514 `text_too_long`; > 10 Materialien → 23514 `too_many_materials`. DETAIL nennt das Feld. Fehlende Pflichtfelder bleiben 23502.
+- `updated_at` setzt der Server (`t40_touch_updated_at`, wächst strikt). Konfliktschutz der App: `UPDATE … WHERE id = :id AND updated_at = :geladen`; 0 Zeilen = jemand war schneller.
+- Die Trigger gelten auch für privilegierte Sitzungen (Seed): Der Seed-Lauf (`seed/run_seed_local_pg.sh`) verletzt keine Grenze.
+
+### `exercise_images`
+- Spalten: `id, exercise_id, kind (start|end|other), position, alt_text (≤ 200, nicht leer, sonst NULL), storage_path, created_by, created_by_role, created_at`. Der Client darf nur `id, exercise_id, kind, position, alt_text` schreiben (UPDATE: `kind, position, alt_text`), Pfad `<praxis>/<übung>/<bild>.jpg` (Kleinbuchstaben) setzt der Server (`t10_set_image_path`).
+- Fehler beim INSERT: 42501 `not_allowed` (fremde, unbekannte oder Katalog-Übung, Patient, ungebunden), 22023 `id_required`, P0001 `image_limit` (mehr als 4 je Übung), 23505 (gleiche ID noch einmal, App wertet als Wiederholung).
+- Gleiche ID noch einmal (Wiederholung des Eintragens, auch beim 4. Bild): 23505; die eigene Zeile zählt für `image_limit` nicht mit. Mit `ON CONFLICT (id) DO NOTHING` bleibt die Wiederholung wirkungslos und ohne Fehler; eine neue ID bei 4 Bildern bleibt `image_limit` (auch mit `ON CONFLICT`).
+- Sichtbarkeit wie `exercises`: Physio der Praxis; Patient nur bei sichtbarer Übung; Katalog-Übungen haben keine Bilder.
+
+### Bucket `exercise-images` und Policies
+- privat, 5 MiB, nur `image/jpeg` (die App skaliert und kodiert neu; Eingabegrenze 20 MB / 50 Megapixel nur im Client). Policies `exercise_images_objects_select|insert|delete` auf `storage.objects` (nur `authenticated`, kein UPDATE) rufen `app.can_read|write|delete_exercise_image(text)`.
+- Lesen: Physio der Praxis im Pfad (auch Dateien ohne Zeile) oder Patient mit einer Zeile mit genau diesem Pfad, deren Übung im aktuellen Plan steht. Schreiben: Physio, Praxis im Pfad = eigene, Übung gehört der Praxis. Löschen: Physio, Praxis im Pfad. Kaputte Pfade liefern `false`, nie eine Ausnahme.
+- **Prüfabfrage: Dateien ohne Bildzeile** (Waisen eines abgebrochenen Uploads und Dateien gelöschter Übungen; Plan 4.4 verweist hierher). Nur lesend, als Verwaltungsrolle (SQL-Editor/`psql` auf dem Projekt). `exercise_exists = false` heißt: die Übung wurde gelöscht, die Datei ist übrig (für Löschpflichten relevant). Dateien **nicht per SQL löschen**, sondern über die Storage-API (App oder Dashboard); DB-T68b prüft die Abfrage lokal gegen die Nachbildung:
+  ```sql
+  SELECT o.name,
+         split_part(o.name, '/', 2) AS exercise_id,
+         EXISTS (SELECT 1 FROM public.exercises e WHERE e.id::text = split_part(o.name, '/', 2)) AS exercise_exists,
+         o.created_at
+    FROM storage.objects o
+   WHERE o.bucket_id = 'exercise-images'
+     AND NOT EXISTS (SELECT 1 FROM public.exercise_images ei WHERE ei.storage_path = o.name)
+   ORDER BY o.created_at, o.name;
+  ```
+  Frische Waisen (< 24 h) können Uploads sein, deren Zeile gerade eingetragen wird; nur ältere Dateien als Rest werten.
+- Nur am Stack prüfbar (X2-8, `stack/T68_storage_exercise_images.sh`): Storage-API-Rechte, Größen- und MIME-Grenze, signierte URLs, Listing, `cacheControl`, die echte Migrationsrolle für `storage.*`.
+
+### `public.assign_exercise(p_exercise_id uuid, p_assignments jsonb) RETURNS void`
+- Eintrag: `item_id, patient_id, phase_id` (UUID), optional `release` (`active|prepared`), `release_on` (ISO-Datum), `release_with_phase_id`, `sets, reps, duration_sec, pause_sec` (ganze Zahl ≥ 1), `weight_kg` (> 0, ≤ 9999.99, auf 2 Stellen gerundet). Fehlt ein Wertschlüssel: Vorgabe der Übung; `null`: ohne Wert. 1 bis 200 Einträge, je Patient einer.
+- Position: Ende der gewählten Phase (höchste Position dieser Phase + 1, nicht über den ganzen Plan). Ist die höchste Position 2147483647, endet der Aufruf mit 22003 (`numeric_value_out_of_range`), alles wird zurückgerollt; praktisch unerreichbar, bewusst ohne eigenen Code (DB-T67).
+- Alles oder nichts. Reihenfolge: Aufrufer (42501 `not_allowed`) → Übung (P0001 `foreign_id`; Katalog oder eigene Praxis) → Form (22023 `invalid_payload`) → Patienten der Praxis (42501 `not_allowed`, ohne Hinweis welcher) → Sperren (Übung `FOR KEY SHARE`, Pläne `FOR UPDATE` nach `plan_id` sortiert, keine Patientenzeile) → Prüfung je Patient.
+- Fehler je Patient, Priorität `plan_closed` (kein aktueller Plan, geschlossen oder inzwischen gewechselt) > `no_phase` > `foreign_id` (Phase oder Mitfreischaltungsphase nicht im Plan) > `invalid_release` > `invalid_value`. Meldung = Code des ersten fehlerhaften Patienten; SQLSTATE 22023 bei `invalid_*`, sonst P0001; **DETAIL** = JSON `[{"patient_id": …, "code": …}]` für alle fehlerhaften Patienten.
+- Wiederholung je Element: eine `item_id` mit gleichem Patienten und gleicher Übung wird ohne Wirkung übersprungen (auch im inzwischen geschlossenen Plan); gehört sie woandershin: `foreign_id`. Version +1 nur für Pläne mit neuer Position.
+- „Datum in der Vergangenheit“ prüft der Server nicht (keine Datumsregel in der DB), das bleibt im Client.
+
+### `public.replace_exercise_image(p_old_id uuid, p_new_id uuid, p_kind text DEFAULT NULL, p_position integer DEFAULT NULL, p_alt_text text DEFAULT NULL) RETURNS text`
+- Atomarer Bildtausch (Plan F2-9 4.4, Option B): löscht die alte Zeile und trägt die neue (vom Client erzeugte ID) in einer Transaktion ein; kein Zeitpunkt ohne Bild, auch bei 4 Bildern (die Grenze 4 bleibt: der Trigger zählt nach dem Löschen; ein 5. Bild ist weiter unmöglich). Der Pfad der neuen Zeile wird wie beim Anlegen serverseitig gesetzt (`<Praxis>/<Übung>/<neue ID>.jpg`), die App lädt die Datei vorher hoch.
+- `p_kind`, `p_position`, `p_alt_text`: `NULL` = Wert der alten Zeile übernehmen; `p_alt_text = ''` (genau leer) löscht den Alt-Text; sonst gelten die Tabellenregeln.
+- **Rückgabe:** `storage_path` der alten Zeile; die App löscht danach diese Datei per Storage-API. Wiederholung (alte Zeile fort, neue Zeile in einer Übung der eigenen Praxis vorhanden): Erfolg ohne Wirkung, der alte Pfad wird erneut zurückgegeben (aus Praxis/Übung/alter ID berechnet; Werte der Wiederholung werden ignoriert, die App gleicht sie danach ab). Eine alte ID aus fremder Praxis oder dem Katalog zählt wie eine unbekannte (gleiche Antwort, kein Orakel); die alte Zeile bestimmt die Übung, gehört die neue Zeile einer anderen Übung, ist es `not_allowed`.
+- **Fehler:** 42501 `not_allowed` (kein Physio; unbekannte, fremde oder Katalog-Übung/-Zeile, weder alte noch neue Zeile in der eigenen Praxis, neue ID gehört einer anderen Übung oder fremden Praxis: alle gleich); 22023 `invalid_payload` (NULL, gleiche IDs), 22023 `invalid_value` (Art, negative Position); 23505 `id_in_use` (neue ID ist ein anderes, bestehendes Bild derselben Übung); 23514 `invalid_text`/`text_too_long` (Alt-Text, DETAIL `alt_text`). Ein Fehler rollt alles zurück (alte Zeile bleibt).
+- Sperren: Übungszeile `FOR NO KEY UPDATE` zuerst, dann die alte Bildzeile (wie Trigger `t10`); zwei Tausche derselben Übung laufen nacheinander, ein zweiter Tausch desselben alten Bildes endet mit `not_allowed`; ein Tausch gegen gleichzeitige Alt-Text-Änderung oder gleichzeitiges Löschen derselben Zeile wartet (Zeilensperre) und übernimmt den neuen Alt-Text bzw. endet mit `not_allowed` (DB-T99b).
+- Rechte: `SECURITY DEFINER`, `search_path = ''`, EXECUTE nur `authenticated` (Physio der Praxis der Übung).
 
 ### Sonstiges
 - `t.seed_base()` legt je Patient (auch `pat_a2`) eine Notiz an (`note_<patient>`, Text `Notiz (Test) <patient>`).

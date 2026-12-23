@@ -540,6 +540,67 @@ abstract final class CuraPhysioDim {
   /// der Zeile (E-V3-10a Nr. 7); darunter Griff, Tastatur und „Position“.
   static const double planRowMovesMin = 560;
   static const double planSaveWidth = 200;
+
+  // Übungen (Brief E-V3-12, F2-9b3): Zeile der Liste 72 dp (Handy) bzw. 64 dp
+  // (Tabelle), Bildkachel 48 dp (`CuraDim.imageTile`) mit 12 dp Abstand zum
+  // Text, Spalten der Tabelle, Bildzeile 80 dp mit Vorschau 64 dp (56 dp ab
+  // sehr schmalem Fenster), Bilder im Detail höchstens 280 dp, im Bild-Panel
+  // 240 dp, Ladefläche 180 dp.
+  static const double exerciseRowMin = 72;
+  static const double exerciseTableRowMin = 64;
+  static const double exerciseTileGap = 12;
+  static const double colExerciseScope = 140;
+  static const double colExerciseMaterialMax = 180;
+  static const double colExercisePlace = 140;
+  static const double colExerciseMin = 200;
+  static const double imageRowMin = 80;
+  static const double imageRowPreview = 64;
+  static const double imageRowPreviewSmall = 56;
+  static const double imageRowCompactBelow = 340;
+  static const double imageViewMaxHeight = 280;
+  static const double imagePanelMaxHeight = 240;
+  static const double imageLoadingHeight = 180;
+  static const double imageStateIcon = 16;
+
+  /// Rand eines Fotos im Hohen Kontrast: `text1` mit diesem Anteil.
+  static const double imageBorderHcAlpha = 0.4;
+
+  /// Hohe Kontraste der Ort-Kacheln: Rand `text1` mit diesem Anteil.
+  static const double placeTileHcAlpha = 0.7;
+
+  /// Chips des Materials: Optik 32 dp, Trefferfläche 48 dp (`CuraSize`).
+  static const double chipVisible = 32;
+
+  // Baukasten: Formular bis 616 dp, Vorschau rechts 400 dp (360 dp unter
+  // 1200 dp Fensterbreite), Spaltenabstand 24 dp.
+  static const double exerciseFormMax = 616;
+  static const double exercisePreviewWidth = 400;
+  static const double exercisePreviewWidthNarrow = 360;
+  static const double exerciseColumnGap = 24;
+
+  /// Zeilen der mehrzeiligen Felder (Beschreibung 4 bis 12, Kurzanleitung 2,
+  /// Bildbeschreibung 2).
+  static const int descriptionStartLines = 4;
+  static const int descriptionGrowLines = 12;
+  static const int shortStartLines = 2;
+  static const int shortGrowLines = 4;
+  static const int altStartLines = 2;
+  static const int altGrowLines = 4;
+
+  /// Tabelle der Übungen ab dieser Inhaltsbreite (feste Spalten plus Name).
+  static const double exerciseTableMinWidth =
+      colExerciseMin +
+      colExerciseScope +
+      colExerciseMaterialMax +
+      colExercisePlace +
+      colChevron +
+      colGap * 4;
+
+  /// Vorschaukarte: Innenabstand 12 dp (`CuraSpace.s3`).
+  static const int previewListLines = 3;
+
+  /// Höchstens so viele Vorschläge „Schon verwendet“.
+  static const int materialSuggestionMax = 8;
 }
 
 /// Patientenübersicht (Brief E-V3-11, 1, 2, 4.2): Kacheln, Raster und die

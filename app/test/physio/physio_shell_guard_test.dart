@@ -317,18 +317,18 @@ void main() {
       // Sofort nach dem Tippen: weder Rückfrage noch Zielwechsel, dafür die
       // Rückmeldung. (Erst `handlePopRoute` schlösse eine Rückfrage vorher.)
       expect(find.text(SP.discardTitle), findsNothing);
-      expect(find.text(SP.exercisesPlaceholderTitle), findsNothing);
+      expect(find.text(SP.exNew), findsNothing);
       expect(find.text(SP.navBusy), findsOneWidget);
       await t.binding.handlePopRoute();
       await pumpFrames(t, 4);
       expect(find.text(SP.discardTitle), findsNothing);
-      expect(find.text(SP.exercisesPlaceholderTitle), findsNothing);
+      expect(find.text(SP.exNew), findsNothing);
       gate.complete();
       await pumpFrames(t, 6);
       expect(find.text(SP.planSaved), findsOneWidget);
       await t.tap(_nav(SP.navExercises));
       await pumpFrames(t, 6);
-      expect(find.text(SP.exercisesPlaceholderTitle), findsOneWidget);
+      expect(find.text(SP.exNew), findsOneWidget);
     });
 
     testWidgets('Plan: im Zustand „Speichert“ sind alle Änderungen gesperrt', (
@@ -393,7 +393,7 @@ void main() {
       busy = true;
       await t.tap(find.text(SP.discardConfirm));
       await pumpFrames(t, 5);
-      expect(find.text(SP.exercisesPlaceholderTitle), findsNothing);
+      expect(find.text(SP.exNew), findsNothing);
     });
 
     testWidgets('Akte: Seitenleiste wartet auf den Server', (
@@ -421,7 +421,7 @@ void main() {
       await t.tap(_nav(SP.navExercises), warnIfMissed: false);
       await pumpFrames(t, 5);
       expect(find.text(SP.discardTitle), findsNothing);
-      expect(find.text(SP.exercisesPlaceholderTitle), findsNothing);
+      expect(find.text(SP.exNew), findsNothing);
       gate.complete();
       await pumpFrames(t, 8);
       expect(find.text(SP.recordSaved), findsOneWidget);
@@ -444,7 +444,7 @@ void main() {
       await t.tap(_nav(SP.navExercises));
       await pumpFrames(t, 5);
       expect(find.text(SP.discardTitle), findsNothing);
-      expect(find.text(SP.exercisesPlaceholderTitle), findsNothing);
+      expect(find.text(SP.exNew), findsNothing);
       gate.complete();
       await pumpFrames(t, 8);
       expect(find.text(SP.accessFor('Zora')), findsWidgets);
@@ -507,7 +507,7 @@ void main() {
       await t.binding.handlePopRoute();
       await t.tap(_nav(SP.navExercises));
       await pumpFrames(t, 5);
-      expect(find.text(SP.exercisesPlaceholderTitle), findsNothing);
+      expect(find.text(SP.exNew), findsNothing);
       gate.complete();
       await pumpFrames(t, 8);
       expect(find.text(SP.codeShownOnce), findsOneWidget);

@@ -11,7 +11,7 @@ INSERT INTO locked VALUES ('training_sessions'), ('exercise_results'), ('session
 CREATE TEMP TABLE not_locked (tbl text, why text);
 INSERT INTO not_locked VALUES ('patients', 'nur RPCs und Physio'), ('injuries', 'nur Physio/RPC'), ('plans', 'nur RPC'),
   ('invitations', 'nur RPC'), ('treaters', 'nur Physio'), ('history_entries', 'nur Physio'), ('account_events', 'nur redeem_invitation'),
-  ('practice_notes', 'nur Physio (Trigger t10_set_note_author)');
+  ('practice_notes', 'nur Physio (Trigger t10_set_note_author)'), ('exercise_images', 'ohne patient_id; nur Physio der Praxis (Trigger t10_set_image_path)');
 GRANT SELECT ON locked, not_locked TO PUBLIC;
 SELECT t.is((SELECT string_agg(c.relname, ', ') FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
               JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname IN ('patient_id', 'id') AND (a.attname = 'patient_id' OR c.relname = 'patients')
@@ -21,6 +21,12 @@ SELECT t.is((SELECT string_agg(c.relname, ', ') FROM pg_class c JOIN pg_namespac
 SELECT t.ok(EXISTS (SELECT 1 FROM pg_trigger tg WHERE tg.tgrelid = ('public.' || l.tbl)::regclass AND tg.tgname = 't10_lock_patient_for_write'
                       AND tg.tgtype & 1 = 1 AND tg.tgtype & 2 = 2 AND tg.tgtype & (4 | 8 | 16) = (4 | 8 | 16)),
             l.tbl || ': BEFORE INSERT/UPDATE/DELETE FOR EACH ROW Schreibsperre') FROM locked l;
+SELECT t.is((SELECT count(*) FROM pg_attribute a WHERE a.attrelid = 'public.exercise_images'::regclass AND a.attname = 'patient_id' AND NOT a.attisdropped), 0::bigint,
+            'exercise_images hat keinen Patientenbezug (bleibt bei der Praxis)');
+SELECT t.is((SELECT string_agg(DISTINCT pol.cmd, ',') FROM pg_policies pol
+              WHERE pol.schemaname = 'public' AND pol.tablename = 'exercise_images' AND pol.cmd <> 'SELECT'
+                AND (coalesce(pol.qual, '') || coalesce(pol.with_check, '')) LIKE '%current_patient_id%'), NULL,
+            'exercise_images: keine Schreib-Policy fuer Patienten');
 SELECT t.ok((SELECT p.prosecdef AND 'search_path=""' = ANY (p.proconfig) FROM pg_proc p WHERE p.oid = 'app.lock_patient_for_write()'::regprocedure),
             'Sperr-Funktion ist Definer mit search_path = ''''');
 SELECT t.is((SELECT string_agg(DISTINCT pol.tablename, ', ') FROM pg_policies pol

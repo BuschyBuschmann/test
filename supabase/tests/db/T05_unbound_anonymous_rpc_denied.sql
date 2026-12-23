@@ -7,7 +7,7 @@ CREATE TEMP TABLE covered (fn text);
 INSERT INTO covered VALUES ('create_patient'), ('regenerate_invitation'), ('accept_consent'), ('save_plan'),
   ('set_current_phase'), ('set_manny_look'), ('get_my_manny_look'), ('redeem_invitation'), ('delete_my_data'),
   ('submit_session_checkup'), ('submit_daily_checkup'), ('ask_physio'), ('set_main_physio'),
-  ('mark_question_discussed'), ('mark_warnings_seen'), ('start_new_injury');
+  ('mark_question_discussed'), ('mark_warnings_seen'), ('start_new_injury'), ('assign_exercise'), ('replace_exercise_image');
 GRANT SELECT ON covered TO PUBLIC;
 SELECT t.is((SELECT string_agg(p.proname, ', ') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
               WHERE n.nspname = 'public' AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
@@ -31,6 +31,11 @@ SELECT t.throws(format('SELECT public.mark_question_discussed(%L, true)', t.id('
 SELECT t.throws(format('SELECT public.mark_warnings_seen(%L, ARRAY[]::uuid[])', t.id('pat_a1')), '42501', 'mark_warnings_seen -> 42501', 'not_allowed');
 SELECT t.throws(format('SELECT public.start_new_injury(%L, %L, NULL, ''Knie'', NULL, %L)', t.id('pat_a1'), gen_random_uuid(), t.today()), '42501', 'start_new_injury -> 42501', 'not_allowed');
 SELECT t.throws(format('INSERT INTO public.practice_notes (id, patient_id, text) VALUES (%L, %L, ''x'')', gen_random_uuid(), t.id('pat_a1')), '42501', 'INSERT practice_notes -> 42501');
+SELECT t.throws(format('SELECT public.assign_exercise(%L, ''[]'')', t.id('ex_cat1')), '42501', 'assign_exercise -> 42501', 'not_allowed');
+SELECT t.throws(format('SELECT public.assign_exercise(%L, NULL)', t.id('ex_a1')), '42501', 'assign_exercise mit ungueltigem Payload: zuerst 42501', 'not_allowed');
+SELECT t.throws(format('SELECT public.replace_exercise_image(%L, gen_random_uuid())', t.id('img_a1')), '42501', 'replace_exercise_image -> 42501', 'not_allowed');
+SELECT t.throws('SELECT public.replace_exercise_image(NULL, NULL)', '42501', 'replace_exercise_image mit NULL: zuerst 42501', 'not_allowed');
+SELECT t.throws(format('INSERT INTO public.exercise_images (id, exercise_id) VALUES (%L, %L)', gen_random_uuid(), t.id('ex_a1')), '42501', 'INSERT exercise_images -> 42501');
 -- erlaubt: redeem_invitation (Ergebniscode) und delete_my_data (already_deleted)
 SELECT t.is(public.redeem_invitation('ZZZZZ-ZZZZZ'), 'invalid', 'redeem_invitation erlaubt (Ergebnis invalid)');
 SELECT t.is(public.delete_my_data(), 'already_deleted', 'delete_my_data erlaubt (already_deleted)');

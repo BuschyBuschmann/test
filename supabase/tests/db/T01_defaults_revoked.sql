@@ -16,8 +16,9 @@ INSERT INTO expected VALUES
   ('public.physios', NULL, 'SELECT', 'authenticated'),
   ('public.injuries', NULL, 'SELECT', 'authenticated'),
   ('public.exercises', NULL, 'SELECT', 'authenticated'),
-  ('public.exercises', NULL, 'INSERT', 'authenticated'),
   ('public.exercises', NULL, 'DELETE', 'authenticated'),
+  ('public.exercise_images', NULL, 'SELECT', 'authenticated'),          -- Uebungsbilder (L8): Lesen wie exercises, Schreiben nur Physio der Praxis
+  ('public.exercise_images', NULL, 'DELETE', 'authenticated'),
   ('public.plans', NULL, 'SELECT', 'authenticated'),
   ('public.phases', NULL, 'SELECT', 'authenticated'),
   ('public.plan_items', NULL, 'SELECT', 'authenticated'),
@@ -81,6 +82,27 @@ INSERT INTO expected VALUES
   ('public.invitations', 'redeemed_at', 'SELECT', 'authenticated'),
   ('public.invitations', 'revoked_at', 'SELECT', 'authenticated'),
   ('public.invitations', 'failed_attempts', 'SELECT', 'authenticated'),
+  -- exercises: Spalten-INSERT (L8): is_example, created_at, updated_at, created_by(_role) nicht setzbar
+  ('public.exercises', 'id', 'INSERT', 'authenticated'),
+  ('public.exercises', 'practice_id', 'INSERT', 'authenticated'),
+  ('public.exercises', 'name', 'INSERT', 'authenticated'),
+  ('public.exercises', 'description', 'INSERT', 'authenticated'),
+  ('public.exercises', 'default_sets', 'INSERT', 'authenticated'),
+  ('public.exercises', 'default_reps', 'INSERT', 'authenticated'),
+  ('public.exercises', 'default_duration_sec', 'INSERT', 'authenticated'),
+  ('public.exercises', 'default_weight_kg', 'INSERT', 'authenticated'),
+  ('public.exercises', 'pause_sec', 'INSERT', 'authenticated'),
+  ('public.exercises', 'materials', 'INSERT', 'authenticated'),
+  ('public.exercises', 'locations', 'INSERT', 'authenticated'),
+  ('public.exercises', 'short_instruction', 'INSERT', 'authenticated'),
+  ('public.exercise_images', 'id', 'INSERT', 'authenticated'),
+  ('public.exercise_images', 'exercise_id', 'INSERT', 'authenticated'),
+  ('public.exercise_images', 'kind', 'INSERT', 'authenticated'),
+  ('public.exercise_images', 'position', 'INSERT', 'authenticated'),
+  ('public.exercise_images', 'alt_text', 'INSERT', 'authenticated'),
+  ('public.exercise_images', 'kind', 'UPDATE', 'authenticated'),
+  ('public.exercise_images', 'position', 'UPDATE', 'authenticated'),
+  ('public.exercise_images', 'alt_text', 'UPDATE', 'authenticated'),
   ('public.exercises', 'name', 'UPDATE', 'authenticated'),
   ('public.exercises', 'description', 'UPDATE', 'authenticated'),
   ('public.exercises', 'default_sets', 'UPDATE', 'authenticated'),
@@ -118,6 +140,8 @@ INSERT INTO expected VALUES
   ('public.mark_question_discussed(uuid,boolean)', NULL, 'EXECUTE', 'authenticated'),
   ('public.mark_warnings_seen(uuid,uuid[])', NULL, 'EXECUTE', 'authenticated'),
   ('public.start_new_injury(uuid,uuid,uuid,text,uuid,date,date)', NULL, 'EXECUTE', 'authenticated'),
+  ('public.assign_exercise(uuid,jsonb)', NULL, 'EXECUTE', 'authenticated'),
+  ('public.replace_exercise_image(uuid,uuid,text,integer,text)', NULL, 'EXECUTE', 'authenticated'),
   ('public.set_manny_look(text)', NULL, 'EXECUTE', 'authenticated'),
   ('public.get_my_manny_look()', NULL, 'EXECUTE', 'authenticated'),
   -- Hilfsfunktionen fuer Policies (6.1 Nr. 5); nicht die internen
@@ -129,6 +153,9 @@ INSERT INTO expected VALUES
   ('app.current_injury_id(uuid)', NULL, 'EXECUTE', 'authenticated'),
   ('app.current_plan_id(uuid)', NULL, 'EXECUTE', 'authenticated'),
   ('app.patient_can_see_exercise(uuid)', NULL, 'EXECUTE', 'authenticated'),
+  ('app.can_read_exercise_image(text)', NULL, 'EXECUTE', 'authenticated'),    -- Policies auf storage.objects (L8)
+  ('app.can_write_exercise_image(text)', NULL, 'EXECUTE', 'authenticated'),
+  ('app.can_delete_exercise_image(text)', NULL, 'EXECUTE', 'authenticated'),
   ('app.patient_list_now()', NULL, 'EXECUTE', 'authenticated');       -- Uhr fuer die Sicht v_patient_list (F2-7a)
 
 CREATE TEMP TABLE actual AS

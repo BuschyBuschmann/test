@@ -15,6 +15,7 @@ abstract final class PhysioRoutes {
   static const String messages = '/messages';
   static const String account = '/account';
   static const String newPatient = '/patients/new';
+  static const String newExercise = '/exercises/new';
 
   static String of(PhysioDestination d) => switch (d) {
     PhysioDestination.patients => patients,
@@ -27,12 +28,14 @@ abstract final class PhysioRoutes {
   static String plan(String id) => '/patients/$id/plan';
   static String record(String id) => '/patients/$id/record';
   static String access(String id) => '/patients/$id/access';
+  static String exercise(String id) => '/exercises/$id';
   static String history(String id) => '/patients/$id/history';
 
-  /// Ohne Leiste am Handy: Neuer Patient, Zugangsanzeige, Plan, Akte, Historie.
+  /// Ohne Leiste am Handy: Neue und geöffnete Übung, Neuer Patient, Zugangsanzeige, Plan, Akte, Historie.
   static bool hidesNavOnPhone(String? name) =>
       name != null &&
       (name == newPatient ||
+          name.startsWith('/exercises/') ||
           name.endsWith('/access') ||
           name.endsWith('/plan') ||
           name.endsWith('/record') ||
