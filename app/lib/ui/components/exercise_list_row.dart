@@ -114,10 +114,7 @@ class ExerciseListRow extends StatelessWidget {
       focusNode: focusNode,
       minHeight: CuraPhysioDim.exerciseRowMin,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: CuraSpace.s2,
-          vertical: CuraSpace.s3,
-        ),
+        padding: const EdgeInsets.symmetric(vertical: CuraSpace.s3),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
@@ -185,7 +182,7 @@ class ExerciseTableHead extends StatelessWidget {
           minHeight: CuraPhysioDim.tableHeadHeight,
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: CuraSpace.s2),
+          padding: EdgeInsets.zero,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
@@ -243,10 +240,7 @@ class ExerciseTableRow extends StatelessWidget {
       focusNode: focusNode,
       minHeight: CuraPhysioDim.exerciseTableRowMin,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: CuraSpace.s2,
-          vertical: CuraSpace.s2,
-        ),
+        padding: const EdgeInsets.symmetric(vertical: CuraSpace.s2),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[

@@ -6,6 +6,7 @@
 import 'package:curaone/dev/physio_fake_backend.dart';
 import 'package:curaone/l10n/strings_physio_de.dart';
 import 'package:curaone/logic/exercise_list.dart';
+import 'package:curaone/physio/shell/physio_chrome.dart';
 import 'package:curaone/physio/state/physio_session.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/cura_text_field.dart';
@@ -138,10 +139,10 @@ void main() {
       fake.failNext('loadExercises', PhysioFakeBackend.offline);
       await pumpPhysio(tester, s);
       await _openList(tester);
-      expect(find.text(SP.exListFailed), findsOneWidget);
+      expect(find.text(SP.offlineTitle), findsOneWidget);
       await tester.tap(find.text(SP.retry).first);
       await pumpFrames(tester, 8);
-      expect(find.text(SP.exListFailed), findsNothing);
+      expect(find.text(SP.offlineTitle), findsNothing);
       expect(find.text('Kniebeuge am Stuhl'), findsOneWidget);
     });
   });
@@ -344,7 +345,13 @@ void main() {
       await _openList(tester);
       await tester.tap(find.text('Seitschritt mit Band').first);
       await pumpFrames(tester, 8);
-      expect(find.text(SP.exEditTitle), findsOneWidget);
+      // Der Seitentitel ist der Name der Übung.
+      expect(
+        find.byWidgetPredicate(
+          (Widget w) => w is PhysioHeading && w.title == 'Seitschritt mit Band',
+        ),
+        findsOneWidget,
+      );
       expect(find.text(SP.exChangesApply), findsOneWidget);
       await _type(tester, SP.exRequiredLabel(SP.exNameLabel), 'Seitschritt');
       await tester.tap(find.text(SP.save).first);

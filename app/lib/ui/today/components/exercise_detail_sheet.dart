@@ -21,9 +21,11 @@ import '../../../l10n/strings_de.dart';
 import '../../../logic/app_state.dart';
 import '../../../logic/day_program.dart';
 import '../../../logic/detail_timer.dart';
-import '../../../logic/framework.dart' show PlanItem;
+import '../../../logic/framework.dart'
+    show Exercise, ExerciseImageRef, Framework, PlanItem;
 import '../../../state/app_scope.dart';
 import '../../../state/backend_session.dart';
+import '../../../state/exercise_image_store.dart';
 import '../../../state/session_scope.dart';
 import '../../../theme/cura_colors.dart';
 import '../../../theme/cura_component_metrics.dart' show CuraDim;
@@ -31,6 +33,8 @@ import '../../../theme/cura_icons.dart';
 import '../../../theme/cura_metrics.dart';
 import '../../../theme/cura_typography.dart';
 import '../../components/cura_buttons.dart';
+import '../../components/info_chip.dart';
+import '../../exercise_images/patient_exercise_images.dart';
 import '../../components/sheet_title_bar.dart';
 import '../../routes/cura_sheet_route.dart';
 import '../today_data.dart';
@@ -194,6 +198,7 @@ class _PlanExerciseDetailSheetState extends State<PlanExerciseDetailSheet> {
               _ShortenedLine(text: line),
               const SizedBox(height: CuraSpace.s3),
             ],
+            ..._contentOf(session.framework, e),
             if (goal != null)
               DetailTimerSection(key: ValueKey<String>(e.id), goal: goal),
             // Abgehakt: weder Tauschen noch Entfernen; eine Zeile sagt, warum.
@@ -226,6 +231,227 @@ class _PlanExerciseDetailSheetState extends State<PlanExerciseDetailSheet> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Bilder und Angaben der Übung im Detail (Brief E-V3-12, 7.2; Plan F2-9, F4):
+/// Bilder untereinander (Abstand 12, volle Breite), darunter Beschreibung,
+/// Kurzanleitung, Chips Material und Ort und der Belastungshinweis der
+/// Position. Fehlende Angaben erzeugen keine leeren Zeilen; ohne Bild gibt es
+/// keinen Bildblock.
+List<Widget> _contentOf(Framework? framework, DisplayedExercise e) {
+  final String? exerciseId = e.exerciseId;
+  final Exercise? ex = exerciseId == null || framework == null
+      ? null
+      : framework.exerciseById(exerciseId);
+  PlanItem? item;
+  for (final PlanItem i in framework?.plan?.items ?? const <PlanItem>[]) {
+    if (i.id == e.id) item = i;
+  }
+  final String description = ex?.description.trim() ?? '';
+  final String instruction = ex?.shortInstruction?.trim() ?? '';
+  final String loadNote = item?.loadNote?.trim() ?? '';
+  final bool hasChips =
+      ex != null && (ex.materials.isNotEmpty || ex.locations.isNotEmpty);
+  if (ex == null) return const <Widget>[];
+  final List<ExerciseImageRef> images = ex.images;
+  return <Widget>[
+    if (images.isNotEmpty) ...<Widget>[
+      _ImagesBlock(images: images, exerciseName: e.name),
+      const SizedBox(height: CuraSpace.s3),
+    ],
+    if (description.isNotEmpty) ...<Widget>[
+      _DetailText(S.exerciseDescriptionTitle, description),
+      const SizedBox(height: CuraSpace.s3),
+    ],
+    if (instruction.isNotEmpty) ...<Widget>[
+      _DetailText(S.exerciseInstructionTitle, instruction),
+      const SizedBox(height: CuraSpace.s3),
+    ],
+    if (hasChips) ...<Widget>[
+      Wrap(
+        spacing: CuraSpace.s2,
+        runSpacing: CuraSpace.s2,
+        children: <Widget>[
+          if (ex.materials.isNotEmpty)
+            InfoChip(icon: CuraIcons.dumbbell, label: ex.materials.join(', ')),
+          if (ex.locations.isNotEmpty)
+            InfoChip(
+              icon: CuraIcons.pin,
+              label: ex.locations.map(S.locationLabel).join(', '),
+            ),
+        ],
+      ),
+      const SizedBox(height: CuraSpace.s3),
+    ],
+    if (loadNote.isNotEmpty) ...<Widget>[
+      _LoadNote(loadNote),
+      const SizedBox(height: CuraSpace.s3),
+    ],
+  ];
+}
+
+class _DetailText extends StatelessWidget {
+  const _DetailText(this.title, this.text);
+
+  /// Überschrift `meta` („Beschreibung“, „Kurzanleitung“).
+  final String title;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final CuraColors c = CuraColors.of(context);
+    final CuraTypography t = CuraTypography.of(context);
+    return Semantics(
+      container: true,
+      label: S.labelWithValue(title, text),
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(title, style: t.meta.copyWith(color: c.text2)),
+          const SizedBox(height: CuraSpace.s1),
+          Text(text, style: t.body.copyWith(color: c.text1)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Die Bilder der Übung untereinander. Scheitern **alle** (zwei oder mehr)
+/// oder fehlt die Verbindung, steht **ein** Block mit einer Meldung (und
+/// „Nochmal versuchen“) statt je einer gleichen 180-dp-Fläche je Bild.
+class _ImagesBlock extends StatelessWidget {
+  const _ImagesBlock({required this.images, required this.exerciseName});
+
+  final List<ExerciseImageRef> images;
+  final String exerciseName;
+
+  @override
+  Widget build(BuildContext context) {
+    final ExerciseImageStore? store = ExerciseImageScope.maybeOf(context);
+    if (store != null && images.length > 1) {
+      bool allOffline = true;
+      bool allProblem = true;
+      for (final ExerciseImageRef i in images) {
+        final ExerciseImagePhase p = store.phaseOf(i.id);
+        final bool failed = p == ExerciseImagePhase.failed;
+        final bool offline = p == ExerciseImagePhase.offline;
+        if (!failed && !offline) allProblem = false;
+        if (!offline) allOffline = false;
+      }
+      if (allProblem) {
+        return _ImagesProblem(
+          offline: allOffline,
+          onRetry: allOffline
+              ? null
+              : () {
+                  for (final ExerciseImageRef i in images) {
+                    store.retry(i);
+                  }
+                },
+        );
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        for (int i = 0; i < images.length; i++) ...<Widget>[
+          if (i > 0) const SizedBox(height: CuraSpace.s3),
+          PatientImageView(
+            key: ValueKey<String>('image:${images[i].id}'),
+            image: images[i],
+            index: i + 1,
+            total: images.length,
+            exerciseName: exerciseName,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Sammelmeldung für mehrere Bilder: `raised`, Symbol und Text in `text2`,
+/// **kein Rot** (wie die Einzelfläche).
+class _ImagesProblem extends StatelessWidget {
+  const _ImagesProblem({required this.offline, required this.onRetry});
+
+  final bool offline;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final CuraColors c = CuraColors.of(context);
+    final CuraTypography t = CuraTypography.of(context);
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.raised,
+          borderRadius: BorderRadius.circular(CuraRadius.card),
+          border: Border.all(
+            color: c.cardBorder,
+            width: c.highContrast ? CuraSize.controlBorder : CuraSize.hairline,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(CuraSpace.s4),
+          child: Column(
+            children: <Widget>[
+              ExcludeSemantics(
+                child: CuraIcon(
+                  offline ? CuraIcons.wifiOff : CuraIcons.alertTriangle,
+                  color: c.text2,
+                  size: CuraIconSize.row,
+                ),
+              ),
+              const SizedBox(height: CuraSpace.s2),
+              Text(
+                offline ? S.exerciseImageOffline : S.exerciseImagesFailed,
+                textAlign: TextAlign.center,
+                style: t.body.copyWith(color: c.text2),
+              ),
+              if (onRetry != null) ...<Widget>[
+                const SizedBox(height: CuraSpace.s2),
+                CuraTextButton(
+                  label: S.retry,
+                  flushStart: true,
+                  onPressed: onRetry,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// „Belastungshinweis“ des Physios zur Position: Überschrift `meta`, darunter
+/// der Text.
+class _LoadNote extends StatelessWidget {
+  const _LoadNote(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final CuraColors c = CuraColors.of(context);
+    final CuraTypography t = CuraTypography.of(context);
+    return Semantics(
+      container: true,
+      label: S.labelWithValue(S.exerciseLoadNoteTitle, text),
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(S.exerciseLoadNoteTitle, style: t.meta.copyWith(color: c.text2)),
+          const SizedBox(height: CuraSpace.s1),
+          Text(text, style: t.body.copyWith(color: c.text1)),
+        ],
       ),
     );
   }

@@ -198,6 +198,10 @@ void main() {
     }
 
     Future<void> tapText(WidgetTester tester, String text) async {
+      // Beschreibung und Angaben (F2-9c2, F4) schieben den Timer bei großer
+      // Schrift aus dem Bild: erst in den Sichtbereich scrollen.
+      await tester.ensureVisible(find.text(text).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text(text).first);
       await tester.pumpAndSettle();
     }

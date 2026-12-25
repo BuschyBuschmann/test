@@ -4,6 +4,7 @@
 // `updated_at` als Text, `23505` als Wiederholung, Fehler je Patient aus dem
 // DETAIL von `assign_exercise`, Bildzeilen.
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:curaone/backend/physio_backend.dart';
 import 'package:curaone/backend/supabase_errors.dart';
@@ -695,11 +696,260 @@ void main() {
       },
     );
 
-    test('löschen ist idempotent', () async {
-      answer = (http.Request r) => http.Response('', 204, request: r);
-      await backend.removeExerciseImage('i1');
-      expect(requests.single.method, 'DELETE');
-      expect(requests.single.url.queryParameters['id'], 'eq.i1');
+    test(
+      'löschen: true mit Zeile, false ohne (Kollege war schneller)',
+      () async {
+        answer = (http.Request r) => json(r, <Object?>[
+          <String, Object?>{'id': 'i1'},
+        ]);
+        expect(await backend.removeExerciseImage('i1'), isTrue);
+        expect(requests.single.method, 'DELETE');
+        expect(requests.single.url.queryParameters['id'], 'eq.i1');
+        answer = (http.Request r) => json(r, <Object?>[]);
+        expect(await backend.removeExerciseImage('i1'), isFalse);
+      },
+    );
+  });
+
+  group('replace_exercise_image (Plan 1.3a)', () {
+    const String path = 'pr1/e1/old.jpg';
+
+    test(
+      'Aufruf: IDs, Werte; leerer Text bleibt leer, null entfällt',
+      () async {
+        answer = (http.Request r) => json(r, path);
+        final String old = await backend.replaceExerciseImage(
+          oldId: 'old',
+          newId: 'neu',
+          kind: ImageKind.start,
+          position: 0,
+          altText: '',
+        );
+        expect(old, path);
+        final http.Request r = requests.single;
+        expect(r.method, 'POST');
+        expect(r.url.path, '/rest/v1/rpc/replace_exercise_image');
+        expect(jsonDecode(r.body), <String, Object?>{
+          'p_old_id': 'old',
+          'p_new_id': 'neu',
+          'p_kind': 'start',
+          'p_position': 0,
+          'p_alt_text': '',
+        });
+      },
+    );
+
+    test('ohne Werte: nur die beiden IDs (alte Werte gelten)', () async {
+      answer = (http.Request r) => json(r, path);
+      await backend.replaceExerciseImage(oldId: 'old', newId: 'neu');
+      expect(jsonDecode(requests.single.body), <String, Object?>{
+        'p_old_id': 'old',
+        'p_new_id': 'neu',
+      });
+    });
+
+    test('Antwort ohne Pfad ist nicht lesbar', () async {
+      answer = (http.Request r) => json(r, null);
+      await expectLater(
+        backend.replaceExerciseImage(oldId: 'old', newId: 'neu'),
+        throwsA(isA<BackendFailure>()),
+      );
+    });
+
+    Future<Object> failure(http.Response Function(http.Request r) f) async {
+      answer = f;
+      try {
+        await backend.replaceExerciseImage(oldId: 'old', newId: 'neu');
+      } on Object catch (e) {
+        return e;
+      }
+      fail('erwartet');
+    }
+
+    test('eindeutig: Datenbankantwort mit SQLSTATE und Code', () async {
+      final Object notAllowed = await failure(
+        (http.Request r) => pgError(r, '42501', 'not_allowed', status: 403),
+      );
+      expect(isDefiniteRowFailure(notAllowed, requireCode: true), isTrue);
+      expect(isImageIdInUse(notAllowed), isFalse);
+      final Object text = await failure(
+        (http.Request r) => pgError(
+          r,
+          '23514',
+          'text_too_long',
+          details: 'alt_text',
+          status: 400,
+        ),
+      );
+      expect(isDefiniteRowFailure(text, requireCode: true), isTrue);
+      expect(
+        physioErrorKindOf(text as BackendFailure),
+        PhysioErrorKind.textTooLong,
+      );
+    });
+
+    test('id_in_use (23505): Fehler, nie „Wiederholung“', () async {
+      final Object e = await failure(
+        (http.Request r) => pgError(r, '23505', 'id_in_use', status: 409),
+      );
+      expect(isImageIdInUse(e), isTrue);
+      expect(isDefiniteRowFailure(e, requireCode: true), isTrue);
+    });
+
+    test('unklar: 502 und 504 (auch mit HTML), nicht lesbar, Netz', () async {
+      for (final int status in <int>[500, 502, 503, 504]) {
+        final Object e = await failure(
+          (http.Request r) => http.Response(
+            '<html>Bad Gateway</html>',
+            status,
+            headers: const <String, String>{'content-type': 'text/html'},
+            request: r,
+          ),
+        );
+        expect(isDefiniteRowFailure(e), isFalse, reason: '$status');
+        expect(isDefiniteRowFailure(e, requireCode: true), isFalse);
+      }
+      // Gateway mit JSON, das wie eine Ablehnung aussieht, aber ohne SQLSTATE.
+      final Object gw = await failure(
+        (http.Request r) =>
+            json(r, <String, Object?>{'message': 'not_allowed'}, status: 502),
+      );
+      expect(isDefiniteRowFailure(gw, requireCode: true), isFalse);
+    });
+  });
+
+  group('Dateien der Bilder (Storage)', () {
+    final Uint8List bytes = Uint8List.fromList(<int>[0xFF, 0xD8, 0xFF, 0xD9]);
+
+    http.Response storageError(
+      http.Request r,
+      int status,
+      String message, {
+      String? error,
+    }) => json(r, <String, Object?>{
+      'statusCode': '$status',
+      'error': error ?? 'error',
+      'message': message,
+    }, status: status);
+
+    test(
+      'Hochladen: Pfad, image/jpeg, ohne Upsert, keine Wiederholung',
+      () async {
+        answer = (http.Request r) => json(r, <String, Object?>{
+          'Key': 'exercise-images/pr1/e1/neu.jpg',
+          'Id': 'x',
+        });
+        await backend.uploadExerciseImageFile('pr1/e1/neu.jpg', bytes);
+        final http.Request r = requests.single;
+        expect(r.method, 'POST');
+        expect(r.url.path, '/storage/v1/object/exercise-images/pr1/e1/neu.jpg');
+        expect(r.headers['content-type'], contains('multipart/form-data'));
+        // Der Dateiteil trägt den Inhaltstyp.
+        expect(
+          latin1.decode(r.bodyBytes),
+          contains('content-type: image/jpeg'),
+        );
+        expect(r.headers['x-upsert'], 'false');
+        // Private Bilder nie ungeprüft aus dem Browser-Cache (Plan 5).
+        expect(
+          latin1.decode(r.bodyBytes),
+          matches(RegExp(r'name="cacheControl"\s+0\s')),
+        );
+        expect(latin1.decode(r.bodyBytes), contains(latin1.decode(bytes)));
+      },
+    );
+
+    test('Fehler: 409 vorhanden, 413, 415, 403, 502', () async {
+      Future<BackendFailure> upload(int status, String message) async {
+        answer = (http.Request r) => storageError(r, status, message);
+        try {
+          await backend.uploadExerciseImageFile('pr1/e1/neu.jpg', bytes);
+        } on BackendFailure catch (f) {
+          return f;
+        }
+        fail('erwartet');
+      }
+
+      final BackendFailure exists = await upload(
+        409,
+        'The resource already exists',
+      );
+      expect(exists.hasMessage('storage_exists'), isTrue);
+      expect(
+        (await upload(
+          413,
+          'The object exceeded the maximum allowed size',
+        )).hasMessage('storage_too_large'),
+        isTrue,
+      );
+      expect(
+        (await upload(
+          415,
+          'mime type image/gif is not supported',
+        )).hasMessage('storage_type'),
+        isTrue,
+      );
+      final BackendFailure denied = await upload(
+        403,
+        'new row violates row-level security policy',
+      );
+      expect(physioErrorKindOf(denied), PhysioErrorKind.notAllowed);
+      final BackendFailure gateway = await upload(502, 'Bad Gateway');
+      expect(gateway.kind, FailureKind.server);
+      expect(gateway.toString(), isNot(contains('pr1/e1')));
+      expect(requests.every((http.Request r) => r.method == 'POST'), isTrue);
+      expect(requests, hasLength(5), reason: 'keine verdeckten Wiederholungen');
+    });
+
+    test('Löschen: Pfad im Körper', () async {
+      answer = (http.Request r) => json(r, <Object?>[]);
+      await backend.removeExerciseImageFile('pr1/e1/old.jpg');
+      final http.Request r = requests.single;
+      expect(r.method, 'DELETE');
+      expect(r.url.path, '/storage/v1/object/exercise-images');
+      expect(jsonDecode(r.body), <String, Object?>{
+        'prefixes': <String>['pr1/e1/old.jpg'],
+      });
+    });
+
+    test('Laden', () async {
+      answer = (http.Request r) => http.Response.bytes(bytes, 200, request: r);
+      expect(await backend.downloadExerciseImageFile('pr1/e1/old.jpg'), bytes);
+      expect(requests.single.method, 'GET');
+      expect(
+        requests.single.url.path,
+        '/storage/v1/object/exercise-images/pr1/e1/old.jpg',
+      );
+    });
+
+    test('Auflisten: Ordner, Anlegezeit, in Seiten', () async {
+      int calls = 0;
+      answer = (http.Request r) {
+        calls++;
+        return json(r, <Object?>[
+          for (int i = 0; i < (calls == 1 ? 100 : 2); i++)
+            <String, Object?>{
+              'name': 'f$calls-$i.jpg',
+              'id': 'id$i',
+              'created_at': '2026-12-01T10:00:00.000Z',
+              'updated_at': null,
+              'last_accessed_at': null,
+              'metadata': <String, Object?>{},
+            },
+        ]);
+      };
+      final List<StoredImageFile> list = await backend.listExerciseImageFiles(
+        'pr1/e1',
+      );
+      expect(list, hasLength(102));
+      expect(list.first.createdAt, DateTime.utc(2026, 12, 1, 10));
+      final Map<String, Object?> body =
+          jsonDecode(requests.first.body) as Map<String, Object?>;
+      expect(body['prefix'], 'pr1/e1');
+      expect(
+        requests.first.url.path,
+        '/storage/v1/object/list/exercise-images',
+      );
     });
   });
 

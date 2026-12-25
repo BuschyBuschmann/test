@@ -44,6 +44,7 @@
 // `loadExerciseFeedback`, `loadPlanPhases`, `loadQuestions`, `loadNotes`,
 // `loadInjuryHistory`, `loadInjuryDetail`, `markWarningsSeen`,
 // `setQuestionDiscussed`, `addNote`, `startNewInjury`.
+import 'dart:typed_data';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -310,6 +311,14 @@ class FakeExerciseExtra {
   String description;
   String? shortInstruction;
   DateTime updatedAt;
+}
+
+/// Datei im nachgebildeten Bucket `exercise-images`.
+class FakeStoredFile {
+  FakeStoredFile(this.bytes, this.createdAt);
+
+  final Uint8List bytes;
+  final DateTime createdAt;
 }
 
 /// Zeile von `exercise_images` (ohne Pfad).
@@ -1833,8 +1842,24 @@ class PhysioFakeBackend implements PhysioBackend {
   final Map<String, FakeExerciseExtra> exerciseExtras =
       <String, FakeExerciseExtra>{};
 
-  /// Zeilen von `exercise_images` (Dateien gibt es hier nicht).
+  /// Zeilen von `exercise_images`.
   final Map<String, FakeImageRow> exerciseImages = <String, FakeImageRow>{};
+
+  /// Dateien im Bucket `exercise-images` (Pfad → Datei). Der Fake bildet die
+  /// Policies nach: nur eigene Praxis, Übung gehört der Praxis (Schreiben),
+  /// `image/jpeg`, höchstens 5 MiB, kein Überschreiben.
+  final Map<String, FakeStoredFile> files = <String, FakeStoredFile>{};
+
+  static final RegExp _pathShape = RegExp(r"^([^/]+)/([^/]+)/([^/]+)\.jpg$");
+
+  /// Zerlegt einen Pfad; `null` bei falscher Form. Die Praxis muss die des
+  /// Aufrufers sein.
+  (String, String, String)? _ownPath(String path) {
+    final RegExpMatch? m = _pathShape.firstMatch(path);
+    final String? practice = _practice;
+    if (m == null || practice == null || m.group(1) != practice) return null;
+    return (m.group(1)!, m.group(2)!, m.group(3)!);
+  }
 
   FakeExerciseExtra _extraOf(String id) => exerciseExtras.putIfAbsent(
     id,
@@ -2293,7 +2318,7 @@ class PhysioFakeBackend implements PhysioBackend {
       });
 
   @override
-  Future<void> removeExerciseImage(String imageId) =>
+  Future<bool> removeExerciseImage(String imageId) =>
       _serve('removeExerciseImage', () {
         final FakeImageRow? old = exerciseImages[imageId];
         final ExerciseOption? e = old == null
@@ -2301,7 +2326,139 @@ class PhysioFakeBackend implements PhysioBackend {
             : _visibleExercise(old.exerciseId);
         if (old != null && e != null && e.practiceId != null) {
           exerciseImages.remove(imageId);
+          return true;
         }
+        return false;
+      });
+
+  @override
+  Future<String> replaceExerciseImage({
+    required String oldId,
+    required String newId,
+    ImageKind? kind,
+    int? position,
+    String? altText,
+  }) => _serve('replaceExerciseImage', () {
+    final String? practice = _practice;
+    if (practice == null) throw _notAllowed;
+    if (oldId == newId) throw _rejected('invalid_payload', '22023');
+    if (position != null && position < 0) {
+      throw _rejected('invalid_value', '22023');
+    }
+    // Übung der Zeilen, nur eigene Praxis (alte Zeile hat Vorrang).
+    String? exerciseOf(String imageId) {
+      final FakeImageRow? r = exerciseImages[imageId];
+      if (r == null) return null;
+      return _exerciseOption(r.exerciseId)?.practiceId == practice
+          ? r.exerciseId
+          : null;
+    }
+
+    final String? ex = exerciseOf(oldId) ?? exerciseOf(newId);
+    if (ex == null) throw _notAllowed;
+    final FakeImageRow? old = exerciseImages[oldId];
+    final bool oldHere = old != null && old.exerciseId == ex;
+    final FakeImageRow? neu = exerciseImages[newId];
+    if (neu != null && neu.exerciseId != ex) throw _notAllowed;
+    if (!oldHere) {
+      if (neu != null) return exerciseImagePath(practice, ex, oldId);
+      throw _notAllowed;
+    }
+    if (neu != null) throw _rejected('id_in_use', '23505');
+    final String? alt = altText == null
+        ? old.altText
+        : (altText.isEmpty ? null : altText);
+    _checkImageValues(alt);
+    exerciseImages.remove(oldId);
+    exerciseImages[newId] = FakeImageRow(
+      id: newId,
+      exerciseId: ex,
+      kind: kind ?? old.kind,
+      position: position ?? old.position,
+      altText: alt,
+    );
+    return exerciseImagePath(practice, ex, oldId);
+  });
+
+  @override
+  Future<void> uploadExerciseImageFile(String path, Uint8List bytes) =>
+      _serve('uploadExerciseImageFile', () {
+        final (String, String, String)? p = _ownPath(path);
+        final ExerciseOption? e = p == null ? null : _exerciseOption(p.$2);
+        if (p == null || e == null || e.practiceId != p.$1) {
+          throw const BackendFailure(
+            FailureKind.rejected,
+            httpStatus: 403,
+            message: 'not_allowed',
+          );
+        }
+        if (bytes.length > kImageMaxUploadBytes) {
+          throw const BackendFailure(
+            FailureKind.rejected,
+            httpStatus: 413,
+            message: 'storage_too_large',
+          );
+        }
+        if (detectImageFormat(bytes) != ImageFormat.jpeg) {
+          throw const BackendFailure(
+            FailureKind.rejected,
+            httpStatus: 415,
+            message: 'storage_type',
+          );
+        }
+        if (files.containsKey(path)) {
+          throw const BackendFailure(
+            FailureKind.rejected,
+            httpStatus: 409,
+            message: 'storage_exists',
+          );
+        }
+        files[path] = FakeStoredFile(Uint8List.fromList(bytes), now);
+      });
+
+  @override
+  Future<void> removeExerciseImageFile(String path) =>
+      _serve('removeExerciseImageFile', () {
+        if (_ownPath(path) == null) {
+          throw const BackendFailure(
+            FailureKind.rejected,
+            httpStatus: 403,
+            message: 'not_allowed',
+          );
+        }
+        files.remove(path);
+      });
+
+  @override
+  Future<Uint8List> downloadExerciseImageFile(String path) =>
+      _serve('downloadExerciseImageFile', () {
+        final FakeStoredFile? f = _ownPath(path) == null ? null : files[path];
+        if (f == null) {
+          throw const BackendFailure(
+            FailureKind.rejected,
+            httpStatus: 404,
+            message: 'storage_not_found',
+          );
+        }
+        return Uint8List.fromList(f.bytes);
+      });
+
+  @override
+  Future<List<StoredImageFile>> listExerciseImageFiles(String folder) =>
+      _serve('listExerciseImageFiles', () {
+        final String? practice = _practice;
+        if (practice == null || !folder.startsWith('$practice/')) {
+          return <StoredImageFile>[];
+        }
+        return <StoredImageFile>[
+          for (final MapEntry<String, FakeStoredFile> f in files.entries)
+            if (f.key.startsWith('$folder/') &&
+                !f.key.substring(folder.length + 1).contains('/'))
+              StoredImageFile(
+                name: f.key.substring(folder.length + 1),
+                createdAt: f.value.createdAt,
+              ),
+        ];
       });
 
   // -------------------------------------------------------------------------

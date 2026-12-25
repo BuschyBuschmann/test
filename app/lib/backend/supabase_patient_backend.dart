@@ -3,10 +3,13 @@
 // (Regel C in Plan 12.3). Nicht gegen einen echten Stack ausgeführt (X2-8):
 // die Abbildung von Zeilen und Fehlern ist unit-getestet, die Aufrufe selbst
 // folgen den Migrationen unter `supabase/migrations/`.
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../logic/account.dart';
 import '../logic/backend_failure.dart';
+import '../logic/exercise_image.dart' show kExerciseImageBucket;
 import '../logic/framework.dart';
 import '../logic/json_support.dart';
 import '../logic/manny_look.dart';
@@ -19,12 +22,16 @@ class SupabasePatientBackend implements PatientBackend {
   SupabasePatientBackend(
     this._client, {
     this.requestTimeout = const Duration(seconds: 20),
+    this.imageTimeout = const Duration(seconds: 30),
   });
 
   final SupabaseClient _client;
 
   /// Zeitlimit je Anfrage (technischer Richtwert, Annahme).
   final Duration requestTimeout;
+
+  /// Zeitlimit je Bild (technischer Richtwert, Annahme).
+  final Duration imageTimeout;
 
   Future<T> _guard<T>(Future<T> Function() op) =>
       guardBackend<T>(op, timeout: requestTimeout);
@@ -195,6 +202,10 @@ class SupabasePatientBackend implements PatientBackend {
             ))
               exerciseFromRow(r),
           ];
+          exercises = exercisesWithImages(
+            exercises,
+            await _fetchImageRows(exerciseIds),
+          );
         }
       }
     }
@@ -252,6 +263,49 @@ class SupabasePatientBackend implements PatientBackend {
       versionAfter: versionAfter,
     );
   }
+
+  /// Tabelle bzw. Spalte fehlt (SQLSTATE und PostgREST-Schema-Cache) oder das
+  /// Recht fehlt.
+  static const Set<String> _kImagesUnavailable = <String>{
+    '42P01',
+    '42703',
+    '42501',
+    'PGRST204',
+    'PGRST205',
+  };
+
+  /// Bildzeilen der Übungen des Plans (RLS: nur Übungen im aktuellen Plan).
+  /// Lehnt der Server nur diese Abfrage ab (App vor Migration 12 ausgerollt:
+  /// Tabelle oder Spalte fehlt), lädt der Plan ohne Bilder statt insgesamt zu
+  /// scheitern. Nur diese Codes ([_kImagesUnavailable]); Anmeldung, Überlast,
+  /// Netz- und Serverfehler gelten weiter als Fehler, sonst verschwänden die
+  /// Bilder still.
+  Future<List<({String exerciseId, ExerciseImageRef image})>> _fetchImageRows(
+    List<String> exerciseIds,
+  ) async {
+    try {
+      return <({String exerciseId, ExerciseImageRef image})>[
+        for (final Json r in _rows(
+          await _client
+              .from('exercise_images')
+              .select(kPatientExerciseImageColumns)
+              .inFilter('exercise_id', exerciseIds)
+              .order('position', ascending: true),
+        ))
+          exerciseImageRefFromRow(r),
+      ];
+    } on PostgrestException catch (e) {
+      if (!_kImagesUnavailable.contains(e.code)) rethrow;
+      return const <({String exerciseId, ExerciseImageRef image})>[];
+    }
+  }
+
+  @override
+  Future<Uint8List> downloadExerciseImage(String path) =>
+      guardBackend<Uint8List>(
+        () => _client.storage.from(kExerciseImageBucket).download(path),
+        timeout: imageTimeout,
+      );
 
   // -------------------------------------------------------------------------
   // Warteschlange (Plan 8.11)

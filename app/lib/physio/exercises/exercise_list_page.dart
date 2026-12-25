@@ -3,7 +3,8 @@
 // Katalog), Suche und Filter, danach die Gruppen „Deine Praxis“ und „Katalog
 // von CuraOne“. Ab 1024 dp (und genug Breite, Schrift unter 130 %) als
 // Tabelle, sonst als Zeilen. Eine Zeile öffnet die Übung (Katalog: nur lesen).
-// Bilder zeigt die Liste, sobald F2-9c2 sie liefert; bis dahin der Rückfall.
+// Die Kachel zeigt das Titelbild (Naht: `ExerciseThumbnailScope`), ohne Bild
+// oder solange es lädt den Rückfall.
 import 'dart:async';
 
 import 'package:flutter/semantics.dart' show SemanticsService;
@@ -35,6 +36,7 @@ import '../state/physio_scope.dart';
 import '../state/physio_session.dart';
 import 'exercise_page.dart';
 import 'exercise_text.dart';
+import 'exercise_thumbnails.dart';
 
 class ExerciseListPage extends StatefulWidget {
   const ExerciseListPage({super.key});
@@ -134,10 +136,10 @@ class _ExerciseListPageState extends State<ExerciseListPage> {
     ),
   );
 
-  Widget _newButton() => PrimaryButton(
+  Widget _newButton({bool expand = false}) => PrimaryButton(
     label: SP.exNew,
     icon: CuraIcons.plus,
-    expand: false,
+    expand: expand,
     onPressed: _new,
   );
 
@@ -149,49 +151,16 @@ class _ExerciseListPageState extends State<ExerciseListPage> {
       listenable: list,
       builder: (BuildContext context, _) {
         final bool wide = PhysioShellScope.wideOf(context);
-        final bool keyboard = PhysioShellScope.keyboardOf(context);
-        final bool large = physioLargeText(context);
-        final bool fixedButton = !wide && !keyboard && !large;
         return PhysioPageFrame(
           docTitle: SP.docTitle(SP.navExercises),
-          builder: (BuildContext context, double width) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.only(
-                    top: CuraSpace.s6,
-                    bottom: fixedButton ? CuraSpace.s4 : CuraSpace.s6,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      _body(context, list, width, wide),
-                      if (!wide && large) ...<Widget>[
-                        const SizedBox(height: CuraSpace.s4),
-                        PrimaryButton(
-                          label: SP.exNew,
-                          icon: CuraIcons.plus,
-                          onPressed: _new,
-                        ),
-                      ],
-                    ],
-                  ),
+          builder: (BuildContext context, double width) =>
+              SingleChildScrollView(
+                padding: const EdgeInsets.only(
+                  top: CuraSpace.s6,
+                  bottom: CuraSpace.s6,
                 ),
+                child: _body(context, list, width, wide),
               ),
-              if (fixedButton)
-                PhysioFixedFooter(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: CuraSpace.s3),
-                    child: PrimaryButton(
-                      label: SP.exNew,
-                      icon: CuraIcons.plus,
-                      onPressed: _new,
-                    ),
-                  ),
-                ),
-            ],
-          ),
         );
       },
     );
@@ -227,6 +196,10 @@ class _ExerciseListPageState extends State<ExerciseListPage> {
             style: t.secondary.copyWith(color: c.text2),
           ),
         ],
+        if (!wide) ...<Widget>[
+          const SizedBox(height: CuraSpace.s3),
+          _newButton(expand: true),
+        ],
         const SizedBox(height: CuraSpace.s4),
         Segmented<ExerciseSource>(
           groupLabel: SP.exSourceLabel,
@@ -248,61 +221,126 @@ class _ExerciseListPageState extends State<ExerciseListPage> {
           ],
         ),
         const SizedBox(height: CuraSpace.s3),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: <Widget>[
-            Expanded(
-              child: CallbackShortcuts(
-                bindings: <ShortcutActivator, VoidCallback>{
-                  const SingleActivator(LogicalKeyboardKey.escape): () =>
-                      _clearSearch(list),
-                },
-                child: CuraTextField(
-                  label: SP.searchExercise,
-                  showLabel: false,
-                  hintText: SP.searchExercise,
-                  controller: _search,
-                  focusNode: _searchNode,
-                  keyboardType: TextInputType.text,
-                  textInputAction: TextInputAction.search,
-                  minHeight: CuraPhysioDim.searchHeight,
-                  leading: CuraIcon(CuraIcons.search, color: c.text2),
-                  trailing: _search.text.isEmpty
-                      ? null
-                      : CuraIconButton(
-                          icon: CuraIcons.close,
-                          tooltip: SP.searchClear,
-                          onPressed: () => _clearSearch(list),
-                        ),
-                  onChanged: (String q) {
-                    setState(() {});
-                    _onQuery(list, q);
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(width: CuraSpace.s2),
-            Semantics(
-              label: SP.exFilterSemantics(active),
-              button: true,
-              excludeSemantics: true,
-              child: SecondaryButton(
-                label: active == 0 ? SP.exFilter : SP.exFilterCount(active),
-                expand: false,
-                focusNode: _filterNode,
-                onPressed: () => _openFilter(list),
-              ),
-            ),
-            const SizedBox(width: CuraSpace.s2),
-            CuraIconButton(
-              icon: CuraIcons.sync,
-              tooltip: SP.refresh,
-              onPressed: list.isLoading ? null : list.load,
-            ),
-          ],
-        ),
+        _searchRow(context, list, active),
+        if (list.filter.isActive) _activeFilterRow(context, list),
         const SizedBox(height: CuraSpace.s4),
         _content(context, list, view, width),
+      ],
+    );
+  }
+
+  /// Zeile unter der Suche, solange ein Filter wirkt: „Ort: Zuhause · Mit Bild“
+  /// und „Filter zurücksetzen“.
+  Widget _activeFilterRow(BuildContext context, ExerciseListController list) {
+    final CuraColors c = CuraColors.of(context);
+    final CuraTypography t = CuraTypography.of(context);
+    final ExerciseFilter f = list.filter;
+    final String? image = switch (f.image) {
+      ExerciseImageFilter.all => null,
+      ExerciseImageFilter.withImage => SP.exImageWith,
+      ExerciseImageFilter.withoutImage => SP.exImageWithout,
+    };
+    final String line = SP.exFilterLine(<String>[
+      for (final String code in f.orderedLocations) SP.locationLabel(code),
+    ], image);
+    return Padding(
+      padding: const EdgeInsets.only(top: CuraSpace.s2),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: CuraSpace.s3,
+        runSpacing: CuraSpace.s1,
+        children: <Widget>[
+          Semantics(
+            liveRegion: true,
+            child: Text(line, style: t.secondary.copyWith(color: c.text2)),
+          ),
+          CuraTextButton(
+            label: SP.exFilterReset,
+            onPressed: () {
+              list.setFilter(const ExerciseFilter());
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Suche, Filter und „Aktualisieren“: nebeneinander, bei großer Schrift oder
+  /// unter 360 dp Breite untereinander (sonst bliebe dem Feld kaum Platz zum
+  /// Tippen, UI-L8-39).
+  Widget _searchRow(
+    BuildContext context,
+    ExerciseListController list,
+    int active,
+  ) {
+    final CuraColors c = CuraColors.of(context);
+    final bool stacked =
+        physioLargeText(context) ||
+        MediaQuery.sizeOf(context).width < CuraPhysioDim.exSearchRowMin;
+    final Widget field = CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            _clearSearch(list),
+      },
+      child: CuraTextField(
+        label: SP.searchExercise,
+        showLabel: false,
+        hintText: SP.searchExercise,
+        controller: _search,
+        focusNode: _searchNode,
+        keyboardType: TextInputType.text,
+        textInputAction: TextInputAction.search,
+        minHeight: CuraPhysioDim.searchHeight,
+        leading: CuraIcon(CuraIcons.search, color: c.text2),
+        trailing: _search.text.isEmpty
+            ? null
+            : CuraIconButton(
+                icon: CuraIcons.close,
+                tooltip: SP.searchClear,
+                onPressed: () => _clearSearch(list),
+              ),
+        onChanged: (String q) {
+          setState(() {});
+          _onQuery(list, q);
+        },
+      ),
+    );
+    final Widget filter = SecondaryButton(
+      label: active == 0 ? SP.exFilter : SP.exFilterCount(active),
+      semanticLabel: SP.exFilterSemantics(active),
+      expand: false,
+      focusNode: _filterNode,
+      onPressed: () => _openFilter(list),
+    );
+    final Widget refresh = CuraIconButton(
+      icon: CuraIcons.sync,
+      tooltip: SP.refresh,
+      onPressed: list.isLoading ? null : list.load,
+    );
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          field,
+          const SizedBox(height: CuraSpace.s2),
+          Row(
+            children: <Widget>[
+              filter,
+              const SizedBox(width: CuraSpace.s2),
+              refresh,
+            ],
+          ),
+        ],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        Expanded(child: field),
+        const SizedBox(width: CuraSpace.s2),
+        filter,
+        const SizedBox(width: CuraSpace.s2),
+        refresh,
       ],
     );
   }
@@ -322,7 +360,7 @@ class _ExerciseListPageState extends State<ExerciseListPage> {
       return NoticeCard(
         kind: NoticeKind.error,
         icon: offline ? CuraIcons.wifiOff : null,
-        title: SP.exListFailed,
+        title: offline ? SP.offlineTitle : SP.exListFailed,
         message: offline ? SP.listOfflineBody : '',
         action: SecondaryButton(label: SP.retry, onPressed: list.load),
       );
@@ -333,8 +371,15 @@ class _ExerciseListPageState extends State<ExerciseListPage> {
         ..add(
           NoticeCard(
             kind: NoticeKind.error,
-            title: SP.exListFailed,
-            message: '',
+            icon: list.error == PhysioErrorKind.offline
+                ? CuraIcons.wifiOff
+                : null,
+            title: list.error == PhysioErrorKind.offline
+                ? SP.offlineTitle
+                : SP.exListFailed,
+            message: list.error == PhysioErrorKind.offline
+                ? SP.listOfflineBody
+                : '',
             action: SecondaryButton(label: SP.retry, onPressed: list.load),
           ),
         )
@@ -425,19 +470,7 @@ class _ExerciseListPageState extends State<ExerciseListPage> {
     final CuraTypography t = CuraTypography.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: CuraSpace.s2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(SP.exNoOwn, style: t.body.copyWith(color: c.text2)),
-          const SizedBox(height: CuraSpace.s2),
-          SecondaryButton(
-            label: SP.exNew,
-            icon: CuraIcons.plus,
-            expand: false,
-            onPressed: _new,
-          ),
-        ],
-      ),
+      child: Text(SP.exNoOwn, style: t.body.copyWith(color: c.text2)),
     );
   }
 
@@ -453,29 +486,46 @@ class _ExerciseListPageState extends State<ExerciseListPage> {
             place: SP.exColPlace,
           ),
         for (final ExerciseRecord e in rows)
-          if (table)
-            ExerciseTableRow(
-              key: ValueKey<String>('ex-${e.id}'),
-              name: e.name,
-              scope: exerciseScope(e),
-              material: exerciseMaterials(e),
-              place: exercisePlaces(e),
-              semanticLabel: exerciseRowLabel(e),
-              exampleChip: e.isExample ? _exampleChip() : example,
-              onPressed: () => _open(e),
-            )
-          else
-            ExerciseListRow(
-              key: ValueKey<String>('ex-${e.id}'),
-              name: e.name,
-              meta: exerciseMeta(e),
-              semanticLabel: exerciseRowLabel(e),
-              exampleChip: e.isExample ? _exampleChip() : example,
-              onPressed: () => _open(e),
-            ),
+          _sight(
+            e,
+            table
+                ? ExerciseTableRow(
+                    key: ValueKey<String>('ex-${e.id}'),
+                    name: e.name,
+                    scope: exerciseScope(e),
+                    material: exerciseMaterials(e),
+                    place: exercisePlaces(e),
+                    semanticLabel: exerciseRowLabel(e),
+                    exampleChip: e.isExample ? _exampleChip() : example,
+                    image: (e.hasImage
+                        ? ExerciseThumbnailScope.imageOf(context, e.id)
+                        : null),
+                    onPressed: () => _open(e),
+                  )
+                : ExerciseListRow(
+                    key: ValueKey<String>('ex-${e.id}'),
+                    name: e.name,
+                    meta: exerciseMeta(e),
+                    semanticLabel: exerciseRowLabel(e),
+                    exampleChip: e.isExample ? _exampleChip() : example,
+                    image: (e.hasImage
+                        ? ExerciseThumbnailScope.imageOf(context, e.id)
+                        : null),
+                    onPressed: () => _open(e),
+                  ),
+          ),
       ],
     );
   }
+
+  /// Zeilen mit Titelbild melden, ob sie zu sehen sind (Bild erst dann laden).
+  Widget _sight(ExerciseRecord e, Widget row) => e.hasImage
+      ? ThumbnailSight(
+          key: ValueKey<String>('sight-${e.id}'),
+          exerciseId: e.id,
+          child: row,
+        )
+      : row;
 
   Widget _exampleChip() => const InfoChip(label: SP.exampleChip);
 }
@@ -505,8 +555,9 @@ class _FilterBody extends StatelessWidget {
               ),
             ),
             const SizedBox(height: CuraSpace.s2),
-            for (int i = 0; i < codes.length; i++)
-              ChoiceRow(
+            for (int i = 0; i < codes.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(height: CuraSpace.s2),
+              ChoiceRow.multi(
                 title: SP.locationLabel(codes[i]),
                 selected: f.locations.contains(codes[i]),
                 semanticLabel: SP.exPlaceTileLabel(
@@ -515,6 +566,7 @@ class _FilterBody extends StatelessWidget {
                 ),
                 onSelected: () => list.setFilter(f.toggleLocation(codes[i])),
               ),
+            ],
             const SizedBox(height: CuraSpace.s4),
             Semantics(
               header: true,

@@ -52,6 +52,16 @@ const List<String> _boundary = <String>[
   'ph-ov-detail-wellbeing',
   'ph-hist-many',
   'ph-ni-filled',
+  // L8 (F2-9d): Übungen, Baukasten, Bilder, Zuweisung, Vorschau.
+  'ph-ex-list',
+  'ph-ex-catalog',
+  'ph-ex-new',
+  'ph-ex-new-errors',
+  'ph-ex-img-stored',
+  'ph-ex-img-panel',
+  'ph-ex-assign-two',
+  'ph-ex-assign-issues',
+  'ph-ex-edit',
 ];
 
 /// Übersicht, Notiz, Historie und „Neue Verletzung“ (F2-8d): zusätzliche
@@ -72,6 +82,10 @@ const List<String> _scale13 = <String>[
   'ph-ov-note-filled',
   'ph-hist-many',
   'ph-ni-filled',
+  'ph-ex-list',
+  'ph-ex-new',
+  'ph-ex-img-stored',
+  'ph-ex-assign-two',
 ];
 
 /// „Bewegung reduzieren“: keine laufende Animation (außer dem Ladering) und

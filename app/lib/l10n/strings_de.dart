@@ -446,6 +446,26 @@ abstract final class S {
       'Deine Daten konnten nicht geladen werden.';
   static const String retry = 'Nochmal versuchen';
 
+  // --- Übungsbilder beim Patienten (Brief E-V3-12, 7; F2-9c2) ---------------
+
+  /// Label eines Bildes im Detail: „Bild 1 von 2: Ausgangsposition“ bzw. mit
+  /// dem Namen der Übung, wenn es keine Bildbeschreibung gibt.
+  static String exerciseImageLabel(int n, int total, String text) =>
+      'Bild $n von $total: $text';
+  static const String exerciseImageFailed = 'Bild konnte nicht geladen werden';
+  static const String exerciseImageOffline = 'Bilder brauchen eine Verbindung.';
+  static const String exerciseImagesFailed =
+      'Bilder konnten nicht geladen werden';
+
+  /// Überschriften im Übungsdetail, damit Beschreibung und Kurzanleitung nicht
+  /// ineinanderlaufen.
+  static const String exerciseDescriptionTitle = 'Beschreibung';
+  static const String exerciseInstructionTitle = 'Kurzanleitung';
+
+  /// Überschrift des Belastungshinweises im Übungsdetail (Angabe des Physios
+  /// zur Position im Plan).
+  static const String exerciseLoadNoteTitle = 'Belastungshinweis';
+
   /// Start im Backend-Modus, solange eine Löschung nicht abgeschlossen ist
   /// (Plan 8.10): Die Daten des Geräts werden nicht angezeigt.
   static const String startDeletionPending =

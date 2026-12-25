@@ -4,6 +4,7 @@
 // (`test/golden/scenario_physio_golden_test.dart`) und
 // `main_physio_preview.dart` im Browser (`?scenario=<id>`).
 import 'physio_preview.dart';
+import 'scenarios_physio_exercises.dart';
 import 'scenarios_physio_list.dart';
 import 'scenarios_physio_login.dart';
 import 'scenarios_physio_overview.dart';
@@ -18,6 +19,7 @@ final List<PhysioScenario> kPhysioScenarios = <PhysioScenario>[
   ...kPhysioPlanScenarios,
   ...kPhysioRecordScenarios,
   ...kPhysioOverviewScenarios,
+  ...kPhysioExerciseScenarios,
 ];
 
 PhysioScenario? physioScenarioById(String id) {

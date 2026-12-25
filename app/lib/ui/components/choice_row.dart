@@ -5,12 +5,19 @@
 // Schrift oder unter 360 dp Fensterbreite unter dem Text statt daneben. Die
 // Auswahl steht nie nur in Farbe: Rand, Punkt und Zustand im Label. Ein Tipp
 // wählt; Enter und Leertaste ebenso (`CuraPressable`).
+//
+// `ChoiceRow.multi` ist die **Mehrfachauswahl** (Filter „Ort“, Patientenauswahl,
+// Ort-Kacheln im Baukasten): statt des Radiopunkts ein Haken-Feld 24 dp
+// (gewählt `ink` mit Haken, sonst Rand `control`), die Semantik ist `checked`
+// **ohne** „exklusive Gruppe“. Ohne `onSelected` ist die Zeile gesperrt und
+// gedämpft; der Grund steht als Untertitel.
 import 'package:flutter/widgets.dart';
 
 import '../../theme/cura_colors.dart';
 import '../../theme/cura_component_metrics.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
+import 'choice_card.dart' show CheckField;
 import 'cura_pressable.dart';
 
 const String _separator = ', ';
@@ -26,8 +33,22 @@ class ChoiceRow extends StatelessWidget {
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
-  });
+  }) : multi = false;
 
+  /// Mehrfachauswahl: Haken-Feld statt Radiopunkt, `checked` ohne Gruppe.
+  const ChoiceRow.multi({
+    super.key,
+    required this.title,
+    required this.selected,
+    required this.onSelected,
+    this.subtitle,
+    this.trailing,
+    this.semanticLabel,
+    this.focusNode,
+    this.autofocus = false,
+  }) : multi = true;
+
+  final bool multi;
   final String title;
   final String? subtitle;
   final bool selected;
@@ -54,8 +75,9 @@ class ChoiceRow extends StatelessWidget {
                 CuraPhysioDim.wideMaxTextScale);
     return Semantics(
       container: true,
-      inMutuallyExclusiveGroup: true,
+      inMutuallyExclusiveGroup: multi ? null : true,
       checked: selected,
+      enabled: onSelected != null,
       label: spoken,
       onTap: onSelected,
       excludeSemantics: true,
@@ -80,33 +102,53 @@ class ChoiceRow extends StatelessWidget {
               ),
               child: Row(
                 children: <Widget>[
-                  SizedBox.square(
-                    dimension: CuraPhysioDim.radioField,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: selected ? c.text1 : c.control,
-                          width: selected
-                              ? CuraDim.choiceBorderSelected
-                              : CuraDim.choiceBorder,
-                        ),
-                      ),
-                      child: selected
-                          ? Center(
-                              child: SizedBox.square(
-                                dimension: CuraPhysioDim.radioDot,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: c.text1,
-                                  ),
+                  if (multi)
+                    selected
+                        ? const CheckField()
+                        : SizedBox.square(
+                            dimension: CuraDim.checkField,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(
+                                  CuraRadius.tile,
+                                ),
+                                border: Border.all(
+                                  color: onSelected == null
+                                      ? c.text3
+                                      : c.control,
+                                  width: CuraDim.choiceBorder,
                                 ),
                               ),
-                            )
-                          : null,
+                            ),
+                          )
+                  else
+                    SizedBox.square(
+                      dimension: CuraPhysioDim.radioField,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: selected ? c.text1 : c.control,
+                            width: selected
+                                ? CuraDim.choiceBorderSelected
+                                : CuraDim.choiceBorder,
+                          ),
+                        ),
+                        child: selected
+                            ? Center(
+                                child: SizedBox.square(
+                                  dimension: CuraPhysioDim.radioDot,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: c.text1,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : null,
+                      ),
                     ),
-                  ),
                   const SizedBox(width: CuraSpace.s3),
                   Expanded(
                     child: Column(
@@ -114,7 +156,9 @@ class ChoiceRow extends StatelessWidget {
                       children: <Widget>[
                         Text(
                           title,
-                          style: t.bodyStrong.copyWith(color: c.text1),
+                          style: t.bodyStrong.copyWith(
+                            color: onSelected == null ? c.text2 : c.text1,
+                          ),
                         ),
                         if (subtitle != null)
                           Text(

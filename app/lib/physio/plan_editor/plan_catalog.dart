@@ -23,6 +23,7 @@ import '../../ui/components/cura_text_field.dart';
 import '../../ui/components/exercise_pick_row.dart';
 import '../../ui/components/notice_card.dart';
 import '../../ui/components/settings_row.dart';
+import '../exercises/exercise_thumbnails.dart';
 import '../state/plan_edit_controller.dart';
 
 class PlanCatalog extends StatefulWidget {
@@ -188,8 +189,9 @@ class _PlanCatalogState extends State<PlanCatalog> {
       if (detail.isNotEmpty) detail,
       if (e.isExample) SP.exampleChip,
     ].join(SP.listJoin);
-    return ExercisePickRow(
+    final Widget row = ExercisePickRow(
       key: key,
+      image: ExerciseThumbnailScope.imageOf(context, e.id),
       name: e.name,
       detail: detail.isEmpty ? null : detail,
       exampleLabel: e.isExample ? SP.exampleChip : null,
@@ -198,6 +200,12 @@ class _PlanCatalogState extends State<PlanCatalog> {
       actionLabel: widget.wide ? SP.addAction : null,
       actionSemanticLabel: SP.addNamed(e.name),
       onAction: widget.wide && canAdd ? () => widget.onPick(e) : null,
+    );
+    // Das Titelbild wird erst geladen, wenn die Zeile zu sehen ist.
+    return ThumbnailSight(
+      key: key == null ? null : ValueKey<String>('sight-${e.id}'),
+      exerciseId: e.id,
+      child: row,
     );
   }
 }

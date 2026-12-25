@@ -7,6 +7,8 @@
 // [FailureKind.auth]) und [NotPhysioException] (Anmeldung gelang, aber das
 // Konto hat keine `physios`-Zeile; die Sitzung ist dann schon beendet).
 // Meldungstexte und `toString` enthalten nie Nutzdaten (A14).
+import 'dart:typed_data';
+
 import '../logic/account.dart' show SessionRefresh;
 import '../logic/backend_failure.dart';
 import '../logic/clock.dart';
@@ -684,6 +686,45 @@ abstract class PhysioBackend {
   /// Lage, Reihenfolge und Beschreibung einer Bildzeile ändern.
   Future<void> updateExerciseImage(ExerciseImageInfo image);
 
-  /// Bildzeile löschen (idempotent). Die Datei löscht F2-9c1 danach.
-  Future<void> removeExerciseImage(String imageId);
+  /// Bildzeile löschen (idempotent). Die Datei löscht der Aufrufer danach
+  /// ([removeExerciseImageFile]). `false`, wenn es keine Zeile mehr gab (ein
+  /// Kollege war schneller): die App lädt dann neu.
+  Future<bool> removeExerciseImage(String imageId);
+
+  /// `replace_exercise_image` (Plan 1.3a): tauscht die Zeile [oldId] gegen die
+  /// neue [newId] in einer Transaktion (auch bei vier Bildern). `kind`,
+  /// `position` und `altText` `null` übernehmen den Wert der alten Zeile;
+  /// `altText == ''` löscht die Beschreibung. Liefert den `storage_path` der
+  /// **alten** Datei; die löscht der Aufrufer danach. Eine Wiederholung nach
+  /// verlorener Antwort endet mit Erfolg ohne Wirkung (die Werte der
+  /// Wiederholung werden dann ignoriert). `23505 id_in_use` ist ein Fehler.
+  Future<String> replaceExerciseImage({
+    required String oldId,
+    required String newId,
+    ImageKind? kind,
+    int? position,
+    String? altText,
+  });
+
+  // -------------------------------------------------------------------------
+  // Dateien der Bilder (Storage, Bucket `exercise-images`; Plan 4)
+  // -------------------------------------------------------------------------
+  //
+  // Pfade `<Praxis>/<Übung>/<Bild>.jpg` ([exerciseImagePath]). Fehler als
+  // [BackendFailure] mit festem Schlüssel (`storage_too_large`,
+  // `storage_type`, `not_allowed`, `storage_not_found`, `storage_exists`,
+  // `storage_error`), nie mit Pfad im Text.
+
+  /// Lädt die Datei hoch (`image/jpeg`, ohne Upsert). Gibt es sie schon:
+  /// `storage_exists` (409).
+  Future<void> uploadExerciseImageFile(String path, Uint8List bytes);
+
+  /// Löscht eine Datei; eine fehlende gilt als gelöscht.
+  Future<void> removeExerciseImageFile(String path);
+
+  /// Lädt die Bytes einer Datei (Vorschau im Baukasten).
+  Future<Uint8List> downloadExerciseImageFile(String path);
+
+  /// Dateien im Ordner (`<Praxis>/<Übung>`), mit Anlegezeit.
+  Future<List<StoredImageFile>> listExerciseImageFiles(String folder);
 }

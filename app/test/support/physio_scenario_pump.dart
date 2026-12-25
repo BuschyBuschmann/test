@@ -1,10 +1,14 @@
 // Aufbau der Physio-Szenarien `ph-*` in Tests (Goldens, Matrix): derselbe Weg
 // wie im Browser (`main_physio_preview`): `PhysioPreviewApp` über dem
 // Fake-Backend, Overrides aus `PreviewConfig`.
+import 'dart:typed_data';
+
 import 'package:curaone/dev/physio_preview.dart';
 import 'package:curaone/dev/preview_app.dart';
 import 'package:curaone/dev/scenarios_physio.dart';
 import 'package:curaone/logic/display_settings.dart' show ThemeChoice;
+import 'package:curaone/logic/exercise_image_prepare.dart';
+import 'package:curaone/physio/state/exercise_image_files.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -45,6 +49,11 @@ Future<PhysioPreviewStatus> pumpPhysioScenario(
   bool dark = false,
 }) async {
   setViewport(tester, size);
+  // Ohne Isolate: unter `FakeAsync` käme dessen Antwort nicht an (die
+  // Aufbereitung der Bilder beim Speichern; im Browser läuft sie ohnehin auf
+  // dem Hauptfaden).
+  StagedImageFiles.defaultPrepare = (Uint8List b) async =>
+      prepareImageForUpload(b);
   final PhysioPreviewStatus status = PhysioPreviewStatus();
   await tester.pumpWidget(
     PhysioPreviewApp(
@@ -73,7 +82,7 @@ Future<void> settlePhysio(
 ) async {
   if (scenario.loops) {
     await tester.pump();
-    for (int i = 0; i < 800 && !status.done; i++) {
+    for (int i = 0; i < 2000 && !status.done; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
     await tester.pump(const Duration(milliseconds: 600));

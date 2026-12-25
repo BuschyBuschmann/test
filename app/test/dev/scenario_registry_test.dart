@@ -16,6 +16,7 @@ import 'package:curaone/dev/scenarios_checkup.dart';
 import 'package:curaone/dev/scenarios_app.dart';
 import 'package:curaone/dev/scenarios_code_start.dart';
 import 'package:curaone/dev/scenarios_components.dart';
+import 'package:curaone/dev/scenarios_exercise_images.dart';
 import 'package:curaone/dev/scenarios_iceberg.dart';
 import 'package:curaone/dev/scenarios_path.dart';
 import 'package:curaone/dev/scenarios_path_plan.dart';
@@ -87,6 +88,7 @@ void main() {
       kSessionScenarios,
       kAbschlussScenarios,
       kCheckupScenarios,
+      kExerciseImageScenarios,
     ];
     final List<String> concatenated = <String>[
       for (final List<Scenario> a in areas) ..._ids(a),

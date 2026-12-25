@@ -1,6 +1,8 @@
 // Typen der Szenario-Registry (V3-2: aus `scenarios.dart` herausgelöst, ohne
 // inhaltliche Änderung). `scenarios.dart` exportiert diese Datei, die Importe
 // der Prüfumgebung (`preview_app`, Matrix, Tests) bleiben unverändert.
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/strings_de.dart';
@@ -98,6 +100,23 @@ class AppSeed {
   /// Backend-Modus: gebundener Patient mit Plan (`sk-*`); `null` = Demo.
   final BoundSeed? bound;
 
+  /// Derselbe Start mit anderem Backend-Zustand (L8: Übungsbilder).
+  AppSeed withBound(BoundSeed seed) => AppSeed(
+    state: state,
+    unreadable: unreadable,
+    deleteFirst: deleteFirst,
+    loadError: loadError,
+    focusField: focusField,
+    taps: taps,
+    now: now,
+    pathMode: pathMode,
+    todayMode: todayMode,
+    todayBubble: todayBubble,
+    daysAfterTaps: daysAfterTaps,
+    deleteMode: deleteMode,
+    bound: seed,
+  );
+
   /// Verhalten des Löschens (Löschdialog-Szenarien).
   final DeleteSeedMode deleteMode;
 
@@ -151,6 +170,11 @@ class AppSeed {
 /// `ak-record-error`).
 enum RecordSeedMode { ready, loading, error }
 
+/// Wie der Bildabruf der Patienten-App (`downloadExerciseImage`) ausgeht
+/// (L8, F2-9d): normal, hängt (Laden), scheitert am Server (Fehler) oder ohne
+/// Verbindung (offline).
+enum ImageDownloadSeed { normal, loading, failed, offline }
+
 /// Ein eigener Termin steht in der Warteschlange (`ak-appt-sending`,
 /// `ak-appt-waiting`): „Wird gesendet“ (Versand hängt) bzw. „Wartet auf
 /// Verbindung“ (ein Versuch scheiterte, jeder weitere hängt).
@@ -188,6 +212,8 @@ class BoundSeed {
     this.dailySend = CheckupSendSeed.normal,
     this.questionSend = QuestionSendSeed.normal,
     this.serverQuestions = const <PatientQuestion>[],
+    this.imageFiles = const <String, Uint8List>{},
+    this.imageDownload = ImageDownloadSeed.normal,
   });
 
   /// Der Plan des Patienten (Server und, bei [stale], Zwischenspeicher).
@@ -235,6 +261,35 @@ class BoundSeed {
   /// Bei [stale] liegen sie dagegen im Zwischenspeicher: dann stehen sie
   /// in `framework.questions`.
   final List<PatientQuestion> serverQuestions;
+
+  /// Dateien des privaten Bildspeichers nach Pfad (L8): die Übungsbilder, die
+  /// das Fake-Backend der Patienten-App ausliefert.
+  final Map<String, Uint8List> imageFiles;
+
+  /// Wie der Bildabruf ausgeht ([ImageDownloadSeed]).
+  final ImageDownloadSeed imageDownload;
+
+  /// Dieselbe Ausgangslage mit anderem Plan und anderen Bildern (L8).
+  BoundSeed withImages({
+    required Framework framework,
+    required Map<String, Uint8List> files,
+    ImageDownloadSeed download = ImageDownloadSeed.normal,
+  }) => BoundSeed(
+    framework: framework,
+    stale: stale,
+    rejectFirstSend: rejectFirstSend,
+    holdRetry: holdRetry,
+    record: record,
+    pendingAppointment: pendingAppointment,
+    writeGateClosed: writeGateClosed,
+    storedSession: storedSession,
+    checkupSend: checkupSend,
+    dailySend: dailySend,
+    questionSend: questionSend,
+    serverQuestions: serverQuestions,
+    imageFiles: files,
+    imageDownload: download,
+  );
 }
 
 typedef AppSeedBuilder = AppSeed Function(ScenarioEnv env);

@@ -63,6 +63,114 @@ void main() {
     expect(_gap(ida, up, lea, <double>[16, 270, 374, 300]), _hard);
   });
 
+  test('Übungszeile: nur zwei Übungen derselben Liste', () {
+    const List<double> up = <double>[16, 200, 374, 272];
+    const List<double> down = <double>[16, 272, 374, 344];
+    const String a =
+        'Beckenheben einbeinig, 3 Sätze zu 8 Wiederholungen, Material Matte, '
+        'mit Bild';
+    expect(
+      _gap(a, up, 'Seitschritt mit Band', down, scenario: 'ph-ex-list'),
+      _class('Listenzeile'),
+    );
+    expect(
+      _gap(a, up, 'Brücke, Beispiel', down, scenario: 'ph-ex-list'),
+      _class('Listenzeile'),
+    );
+    // Eine Übungszeile über einem Knopf oder einem unbekannten Namen, versetzt
+    // oder überlappend.
+    expect(_gap(a, up, 'Neue Übung', down, scenario: 'ph-ex-list'), _hard);
+    expect(_gap(a, up, 'Entfernen', down, scenario: 'ph-ex-new'), _hard);
+    expect(_gap(a, up, 'Unbekannte Übung', down), _hard);
+    expect(
+      _gap(a, up, 'Seitschritt mit Band', <double>[40, 272, 374, 344]),
+      _hard,
+    );
+    expect(
+      _gap(a, up, 'Seitschritt mit Band', <double>[16, 250, 374, 322]),
+      _hard,
+    );
+    expect(
+      _gap(a, up, 'Seitschritt mit Band', <double>[16, 272, 374, 300]),
+      _hard,
+    );
+  });
+
+  test('Bildzeile: nur zwei Bildzeilen übereinander', () {
+    const List<double> up = <double>[16, 840, 374, 920];
+    const List<double> down = <double>[16, 920, 374, 1000];
+    const String one = 'Bild 1 von 2, Gespeichert. Doppeltippen zum Bearbeiten';
+    const String two = 'Bild 2 von 2, Gespeichert. Doppeltippen zum Bearbeiten';
+    expect(
+      _gap(one, up, two, down, scenario: 'ph-ex-img-stored'),
+      _class('Listenzeile'),
+    );
+    expect(
+      _gap(one, up, 'Bild hinzufügen', down, scenario: 'ph-ex-img-stored'),
+      _hard,
+    );
+    expect(_gap(one, up, two, <double>[16, 900, 374, 980]), _hard);
+  });
+
+  test('Datumswähler: nur Tageszellen in ph-ex-assign-date', () {
+    const List<double> a = <double>[16, 500, 64, 548];
+    const List<double> b = <double>[64, 500, 112, 548];
+    const String d1 = '21, Montag, 21. Dezember 2026';
+    const String d2 = '22, Dienstag, 22. Dezember 2026';
+    expect(
+      _gap(d1, a, d2, b, scenario: 'ph-ex-assign-date'),
+      _class('Datumswähler'),
+    );
+    // Andere Szenarien und andere Ziele bleiben hart.
+    expect(_gap(d1, a, d2, b, scenario: 'ph-ex-new'), _hard);
+    expect(_gap('Abbrechen', a, 'OK', b, scenario: 'ph-ex-assign-date'), _hard);
+  });
+
+  test('Scroll-Kante: „Filter zurücksetzen“ bis 8 dp über der Leiste', () {
+    const List<double> nav = <double>[4, 764, 93, 844];
+    expect(
+      _gap(
+        'Filter zurücksetzen',
+        <double>[28, 700, 362, 760],
+        'Patienten',
+        nav,
+        scale: 2,
+      ),
+      _class('Scroll-Kante'),
+    );
+    // Jeder andere Knopf, ein Abstand ab 8 dp und ein überdeckter Knopf: hart.
+    expect(
+      _gap('Abmelden', <double>[28, 700, 362, 760], 'Patienten', nav),
+      _hard,
+    );
+    expect(
+      _gap(
+        'Filter zurücksetzen',
+        <double>[28, 700, 362, 770],
+        'Patienten',
+        nav,
+      ),
+      _hard,
+    );
+  });
+
+  test('Hinweiskarte mit Gründen: nur die Karte der Zuweisung', () {
+    Finding card(String label) => triagePhysio(
+      Finding(
+        'Semantik-Sammelknoten',
+        '5 Labels verschmolzen auf 358×238 dp: "$label"',
+      ),
+      const TriageCase('ph-ex-assign-error', _phone, 1),
+    );
+    expect(
+      card(
+        'Übung gespeichert, Zuweisung nicht / Zuweisung nicht möglich. Bei keinem Patienten wurde etwas geändert. / Jonas Keller: Der Plan ist abgeschlossen',
+      ),
+      _class('Hinweiskarte mit Gründen'),
+    );
+    expect(card('Eine Karte / mit / drei Zeilen'), _hard);
+  });
+
   test('Plan-Zeile: Griff und Pfeile brauchen 8 dp', () {
     const String row = 'Brücke, 3 × 30 s, Position 1 von 2';
     const List<double> text = <double>[76, 200, 362, 270];

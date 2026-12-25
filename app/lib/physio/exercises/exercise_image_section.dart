@@ -3,9 +3,11 @@
 // mit Knöpfen, Ersetzen, Entfernen) und „Bild hinzufügen“. Auswahl und
 // Aufbereitung kommen über `ExerciseImageTools` (F2-9c1); ohne sie erscheinen
 // „Bild hinzufügen“ und „Bild ersetzen“ nicht, alles andere funktioniert. Die
-// Bilddateien lädt erst „Speichern“ hoch (der Controller, Schritt 3).
-// Offen für F2-9c1: „Hochladen abbrechen“ (der Controller kann Uploads nicht
-// abbrechen) und der atomare Tausch `replace_exercise_image`.
+// Bilddateien lädt erst „Speichern“ hoch (der Controller, Schritt 3), mit
+// „Hochladen abbrechen“ je Bild; „Bild ersetzen“ tauscht beim Speichern atomar
+// (`replace_exercise_image`). Die Ansagen (Live-Region) kommen aus dem
+// Controller-Zustand: „Bild n von m wird hochgeladen“, am Ende „Alle Bilder
+// hochgeladen“ bzw. „n Bilder konnten nicht hochgeladen werden“.
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
@@ -20,6 +22,7 @@ import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
 import '../../ui/components/cura_buttons.dart';
+import '../../ui/components/cura_icon_button.dart';
 import '../../ui/components/cura_snackbar.dart';
 import '../../ui/components/cura_text_field.dart';
 import '../../ui/components/exercise_image_view.dart';
@@ -29,6 +32,8 @@ import '../../ui/components/image_draft_row.dart';
 import '../shell/physio_chrome.dart';
 import '../state/exercise_edit_controller.dart';
 import 'exercise_image_tools.dart';
+
+const int _pixelsPerMegapixel = 1000 * 1000;
 
 class ExerciseImageSection extends StatefulWidget {
   const ExerciseImageSection({
@@ -55,8 +60,56 @@ class _ExerciseImageSectionState extends State<ExerciseImageSection> {
 
   ExerciseEditController get c => widget.controller;
 
+  /// Zahl der Bilder, die beim Start des Hochladens bearbeitet werden, und
+  /// die schon angesagten (Live-Region).
+  int _runTotal = 0;
+  final Set<String> _announced = <String>{};
+  bool _wasSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    c.addListener(_onController);
+  }
+
+  @override
+  void didUpdateWidget(ExerciseImageSection old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      old.controller.removeListener(_onController);
+      widget.controller.addListener(_onController);
+    }
+  }
+
+  void _onController() {
+    final Map<String, SaveStep> steps = c.imageSteps;
+    final List<String> uploading = <String>[
+      for (final ImageDraft d in c.form.images)
+        if (!d.isStored) d.id,
+    ];
+    if (c.isSaving && !_wasSaving) {
+      _runTotal = uploading.length;
+      _announced.clear();
+    }
+    for (final String id in uploading) {
+      if (steps[id] == SaveStep.running && _announced.add(id)) {
+        widget.onAnnounce(SP.exImageProgress(_announced.length, _runTotal));
+      }
+    }
+    if (!c.isSaving && _wasSaving && _announced.isNotEmpty) {
+      final int failed = steps.values
+          .where((SaveStep v) => v == SaveStep.failed)
+          .length;
+      widget.onAnnounce(
+        failed == 0 ? SP.exImagesAllUploaded : SP.exImagesFailedCount(failed),
+      );
+    }
+    _wasSaving = c.isSaving;
+  }
+
   @override
   void dispose() {
+    c.removeListener(_onController);
     _addNode.dispose();
     for (final FocusNode n in _rowNodes.values) {
       n.dispose();
@@ -68,14 +121,16 @@ class _ExerciseImageSectionState extends State<ExerciseImageSection> {
       _rowNodes.putIfAbsent(id, () => FocusNode(debugLabel: id));
 
   ImageProvider? _imageOf(ImageDraft d, ExerciseImageTools? tools) {
-    final Uint8List? bytes = tools?.staging[d.id];
+    final Uint8List? bytes = tools?.staging[d.id] ?? c.storedImageBytes(d.id);
     return bytes == null ? null : MemoryImage(bytes);
   }
 
   ImageDraftState _stateOf(ImageDraft d) {
     final SaveStep? step = c.imageSteps[d.id];
     if (step == SaveStep.running) return ImageDraftState.running;
+    if (c.imageCancelled(d.id)) return ImageDraftState.cancelled;
     if (step == SaveStep.failed) return ImageDraftState.failed;
+    if (step == SaveStep.done) return ImageDraftState.stored;
     if (d.isStored) return ImageDraftState.stored;
     if (d.replacesId != null) return ImageDraftState.replacing;
     return ImageDraftState.pending;
@@ -95,26 +150,40 @@ class _ExerciseImageSectionState extends State<ExerciseImageSection> {
     return switch (e) {
       PhysioErrorKind.offline => SP.exImageCauseOffline,
       PhysioErrorKind.fileTooLarge => SP.exImageCauseTooLarge,
+      PhysioErrorKind.imageLimit => SP.exImageCauseLimit,
       _ => null,
     };
   }
 
   Future<void> _add(ExerciseImageTools tools) async {
-    final List<PickedImageFile> files = await tools.picker.pick(multiple: true);
+    final List<PickedImageFile> files;
+    try {
+      files = await tools.picker!.pick(multiple: true);
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _messages
+          ..clear()
+          ..add(SP.exPickFailed);
+      });
+      widget.onAnnounce(SP.exPickFailed);
+      return;
+    }
     if (!mounted || files.isEmpty) {
       _addNode.requestFocus();
       return;
     }
     final List<PickedImage> picks = <PickedImage>[
       for (final PickedImageFile f in files)
-        PickedImage(name: f.name, check: checkImageBytes(f.bytes)),
+        PickedImage(name: f.name, check: checkPickedFile(f)),
     ];
     final ImageSelection sel = selectImages(
       existing: c.form.images.length,
       picks: picks,
     );
     final List<String> notes = <String>[
-      for (final ImageRejection r in sel.rejected) _rejectionText(r),
+      for (final ImageRejection r in sel.rejected)
+        imageRejectionText(r.name, r.problem),
       if (sel.overLimit > 0)
         SP.exFileOverLimit(sel.overLimit, kExerciseMaxImages),
     ];
@@ -148,23 +217,23 @@ class _ExerciseImageSectionState extends State<ExerciseImageSection> {
     });
   }
 
-  String _rejectionText(ImageRejection r) => switch (r.problem) {
-    ImageProblem.tooLarge || ImageProblem.tooManyPixels => SP.exFileTooLarge(
-      r.name,
-      kImageMaxInputBytes ~/ kBytesPerMb,
-    ),
-    ImageProblem.unsupportedFormat ||
-    ImageProblem.heic => SP.exFileFormat(r.name),
-    ImageProblem.empty ||
-    ImageProblem.unreadable => SP.exFileUnreadable(r.name),
-  };
+  /// Name der Übung für den Untertitel des Bild-Panels; `null` = noch keiner.
+  String? _exerciseName() {
+    final String name = c.form.name.trim();
+    return name.isEmpty ? null : name;
+  }
 
   Future<void> _openPanel(ImageDraft draft) {
     final ExerciseImageTools? tools = ExerciseImageTools.maybeOf(context);
     return showFormPanel<void>(
       context: context,
       title: SP.exImageTitle(c.form.images.indexOf(draft) + 1),
+      subtitle: _exerciseName(),
       trigger: _node(draft.id),
+      footerBuilder: (BuildContext panel) => PrimaryButton(
+        label: SP.exImageDone,
+        onPressed: () => Navigator.of(panel).maybePop(),
+      ),
       bodyBuilder: (BuildContext panel) => _ImagePanel(
         controller: c,
         imageId: draft.id,
@@ -199,6 +268,9 @@ class _ExerciseImageSectionState extends State<ExerciseImageSection> {
         widget.showIssues && c.issues.any((i) => i.field == 'images');
     return Focus(
       focusNode: widget.focusNode,
+      // Kein eigener Semantik-Knoten: Er verschmölze Zähler, Regel und Hinweis
+      // zu einem Sammelknoten (UI-V3-69).
+      includeSemantics: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -207,7 +279,7 @@ class _ExerciseImageSectionState extends State<ExerciseImageSection> {
             style: t.secondary.copyWith(color: colors.text2),
           ),
           Text(
-            SP.exImagesRule(kImageMaxUploadBytes ~/ kBytesPerMb),
+            SP.exImagesRule(kImageMaxInputBytes ~/ kBytesPerMb),
             style: t.secondary.copyWith(color: colors.text2),
           ),
           if (images.isNotEmpty)
@@ -216,20 +288,38 @@ class _ExerciseImageSectionState extends State<ExerciseImageSection> {
               style: t.secondary.copyWith(color: colors.text2),
             ),
           if (problem) FieldHint(text: SP.exIssueImages(kExerciseMaxImages)),
+          if (c.imagesChangedElsewhere)
+            _DismissibleMessage(
+              text: SP.exImagesChangedElsewhere,
+              onClose: c.dismissImagesChanged,
+            ),
+          if (c.imageRestoreFailed) FieldHint(text: SP.exImageRestoreFailed),
           const SizedBox(height: CuraSpace.s3),
           for (int i = 0; i < images.length; i++)
             _row(images[i], i, images.length, tools),
           if (_messages.isNotEmpty) ...<Widget>[
             const SizedBox(height: CuraSpace.s2),
-            for (final String m in _messages) FieldHint(text: m),
+            for (final String m in _messages)
+              _DismissibleMessage(
+                text: m,
+                onClose: () {
+                  setState(() => _messages.remove(m));
+                  _addNode.requestFocus();
+                },
+              ),
           ],
           const SizedBox(height: CuraSpace.s3),
-          if (tools != null && !full && c.canEdit)
+          // Bei erreichter Grenze bleibt der Knopf stehen, gesperrt und mit dem
+          // Grund im gesprochenen Namen (UI-L8-16), statt zu verschwinden.
+          if (tools?.picker != null && c.canEdit)
             SecondaryButton(
               label: SP.exImageAdd,
+              semanticLabel: full
+                  ? SP.exImageAddLimitSpoken(kExerciseMaxImages)
+                  : null,
               icon: CuraIcons.plus,
               focusNode: _addNode,
-              onPressed: () => _add(tools),
+              onPressed: full ? null : () => _add(tools!),
             ),
           if (full)
             Text(
@@ -244,9 +334,14 @@ class _ExerciseImageSectionState extends State<ExerciseImageSection> {
   Widget _row(ImageDraft d, int index, int total, ExerciseImageTools? tools) {
     final ImageDraftState s = _stateOf(d);
     final String? cause = s == ImageDraftState.failed ? _cause(d) : null;
+    final String base =
+        s == ImageDraftState.failed &&
+            c.imageStepKind(d.id) == ImageStepKind.update
+        ? SP.exImageChangeFailed
+        : _stateLabel(s);
     final String stateLabel = cause == null
-        ? _stateLabel(s)
-        : '${_stateLabel(s)}${SP.valueSeparator}$cause';
+        ? base
+        : '$base${SP.valueSeparator}$cause';
     return ImageDraftRow(
       key: ValueKey<String>('image-${d.id}'),
       focusNode: _node(d.id),
@@ -257,14 +352,39 @@ class _ExerciseImageSectionState extends State<ExerciseImageSection> {
       stateLabel: stateLabel,
       semanticLabel: SP.exImageRowSemantics(index + 1, total, stateLabel),
       image: _imageOf(d, tools),
-      onPressed: c.canEdit || s == ImageDraftState.failed
-          ? () => _openPanel(d)
-          : null,
+      onPressed: !c.readOnly ? () => _openPanel(d) : null,
       retryLabel: SP.retry,
       onRetry: c.isSaving ? null : () => c.save(),
+      cancelLabel: SP.exImageCancel,
+      onCancel: c.canCancelImage(d.id) ? () => c.cancelImageUpload(d.id) : null,
     );
   }
 }
+
+/// Prüfung einer gewählten Datei (Format an den Bytes, Größe, Pixel). Über der
+/// Eingangsgrenze liest die Auswahl nicht ([PickedImageFile.oversize]).
+ImageCheck checkPickedFile(PickedImageFile f) {
+  if (f.unreadable) return const ImageCheck(problem: ImageProblem.unreadable);
+  if (f.oversize) return const ImageCheck(problem: ImageProblem.tooLarge);
+  return checkImageBytes(f.bytes);
+}
+
+/// Meldung zu einer abgelehnten Datei (Brief 4.3, Wortlaut aus den Texten).
+String imageRejectionText(
+  String name,
+  ImageProblem problem,
+) => switch (problem) {
+  ImageProblem.tooLarge => SP.exFileTooLarge(
+    name,
+    kImageMaxInputBytes ~/ kBytesPerMb,
+  ),
+  ImageProblem.tooManyPixels => SP.exFilePixels(
+    name,
+    kImageMaxInputPixels ~/ _pixelsPerMegapixel,
+  ),
+  ImageProblem.unsupportedFormat || ImageProblem.heic => SP.exFileFormat(name),
+  ImageProblem.empty || ImageProblem.unreadable => SP.exFileUnreadable(name),
+};
 
 /// Inhalt des Bild-Panels: Bild groß, Bildbeschreibung, Reihenfolge, Ersetzen,
 /// Entfernen.
@@ -321,20 +441,33 @@ class _ImagePanelState extends State<_ImagePanel> {
     widget.onAnnounce(SP.exImageMoved(from + 1, from + 1 + delta));
   }
 
+  String? _fileMessage;
+
   Future<void> _replace(ExerciseImageTools tools) async {
-    final List<PickedImageFile> files = await tools.picker.pick(
-      multiple: false,
-    );
+    final List<PickedImageFile> files;
+    try {
+      files = await tools.picker!.pick(multiple: false);
+    } on Object {
+      if (!mounted) return;
+      setState(() => _fileMessage = SP.exPickFailed);
+      widget.onAnnounce(SP.exPickFailed);
+      return;
+    }
     if (!mounted || files.isEmpty) return;
     final PickedImageFile file = files.first;
-    final ImageCheck check = checkImageBytes(file.bytes);
+    final ImageCheck check = checkPickedFile(file);
     if (check.problem != null) {
-      widget.onAnnounce(SP.exFileFormat(file.name));
+      final String text = imageRejectionText(file.name, check.problem!);
+      setState(() => _fileMessage = text);
+      widget.onAnnounce(text);
       return;
     }
     final String id = newUuid();
     tools.staging[id] = file.bytes;
+    final ImageDraft? old = _draft;
     c.update((f) => f.withImages(replaceImage(f.images, widget.imageId, id)));
+    // Eine noch nicht gespeicherte Vorgängerdatei braucht niemand mehr.
+    if (old != null && !old.isStored) tools.staging.remove(old.id);
     if (mounted) Navigator.of(context).maybePop();
   }
 
@@ -356,8 +489,12 @@ class _ImagePanelState extends State<_ImagePanel> {
         if (d == null) return const SizedBox.shrink();
         final int index = indexOfImage(c.form.images, d.id);
         final int total = c.form.images.length;
-        final Uint8List? bytes = widget.tools?.staging[d.id];
+        final Uint8List? bytes =
+            widget.tools?.staging[d.id] ?? c.storedImageBytes(d.id);
+        // Gesperrt (lesbar) während des Speicherns; Katalog: nur lesen.
+        final bool visible = !c.readOnly;
         final bool edit = c.canEdit;
+        final bool running = c.imageStep(d.id) == SaveStep.running;
         final String alt = _alt.text;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -402,14 +539,23 @@ class _ImagePanelState extends State<_ImagePanel> {
                     )
                   : FieldHint(text: SP.exTooLong(-altTextCharsLeft(alt))),
             const SizedBox(height: CuraSpace.s4),
-            if (edit && total > 1) ...<Widget>[
+            if (running) ...<Widget>[
+              SecondaryButton(
+                label: SP.exImageCancel,
+                onPressed: c.canCancelImage(d.id)
+                    ? () => c.cancelImageUpload(d.id)
+                    : null,
+              ),
+              const SizedBox(height: CuraSpace.s2),
+            ],
+            if (visible && total > 1) ...<Widget>[
               SecondaryButton(
                 label: SP.moveUp,
                 icon: CuraIcons.arrowUp,
                 semanticLabel: canMoveImage(c.form.images, d.id, -1)
                     ? null
                     : SP.exMoveUpAtStart,
-                onPressed: canMoveImage(c.form.images, d.id, -1)
+                onPressed: edit && canMoveImage(c.form.images, d.id, -1)
                     ? () => _move(-1)
                     : null,
               ),
@@ -417,24 +563,54 @@ class _ImagePanelState extends State<_ImagePanel> {
               SecondaryButton(
                 label: SP.moveDown,
                 icon: CuraIcons.arrowDown,
-                onPressed: canMoveImage(c.form.images, d.id, 1)
+                onPressed: edit && canMoveImage(c.form.images, d.id, 1)
                     ? () => _move(1)
                     : null,
               ),
               const SizedBox(height: CuraSpace.s2),
             ],
-            if (edit && widget.tools != null) ...<Widget>[
+            if (visible && widget.tools?.picker != null) ...<Widget>[
               SecondaryButton(
                 label: SP.exImageReplace,
-                onPressed: () => _replace(widget.tools!),
+                onPressed: edit ? () => _replace(widget.tools!) : null,
               ),
+              if (_fileMessage != null)
+                _DismissibleMessage(
+                  text: _fileMessage!,
+                  onClose: () => setState(() => _fileMessage = null),
+                ),
               const SizedBox(height: CuraSpace.s2),
             ],
-            if (edit)
-              CuraTextButton(label: SP.exImageRemove, onPressed: _remove),
+            if (visible)
+              SecondaryButton(
+                label: SP.exImageRemove,
+                onPressed: edit ? _remove : null,
+              ),
           ],
         );
       },
     );
   }
+}
+
+/// Dateimeldung mit eigenem Schließen-Ziel (48 dp, `close`).
+class _DismissibleMessage extends StatelessWidget {
+  const _DismissibleMessage({required this.text, required this.onClose});
+
+  final String text;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: <Widget>[
+      Expanded(child: FieldHint(text: text)),
+      const SizedBox(width: CuraSpace.s2),
+      CuraIconButton(
+        icon: CuraIcons.close,
+        tooltip: SP.exMessageClose,
+        onPressed: onClose,
+      ),
+    ],
+  );
 }

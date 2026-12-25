@@ -103,6 +103,7 @@ import '../logic/session_machine.dart';
 import '../logic/backend_failure.dart';
 import '../logic/record_view.dart' as rv;
 import 'app_controller.dart';
+import 'exercise_image_store.dart';
 
 /// Ergebnis von [BackendSession.start].
 enum SessionStart {
@@ -241,7 +242,8 @@ class BackendSession extends ChangeNotifier {
     this.cues,
   }) : sessionStore = sessionStore ?? MemorySessionStore(),
        checkupStore = checkupStore ?? MemoryCheckupStore(),
-       questionDraftStore = questionDraftStore ?? MemoryQuestionDraftStore() {
+       questionDraftStore = questionDraftStore ?? MemoryQuestionDraftStore(),
+       images = ExerciseImageStore(download: backend.downloadExerciseImage) {
     // Änderungen der Warteschlange (gehaltene Einträge) erreichen die
     // Oberfläche über die Sitzung.
     _outboxChanges = sender.changes.listen((_) => _notify());
@@ -250,6 +252,10 @@ class BackendSession extends ChangeNotifier {
   }
 
   final PatientBackend backend;
+
+  /// Bilder der Übungen (F2-9c2): nur im Arbeitsspeicher, mit der Sitzung
+  /// geladen; geleert mit dem Framework ([_clearMemory]).
+  final ExerciseImageStore images;
   final AppController controller;
   final OutboxSender sender;
   final FrameworkRepository frameworks;
@@ -801,9 +807,21 @@ class BackendSession extends ChangeNotifier {
       withPacking: withPacking,
     );
     _guided = created;
+    // Titelbilder im Hintergrund vorladen; der Start wartet nie darauf.
+    _prefetchTitleImages(ctx.framework, items);
     _notify();
     await _afterStep(null, created, const <SessionCue>[]);
     return PlanWrite.applied;
+  }
+
+  void _prefetchTitleImages(Framework f, List<SessionItem> items) {
+    final List<ExerciseImageRef> titles = <ExerciseImageRef>[];
+    for (final SessionItem i in items) {
+      final Exercise? e = f.exerciseById(i.exerciseId);
+      final ExerciseImageRef? t = e == null ? null : titleImageOf(e);
+      if (t != null) titles.add(t);
+    }
+    images.prefetch(titles);
   }
 
   /// Ein Ereignis der laufenden Session (Zähler, Timer, Pause, Überspringen,
@@ -2569,6 +2587,7 @@ class BackendSession extends ChangeNotifier {
     _records = null;
     _sentAppointments.clear();
     _sentQuestions.clear();
+    images.clear();
     _notify();
   }
 
@@ -2584,6 +2603,7 @@ class BackendSession extends ChangeNotifier {
     unawaited(_outboxChanges.cancel());
     unawaited(_deliveries.cancel());
     unawaited(_discardedSub.cancel());
+    images.dispose();
     super.dispose();
   }
 }

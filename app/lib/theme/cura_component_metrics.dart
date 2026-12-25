@@ -292,6 +292,11 @@ abstract final class CuraSessionDim {
   static const double imageHeight = 112;
   static const double imageHeightMid = 88;
   static const double imageHeightSmall = 64;
+
+  /// Mindesthöhe des Bildes bei Schrift ab 190 % (ein Foto bliebe sonst ein
+  /// Streifen).
+  static const double imageHeightLarge = 120;
+  static const double imageLargeFromScale = 1.9;
   static const double imageMidBelowHeight = 700;
   static const double imageSmallBelowHeight = 600;
   static const double imageIconSize = 40;
@@ -486,6 +491,10 @@ abstract final class CuraPhysioDim {
   static const double colGap = 12;
   static const double searchHeight = 48;
 
+  /// Schmaler als dies stehen Filter und „Aktualisieren“ unter dem Suchfeld der
+  /// Übungsliste (sonst bliebe dem Feld zu wenig Platz zum Tippen).
+  static const double exSearchRowMin = 360;
+
   // Ladezustand: fünf statische Zeilen, Ring nach 300 ms.
   static const int loadingRows = 5;
   static const double loadingRowHeight = 64;
@@ -560,6 +569,9 @@ abstract final class CuraPhysioDim {
   static const double imageViewMaxHeight = 280;
   static const double imagePanelMaxHeight = 240;
   static const double imageLoadingHeight = 180;
+
+  /// Bildrahmen der Session-Ansicht in der Vorschau des Baukastens.
+  static const double previewSessionImageHeight = 160;
   static const double imageStateIcon = 16;
 
   /// Rand eines Fotos im Hohen Kontrast: `text1` mit diesem Anteil.
@@ -574,6 +586,11 @@ abstract final class CuraPhysioDim {
   // Baukasten: Formular bis 616 dp, Vorschau rechts 400 dp (360 dp unter
   // 1200 dp Fensterbreite), Spaltenabstand 24 dp.
   static const double exerciseFormMax = 616;
+
+  /// Schmalste Breite des Formulars neben der Vorschau (Brief 8, 7: „Formular
+  /// flex, bis 616 dp“): ab hier stehen beide Spalten nebeneinander, sonst
+  /// bleibt es bei einer Spalte mit Panel.
+  static const double exerciseFormMin = 320;
   static const double exercisePreviewWidth = 400;
   static const double exercisePreviewWidthNarrow = 360;
   static const double exerciseColumnGap = 24;

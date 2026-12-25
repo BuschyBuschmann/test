@@ -111,6 +111,22 @@ class PreviewBackendStack {
       // die Tagesgrenze der Check-ups bleiben so von der Prüfzeit unabhängig.
       serverNow: () => clock().toUtc(),
     );
+    backend.imageFiles.addAll(seed.imageFiles);
+    switch (seed.imageDownload) {
+      case ImageDownloadSeed.normal:
+        break;
+      case ImageDownloadSeed.loading:
+        // Das Bild kommt nie an: die Kachel zeigt dauerhaft „Laden“.
+        backend.beforeDownload = (String _) => Completer<void>().future;
+      case ImageDownloadSeed.failed:
+        backend.downloadError = const BackendFailure(
+          FailureKind.rejected,
+          httpStatus: 404,
+          message: 'storage_not_found',
+        );
+      case ImageDownloadSeed.offline:
+        backend.downloadError = const BackendFailure(FailureKind.unreachable);
+    }
     if (seed.rejectFirstSend) {
       // Ein Eintrag scheitert beim Server (A10); danach, mit [holdRetry],
       // hängt jeder weitere Versuch.

@@ -284,6 +284,7 @@ class TodayData {
             minutes: estimateItemMinutes(i),
             isCustom: false,
             shortened: shortenedInfo(i),
+            exerciseId: i.exerciseId,
           ),
       ],
       dayDone: dayDone,

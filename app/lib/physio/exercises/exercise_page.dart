@@ -9,8 +9,11 @@
 // die Prüfliste „Die Übung lässt sich noch nicht speichern“ mit Sprung zum
 // Feld. Gespeichert wird in drei Schritten (Übung, Zuweisung, Bilder); was
 // schon steht, bleibt stehen, „Nochmal versuchen“ wiederholt nur das Offene.
-// Löschen gibt es in L8 nicht (Entscheidung). Auswahl und Upload der Bilder
-// verdrahtet F2-9c1 über `ExerciseImageTools`.
+// Löschen gibt es in L8 nicht (Entscheidung). Auswahl, Aufbereitung und Upload
+// der Bilder (F2-9c1): die Dateiauswahl kommt aus `ExerciseImagePickerScope`,
+// die Bytes liegen im `ExerciseImageStaging` dieser Seite.
+import 'dart:typed_data';
+
 import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/services.dart' show TextInputAction;
 import 'package:flutter/widgets.dart';
@@ -26,6 +29,7 @@ import '../../theme/cura_component_metrics.dart';
 import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
+import '../../theme/tokens.dart' show SnackbarTokens;
 import '../../ui/components/choice_row.dart';
 import '../../ui/components/cura_buttons.dart';
 import '../../ui/components/cura_snackbar.dart';
@@ -40,11 +44,13 @@ import '../shell/physio_chrome.dart';
 import '../shell/physio_routes.dart';
 import '../shell/placeholder_pages.dart' show PhysioBackRow;
 import '../state/exercise_edit_controller.dart';
+import '../state/exercise_image_files.dart';
 import '../state/physio_scope.dart';
 import '../state/physio_session.dart';
 import 'exercise_assign_section.dart';
 import 'exercise_catalog_view.dart';
 import 'exercise_image_section.dart';
+import 'exercise_image_tools.dart';
 import 'exercise_preview.dart';
 
 enum ExerciseMode { open, create, copy }
@@ -100,6 +106,9 @@ class _ExercisePageState extends State<ExercisePage> {
   final FocusNode _errorNode = FocusNode(debugLabel: 'Fehlerkarte');
   final FocusNode _previewNode = FocusNode(debugLabel: 'Vorschau');
 
+  /// Gewählte Bilddateien dieser Seite (Vorschau und Aufbereitung).
+  final ExerciseImageStaging _staging = ExerciseImageStaging();
+
   String? _materialNote;
   bool _showIssues = false;
 
@@ -110,7 +119,10 @@ class _ExercisePageState extends State<ExercisePage> {
     super.didChangeDependencies();
     if (_c == null) {
       final PhysioSession session = PhysioScope.of(context);
-      final ExerciseEditController controller = ExerciseEditController(session);
+      final ExerciseEditController controller = ExerciseEditController(
+        session,
+        imageFiles: StagedImageFiles(staging: _staging),
+      );
       _c = controller;
       controller.addListener(_onChange);
       switch (widget.mode) {
@@ -167,6 +179,7 @@ class _ExercisePageState extends State<ExercisePage> {
     _guard?.unregister(_dirty);
     _c?.removeListener(_onChange);
     _c?.dispose();
+    _staging.clear();
     for (final TextEditingController t in <TextEditingController>[
       _name,
       _desc,
@@ -255,9 +268,13 @@ class _ExercisePageState extends State<ExercisePage> {
     final ExerciseRecord? saved = c.savedRecord;
     if (saved != null) session.exercises.applySaved(saved);
     final int n = c.assignedCount;
+    final String done = n > 0 ? SP.exSavedAssigned(n) : SP.exSavedToast;
+    // Die Seite schließt sich: der Hinweis steht sonst nirgends.
+    final bool changed = c.imagesChangedElsewhere;
     PhysioShellScope.maybeOf(context)?.snackbars.show(
       CuraSnackbarMessage(
-        text: n > 0 ? SP.exSavedAssigned(n) : SP.exSavedToast,
+        text: changed ? SP.exSavedImagesChanged(done) : done,
+        duration: changed ? SnackbarTokens.long : SnackbarTokens.standard,
       ),
     );
     final NavigatorState nav = Navigator.of(context);
@@ -398,25 +415,42 @@ class _ExercisePageState extends State<ExercisePage> {
     );
   }
 
+  /// Seitentitel: beim Ansehen und Ändern der Name der Übung (der gespeicherte,
+  /// nicht der gerade getippte), beim Anlegen „Neue Übung“.
   String get _title {
     if (c.readOnly) return c.form.name;
-    if (widget.mode == ExerciseMode.open) return SP.exEditTitle;
+    if (widget.mode == ExerciseMode.open) {
+      final String saved = c.savedRecord?.name.trim() ?? '';
+      return saved.isEmpty ? SP.exEditTitle : saved;
+    }
     return SP.exNew;
   }
 
+  /// „Speichern“ steht ab 1024 dp oben rechts im Kopf, darunter (Handy und
+  /// 840 bis 1023 dp) im festen Fuß; bei Tastatur und großer Schrift am Ende.
+  bool _saveInHeader(BuildContext context, bool editable) =>
+      editable &&
+      MediaQuery.sizeOf(context).width >= CuraPhysioDim.tableFromWidth &&
+      !physioLargeText(context);
+
+  ImageProvider? _imageOf(ImageDraft d) {
+    final Uint8List? bytes = _staging[d.id] ?? c.storedImageBytes(d.id);
+    return bytes == null ? null : MemoryImage(bytes);
+  }
+
   Widget _page(BuildContext context, double width) {
-    final bool wide = PhysioShellScope.wideOf(context);
     final bool keyboard = PhysioShellScope.keyboardOf(context);
     final bool large = physioLargeText(context);
     final bool ready = c.state == ExerciseEditState.ready;
     final bool editable = ready && !c.readOnly;
-    final bool fixedSave = editable && !wide && !keyboard && !large;
+    final bool headerSave = _saveInHeader(context, editable);
+    final bool fixedSave = editable && !headerSave && !keyboard && !large;
     final bool column =
         MediaQuery.sizeOf(context).width >= CuraPhysioDim.tableFromWidth &&
         !large &&
         editable &&
         width >=
-            CuraPhysioDim.exerciseFormMax +
+            CuraPhysioDim.exerciseFormMin +
                 CuraPhysioDim.exerciseColumnGap +
                 CuraPhysioDim.exercisePreviewWidthNarrow;
     final double previewWidth =
@@ -434,7 +468,12 @@ class _ExercisePageState extends State<ExercisePage> {
           constraints: const BoxConstraints(
             maxWidth: CuraPhysioDim.exerciseFormMax,
           ),
-          child: _content(context, editable: editable, inline: !fixedSave),
+          child: _content(
+            context,
+            editable: editable,
+            inline: !fixedSave && !headerSave,
+            headerSave: headerSave,
+          ),
         ),
       ),
     );
@@ -452,7 +491,11 @@ class _ExercisePageState extends State<ExercisePage> {
                 top: CuraSpace.s4,
                 bottom: CuraSpace.s6,
               ),
-              child: ExercisePreview(form: c.form, practice: true),
+              child: ExercisePreview(
+                form: c.form,
+                practice: true,
+                imageOf: _imageOf,
+              ),
             ),
           ),
         ],
@@ -473,8 +516,9 @@ class _ExercisePageState extends State<ExercisePage> {
     );
   }
 
-  Widget _saveButton() => PrimaryButton(
+  Widget _saveButton({bool expand = true}) => PrimaryButton(
     label: SP.save,
+    expand: expand,
     busy: c.isSaving,
     busyStatus: SP.exSaving,
     onPressed: c.isSaving ? null : _save,
@@ -484,12 +528,23 @@ class _ExercisePageState extends State<ExercisePage> {
     BuildContext context, {
     required bool editable,
     required bool inline,
+    bool headerSave = false,
   }) {
     final CuraColors colors = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     final List<Widget> out = <Widget>[
       PhysioBackRow(label: SP.navExercises),
-      PhysioHeading(title: _title),
+      if (headerSave && c.state == ExerciseEditState.ready)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(child: PhysioHeading(title: _title)),
+            const SizedBox(width: CuraSpace.s4),
+            _saveButton(expand: false),
+          ],
+        )
+      else
+        PhysioHeading(title: _title),
     ];
     switch (c.state) {
       case ExerciseEditState.initial:
@@ -580,25 +635,22 @@ class _ExercisePageState extends State<ExercisePage> {
         ..add(card)
         ..add(const SizedBox(height: CuraSpace.s4));
     }
+    final bool previewInline =
+        !(MediaQuery.sizeOf(context).width >= CuraPhysioDim.tableFromWidth &&
+            !physioLargeText(context));
     out
-      ..add(_section(SP.exSectionExercise, _exerciseSection()))
+      ..add(
+        _section(
+          SP.exSectionExercise,
+          _exerciseSection(),
+          previewInline: previewInline,
+        ),
+      )
       ..add(_section(SP.exSectionImages, _imagesSection()))
       ..add(_section(SP.exSectionValues, _valuesSection()))
       ..add(_section(SP.exSectionMaterial, _materialSection()))
       ..add(_section(SP.exSectionPlace, _placeSection()))
       ..add(_section(SP.exSectionAssign, _assignSection()));
-    if (!(MediaQuery.sizeOf(context).width >= CuraPhysioDim.tableFromWidth &&
-        !physioLargeText(context))) {
-      out
-        ..add(
-          SecondaryButton(
-            label: SP.exPreviewShow,
-            focusNode: _previewNode,
-            onPressed: _openPreview,
-          ),
-        )
-        ..add(const SizedBox(height: CuraSpace.s4));
-    }
     if (inline) out.add(_saveButton());
     return _column(out);
   }
@@ -608,7 +660,7 @@ class _ExercisePageState extends State<ExercisePage> {
     children: children,
   );
 
-  Widget _section(String title, Widget body) {
+  Widget _section(String title, Widget body, {bool previewInline = false}) {
     final CuraColors colors = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     return Padding(
@@ -622,6 +674,14 @@ class _ExercisePageState extends State<ExercisePage> {
           ),
           const SizedBox(height: CuraSpace.s3),
           body,
+          if (previewInline) ...<Widget>[
+            const SizedBox(height: CuraSpace.s3),
+            SecondaryButton(
+              label: SP.exPreviewShow,
+              focusNode: _previewNode,
+              onPressed: _openPreview,
+            ),
+          ],
         ],
       ),
     );
@@ -633,8 +693,12 @@ class _ExercisePageState extends State<ExercisePage> {
     trigger: _previewNode,
     bodyBuilder: (BuildContext context) => ListenableBuilder(
       listenable: c,
-      builder: (BuildContext context, _) =>
-          ExercisePreview(form: c.form, practice: true),
+      builder: (BuildContext context, _) => ExercisePreview(
+        form: c.form,
+        practice: true,
+        imageOf: _imageOf,
+        showTitle: false,
+      ),
     ),
   );
 
@@ -670,6 +734,7 @@ class _ExercisePageState extends State<ExercisePage> {
       case ExerciseSaveState.conflict:
         return Focus(
           focusNode: _errorNode,
+          includeSemantics: false,
           child: NoticeCard(
             kind: NoticeKind.error,
             title: SP.exConflictTitle,
@@ -678,7 +743,11 @@ class _ExercisePageState extends State<ExercisePage> {
           ),
         );
       case ExerciseSaveState.failed:
-        return Focus(focusNode: _errorNode, child: _failedCard());
+        return Focus(
+          focusNode: _errorNode,
+          includeSemantics: false,
+          child: _failedCard(),
+        );
       case ExerciseSaveState.idle:
       case ExerciseSaveState.saving:
       case ExerciseSaveState.saved:
@@ -716,10 +785,25 @@ class _ExercisePageState extends State<ExercisePage> {
       );
     }
     final int n = c.imageErrors.length;
+    final int count = n == 0 ? 1 : n;
+    final Set<ImageStepKind> kinds = <ImageStepKind>{
+      for (final String id in c.imageErrors.keys) c.imageStepKind(id),
+    };
+    final (String, String) text;
+    if (kinds.isEmpty ||
+        (kinds.length == 1 && kinds.first == ImageStepKind.upload)) {
+      text = (SP.exImagesMissingTitle(count), SP.exImagesMissingBody);
+    } else if (kinds.length == 1 && kinds.first == ImageStepKind.remove) {
+      text = (SP.exImagesNotRemovedTitle(count), SP.exImagesNotRemovedBody);
+    } else if (kinds.length == 1) {
+      text = (SP.exImagesNotChangedTitle(count), SP.exImagesNotChangedBody);
+    } else {
+      text = (SP.exImagesMixedTitle(count), SP.exImagesMixedBody);
+    }
     return NoticeCard(
       kind: NoticeKind.error,
-      title: SP.exImagesMissingTitle(n == 0 ? 1 : n),
-      message: SP.exImagesMissingBody,
+      title: text.$1,
+      message: text.$2,
       action: retry,
     );
   }
@@ -781,11 +865,15 @@ class _ExercisePageState extends State<ExercisePage> {
     );
   }
 
-  Widget _imagesSection() => ExerciseImageSection(
-    controller: c,
-    focusNode: _imagesNode,
-    showIssues: _showIssues,
-    onAnnounce: _announce,
+  Widget _imagesSection() => ExerciseImageTools(
+    picker: ExerciseImagePickerScope.maybeOf(context),
+    staging: _staging,
+    child: ExerciseImageSection(
+      controller: c,
+      focusNode: _imagesNode,
+      showIssues: _showIssues,
+      onAnnounce: _announce,
+    ),
   );
 
   Widget _valuesSection() {
@@ -975,7 +1063,7 @@ class PlaceTile extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => ChoiceRow(
+  Widget build(BuildContext context) => ChoiceRow.multi(
     title: label,
     selected: selected,
     semanticLabel: SP.exPlaceTileLabel(label, selected),

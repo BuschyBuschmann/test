@@ -23,6 +23,7 @@ import 'state/chat_source_scope.dart';
 import 'state/display_controller.dart';
 import 'state/backend_session.dart';
 import 'state/display_scope.dart';
+import 'state/exercise_image_store.dart';
 import 'state/session_scope.dart';
 import 'theme/cura_theme.dart';
 import 'logic/display_settings.dart';
@@ -113,7 +114,10 @@ class CuraApp extends StatelessWidget {
     if (s != null) {
       app = SessionScope(
         session: s,
-        child: SessionLifecycle(session: s, child: app),
+        child: ExerciseImageScope(
+          store: s.images,
+          child: SessionLifecycle(session: s, child: app),
+        ),
       );
     }
     final DisplayController? d = display;

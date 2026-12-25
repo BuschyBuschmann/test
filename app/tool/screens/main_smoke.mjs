@@ -33,6 +33,20 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok     ' : 'FEHLER '} ${name}${detail ? ' – ' + detail : ''}`);
 };
 
+/**
+ * Das Produktions-Bundle enthält keine Szenario- und Fake-Daten der Übungen
+ * (L8, F2-9d): weder Namen der Beispielübungen noch Kennungen der Szenarien
+ * noch Texte der Prüf-Bilder. Gelesen wird die ausgelieferte `main.dart.js`.
+ */
+const FAKE_EXERCISE_MARKERS = ['Seitschritt mit Band', 'Beckenheben einbeinig', 'Rudern mit Theraband', 'Schulterkreisen mit Stab', 'ph-ex-', 'ex-img-row', 'ex-img-detail', 'Dehnung der Wadenmuskulatur an der Wand'];
+async function bundleHasNoExerciseFakes(label, baseUrl) {
+  const res = await fetch(`${baseUrl}/main.dart.js`);
+  const js = await res.text();
+  const hits = FAKE_EXERCISE_MARKERS.filter((m) => js.includes(m));
+  check(`${label}: Bundle main.dart.js geladen (${(js.length / 1048576).toFixed(1)} MB)`, res.ok && js.length > 100000);
+  check(`${label}: keine Fake-Übungen und Szenario-Kennungen im Bundle`, hits.length === 0, hits.join(', '));
+}
+
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Europe/Berlin', locale: 'de-DE' });
 const page = await ctx.newPage();
@@ -59,6 +73,7 @@ const seen = async (text, timeout = 15000) =>
     .then(() => true, () => false);
 
 if (!process.argv.includes('--physio-only')) {
+await bundleHasNoExerciseFakes('Patienten-App main.dart', base);
 await open();
 check('main.dart startet: Onboarding Schritt 1 von 5 (Look-Wahl)', (await seen('Schritt 1 von 5')) && (await seen('Wie soll Manny aussehen?')));
 await waitForImages(page);
@@ -128,6 +143,8 @@ if (physioBase) {
   check('Physio: keine Anmeldung ohne Konfiguration (kein Demo-Modus)', !(await seen3('Passwort', 1500)));
   check('Physio: keine Fake-Daten im Produktions-Bundle (Jonas Keller)', !(await seen3('Jonas Keller', 1500)));
   check('Physio: keine Fake-Daten der Übersicht im Produktions-Bundle (Frage des Patienten)', !(await seen3('Darf ich wieder joggen', 1500)));
+  await bundleHasNoExerciseFakes('Physio main_physio.dart', physioBase);
+  check('Physio: keine Übungen und kein „Übungen“-Reiter ohne Anmeldung', !(await seen3('Neue Übung', 1500)));
   check('Physio: Titel der Seite gesetzt', (await page3.title()).length > 0, await page3.title());
   await page3.screenshot({ path: path.join(outDir, 'physio-nicht-eingerichtet.png') });
   check('Physio: keine Seiten- oder Konsolenfehler', perrors.length === 0, perrors.slice(0, 3).join(' | '));

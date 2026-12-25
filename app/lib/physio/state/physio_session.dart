@@ -22,6 +22,7 @@ import '../../logic/clock.dart';
 import '../../logic/physio_error_kind.dart';
 import '../../logic/text_trim.dart';
 import 'exercise_list_controller.dart';
+import 'exercise_thumbnails.dart';
 import 'patient_list_controller.dart';
 import 'physio_errors.dart';
 
@@ -105,6 +106,9 @@ class PhysioSession extends ChangeNotifier {
 
   /// Übungsliste (Quelle, Suche und Filter bleiben innerhalb der Sitzung).
   late final ExerciseListController exercises = ExerciseListController(this);
+
+  /// Titelbilder der Übungen für Liste und Plan-Katalog (nur Arbeitsspeicher).
+  late final ExerciseThumbnails thumbnails = ExerciseThumbnails(this);
 
   StreamSubscription<PhysioAuthEvent>? _events;
   final Set<SessionBound> _bound = <SessionBound>{};

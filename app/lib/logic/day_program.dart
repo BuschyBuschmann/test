@@ -117,6 +117,7 @@ class DisplayedExercise {
     required this.minutes,
     required this.isCustom,
     this.shortened,
+    this.exerciseId,
   });
 
   /// Basis-ID (auch nach „Tauschen“) bzw. ID der eigenen Übung.
@@ -131,6 +132,10 @@ class DisplayedExercise {
   /// (Timer und Zähler arbeiten mit ihr).
   final ShortenedInfo? shortened;
 
+  /// Übung (`exercises.id`) hinter der Plan-Position, nur im Backend-Modus
+  /// (Bilder, Beschreibung); `null` im Demo-Modus.
+  final String? exerciseId;
+
   /// Eigene Übungen haben keine Alternativen (kein „Tauschen“).
   bool get canSwap => !isCustom;
 
@@ -142,10 +147,12 @@ class DisplayedExercise {
       other.reps == reps &&
       other.minutes == minutes &&
       other.isCustom == isCustom &&
-      other.shortened == shortened;
+      other.shortened == shortened &&
+      other.exerciseId == exerciseId;
 
   @override
-  int get hashCode => Object.hash(id, name, reps, minutes, isCustom, shortened);
+  int get hashCode =>
+      Object.hash(id, name, reps, minutes, isCustom, shortened, exerciseId);
 }
 
 /// Rücknahmebasis (F2-4b2): Zustand **vor dem ersten Haken** des Tages im

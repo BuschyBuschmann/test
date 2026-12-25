@@ -1,6 +1,7 @@
 // Abbildung der Datenbankzeilen (snake_case, PostgREST) auf die Modelle der App.
 // Rein; wirft [UnreadableDataException] bei unbrauchbaren Zeilen. Die Spalten
 // stehen hier einzeln (Spalten-Grants: `select=*` auf `patients` scheitert).
+import '../logic/exercise_image.dart' show ImageKind;
 import '../logic/framework.dart';
 import '../logic/json_support.dart';
 
@@ -16,6 +17,11 @@ const String kPlanItemColumns =
     'easier_variant_of';
 const String kExerciseColumns =
     'id,name,description,is_example,short_instruction,materials,locations';
+
+/// Bildzeilen beim Patienten (Migration 12; RLS: nur Übungen des aktuellen
+/// Plans). `storage_path` setzt der Server; die App liefert nie einen Pfad.
+const String kPatientExerciseImageColumns =
+    'id,exercise_id,kind,position,alt_text,storage_path';
 const String kTreaterColumns = 'id,role,name,phone,email,address,note';
 const String kAppointmentColumns =
     'id,treater_id,starts_at,title,location,created_by_role';
@@ -96,6 +102,47 @@ Exercise exerciseFromRow(Json r) => Exercise(
       if (kExerciseLocations.contains(l)) l,
   ],
 );
+
+/// Eine Bildzeile; `exercise_id` ordnet sie der Übung zu.
+({String exerciseId, ExerciseImageRef image}) exerciseImageRefFromRow(Json r) {
+  final String? alt = optStringOrNull(r, 'alt_text')?.trim();
+  return (
+    exerciseId: reqString(r, 'exercise_id'),
+    image: ExerciseImageRef(
+      id: reqString(r, 'id'),
+      path: reqString(r, 'storage_path'),
+      position: reqInt(r, 'position'),
+      kind: ImageKind.fromDb(optStringOrNull(r, 'kind')) ?? ImageKind.other,
+      altText: alt == null || alt.isEmpty ? null : alt,
+    ),
+  );
+}
+
+/// Ordnet [rows] den Übungen zu (Bilder je Übung nach Position, dann ID).
+List<Exercise> exercisesWithImages(
+  List<Exercise> exercises,
+  List<({String exerciseId, ExerciseImageRef image})> rows,
+) {
+  if (rows.isEmpty) return exercises;
+  final Map<String, List<ExerciseImageRef>> byExercise =
+      <String, List<ExerciseImageRef>>{};
+  for (final ({String exerciseId, ExerciseImageRef image}) r in rows) {
+    byExercise
+        .putIfAbsent(r.exerciseId, () => <ExerciseImageRef>[])
+        .add(r.image);
+  }
+  return <Exercise>[
+    for (final Exercise e in exercises)
+      byExercise[e.id] == null
+          ? e
+          : e.withImages(
+              byExercise[e.id]!..sort((ExerciseImageRef a, ExerciseImageRef b) {
+                final int c = a.position.compareTo(b.position);
+                return c != 0 ? c : a.id.compareTo(b.id);
+              }),
+            ),
+  ];
+}
 
 Treater treaterFromRow(Json r) => Treater(
   id: reqString(r, 'id'),

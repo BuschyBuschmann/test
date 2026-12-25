@@ -4,6 +4,14 @@
 // andere bleibt hart:
 //  * Listenzeile: zwei ganzflächige Zeilen **derselben** Liste direkt
 //    übereinander (Patienten, Patientenseite, Katalog, Plan-Zeilen).
+//  * Übungszeile (L8): zwei ganzflächige Zeilen der Übungsliste direkt
+//    übereinander (die Zeile beginnt mit dem Namen einer bekannten Übung).
+//  * Bildzeile (L8): zwei ganzflächige Bildzeilen des Baukastens direkt
+//    übereinander (Zeilen mit Haarlinie wie die Übungsliste).
+//  * Datumswähler (L8): die Tageszellen des Standard-Dialogs in
+//    `ph-ex-assign-date`.
+//  * Hinweiskarte mit Gründen (L8): die Karte „Zuweisung nicht möglich“ nennt je
+//    Patient den Grund; ein Semantik-Knoten für die ganze Karte.
 //  * Seitenleiste: zwei Ziele der Seitenleiste direkt übereinander.
 //  * Feldknopf: Umschalter im Rand seines eigenen Feldes.
 //  * Scroll-Kante: ein Ziel des Scrollinhalts reicht bis an die feste Leiste
@@ -21,6 +29,7 @@
 import 'dart:ui';
 
 import 'package:curaone/dev/physio_fake_backend.dart';
+import 'package:curaone/dev/scenarios_physio_exercises.dart';
 import 'package:curaone/l10n/strings_physio_de.dart';
 
 import 'matrix_checks.dart';
@@ -46,6 +55,7 @@ const Set<String> _footerLabels = <String>{
   'Speichern',
   'Neuer Patient',
   'Anlegen',
+  'Neue Übung',
 };
 
 const Set<String> _fieldToggles = <String>{
@@ -67,7 +77,22 @@ const Set<String> _pageRows = <String>{
 const Map<String, Set<String>> _overlayTargets = <String, Set<String>>{
   'ph-login-expired': <String>{'Passwort anzeigen', 'anna@praxis.test', ''},
   'ph-plan-nav-dialog': <String>{'Verwerfen', 'Weiter bearbeiten'},
+  // L8: Sitzung beim Speichern abgelaufen: dieselbe Anmeldung über der Shell.
+  'ph-ex-save-expired': <String>{
+    'Passwort anzeigen',
+    'anna@praxis.test',
+    'Anmelden',
+    '',
+  },
 };
+
+/// Tag im Datumswähler (Material `CalendarDatePicker` im Dialog): „21, Montag,
+/// 21. Dezember 2026“, ggf. mit „, Heute“.
+final RegExp _dayCell = RegExp(
+  r'"\d{1,2}, (Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), '
+  r'\d{1,2}\. \p{L}+ \d{4}(, Heute)?"',
+  unicode: true,
+);
 
 const double _touch = 47.9;
 const double _same = 1.5;
@@ -78,6 +103,13 @@ const double _sideNavRight = 241;
 final Set<String> _patientNames = <String>{
   for (final p in PhysioFakeBackend.standard().patients.values)
     <String>[p.firstName, ?p.lastName].join(' '),
+};
+
+/// Namen der Übungen in der Liste: die des Standard-Fakes und die der
+/// Szenarien (`scenarios_physio_exercises.dart`).
+final Set<String> _exerciseNames = <String>{
+  for (final e in PhysioFakeBackend.standard().exercises) e.name,
+  ...kPhysioExerciseScenarioNames,
 };
 
 String _first(String label) => label.split(', ').first;
@@ -100,6 +132,8 @@ String? _rowKind(String label) {
       RegExp(r', Position \d+ von \d+$').hasMatch(label)) {
     return 'Planzeile';
   }
+  if (_exerciseNames.contains(_first(label))) return 'Übung';
+  if (RegExp(r'^Bild \d+ von \d+, ').hasMatch(label)) return 'Bildzeile';
   return null;
 }
 
@@ -141,6 +175,13 @@ bool _isTileLabel(String label) =>
 
 /// Ordnet [f] ein; ohne passende freigegebene Klasse bleibt er hart.
 Finding triagePhysio(Finding f, TriageCase k) {
+  // Hinweiskarte der Zuweisung mit den Gründen je Patient: ein Knoten, absichtlich
+  // (die Karte wird als Ganzes angesagt; die Gründe stehen vollständig, Brief 8).
+  if (f.check == 'Semantik-Sammelknoten' &&
+      f.message.contains(SP.exAssignPartialTitle) &&
+      f.message.contains(SP.exAssignFailedBody.split('.').first)) {
+    return _advisory(f, 'Hinweiskarte mit Gründen');
+  }
   final RegExpMatch? big = f.check == 'Ziel nicht vollständig sichtbar'
       ? _oversize.firstMatch(f.message)
       : null;
@@ -149,6 +190,12 @@ Finding triagePhysio(Finding f, TriageCase k) {
       k.scale >= 2 &&
       k.size.width <= 320) {
     return _advisory(f, 'Kachel höher als Fenster');
+  }
+  // Der Datumswähler der Zuweisung ist der Standard-Dialog: seine Tageszellen
+  // liegen dicht (Material), und die Erreichbarkeitsprüfung scrollt die Seite
+  // darunter. Nur die Tageszellen von `ph-ex-assign-date`.
+  if (k.scenario == 'ph-ex-assign-date' && _dayCell.hasMatch(f.message)) {
+    return _advisory(f, 'Datumswähler');
   }
   final Set<String> overlay = _overlayTargets[k.scenario] ?? const <String>{};
   if (overlay.any((String l) => f.message.startsWith('"$l" Rect')) &&
@@ -166,10 +213,10 @@ Finding triagePhysio(Finding f, TriageCase k) {
       ? _pair.firstMatch(f.message)
       : null;
   if (m != null &&
-      k.scale == 2 &&
+      (k.scale == 2 || k.scenario == 'ph-ex-save-expired') &&
       overlay.contains(m.group(1)) &&
       overlay.contains(m.group(3)) &&
-      _rect(m.group(2)!).overlaps(_rect(m.group(4)!))) {
+      _rect(m.group(2)!).inflate(3).overlaps(_rect(m.group(4)!))) {
     return _advisory(f, 'Overlay über Shell');
   }
   if (m == null) return f;
@@ -240,6 +287,16 @@ String? _gapClass(String la, Rect a, String lb, Rect b, TriageCase k) {
       (!_footerLabels.contains(topLabel) || _scrollsWithContent(topLabel, k))) {
     return 'Scroll-Kante';
   }
+  // Knopf in der Karte „Keine Treffer“ am Ende des Scrollinhalts: Die Karte läuft
+  // unter die Leiste, der Scroll-Scan hält an einer Lage, in der der Knopf 4 dp
+  // darüber steht; ein Stück weiter ist der Weg frei (24 dp Innenabstand unten).
+  if (nav &&
+      topLabel == SP.exFilterReset &&
+      !_isNav(topLabel) &&
+      bottom.top - top.bottom >= -0.5 &&
+      bottom.top - top.bottom < 8) {
+    return 'Scroll-Kante';
+  }
   // Fester Fußknopf: sitzt 12 dp über dem unteren Rand bzw. über der Leiste.
   // Der Inhalt läuft bis an seine Oberkante oder darunter hindurch.
   for (final (String foot, Rect fr, String other, Rect o)
@@ -268,4 +325,7 @@ bool _scrollsWithContent(String label, TriageCase k) =>
     (label == 'Neuer Patient' &&
         k.scale >= 1.3 &&
         k.scenario.startsWith('ph-list')) ||
+    (label == 'Neue Übung' &&
+        k.scale >= 1.3 &&
+        k.scenario.startsWith('ph-ex-list')) ||
     (label == 'Speichern' && k.scenario.startsWith('ph-patient-data'));

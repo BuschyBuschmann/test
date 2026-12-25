@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:curaone/backend/patient_backend.dart';
 import 'package:curaone/dev/fake_backend.dart';
 import 'package:curaone/logic/account.dart';
@@ -21,6 +23,10 @@ class FakePatientBackendDelegate implements PatientBackend {
 
   @override
   Future<Framework> fetchFramework() => inner.fetchFramework();
+
+  @override
+  Future<Uint8List> downloadExerciseImage(String path) =>
+      inner.downloadExerciseImage(path);
 
   @override
   Future<void> acceptConsent(String kind, String version) =>

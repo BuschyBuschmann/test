@@ -26,10 +26,29 @@
 // (`conflict`: die Übung wurde inzwischen anders geändert) überschreibt nichts;
 // [reloadFromServer] verwirft die Eingaben nach Rückfrage der Oberfläche.
 //
-// Bilddateien (Auswahl, Aufbereitung, Upload) kennt dieser Controller nicht:
-// F2-9c1 reicht sie über [ExerciseImageFiles] herein. Ohne sie scheitert ein
-// neues Bild beim Speichern mit einem eigenen Schritt-Fehler, alles andere
-// bleibt gespeichert.
+// Bilder (Plan F2-9, 4.4; F2-9c1): Auswahl und Aufbereitung liefert
+// [ExerciseImageFiles] (Bytes des Entwurfs, aufbereitet); Hochladen, Eintragen,
+// Tauschen und Löschen laufen hier über das Backend. **Hochladen:** Datei,
+// dann Zeile. **Ersetzen** (jede Bildanzahl): neue Datei hochladen, dann
+// `replace_exercise_image` (alte Zeile weg, neue da, eine Transaktion), dann
+// die vom Server gelieferte alte Datei löschen. **Entfernen:** Zeile, dann
+// Datei. Eine Datei wird nur gelöscht, wenn der Zeilen-Aufruf **eindeutig**
+// gescheitert ist (Datenbankantwort mit SQLSTATE und Meldungscode,
+// [isDefiniteRowFailure]); bei „unklar“ (Zeitüberschreitung, Netz, 5xx) bleibt
+// sie liegen und die Wiederholung nutzt dieselben IDs. `id_in_use` löscht
+// nichts und vergibt eine neue ID. Ohne [ExerciseImageFiles] scheitert ein neues
+// Bild beim Speichern mit einem eigenen Schritt-Fehler, alles andere bleibt
+// gespeichert.
+//
+// Kollegen (F2-9K1, B1): Bildänderungen erhöhen `exercises.updated_at` nicht,
+// der Konfliktschutz der Übung greift also nicht. Jeder gelesene Stand der
+// Zeilen läuft deshalb durch [_mergeServerImages]: entfernt wird nur ein Bild,
+// das der Entwurf schon einmal zeigte ([_known]) **und** das der Nutzer
+// herausgenommen hat; unbekannte Zeilen kommen in den Entwurf, gespeicherte
+// Bilder ohne Zeile verlassen ihn (nie ein neuer Upload). Weicht der Entwurf
+// dadurch ab, steht [imagesChangedElsewhere]. Ausgänge, die unklar sind,
+// bleiben unabhängig vom Entwurf gemerkt ([_unclear], [_rowsUncertain]): vor
+// dem nächsten Bildschritt werden die Zeilen gelesen.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -42,17 +61,24 @@ import '../../logic/exercise_form.dart';
 import '../../logic/exercise_image.dart';
 import '../../logic/exercise_list.dart';
 import '../../logic/framework.dart' show PatientStatus;
+import '../../logic/ids.dart';
 import '../../logic/physio_error_kind.dart';
 import 'physio_errors.dart';
 import 'physio_session.dart';
 
-/// Dateien der Bilder im Speicher (Storage); Umsetzung in F2-9c1.
+/// Bytes der Bilder des Entwurfs (Auswahl, Aufbereitung); die Umsetzung ist
+/// `StagedImageFiles`, Tests nehmen eine Attrappe.
 abstract class ExerciseImageFiles {
-  /// Bereitet das Bild auf und lädt die Datei hoch (noch ohne Zeile).
-  Future<void> upload(String exerciseId, ImageDraft draft);
+  /// Aufbereitetes JPEG zum Hochladen (Prüfung, Verkleinern, Neukodieren).
+  /// Für dieselbe ID liefert jeder Aufruf dieselben Bytes. Scheitert mit
+  /// [BackendFailure] (`storage_too_large`, `storage_type`, sonst unlesbar).
+  Future<Uint8List> prepared(ImageDraft draft);
 
-  /// Löscht die Datei eines Bildes, dessen Zeile schon gelöscht ist.
-  Future<void> remove(String exerciseId, String imageId);
+  /// Das Bild bekommt eine andere ID (`id_in_use`): Bytes mitnehmen.
+  void rekey(String oldId, String newId);
+
+  /// Die Datei liegt im Speicher und hat eine Zeile: Zwischenstand freigeben.
+  void uploaded(String id);
 }
 
 enum ExerciseEditState { initial, loading, ready, notFound, error }
@@ -78,6 +104,18 @@ enum SaveStep {
   running,
   done,
   failed,
+}
+
+/// Art eines Bildschritts (für die Ursache eines Fehlers).
+enum ImageStepKind {
+  /// Neues oder ersetztes Bild: Datei hochladen, Zeile eintragen bzw. tauschen.
+  upload,
+
+  /// Bild entfernen.
+  remove,
+
+  /// Lage, Reihenfolge oder Beschreibung ändern.
+  update,
 }
 
 class ExerciseEditController extends ChangeNotifier implements SessionBound {
@@ -107,6 +145,43 @@ class ExerciseEditController extends ChangeNotifier implements SessionBound {
 
   /// Bildzeilen am Server, fortlaufend nachgeführt.
   List<ExerciseImageInfo> _serverImages = const <ExerciseImageInfo>[];
+
+  /// Bilder, deren Datei in diesem Lauf nachweislich im Speicher liegt (eine
+  /// Wiederholung lädt sie nicht noch einmal hoch).
+  final Set<String> _uploaded = <String>{};
+
+  /// Laufende Uploads, die noch abgebrochen werden dürfen (vor dem Aufruf, der
+  /// die Zeile anlegt oder tauscht).
+  final Map<String, _UploadCancel> _cancels = <String, _UploadCancel>{};
+  final Set<String> _cancelled = <String>{};
+
+  /// Eintragen oder Tausch mit unklarem Ausgang, unabhängig vom Entwurf: neue
+  /// Bild-ID → ersetzte ID (`null` beim Eintragen).
+  final Map<String, String?> _unclear = <String, String?>{};
+
+  /// Zeilen, deren Ändern oder Entfernen unklar endete: vor dem nächsten
+  /// Bildschritt lesen.
+  final Set<String> _rowsUncertain = <String>{};
+
+  /// Bildzeilen, die der Entwurf schon gezeigt hat oder die aus dieser Sitzung
+  /// stammen. Nur sie darf das Speichern entfernen.
+  final Set<String> _known = <String>{};
+
+  /// Ersetzte Bilder, deren Tausch erst beim Nachlesen als gebucht erkannt
+  /// wurde: ihre Datei ist noch zu löschen.
+  final Set<String> _leftoverFiles = <String>{};
+
+  /// IDs, deren Datei gerade gelöscht wird, noch ankommen kann oder nicht
+  /// nachweislich gelöscht ist: ein neuer Versuch bekommt eine neue ID, damit
+  /// ein verspätetes Löschen nie die Datei einer gültigen Zeile trifft.
+  final Set<String> _tainted = <String>{};
+
+  bool _imagesChangedElsewhere = false;
+  bool _imageRestoreFailed = false;
+
+  /// Bytes gespeicherter Bilder (Vorschau), nach Bild-ID.
+  final Map<String, Uint8List> _storedBytes = <String, Uint8List>{};
+  final Set<String> _storedLoading = <String>{};
   bool _readOnly = false;
   int _loadRequest = 0;
 
@@ -124,6 +199,9 @@ class ExerciseEditController extends ChangeNotifier implements SessionBound {
       const <String, PhysioErrorKind>{};
   final Map<String, SaveStep> _imageSteps = <String, SaveStep>{};
   final Map<String, PhysioErrorKind> _imageErrors = <String, PhysioErrorKind>{};
+
+  /// Art des letzten Schritts je Bild-ID (bleibt über Versuche stehen).
+  final Map<String, ImageStepKind> _stepKinds = <String, ImageStepKind>{};
   List<ExerciseIssue> _issues = const <ExerciseIssue>[];
   List<AssignIssue> _assignIssues = const <AssignIssue>[];
   int _assignedCount = 0;
@@ -144,7 +222,8 @@ class ExerciseEditController extends ChangeNotifier implements SessionBound {
 
   /// Gespeicherter Stand der Übung (mit `updatedAt`); `null` vor dem ersten
   /// erfolgreichen Speichern einer neuen Übung.
-  ExerciseRecord? get savedRecord => _server;
+  /// Die Bilder darin sind der aktuelle Stand der Zeilen.
+  ExerciseRecord? get savedRecord => _server?.withImages(_serverImages);
 
   /// Patienten der Praxis ohne „Zugang gelöscht“ (Plan A3).
   List<AssignTarget> get targets => List<AssignTarget>.unmodifiable(
@@ -171,7 +250,44 @@ class ExerciseEditController extends ChangeNotifier implements SessionBound {
       Map<String, SaveStep>.unmodifiable(_imageSteps);
   Map<String, PhysioErrorKind> get imageErrors =>
       Map<String, PhysioErrorKind>.unmodifiable(_imageErrors);
+
+  /// Art des Schritts, der bei Bild [id] zuletzt lief; ohne Angabe ein Upload.
+  ImageStepKind imageStepKind(String id) =>
+      _stepKinds[id] ?? ImageStepKind.upload;
+
   SaveStep imageStep(String id) => _imageSteps[id] ?? SaveStep.pending;
+
+  /// Der Nutzer hat den Upload dieses Bildes abgebrochen (bis zum nächsten
+  /// Versuch).
+  bool imageCancelled(String id) => _cancelled.contains(id);
+
+  /// „Hochladen abbrechen“ ist möglich: die Datei wird noch aufbereitet oder
+  /// hochgeladen, die Zeile ist noch nicht angefordert.
+  bool canCancelImage(String id) {
+    final _UploadCancel? c = _cancels[id];
+    return c != null && !c.isCancelled;
+  }
+
+  /// Bytes eines gespeicherten Bildes für die Vorschau; `null`, solange sie
+  /// nicht geladen sind ([loadStoredImages]).
+  Uint8List? storedImageBytes(String id) => _storedBytes[id];
+
+  /// Ein Kollege hat inzwischen Bilder dieser Übung hinzugefügt, getauscht,
+  /// geändert oder entfernt; der Entwurf zeigt den übernommenen Stand (Hinweis
+  /// „Bilder wurden zwischenzeitlich geändert“). Steht bis zum nächsten
+  /// Speichern, Öffnen oder [dismissImagesChanged].
+  bool get imagesChangedElsewhere => _imagesChangedElsewhere;
+
+  void dismissImagesChanged() {
+    if (!_imagesChangedElsewhere) return;
+    _imagesChangedElsewhere = false;
+    _changed();
+  }
+
+  /// Die letzte Änderung ([update], „Rückgängig“) wollte ein Bild
+  /// zurückholen, das am Server schon gelöscht ist: es wurde nicht
+  /// übernommen. Gilt bis zur nächsten Änderung.
+  bool get imageRestoreFailed => _imageRestoreFailed;
 
   /// Eingabefehler des letzten Versuchs (sonst leer; Feldnamen wie
   /// [ExerciseIssue.field]).
@@ -194,8 +310,25 @@ class ExerciseEditController extends ChangeNotifier implements SessionBound {
     final ExerciseRecord? s = _server;
     if (s == null) return _form.isDirty;
     return !_form.sameContentAs(s) ||
-        !planImageChanges(_serverImages, _form.images).isEmpty;
+        _imagesDirty ||
+        _unclear.isNotEmpty ||
+        _rowsUncertain.isNotEmpty;
   }
+
+  static List<ImageDraft> _draftsOf(
+    Iterable<ExerciseImageInfo> rows,
+  ) => <ImageDraft>[
+    for (final ExerciseImageInfo i in sortedImages(rows)) ImageDraft.stored(i),
+  ];
+
+  /// Entwurf gegen den **normalisierten** Stand der Zeilen (Position = Index,
+  /// Bild 1 = `start`): Lücken oder ein Titelbild `other` aus einem früheren
+  /// Teilerfolg sind keine Eingabe. Geschrieben werden sie erst beim nächsten
+  /// Speichern.
+  bool get _imagesDirty => !listEquals(
+    imageRowsOf(_draftsOf(_serverImages)),
+    imageRowsOf(_form.images),
+  );
 
   /// Ein Schreibvorgang läuft: nicht verlassen, nicht verwerfen.
   bool get isBusy => isSaving;
@@ -210,6 +343,25 @@ class ExerciseEditController extends ChangeNotifier implements SessionBound {
   // -------------------------------------------------------------------------
   // Öffnen
   // -------------------------------------------------------------------------
+
+  void _resetImages() {
+    _uploaded.clear();
+    for (final _UploadCancel c in _cancels.values) {
+      c.cancel();
+    }
+    _cancels.clear();
+    _cancelled.clear();
+    _unclear.clear();
+    _rowsUncertain.clear();
+    _known.clear();
+    _leftoverFiles.clear();
+    _tainted.clear();
+    _imagesChangedElsewhere = false;
+    _imageRestoreFailed = false;
+    _storedBytes.clear();
+    _storedLoading.clear();
+    _renamed.clear();
+  }
 
   void _resetProgress() {
     _saveState = ExerciseSaveState.idle;
@@ -235,6 +387,7 @@ class ExerciseEditController extends ChangeNotifier implements SessionBound {
     _readOnly = false;
     _form = ExerciseForm.initial(newId: _newId);
     _assignment = const ExerciseAssignment.empty();
+    _resetImages();
     _resetProgress();
     _state = ExerciseEditState.ready;
     _loadError = null;
@@ -260,6 +413,7 @@ class ExerciseEditController extends ChangeNotifier implements SessionBound {
         (PhysioBackend b) => b.loadExercise(id),
       );
       if (request != _loadRequest) return;
+      _resetImages();
       _resetProgress();
       if (record == null) {
         _server = null;
@@ -274,10 +428,15 @@ class ExerciseEditController extends ChangeNotifier implements SessionBound {
       } else {
         _server = record;
         _serverImages = record.images;
+        _known.addAll(record.images.map((ExerciseImageInfo i) => i.id));
         _readOnly = record.isCatalog;
         _form = ExerciseForm.fromRecord(record);
         _assignment = const ExerciseAssignment.empty();
         _state = ExerciseEditState.ready;
+        if (!record.isCatalog) {
+          unawaited(loadStoredImages());
+          unawaited(_cleanupOrphans(request));
+        }
       }
     } on Object catch (e) {
       if (request != _loadRequest) return;
@@ -317,8 +476,25 @@ class ExerciseEditController extends ChangeNotifier implements SessionBound {
   void update(ExerciseForm Function(ExerciseForm form) change) {
     if (!canEdit) return;
     _form = change(_form);
+    _imageRestoreFailed = false;
+    _checkDraftImages();
     _touched();
     _changed();
+  }
+
+  /// „Rückgängig“ nach einem (Teil-)Speichern: ein gespeichertes Bild, dessen
+  /// Zeile es nicht mehr gibt, kommt nicht als „gespeichert“ zurück.
+  void _checkDraftImages() {
+    final Set<String> rows = <String>{
+      for (final ExerciseImageInfo i in _serverImages) i.id,
+    };
+    final List<ImageDraft> kept = <ImageDraft>[
+      for (final ImageDraft d in _form.images)
+        if (!d.isStored || rows.contains(d.id)) d,
+    ];
+    if (kept.length == _form.images.length) return;
+    _form = _form.withImages(List<ImageDraft>.unmodifiable(kept));
+    _imageRestoreFailed = true;
   }
 
   /// Ändert die Zuweisung (Patienten, Phase, „Damit anfangen“, Datum).
@@ -404,6 +580,9 @@ class ExerciseEditController extends ChangeNotifier implements SessionBound {
     _assignError = null;
     _assignPatientErrors = const <String, PhysioErrorKind>{};
     _imageErrors.clear();
+    _imageSteps.clear();
+    _imagesChangedElsewhere = false;
+    _imageRestoreFailed = false;
     _changed();
 
     if (!await _saveExercise(token)) return false;
@@ -452,9 +631,8 @@ class ExerciseEditController extends ChangeNotifier implements SessionBound {
             );
       if (_stale(token)) return false;
       _server = saved;
-      // Bilder: bei einer neuen Übung gibt es noch keine; bei einer
-      // geänderten gilt der Stand der Antwort.
-      _serverImages = saved.images;
+      // Bilder: der Stand der Antwort, abgeglichen mit dem Entwurf (Kollegen).
+      _mergeServerImages(saved.images);
       _exerciseStep = SaveStep.done;
       return true;
     } on Object catch (e) {
@@ -509,116 +687,214 @@ class ExerciseEditController extends ChangeNotifier implements SessionBound {
     final ExerciseRecord? saved = _server;
     if (saved == null) return false;
     final String exerciseId = saved.id;
+    final String? practice = _session.profile?.practiceId;
+
+    // Nach einem unklaren Ausgang zuerst lesen, was am Server steht: eigene
+    // Zeilen, die der Entwurf nicht mehr will, werden danach entfernt (die
+    // Werte eines wiederholten Tauschs ignoriert der Server, Plan 4.4).
+    if (_unclear.isNotEmpty || _rowsUncertain.isNotEmpty) {
+      final Set<String> waiting = <String>{..._unclear.keys, ..._rowsUncertain};
+      final Object? error = await _refreshImages(exerciseId, token);
+      if (_stale(token)) return false;
+      if (error != null) {
+        for (final String id in waiting) {
+          _imageSteps[id] = SaveStep.failed;
+          _imageErrors[id] = physioErrorOf(error);
+        }
+        _saveState = ExerciseSaveState.failed;
+        _changed();
+        return false;
+      }
+    }
+    if (practice != null) {
+      for (final String id in _leftoverFiles.toList()) {
+        await _removeFile(exerciseImagePath(practice, exerciseId, id));
+        if (_stale(token)) return false;
+        _leftoverFiles.remove(id);
+      }
+    }
+    for (final ImageDraft d in _form.images) {
+      if (!d.isStored && _tainted.contains(d.id)) _renewImageId(d.id);
+    }
+
     final ImageChanges changes = planImageChanges(_serverImages, _form.images);
     if (changes.isEmpty) return true;
     final Map<String, ExerciseImageInfo> target = <String, ExerciseImageInfo>{
       for (final ExerciseImageInfo i in imageRowsOf(_form.images)) i.id: i,
     };
+    final Set<String> serverIds = <String>{
+      for (final ExerciseImageInfo i in _serverImages) i.id,
+    };
+    // Ein neues Bild, das ein gespeichertes ersetzt, geht über den atomaren
+    // Tausch; fehlt das alte inzwischen, ist es ein gewöhnliches neues Bild.
+    bool isSwap(ImageDraft d) =>
+        d.replacesId != null && serverIds.contains(d.replacesId);
+    final Set<String> swapped = <String>{
+      for (final ImageDraft d in changes.toUpload)
+        if (isSwap(d)) d.replacesId!,
+    };
+    final List<String> removals = <String>[
+      for (final String id in changes.toRemove)
+        if (!swapped.contains(id) && _known.contains(id)) id,
+    ];
+    final int adds = changes.toUpload
+        .where((ImageDraft d) => !isSwap(d))
+        .length;
+    // Bei vier Bildern braucht ein neues Bild den Platz eines entfernten.
+    final bool removeFirst =
+        removals.isNotEmpty && serverIds.length + adds > kExerciseMaxImages;
+
     for (final ImageDraft d in changes.toUpload) {
       _imageSteps[d.id] = SaveStep.pending;
+      _stepKinds[d.id] = ImageStepKind.upload;
     }
     for (final ExerciseImageInfo i in changes.toUpdate) {
       _imageSteps[i.id] = SaveStep.pending;
+      _stepKinds[i.id] = ImageStepKind.update;
     }
-    for (final String id in changes.toRemove) {
+    for (final String id in removals) {
       _imageSteps[id] = SaveStep.pending;
+      _stepKinds[id] = ImageStepKind.remove;
+    }
+    for (final String id in swapped) {
+      _imageSteps[id] = SaveStep.pending;
+      _stepKinds[id] = ImageStepKind.upload;
     }
     _changed();
-    final List<String> pendingRemoval = <String>[...changes.toRemove];
     bool allDone = true;
 
     void failed(String id, Object e) {
+      _stepKinds.putIfAbsent(id, () => ImageStepKind.upload);
       _imageSteps[id] = SaveStep.failed;
       _imageErrors[id] = physioErrorOf(e);
       allDone = false;
     }
 
-    // 1. Neue Bilder: Datei hochladen, dann Zeile eintragen.
+    Future<bool> removeAll() async {
+      for (final String id in removals) {
+        _imageSteps[id] = SaveStep.running;
+        _changed();
+        try {
+          await _removeImage(exerciseId, id, practice, token);
+          if (_stale(token)) return false;
+          _imageSteps[id] = SaveStep.done;
+        } on Object catch (e) {
+          if (_stale(token)) return false;
+          if (!isDefiniteRowFailure(e, requireCode: true)) {
+            _rowsUncertain.add(id);
+          }
+          failed(id, e);
+        }
+        _changed();
+      }
+      return true;
+    }
+
+    if (removeFirst && !await removeAll()) return false;
+
+    // 1. Neue und ersetzte Bilder: Datei hochladen, dann Zeile eintragen bzw.
+    // tauschen.
     for (final ImageDraft d in changes.toUpload) {
       _imageSteps[d.id] = SaveStep.running;
+      _cancelled.remove(d.id);
       _changed();
+      _renamed.remove(d.id);
       try {
         final ExerciseImageFiles? files = _imageFiles;
-        if (files == null) {
+        if (files == null || practice == null) {
           throw const BackendFailure(
             FailureKind.rejected,
             message: 'upload_unavailable',
           );
         }
-        await _session.run((_) => files.upload(exerciseId, d));
-        if (_stale(token)) return false;
-        // Vier Zeilen sind das Maximum: beim Ersetzen des letzten Platzes
-        // geht die alte Zeile erst jetzt, unmittelbar vor der neuen (die
-        // Datei der neuen liegt dann schon im Speicher).
-        if (_serverImages.length >= kExerciseMaxImages &&
-            pendingRemoval.isNotEmpty) {
-          final String victim = pendingRemoval.contains(d.replacesId)
-              ? d.replacesId!
-              : pendingRemoval.first;
-          pendingRemoval.remove(victim);
-          await _removeImage(exerciseId, victim, token);
-          if (_stale(token)) return false;
-          _imageSteps[victim] = SaveStep.done;
+        final String path = exerciseImagePath(practice, exerciseId, d.id);
+        final bool uploaded = await _uploadFile(files, d, path, token);
+        if (_stale(token)) {
+          // Noch keine Zeile angefordert: die Datei hat keine Zeile und darf
+          // weg (Seite verlassen während des Uploads). Die ID ist mit dem
+          // Entwurf verworfen, ein verspätetes Löschen trifft keine Zeile.
+          if (uploaded) unawaited(_removeFile(path));
+          return false;
+        }
+        if (!uploaded) {
+          _cancelled.add(d.id);
+          _imageSteps[d.id] = SaveStep.failed;
+          allDone = false;
+          _changed();
+          continue;
         }
         final ExerciseImageInfo row = target[d.id]!;
-        await _session.run(
-          (PhysioBackend b) => b.addExerciseImage(exerciseId, row),
-        );
+        if (isSwap(d)) {
+          await _swapRow(d, row, exerciseId, practice, path, token);
+        } else {
+          await _addRow(d, row, exerciseId, path, token);
+        }
         if (_stale(token)) return false;
-        _serverImages = <ExerciseImageInfo>[..._serverImages, row];
         _imageSteps[d.id] = SaveStep.done;
       } on Object catch (e) {
         if (_stale(token)) return false;
-        failed(d.id, e);
-      }
-      _changed();
-    }
-
-    // 2. Lage, Reihenfolge und Beschreibung gespeicherter Bilder.
-    for (final ExerciseImageInfo info in changes.toUpdate) {
-      _imageSteps[info.id] = SaveStep.running;
-      _changed();
-      try {
-        await _session.run((PhysioBackend b) => b.updateExerciseImage(info));
-        if (_stale(token)) return false;
-        _serverImages = <ExerciseImageInfo>[
-          for (final ExerciseImageInfo s in _serverImages)
-            s.id == info.id ? info : s,
-        ];
-        _imageSteps[info.id] = SaveStep.done;
-      } on Object catch (e) {
-        if (_stale(token)) return false;
-        failed(info.id, e);
-      }
-      _changed();
-    }
-
-    // 3. Entfernte und ersetzte Bilder. Ein Bild, dessen Ersatz nicht
-    // hochgeladen werden konnte, bleibt stehen (nie ohne Bild dastehen).
-    final Set<String> kept = <String>{
-      for (final ImageDraft d in changes.toUpload)
-        if (d.replacesId != null && _imageSteps[d.id] != SaveStep.done)
-          d.replacesId!,
-    };
-    for (final String id in pendingRemoval) {
-      if (kept.contains(id)) continue;
-      _imageSteps[id] = SaveStep.running;
-      _changed();
-      try {
-        await _removeImage(exerciseId, id, token);
-        if (_stale(token)) return false;
-        _imageSteps[id] = SaveStep.done;
-      } on Object catch (e) {
-        if (_stale(token)) return false;
+        final String id = _renamed.remove(d.id) ?? d.id;
+        if (id != d.id) _imageSteps.remove(d.id);
         failed(id, e);
       }
       _changed();
     }
-    for (final String id in kept) {
-      // Der Ersatz fehlt noch: Das alte Bild steht weiter, der Versuch ist
-      // nicht abgeschlossen.
-      _imageSteps.remove(id);
-      allDone = false;
+
+    // 2. Entfernte Bilder (Zeile, dann Datei).
+    if (!removeFirst && !await removeAll()) return false;
+
+    // 3. Lage, Reihenfolge und Beschreibung gespeicherter Bilder, nach dem
+    // Stand der Zeilen, den die Schritte oben nachgeführt haben. Hat ein
+    // Kollege eine Zeile inzwischen gelöscht, ändert das Nachlesen Entwurf und
+    // Positionen: dann noch einmal vergleichen.
+    final Set<String> tried = <String>{};
+    bool again = true;
+    while (again) {
+      again = false;
+      for (final ExerciseImageInfo info in planImageChanges(
+        _serverImages,
+        _form.images,
+      ).toUpdate) {
+        if (tried.contains(info.id)) continue;
+        _imageSteps[info.id] = SaveStep.running;
+        _changed();
+        try {
+          await _session.run((PhysioBackend b) => b.updateExerciseImage(info));
+          if (_stale(token)) return false;
+          _serverImages = <ExerciseImageInfo>[
+            for (final ExerciseImageInfo s in _serverImages)
+              s.id == info.id ? info : s,
+          ];
+          _imageSteps[info.id] = SaveStep.done;
+        } on Object catch (e) {
+          if (_stale(token)) return false;
+          if (e is BackendFailure && e.hasMessage('not_allowed')) {
+            final Object? error = await _refreshImages(exerciseId, token);
+            if (_stale(token)) return false;
+            if (error == null &&
+                !_serverImages.any((ExerciseImageInfo s) => s.id == info.id)) {
+              _imageSteps.remove(info.id);
+              _changed();
+              again = true;
+              break;
+            }
+          } else if (!isDefiniteRowFailure(e, requireCode: true)) {
+            _rowsUncertain.add(info.id);
+          }
+          tried.add(info.id);
+          failed(info.id, e);
+        }
+        _changed();
+      }
+    }
+
+    // Ein Bild, dessen Ersatz nicht eingetragen werden konnte, bleibt stehen
+    // (nie ohne Bild dastehen); der Versuch ist nicht abgeschlossen.
+    for (final String id in swapped) {
+      if (_imageSteps[id] == SaveStep.pending) {
+        _imageSteps.remove(id);
+        allDone = false;
+      }
     }
     if (!allDone) {
       _saveState = ExerciseSaveState.failed;
@@ -627,23 +903,460 @@ class ExerciseEditController extends ChangeNotifier implements SessionBound {
     return allDone;
   }
 
-  /// Entfernt eine Bildzeile und danach die Datei. Scheitert nur das Löschen
-  /// der Datei, bleibt sie ohne Zeile zurück (für Patienten unsichtbar, kostet
-  /// Speicher); eine Wiederholung hat dafür keinen Anlass mehr, deshalb kein
-  /// Fehler.
-  Future<void> _removeImage(String exerciseId, String id, int token) async {
-    await _session.run((PhysioBackend b) => b.removeExerciseImage(id));
+  /// Neue Bild-IDs nach `id_in_use` (alte → neue), nur für den laufenden Schritt.
+  final Map<String, String> _renamed = <String, String>{};
+
+  /// Bereitet das Bild auf und lädt die Datei hoch (`true`); `false`, wenn der
+  /// Nutzer vorher abgebrochen hat. Eine vorhandene Datei gleicher ID
+  /// (`storage_exists`, Antwort verloren) gilt als hochgeladen.
+  Future<bool> _uploadFile(
+    ExerciseImageFiles files,
+    ImageDraft d,
+    String path,
+    int token,
+  ) async {
+    if (_uploaded.contains(d.id)) return true;
+    final _UploadCancel cancel = _UploadCancel();
+    _cancels[d.id] = cancel;
+    final Completer<bool> result = Completer<bool>();
+    cancel.onCancel = () {
+      if (!result.isCompleted) result.complete(false);
+    };
+    unawaited(() async {
+      try {
+        final Uint8List bytes = await files.prepared(d);
+        if (cancel.isCancelled) {
+          _tainted.remove(d.id); // nichts gesendet
+          return;
+        }
+        try {
+          await _session.run(
+            (PhysioBackend b) => b.uploadExerciseImageFile(path, bytes),
+          );
+        } on BackendFailure catch (e) {
+          if (!e.hasMessage('storage_exists')) rethrow;
+        }
+        if (cancel.isCancelled) {
+          // Die Datei kam nach dem Abbrechen an und hat keine Zeile: weg.
+          // Ein Versuch, der vorher beginnt, nutzt eine neue ID ([_tainted]).
+          await _discardFile(d.id, path);
+          return;
+        }
+        if (!result.isCompleted) result.complete(true);
+      } on Object catch (e, st) {
+        if (!result.isCompleted) result.completeError(e, st);
+      }
+    }());
+    final bool ok;
+    try {
+      ok = await result.future;
+    } on Object {
+      _cancels.remove(d.id);
+      rethrow;
+    }
+    if (!ok) {
+      _cancels.remove(d.id);
+      return false;
+    }
+    _uploaded.add(d.id);
+    return true;
+  }
+
+  /// Neue Bildzeile. Scheitert sie **eindeutig** (SQLSTATE und Meldungscode),
+  /// wird die Datei gelöscht; bei „unklar“ bleibt sie liegen und die ID wird
+  /// gemerkt ([_unclear]).
+  Future<void> _addRow(
+    ImageDraft d,
+    ExerciseImageInfo row,
+    String exerciseId,
+    String path,
+    int token,
+  ) async {
+    _cancels.remove(d.id); // ab hier nicht mehr abbrechbar
+    try {
+      await _session.run(
+        (PhysioBackend b) => b.addExerciseImage(exerciseId, row),
+      );
+    } on Object catch (e) {
+      if (_stale(token)) rethrow;
+      if (!isDefiniteRowFailure(e, requireCode: true)) {
+        _unclear[d.id] = null;
+        rethrow;
+      }
+      if (_unclear.containsKey(d.id) || _refreshAfter(e)) {
+        // Ein früherer Versuch kann doch gebucht sein, oder die Bilder haben
+        // sich geändert: erst lesen, dann über die Datei entscheiden.
+        final Object? error = await _refreshImages(exerciseId, token);
+        if (_stale(token)) rethrow;
+        if (_hasRow(d.id)) {
+          _rowBooked(d.id);
+          return;
+        }
+        if (error != null && _unclear.containsKey(d.id)) rethrow;
+      }
+      _unclear.remove(d.id);
+      _uploaded.remove(d.id);
+      await _discardFile(d.id, path);
+      rethrow;
+    }
+    if (_stale(token)) return;
+    _serverImages = <ExerciseImageInfo>[
+      for (final ExerciseImageInfo s in _serverImages)
+        if (s.id != row.id) s,
+      row,
+    ];
+    _unclear.remove(d.id);
+    _rowBooked(d.id);
+  }
+
+  /// `not_allowed` („Bild nicht mehr da“) und `image_limit` heißen meist: ein
+  /// Kollege hat Bilder geändert.
+  static bool _refreshAfter(Object e) =>
+      e is BackendFailure &&
+      (e.hasMessage('not_allowed') || e.hasMessage('image_limit'));
+
+  bool _hasRow(String id) =>
+      _serverImages.any((ExerciseImageInfo i) => i.id == id);
+
+  /// Das Bild hat eine Zeile: Entwurf als gespeichert führen, damit ein
+  /// späteres „Ersetzen“ wieder der atomare Tausch ist.
+  void _rowBooked(String id) {
+    _uploaded.remove(id);
+    _known.add(id);
+    _imageFiles?.uploaded(id);
+    _form = _form.withImages(
+      List<ImageDraft>.unmodifiable(<ImageDraft>[
+        for (final ImageDraft d in _form.images) d.id == id ? _stored(d) : d,
+      ]),
+    );
+  }
+
+  static ImageDraft _stored(ImageDraft d) =>
+      ImageDraft(id: d.id, kind: d.kind, altText: d.altText, isStored: true);
+
+  /// Atomarer Tausch über `replace_exercise_image`, danach die alte Datei.
+  Future<void> _swapRow(
+    ImageDraft d,
+    ExerciseImageInfo row,
+    String exerciseId,
+    String practice,
+    String path,
+    int token,
+  ) async {
+    _cancels.remove(d.id); // ab hier nicht mehr abbrechbar
+    final String oldId = d.replacesId!;
+    final String oldPath;
+    try {
+      oldPath = await _session.run(
+        (PhysioBackend b) => b.replaceExerciseImage(
+          oldId: oldId,
+          newId: d.id,
+          kind: row.kind,
+          position: row.position,
+          // '' löscht den Text; null würde den der alten Zeile übernehmen.
+          altText: row.altText ?? '',
+        ),
+      );
+    } on Object catch (e) {
+      if (_stale(token)) rethrow;
+      if (isImageIdInUse(e)) {
+        // Die neue ID gehört einem anderen Bild: neue ID, neu hochladen; die
+        // bisherige Datei bleibt liegen, solange nicht geklärt ist, wem die
+        // ID gehört.
+        _uploaded.remove(d.id);
+        _unclear.remove(d.id);
+        _renamed[d.id] = _renewImageId(d.id);
+      } else if (isDefiniteRowFailure(e, requireCode: true)) {
+        final bool wasUnclear = _unclear.containsKey(d.id);
+        if (wasUnclear || _refreshAfter(e)) {
+          // „Bild nicht mehr da“: Liste neu laden.
+          final Object? error = await _refreshImages(exerciseId, token);
+          if (_stale(token) || (error != null && wasUnclear)) rethrow;
+        }
+        if (!_hasRow(d.id)) {
+          _unclear.remove(d.id);
+          _uploaded.remove(d.id);
+          await _discardFile(d.id, path);
+        }
+      } else {
+        // Unklar (Zeitüberschreitung, Netz, 5xx): Datei behalten, vor dem
+        // nächsten Versuch lesen, mit denselben IDs wiederholen.
+        _unclear[d.id] = oldId;
+      }
+      rethrow;
+    }
+    if (_stale(token)) return;
+    _serverImages = <ExerciseImageInfo>[
+      for (final ExerciseImageInfo s in _serverImages)
+        if (s.id != oldId && s.id != row.id) s,
+      row,
+    ];
+    _rowBooked(d.id);
+    _imageSteps[oldId] = SaveStep.done;
+    _storedBytes.remove(oldId);
+    // Die alte Datei (Pfad vom Server) räumt die App auf; Fehler zählen nicht.
+    if (oldPath.startsWith('${practice.toLowerCase()}/') &&
+        oldPath.endsWith('.jpg')) {
+      await _removeFile(oldPath);
+    }
+    if (!_stale(token) && _unclear.containsKey(d.id)) {
+      // Wiederholung: der erste Versuch kann noch gebucht worden sein, dann
+      // gelten seine Werte. Scheitert das Lesen, bleibt die ID gemerkt.
+      final Object? error = await _refreshImages(exerciseId, token);
+      if (!_stale(token) && error != null) throw error;
+    }
+  }
+
+  /// Gibt einem neuen Bild eine andere ID; liefert sie.
+  String _renewImageId(String oldId) {
+    final String id = _newId?.call() ?? newUuid();
+    _form = _form.withImages(replaceImage(_form.images, oldId, id));
+    _imageFiles?.rekey(oldId, id);
+    return id;
+  }
+
+  /// Gleicht den Entwurf mit den gelesenen Zeilen [rows] ab (siehe Dateikopf).
+  void _mergeServerImages(List<ExerciseImageInfo> rows) {
+    final List<ImageDraft> before = _form.images;
+    final Map<String, ExerciseImageInfo> base = <String, ExerciseImageInfo>{
+      for (final ExerciseImageInfo i in _serverImages) i.id: i,
+    };
+    final Map<String, ExerciseImageInfo> byId = <String, ExerciseImageInfo>{
+      for (final ExerciseImageInfo i in rows) i.id: i,
+    };
+    // Unverändert gegenüber dem bisherigen Stand: der neue gilt ganz.
+    final bool untouched = _unclear.isEmpty && !_imagesDirty;
+    _serverImages = List<ExerciseImageInfo>.unmodifiable(rows);
+    _rowsUncertain.clear();
+    if (untouched) {
+      final List<ImageDraft> now = _draftsOf(rows);
+      if (!listEquals(imageRowsOf(now), imageRowsOf(before))) {
+        _imagesChangedElsewhere = true;
+      }
+      _form = _form.withImages(List<ImageDraft>.unmodifiable(now));
+      _adopted(byId.keys);
+      return;
+    }
+
+    // 1. Unklare Ausgänge klären: eine eigene Zeile, die der Entwurf nicht
+    // mehr enthält, ist bekannt und wird damit entfernt.
+    final Set<String> inDraft = <String>{
+      for (final ImageDraft d in before) d.id,
+    };
+    final Map<String, String> bookedFor = <String, String>{};
+    for (final MapEntry<String, String?> e in _unclear.entries.toList()) {
+      final String? old = e.value;
+      if (byId.containsKey(e.key)) {
+        _unclear.remove(e.key);
+        _uploaded.remove(e.key);
+        _known.add(e.key);
+        if (inDraft.contains(e.key)) _imageFiles?.uploaded(e.key);
+        if (old != null && !byId.containsKey(old)) {
+          bookedFor[old] = e.key;
+          _leftoverFiles.add(old);
+          _storedBytes.remove(old);
+        }
+      } else if (!inDraft.contains(e.key)) {
+        // Keine Zeile, nicht mehr gewollt. Die Datei bleibt dem Aufräumen
+        // (24 Stunden, Plan 4.4).
+        _unclear.remove(e.key);
+      } else {
+        // Noch gewollt, aber ohne Zeile (ein Kollege kann das Bild samt Datei
+        // gelöscht haben): die Datei gilt nicht mehr als hochgeladen. Der
+        // erneute Upload ist durch `storage_exists` abgesichert.
+        _uploaded.remove(e.key);
+      }
+    }
+
+    // 2. Bilder des Entwurfs.
+    final List<ImageDraft> out = <ImageDraft>[];
+    for (final ImageDraft d in before) {
+      final ExerciseImageInfo? row = byId[d.id];
+      if (row != null) {
+        // Beschreibung: vom Kollegen, wenn der Nutzer sie nicht geändert hat.
+        final ExerciseImageInfo? was = base[d.id];
+        final bool theirs =
+            was != null &&
+            normalizeAltText(was.altText) != normalizeAltText(row.altText) &&
+            normalizeAltText(was.altText) == normalizeAltText(d.altText);
+        if (theirs) _imagesChangedElsewhere = true;
+        out.add(_stored(theirs ? d.withAltText(row.altText) : d));
+      } else if (d.isStored) {
+        // Der Kollege hat es entfernt oder getauscht: nie neu hochladen.
+        _imagesChangedElsewhere = true;
+        _storedBytes.remove(d.id);
+      } else {
+        final String? wanted = d.replacesId;
+        // Der frühere Tausch war gebucht: dieses Bild ersetzt dessen Ergebnis.
+        final String? replaces = bookedFor[wanted] ?? wanted;
+        final bool there = replaces != null && byId.containsKey(replaces);
+        if (replaces != null && !there) _imagesChangedElsewhere = true;
+        out.add(
+          ImageDraft(
+            id: d.id,
+            kind: d.kind,
+            altText: d.altText,
+            replacesId: there ? replaces : null,
+          ),
+        );
+      }
+    }
+
+    // 3. Unbekannte Zeilen (Kollege) übernehmen, an ihrer Position.
+    final Set<String> present = <String>{for (final ImageDraft d in out) d.id};
+    final List<String> added = <String>[];
+    for (final ExerciseImageInfo i in sortedImages(rows)) {
+      if (present.contains(i.id) || _known.contains(i.id)) continue;
+      out.insert(i.position.clamp(0, out.length), ImageDraft.stored(i));
+      added.add(i.id);
+      _imagesChangedElsewhere = true;
+    }
+    _form = _form.withImages(List<ImageDraft>.unmodifiable(out));
+    _adopted(added);
+  }
+
+  void _adopted(Iterable<String> ids) {
+    if (_known.containsAll(ids)) return;
+    _known.addAll(ids);
+    unawaited(loadStoredImages());
+  }
+
+  /// Liest die Bildzeilen der Übung neu; `null` bei Erfolg, sonst der Fehler.
+  Future<Object?> _refreshImages(String exerciseId, int token) async {
+    try {
+      final ExerciseRecord? r = await _session.run(
+        (PhysioBackend b) => b.loadExercise(exerciseId),
+      );
+      if (_stale(token)) return null;
+      if (r == null) {
+        return const BackendFailure(
+          FailureKind.rejected,
+          sqlState: '42501',
+          message: 'not_allowed',
+        );
+      }
+      _mergeServerImages(r.images);
+      _changed();
+      return null;
+    } on Object catch (e) {
+      return e;
+    }
+  }
+
+  /// Entfernt eine Bildzeile und danach die Datei. Meldet das Löschen 0 Zeilen
+  /// (ein Kollege war schneller), wird neu geladen statt einen Fehler zu
+  /// zeigen. Scheitert nur das Löschen der Datei, bleibt sie ohne Zeile
+  /// zurück (für Patienten unsichtbar, vom Aufräumen erfasst): kein Fehler.
+  Future<void> _removeImage(
+    String exerciseId,
+    String id,
+    String? practice,
+    int token,
+  ) async {
+    final bool deleted = await _session.run(
+      (PhysioBackend b) => b.removeExerciseImage(id),
+    );
     if (_stale(token)) return;
     _serverImages = <ExerciseImageInfo>[
       for (final ExerciseImageInfo s in _serverImages)
         if (s.id != id) s,
     ];
-    final ExerciseImageFiles? files = _imageFiles;
-    if (files == null) return;
+    _storedBytes.remove(id);
+    if (!deleted) await _refreshImages(exerciseId, token);
+    if (practice != null) {
+      await _discardFile(id, exerciseImagePath(practice, exerciseId, id));
+    }
+  }
+
+  /// Löscht eine Datei ohne Zeile; `false`, wenn das nicht nachweislich
+  /// gelang (sie ist unsichtbar und vom Aufräumen erfasst).
+  Future<bool> _removeFile(String path) async {
     try {
-      await files.remove(exerciseId, id);
+      await _session.run((PhysioBackend b) => b.removeExerciseImageFile(path));
+      return true;
     } on Object {
-      // siehe oben
+      return false;
+    }
+  }
+
+  /// Löscht die Datei der Bild-ID [id]. Bis das Löschen nachweislich fertig
+  /// ist, bleibt die ID gesperrt ([_tainted]).
+  Future<void> _discardFile(String id, String path) async {
+    _tainted.add(id);
+    if (await _removeFile(path)) _tainted.remove(id);
+  }
+
+  // -------------------------------------------------------------------------
+  // Hochladen abbrechen, Vorschau, Aufräumen
+  // -------------------------------------------------------------------------
+
+  /// „Hochladen abbrechen“: verwirft Aufbereitung und Upload dieses Bildes.
+  /// Möglich, solange die Zeile noch nicht angefordert ist ([canCancelImage]).
+  /// Die Datei kommt, falls sie noch ankommt, ohne Zeile an und wird gelöscht.
+  void cancelImageUpload(String id) {
+    final _UploadCancel? c = _cancels[id];
+    if (c == null || c.isCancelled) return;
+    // Bis Upload und Löschen durch sind, ist die ID gesperrt.
+    _tainted.add(id);
+    c.cancel();
+    _changed();
+  }
+
+  /// Lädt die Bytes der gespeicherten Bilder für die Vorschau (Fehler: kein
+  /// Bild, die Zeile zeigt den Rückfall).
+  Future<void> loadStoredImages() async {
+    final String? practice = _session.profile?.practiceId;
+    final ExerciseRecord? s = _server;
+    if (practice == null || s == null || _readOnly) return;
+    final int request = _loadRequest;
+    for (final ExerciseImageInfo i in _serverImages) {
+      if (_storedBytes.containsKey(i.id) || !_storedLoading.add(i.id)) continue;
+      try {
+        final Uint8List bytes = await _session.run(
+          (PhysioBackend b) => b.downloadExerciseImageFile(
+            exerciseImagePath(practice, s.id, i.id),
+          ),
+        );
+        if (request != _loadRequest || _disposed) return;
+        _storedBytes[i.id] = bytes;
+        _changed();
+      } on Object {
+        // Rückfall auf den Platzhalter der Zeile.
+      } finally {
+        _storedLoading.remove(i.id);
+      }
+    }
+  }
+
+  /// Entfernt Dateien ohne Zeile, die älter als 24 Stunden sind (Plan 4.4).
+  /// Die Frist schützt laufende Uploads von Kollegen. Fehler bleiben still.
+  Future<void> _cleanupOrphans(int request) async {
+    final String? practice = _session.profile?.practiceId;
+    final ExerciseRecord? s = _server;
+    if (practice == null || s == null || _readOnly || s.isCatalog) return;
+    try {
+      final String folder = exerciseImageFolder(practice, s.id);
+      final List<StoredImageFile> files = await _session.run(
+        (PhysioBackend b) => b.listExerciseImageFiles(folder),
+      );
+      if (request != _loadRequest || _disposed) return;
+      final List<String> orphans = orphanFiles(
+        folder: folder,
+        files: files,
+        rowIds: <String>{
+          for (final ExerciseImageInfo i in _serverImages) i.id,
+          for (final ImageDraft d in _form.images) d.id,
+          ..._uploaded,
+          ..._unclear.keys,
+        },
+        now: _session.clock().toUtc(),
+      );
+      for (final String path in orphans) {
+        if (request != _loadRequest || _disposed) return;
+        await _removeFile(path);
+      }
+    } on Object {
+      // wird beim nächsten Öffnen erneut versucht
     }
   }
 
@@ -665,6 +1378,7 @@ class ExerciseEditController extends ChangeNotifier implements SessionBound {
     _targets = const <AssignTarget>[];
     _targetsState = ExerciseTargetsState.initial;
     _targetsError = null;
+    _resetImages();
     _resetProgress();
     _state = ExerciseEditState.ready;
     _loadError = null;
@@ -683,3 +1397,17 @@ class ExerciseEditController extends ChangeNotifier implements SessionBound {
 }
 
 enum ExerciseTargetsState { initial, loading, ready, error }
+
+/// Abbruchmarke eines laufenden Uploads.
+class _UploadCancel {
+  bool _cancelled = false;
+  void Function()? onCancel;
+
+  bool get isCancelled => _cancelled;
+
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    onCancel?.call();
+  }
+}

@@ -21,6 +21,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/physio_scenario_pump.dart';
+import '../support/precache_images.dart';
 
 /// Tragende Zustände: bekommen alle Varianten.
 const Set<String> _core = <String>{
@@ -40,10 +41,26 @@ const Set<String> _core = <String>{
   'ph-record-treater-new',
   'ph-record-appt-new',
   'ph-ov-stress',
+  // L8 (F2-9d): Übungen, Baukasten, Bilder, Zuweisung, Vorschau.
+  'ph-ex-list',
+  'ph-ex-catalog',
+  'ph-ex-new',
+  'ph-ex-new-errors',
+  'ph-ex-img-stored',
+  'ph-ex-img-pending',
+  'ph-ex-img-panel',
+  'ph-ex-assign-two',
+  'ph-ex-preview',
 };
 
 /// Übersichts-Szenarien mit den Schriftvarianten 130 % und 200 % am Rechner.
-const Set<String> _overview = <String>{'ph-patient', 'ph-ov-stress'};
+const Set<String> _overview = <String>{
+  'ph-patient',
+  'ph-ov-stress',
+  // L8: Liste und Baukasten stehen ab 130 % einspaltig (Brief 8, 8).
+  'ph-ex-list',
+  'ph-ex-new',
+};
 
 void _golden(
   PhysioScenario s,
@@ -66,6 +83,9 @@ void _golden(
     expect(st.error, isNull, reason: name);
     expect(st.done, isTrue, reason: name);
     expect(tester.takeException(), isNull, reason: name);
+    // Übungsbilder (Memory-Bilder) vor dem Bild dekodieren; die übrigen
+    // Szenarien bleiben unberührt.
+    if (s.id.startsWith('ph-ex-')) await precacheImages(tester, loops: s.loops);
     await expectLater(
       find.byType(PhysioPreviewApp),
       matchesGoldenFile('goldens/scenario_$name.png'),

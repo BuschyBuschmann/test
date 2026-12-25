@@ -148,6 +148,15 @@ BackendFailure failureFromStorage(StorageException e) {
       message: 'storage_not_found',
     );
   }
+  if (http == 409 ||
+      text.contains('already exists') ||
+      text.contains('duplicate')) {
+    return const BackendFailure(
+      FailureKind.rejected,
+      httpStatus: 409,
+      message: 'storage_exists',
+    );
+  }
   if (http == null) {
     return const BackendFailure(FailureKind.timeout, message: 'storage_error');
   }

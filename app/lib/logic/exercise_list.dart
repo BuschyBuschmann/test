@@ -60,6 +60,34 @@ class ExerciseRecord {
   /// Das Bild für Liste und Session.
   ExerciseImageInfo? get titleImage => mainImage(images);
 
+  /// Pfad der Datei von [titleImage] im Bucket; `null` ohne Bild und bei
+  /// Katalog-Übungen (sie haben keine Bilder).
+  String? get titleImagePath {
+    final ExerciseImageInfo? i = titleImage;
+    final String? practice = practiceId;
+    return i == null || practice == null
+        ? null
+        : exerciseImagePath(practice, id, i.id);
+  }
+
+  ExerciseRecord withImages(List<ExerciseImageInfo> next) => ExerciseRecord(
+    id: id,
+    name: name,
+    practiceId: practiceId,
+    description: description,
+    shortInstruction: shortInstruction,
+    isExample: isExample,
+    sets: sets,
+    reps: reps,
+    durationSec: durationSec,
+    weightKg: weightKg,
+    pauseSec: pauseSec,
+    materials: materials,
+    locations: locations,
+    images: next,
+    updatedAt: updatedAt,
+  );
+
   /// Keine Vorgabe gesetzt.
   bool get hasNoDefaults =>
       sets == null &&

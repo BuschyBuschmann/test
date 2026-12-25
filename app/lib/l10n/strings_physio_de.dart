@@ -1418,6 +1418,17 @@ abstract final class SP {
   static const String exImagesFirstHint =
       'Das erste Bild erscheint in der Liste und in der Session.';
   static const String exImageAdd = 'Bild hinzufügen';
+  static String exImageAddLimitSpoken(int max) =>
+      'Bild hinzufügen, nicht möglich. Eine Übung hat höchstens $max Bilder';
+  static const String exImageDone = 'Fertig';
+  static const String exImagesChangedElsewhere =
+      'Bilder wurden zwischenzeitlich geändert';
+
+  /// Abschlussmeldung mit dem Hinweis, dass die Seite sich schließt [Vorschlag].
+  static String exSavedImagesChanged(String saved) =>
+      '$saved. $exImagesChangedElsewhere';
+  static const String exImageRestoreFailed =
+      'Das Bild wurde inzwischen gelöscht und lässt sich nicht zurückholen';
   static String exImageLimitHint(int max) =>
       'Eine Übung hat höchstens $max Bilder';
   static String exImageTitle(int n) => 'Bild $n';
@@ -1441,6 +1452,13 @@ abstract final class SP {
       'Bild $n von $total, $state. Doppeltippen zum Bearbeiten';
   static const String exImageCauseOffline = offlineTitle;
   static const String exImageCauseTooLarge = 'Datei zu groß';
+
+  /// Ursache „Höchstzahl der Bilder“ in der Bildzeile [Vorschlag].
+  static const String exImageCauseLimit = 'Höchstzahl erreicht';
+
+  /// Zeilenzustand, wenn eine Änderung (Lage, Reihenfolge, Beschreibung) eines
+  /// gespeicherten Bildes nicht gespeichert wurde [Vorschlag].
+  static const String exImageChangeFailed = 'Änderung nicht gespeichert';
   static String exImageProgress(int n, int total) =>
       'Bild $n von $total wird hochgeladen';
   static const String exImageWait = 'Warte, bis die Bilder hochgeladen sind';
@@ -1449,6 +1467,11 @@ abstract final class SP {
   static String exFileFormat(String name) =>
       '$name hat ein nicht unterstütztes Format. Erlaubt sind JPEG, PNG und '
       'WebP.';
+  static const String exPickFailed =
+      'Die Dateiauswahl konnte nicht geöffnet werden.';
+  static String exFilePixels(String name, int megapixels) =>
+      '$name hat zu viele Bildpunkte. Erlaubt sind höchstens '
+      '$megapixels\u00A0Megapixel.';
   static String exFileUnreadable(String name) =>
       '$name lässt sich nicht lesen.';
   static String exFileOverLimit(int n, int max) => n == 1
@@ -1490,6 +1513,9 @@ abstract final class SP {
       'erreicht.';
   static String exAssignLine(int phase, String title, String effect) =>
       'Phase $phase · $title · $effect';
+  static const String exPhaseMissing = 'Phase fehlt';
+  static String exAssignRowLabel(String name, String line, bool changeable) =>
+      changeable ? '$name, $line, Phase ändern' : '$name, $line';
   static const String exEffectNow = 'ab sofort';
   static String exEffectDate(String date) => 'ab $date';
   static String exEffectPhase(int phase) => 'mit Phase $phase';
@@ -1559,7 +1585,7 @@ abstract final class SP {
   static String exIssuePatientBlocked(String name) =>
       'Patient $name: kann nicht zugewiesen werden';
   static const String exSaveFailed = 'Übung konnte nicht gespeichert werden';
-  static const String exSaving = 'Übung wird gespeichert';
+  static const String exSaving = 'Wird gespeichert';
   static const String exSavedToast = 'Übung gespeichert';
   static String exSavedAssigned(int n) => n == 1
       ? 'Übung gespeichert und 1 Patient zugewiesen'
@@ -1569,6 +1595,29 @@ abstract final class SP {
       : 'Übung gespeichert, $n Bilder fehlen';
   static const String exImagesMissingBody =
       'Versuche das Hochladen noch einmal.';
+
+  /// Abschlusskarte, wenn nur das Entfernen von Bildern scheiterte; die Bilder
+  /// sind noch da [Vorschlag].
+  static String exImagesNotRemovedTitle(int n) => n == 1
+      ? 'Übung gespeichert, 1 Bild nicht entfernt'
+      : 'Übung gespeichert, $n Bilder nicht entfernt';
+  static const String exImagesNotRemovedBody =
+      'Das Bild ist noch vorhanden. Versuche das Entfernen noch einmal.';
+
+  /// Nur Lage, Reihenfolge oder Beschreibung scheiterten [Vorschlag].
+  static String exImagesNotChangedTitle(int n) => n == 1
+      ? 'Übung gespeichert, 1 Bildänderung nicht'
+      : 'Übung gespeichert, $n Bildänderungen nicht';
+  static const String exImagesNotChangedBody =
+      'Die Bilder stehen noch wie zuvor. Versuche das Speichern noch einmal.';
+
+  /// Gemischte Fehler bei Bildern [Vorschlag].
+  static String exImagesMixedTitle(int n) => n == 1
+      ? 'Übung gespeichert, 1 Bildschritt fehlgeschlagen'
+      : 'Übung gespeichert, $n Bildschritte fehlgeschlagen';
+  static const String exImagesMixedBody =
+      'Nicht alle Bildänderungen sind angekommen. Versuche das Speichern noch '
+      'einmal.';
   static const String exAssignPartialTitle =
       'Übung gespeichert, Zuweisung nicht';
   static String exAssignPartialBody(int n) =>
@@ -1607,6 +1656,7 @@ abstract final class SP {
       'Die Übung wurde gelöscht oder gehört nicht zu deiner Praxis.';
   static const String exSaveHintWait = exImageWait;
   static const String exPreviewTitle = 'Vorschau';
+  static String previewMinutes(int minutes) => '$minutes Min';
   static const String exPreviewHint = 'So sieht der Patient die Übung.';
   static const String exPreviewList = 'Liste';
   static const String exPreviewDetail = 'Detail';

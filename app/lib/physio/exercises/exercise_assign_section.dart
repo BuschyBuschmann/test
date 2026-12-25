@@ -17,6 +17,7 @@ import '../../theme/cura_typography.dart';
 import '../../ui/components/choice_card.dart';
 import '../../ui/components/choice_row.dart';
 import '../../ui/components/cura_buttons.dart';
+import '../../ui/components/cura_pressable.dart';
 import '../../ui/components/cura_text_field.dart';
 import '../../ui/components/field_hint.dart';
 import '../../ui/components/form_panel.dart';
@@ -93,18 +94,12 @@ class ExerciseAssignSection extends StatelessWidget {
 
   ExerciseEditController get c => controller;
 
-  String _phaseLine(AssignTarget t) {
-    final AssignEntry? e = c.assignment.entryOf(t.patientId);
-    final AssignPhase? p = t.phaseById(e?.phaseId);
-    if (p == null) return SP.exIssueMissing;
-    return SP.phaseValue(p.position + 1, p.title);
-  }
-
-  String _effectLine(BuildContext context, AssignTarget t) {
+  /// „Phase 2 · Belastung · ab sofort“; `null`, wenn die Phase fehlt.
+  String? _effectLine(BuildContext context, AssignTarget t) {
     final AssignEntry? e = c.assignment.entryOf(t.patientId);
     final AssignPhase? p = t.phaseById(e?.phaseId);
     final AssignEffect? effect = c.assignment.effectFor(t);
-    if (p == null || effect == null) return SP.exIssueMissing;
+    if (p == null || effect == null) return null;
     final String tail = switch (effect) {
       AssignEffect.visibleNow => SP.exEffectNow,
       AssignEffect.visibleWhenPhaseReached => SP.exEffectLater(p.position + 1),
@@ -129,9 +124,28 @@ class ExerciseAssignSection extends StatelessWidget {
       title: SP.exPatientsTitle,
       trigger: focusNode,
       bodyBuilder: (BuildContext panel) => _PatientPanel(controller: c),
-      footerBuilder: (BuildContext panel) => PrimaryButton(
-        label: SP.exApply,
-        onPressed: () => Navigator.of(panel).maybePop(),
+      footerBuilder: (BuildContext panel) => ListenableBuilder(
+        listenable: c,
+        builder: (BuildContext panel, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(bottom: CuraSpace.s2),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  SP.exSelectedCount(c.assignment.count),
+                  style: CuraTypography.of(panel).secondary
+                      .copyWith(color: CuraColors.of(panel).text2),
+                ),
+              ),
+            ),
+            PrimaryButton(
+              label: SP.exApply,
+              onPressed: () => Navigator.of(panel).maybePop(),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -147,7 +161,8 @@ class ExerciseAssignSection extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              for (int i = 0; i < t.phases.length; i++)
+              for (int i = 0; i < t.phases.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(height: CuraSpace.s2),
                 ChoiceRow(
                   title: SP.phaseValue(
                     t.phases[i].position + 1,
@@ -170,6 +185,7 @@ class ExerciseAssignSection extends StatelessWidget {
                     Navigator.of(panel).maybePop();
                   },
                 ),
+              ],
             ],
           );
         },
@@ -260,28 +276,22 @@ class ExerciseAssignSection extends StatelessWidget {
         final AssignTarget? target = _targetOf(c.targets, e.patientId);
         if (target == null) continue;
         final PhysioErrorKind? err = c.assignPatientErrors[e.patientId];
+        // Fehlt die Phase, steht der Grund an ihrer Stelle (nicht zweimal
+        // „fehlt“); sonst die Wirkung als Satz.
+        final String? effect = _effectLine(context, target);
+        final String reason = err == null ? SP.exPhaseMissing : _reasonOf(err);
         out
-          ..add(const SizedBox(height: CuraSpace.s2))
+          ..add(const SizedBox(height: CuraSpace.s1))
           ..add(
-            SettingsRow(
-              title: target.displayName,
-              value: _phaseLine(target),
-              stackLongValue: true,
+            _AssignRow(
+              name: target.displayName,
+              line: effect ?? reason,
               onPressed: target.phases.length > 1 && c.canEdit
                   ? () => _pickPhase(context, target)
                   : null,
             ),
-          )
-          ..add(
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: CuraSpace.s4),
-              child: Text(
-                _effectLine(context, target),
-                style: t.secondary.copyWith(color: colors.text2),
-              ),
-            ),
           );
-        if (err != null) {
+        if (err != null && effect != null) {
           out.add(FieldHint(text: _reasonOf(err)));
         }
       }
@@ -419,7 +429,7 @@ class _PatientPanelState extends State<_PatientPanel> {
     final String? line = block != null
         ? _blockText(block)
         : (t.alreadyInPlan ? SP.exAlreadyInPlan : t.injuryLabel);
-    return ChoiceRow(
+    return ChoiceRow.multi(
       title: t.displayName,
       subtitle: line,
       selected: selected,
@@ -431,6 +441,66 @@ class _PatientPanelState extends State<_PatientPanel> {
         total,
       ),
       onSelected: block == null ? () => _toggle(t) : null,
+    );
+  }
+}
+
+/// Zeile je Patient im Abschnitt „Zuweisen“: Name `bodyStrong`, darunter die
+/// Wirkung als Satz („Phase 2 · Belastung · ab sofort“) bzw. der Grund; bei
+/// mehreren Phasen ein Tipp zum Ändern (Chevron). Linksbündig mit den
+/// Überschriften (kein Einzug).
+class _AssignRow extends StatelessWidget {
+  const _AssignRow({
+    required this.name,
+    required this.line,
+    required this.onPressed,
+  });
+
+  final String name;
+  final String line;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final CuraColors c = CuraColors.of(context);
+    final CuraTypography t = CuraTypography.of(context);
+    return CuraPressable(
+      onPressed: onPressed,
+      ringRadius: CuraRadius.control,
+      semanticLabel: SP.exAssignRowLabel(name, line, onPressed != null),
+      builder: (BuildContext context, bool pressed) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: pressed ? c.raised : null,
+          borderRadius: BorderRadius.circular(CuraRadius.control),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: CuraSize.settingsRow),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: CuraSpace.s2),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(name, style: t.bodyStrong.copyWith(color: c.text1)),
+                      Text(line, style: t.secondary.copyWith(color: c.text2)),
+                    ],
+                  ),
+                ),
+                if (onPressed != null) ...<Widget>[
+                  const SizedBox(width: CuraSpace.s2),
+                  CuraIcon(
+                    CuraIcons.chevronRight,
+                    color: c.text2,
+                    size: CuraIconSize.row,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

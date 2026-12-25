@@ -355,6 +355,68 @@ for (const [name, opts] of [
   await ctx.close();
 }
 
+// 5d Übungen: Liste, Katalog, Baukasten, Zuweisung, Vorschau (L8, F2-9d) ----------
+for (const [name, opts] of [
+  ['Rechner', desktop],
+  ['Handy', phone],
+]) {
+  const tag = name === 'Rechner' ? 'desktop' : 'phone';
+  const ctx = await browser.newContext(opts);
+  const page = (await openLogin(ctx)).page;
+  await signIn(page);
+  await seen(page, 'Neuer Patient');
+  await click(page, button(page, 'Übungen'), 900);
+  check(`Übungen (${name}): Liste mit „Neue Übung“, Praxis- und Katalogübungen`, (await seen(page, 'Neue Übung')) && (await seen(page, 'Kniebeuge am Stuhl')) && (await seen(page, 'Beispiel')));
+  await shot(page, `exercises-list-${tag}`);
+  await fill(page, 0, 'Brücke');
+  check(`Übungen (${name}): Suche „Brücke“ blendet Wadenheben aus`, (await seen(page, 'Brücke')) && (await gone(page, 'Wadenheben')));
+  await fill(page, 0, 'zzz');
+  check(`Übungen (${name}): Suche ohne Treffer: „Keine Treffer“`, await seen(page, 'Keine Treffer'));
+  await click(page, button(page, 'Suche leeren'));
+  await click(page, button(page, 'Filter', false), 700);
+  check(`Übungen (${name}): Filter-Panel mit Ort und Bild`, (await seen(page, 'Zuhause', 4000)) && (await seen(page, 'Fitnessstudio', 2000)));
+  await page.keyboard.press('Escape');
+  check(`Übungen (${name}): Esc schließt den Filter`, await gone(page, 'Fitnessstudio'));
+  await click(page, button(page, 'Katalog', false), 700);
+  await click(page, button(page, 'Kniebeuge am Stuhl', false), 900);
+  check(`Katalog-Übung (${name}): nur lesen mit „Kopie anlegen“`, (await seen(page, 'Katalog-Übung')) && (await seen(page, 'Kopie anlegen')));
+  await shot(page, `exercise-catalog-${tag}`);
+  await click(page, button(page, 'Kopie anlegen'), 900);
+  const cp = [await seen(page, 'Neue Übung', 6000), await seen(page, 'Kopie von Kniebeuge am Stuhl', 4000), await seen(page, 'Bilder werden nicht übernommen', 3000)];
+  check(`Kopie anlegen (${name}): „Neue Übung“ mit Hinweis „Kopie von Kniebeuge am Stuhl“ und zu den Bildern`, cp.every(Boolean), JSON.stringify(cp));
+  await fill(page, 0, 'Kniebeuge am Stuhl (Kopie) geändert');
+  await page.goBack().catch(() => {});
+  check(`Kopie (${name}): Browser-Zurück fragt nach („Änderungen verwerfen?“)`, await seen(page, 'Änderungen verwerfen?', 6000));
+  await click(page, button(page, 'Verwerfen'), 900);
+  await click(page, button(page, 'Neue Übung', false), 900);
+  await click(page, button(page, 'Speichern'), 600);
+  check(`Baukasten (${name}): leer speichern nennt „Name: fehlt“ und „Beschreibung: fehlt“`, (await seen(page, 'Name: fehlt', 5000)) && (await seen(page, 'Beschreibung: fehlt', 3000)));
+  await shot(page, `exercise-errors-${tag}`);
+  await fill(page, 0, 'Ausfallschritt vorwärts');
+  await fill(page, 1, 'Mit einem Bein einen großen Schritt nach vorn machen und das hintere Knie absenken.');
+  if (name === 'Rechner') {
+    check('Baukasten (Rechner): Vorschau-Spalte „So sieht der Patient die Übung.“', await seen(page, 'So sieht der Patient die Übung', 4000));
+    await click(page, button(page, 'Detail', false), 500);
+    info('Baukasten (Rechner): Vorschau „Detail“ umgeschaltet', 'Inhalt der Vorschau steht nicht im Semantik-Baum, Prüfung über Golden und Matrix');
+  } else {
+    await click(page, button(page, 'Vorschau ansehen'), 700);
+    check('Baukasten (Handy): Vorschau als Panel', await seen(page, 'So sieht der Patient die Übung', 4000));
+    await page.keyboard.press('Escape');
+    await gone(page, 'So sieht der Patient die Übung', 3000);
+  }
+  await click(page, button(page, 'Zuhause', false), 400);
+  await shot(page, `exercise-filled-${tag}`);
+  await click(page, button(page, 'Patienten wählen'), 900);
+  check(`Zuweisung (${name}): Patientenwahl nennt Jonas Keller`, await seen(page, 'Jonas Keller', 5000));
+  await click(page, button(page, 'Jonas Keller', false), 500);
+  await click(page, button(page, 'Übernehmen'), 700);
+  check(`Zuweisung (${name}): „Damit anfangen“ erscheint mit dem gewählten Patienten`, (await seen(page, 'Damit anfangen', 5000)) && (await seen(page, '1 ausgewählt', 3000)));
+  await shot(page, `exercise-assign-${tag}`);
+  await click(page, button(page, 'Speichern'), 300);
+  check(`Baukasten (${name}): „Übung gespeichert“`, await seen(page, 'Übung gespeichert', 20000));
+  await ctx.close();
+}
+
 // 5c Messung „Kacheln ohne Scrollen“ (Brief UI-L7-46, Stresszustand) -----------
 for (const [w, h] of [
   [1280, 800],

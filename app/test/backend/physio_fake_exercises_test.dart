@@ -2,6 +2,8 @@
 // Semantiken wie Migration 12 (Plan F2-9, 1.2, 1.3, 2): Grenzen, Fehlercodes,
 // alles oder nichts, Wiederholung je Element, fremder Patient allgemein,
 // `updated_at` wächst immer, Katalog nur lesen.
+import 'dart:typed_data';
+
 import 'package:curaone/backend/physio_backend.dart';
 import 'package:curaone/dev/physio_fake_backend.dart';
 import 'package:curaone/logic/backend_failure.dart';
@@ -283,6 +285,212 @@ void main() {
         PhysioErrorKind.notAllowed,
       );
     });
+  });
+
+  group('replace_exercise_image (Plan 1.3a)', () {
+    setUp(() async {
+      await fake.createExercise(form('ex'), 'practice-1');
+    });
+
+    ExerciseImageInfo img(
+      String id,
+      int pos, {
+      String? alt,
+      ImageKind kind = ImageKind.other,
+    }) => ExerciseImageInfo(id: id, position: pos, altText: alt, kind: kind);
+
+    String pathOf(String id) => exerciseImagePath('practice-1', 'ex', id);
+
+    test(
+      'tauscht in einer Zeile, liefert den alten Pfad, auch bei vier',
+      () async {
+        for (int i = 0; i < 4; i++) {
+          await fake.addExerciseImage('ex', img('i$i', i, alt: 'Text $i'));
+        }
+        final String old = await fake.replaceExerciseImage(
+          oldId: 'i1',
+          newId: 'n1',
+        );
+        expect(old, pathOf('i1'));
+        expect(fake.exerciseImages.keys.toSet(), <String>{
+          'i0',
+          'n1',
+          'i2',
+          'i3',
+        });
+        // NULL übernimmt die Werte der alten Zeile.
+        expect(fake.exerciseImages['n1']!.position, 1);
+        expect(fake.exerciseImages['n1']!.altText, 'Text 1');
+        // Ein fünftes Bild bleibt unmöglich.
+        expect(
+          await kindOf(fake.addExerciseImage('ex', img('x', 9))),
+          PhysioErrorKind.imageLimit,
+        );
+      },
+    );
+
+    test('Werte: Art, Position, Beschreibung; leer löscht den Text', () async {
+      await fake.addExerciseImage(
+        'ex',
+        img('a', 0, alt: 'alt', kind: ImageKind.start),
+      );
+      await fake.replaceExerciseImage(
+        oldId: 'a',
+        newId: 'b',
+        kind: ImageKind.end,
+        position: 3,
+        altText: '',
+      );
+      final FakeImageRow r = fake.exerciseImages['b']!;
+      expect(r.kind, ImageKind.end);
+      expect(r.position, 3);
+      expect(r.altText, isNull);
+    });
+
+    test('Wiederholung: Erfolg ohne Wirkung, Werte werden ignoriert', () async {
+      await fake.addExerciseImage('ex', img('a', 0, alt: 'alt'));
+      await fake.replaceExerciseImage(oldId: 'a', newId: 'b');
+      final String again = await fake.replaceExerciseImage(
+        oldId: 'a',
+        newId: 'b',
+        altText: 'andere Fassung',
+        position: 7,
+      );
+      expect(again, pathOf('a'));
+      expect(fake.exerciseImages, hasLength(1));
+      expect(fake.exerciseImages['b']!.altText, 'alt');
+      expect(fake.exerciseImages['b']!.position, 0);
+    });
+
+    test('Fehler: gleiche IDs, Werte, unbekannt, id_in_use', () async {
+      await fake.addExerciseImage('ex', img('a', 0));
+      await fake.addExerciseImage('ex', img('b', 1));
+      expect(
+        await kindOf(fake.replaceExerciseImage(oldId: 'a', newId: 'a')),
+        PhysioErrorKind.invalidPayload,
+      );
+      expect(
+        await kindOf(
+          fake.replaceExerciseImage(oldId: 'a', newId: 'n', position: -1),
+        ),
+        PhysioErrorKind.invalidValue,
+      );
+      expect(
+        await kindOf(fake.replaceExerciseImage(oldId: 'x', newId: 'y')),
+        PhysioErrorKind.notAllowed,
+      );
+      expect(
+        await kindOf(fake.replaceExerciseImage(oldId: 'a', newId: 'b')),
+        PhysioErrorKind.unknown,
+        reason: 'id_in_use kennt kein eigenes Wort, ist aber SQLSTATE 23505',
+      );
+      try {
+        await fake.replaceExerciseImage(oldId: 'a', newId: 'b');
+        fail('erwartet');
+      } on BackendFailure catch (f) {
+        expect(isImageIdInUse(f), isTrue);
+      }
+      expect(
+        await kindOf(
+          fake.replaceExerciseImage(oldId: 'a', newId: 'n', altText: 'x' * 201),
+        ),
+        PhysioErrorKind.textTooLong,
+      );
+      expect(fake.exerciseImages.keys.toSet(), <String>{
+        'a',
+        'b',
+      }, reason: 'alles zurück');
+    });
+
+    test(
+      'fremde Praxis und Katalog: gleiche Antwort wie „unbekannt“',
+      () async {
+        fake.exerciseImages['kat'] = const FakeImageRow(
+          id: 'kat',
+          exerciseId: 'ex-kniebeuge',
+          kind: ImageKind.other,
+          position: 0,
+        );
+        fake.exerciseImages['nord'] = const FakeImageRow(
+          id: 'nord',
+          exerciseId: 'ex-nord',
+          kind: ImageKind.other,
+          position: 0,
+        );
+        for (final String id in <String>['kat', 'nord', 'unbekannt']) {
+          expect(
+            await kindOf(fake.replaceExerciseImage(oldId: id, newId: 'n')),
+            PhysioErrorKind.notAllowed,
+            reason: id,
+          );
+        }
+        expect(fake.exerciseImages.keys.toSet(), <String>{'kat', 'nord'});
+      },
+    );
+  });
+
+  group('Dateien im Bucket (Fake)', () {
+    final Uint8List jpeg = Uint8List.fromList(<int>[0xFF, 0xD8, 0xFF, 0xD9]);
+    String pathOf(String id, [String ex = 'ex']) =>
+        exerciseImagePath('practice-1', ex, id);
+
+    setUp(() async {
+      await fake.createExercise(form('ex'), 'practice-1');
+    });
+
+    test('hochladen, laden, auflisten, löschen', () async {
+      await fake.uploadExerciseImageFile(pathOf('a'), jpeg);
+      expect(await fake.downloadExerciseImageFile(pathOf('a')), jpeg);
+      final List<StoredImageFile> list = await fake.listExerciseImageFiles(
+        'practice-1/ex',
+      );
+      expect(list.map((StoredImageFile f) => f.name), <String>['a.jpg']);
+      await fake.removeExerciseImageFile(pathOf('a'));
+      await fake.removeExerciseImageFile(pathOf('a'));
+      expect(fake.files, isEmpty);
+    });
+
+    Future<String?> uploadFailure(String path, Uint8List bytes) async {
+      try {
+        await fake.uploadExerciseImageFile(path, bytes);
+        return null;
+      } on BackendFailure catch (f) {
+        return f.message;
+      }
+    }
+
+    test(
+      'Regeln wie die Policies: Typ, Größe, kein Überschreiben, Praxis',
+      () async {
+        expect(
+          await uploadFailure(
+            pathOf('a'),
+            Uint8List.fromList('GIF89a'.codeUnits),
+          ),
+          'storage_type',
+        );
+        expect(
+          await uploadFailure(
+            pathOf('a'),
+            Uint8List(kImageMaxUploadBytes + 1)
+              ..setRange(0, 3, <int>[0xFF, 0xD8, 0xFF]),
+          ),
+          'storage_too_large',
+        );
+        expect(await uploadFailure(pathOf('a'), jpeg), isNull);
+        expect(await uploadFailure(pathOf('a'), jpeg), 'storage_exists');
+        expect(
+          await uploadFailure('practice-2/ex-nord/a.jpg', jpeg),
+          'not_allowed',
+        );
+        expect(
+          await uploadFailure(pathOf('a', 'ex-kniebeuge'), jpeg),
+          'not_allowed',
+          reason: 'Katalog: nicht schreiben',
+        );
+        expect(await uploadFailure('kein-pfad.jpg', jpeg), 'not_allowed');
+      },
+    );
   });
 
   group('assign_exercise', () {

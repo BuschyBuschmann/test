@@ -5,6 +5,7 @@
 // und der Abgleich „gespeichert ↔ Entwurf“ (was hochzuladen, zu ändern, zu
 // löschen ist). Die Bildaufbereitung selbst (verkleinern, JPEG kodieren) ist
 // nicht Teil dieser Datei. Reine Dart-Logik, Bytes als `List<int>`.
+import 'backend_failure.dart';
 import 'text_trim.dart';
 
 /// Höchstzahl Bilder je Übung (Nutzerentscheid: 4, Trigger am Server).
@@ -683,3 +684,96 @@ ImageChanges planImageChanges(
     ]),
   );
 }
+
+// ---------------------------------------------------------------------------
+// Speicherpfad und „eindeutig gescheitert“ (Plan F2-9, 1.3a, 4.4)
+// ---------------------------------------------------------------------------
+
+/// Bucket der Übungsbilder (Migration 12).
+const String kExerciseImageBucket = 'exercise-images';
+
+/// Älter als diese Frist gilt eine Datei ohne Zeile als Waise (Plan 4.4:
+/// schützt laufende Uploads von Kollegen).
+const Duration kOrphanAge = Duration(hours: 24);
+
+/// Pfad der Datei im Bucket: `<Praxis>/<Übung>/<Bild>.jpg` (kleingeschriebene
+/// UUIDs; so setzt ihn auch der Server in der Bildzeile).
+String exerciseImagePath(
+  String practiceId,
+  String exerciseId,
+  String imageId,
+) =>
+    '${practiceId.toLowerCase()}/${exerciseId.toLowerCase()}/'
+    '${imageId.toLowerCase()}.jpg';
+
+/// Ordner einer Übung im Bucket.
+String exerciseImageFolder(String practiceId, String exerciseId) =>
+    '${practiceId.toLowerCase()}/${exerciseId.toLowerCase()}';
+
+/// Bild-ID aus einem Dateinamen `<ID>.jpg`; `null` bei anderen Namen.
+String? imageIdOfFileName(String name) {
+  const String ext = '.jpg';
+  if (!name.endsWith(ext) || name.length == ext.length) return null;
+  return name.substring(0, name.length - ext.length);
+}
+
+/// Meldungscodes der Datenbankfunktion `replace_exercise_image` (Plan 1.3a)
+/// und der Bildzeilen.
+const List<String> kImageRowCodes = <String>[
+  'not_allowed',
+  'invalid_payload',
+  'invalid_value',
+  'id_in_use',
+  'invalid_text',
+  'text_too_long',
+  'image_limit',
+];
+
+/// **Eindeutig gescheitert** (Plan 4.4): nur eine Datenbankantwort mit
+/// SQLSTATE (Fehlerklasse „abgelehnt“) und, bei [requireCode], einem
+/// Meldungscode aus [kImageRowCodes]. Zeitüberschreitung, Netzfehler, jeder
+/// 5xx (auch 502/504), nicht lesbare Antworten und alles ohne SQLSTATE sind
+/// **unklar**: dann bleibt die Datei liegen und die App wiederholt mit
+/// denselben IDs.
+bool isDefiniteRowFailure(Object error, {bool requireCode = false}) {
+  if (error is! BackendFailure) return false;
+  if (error.kind != FailureKind.rejected || error.sqlState == null) {
+    return false;
+  }
+  if (error.httpStatus != null && error.httpStatus! >= 500) return false;
+  if (!requireCode) return true;
+  return kImageRowCodes.any(error.hasMessage);
+}
+
+/// `23505 id_in_use`: die neue ID gehört einem anderen Bild (kein Erfolg).
+bool isImageIdInUse(Object error) =>
+    error is BackendFailure &&
+    error.sqlState == '23505' &&
+    error.hasMessage('id_in_use');
+
+/// Eine Datei im Ordner einer Übung (Aufräumen).
+class StoredImageFile {
+  const StoredImageFile({required this.name, required this.createdAt});
+
+  final String name;
+
+  /// `null`, wenn der Server keine Zeit nennt.
+  final DateTime? createdAt;
+}
+
+/// Dateien ohne Zeile, die älter als [kOrphanAge] sind: ihre Pfade (Ordner
+/// plus Name). Ohne bekannte Zeit oder mit unbekanntem Namen wird nichts
+/// gelöscht.
+List<String> orphanFiles({
+  required String folder,
+  required Iterable<StoredImageFile> files,
+  required Set<String> rowIds,
+  required DateTime now,
+}) => <String>[
+  for (final StoredImageFile f in files)
+    if (imageIdOfFileName(f.name) case final String id)
+      if (!rowIds.contains(id) &&
+          f.createdAt != null &&
+          now.difference(f.createdAt!) > kOrphanAge)
+        '$folder/${f.name}',
+];

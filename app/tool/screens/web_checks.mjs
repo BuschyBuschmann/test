@@ -84,6 +84,31 @@ if (patientPart) {
     info('(b) prefers-contrast: more', 'nicht emulierbar: ' + e.message.split('\n')[0]);
   }
 }
+
+// (d) Übungsbilder der Patienten-App (L8, F2-9d): Liste, Detail, Session ------
+{
+  const NOWL = '2026-10-07T12:00:00+02:00';
+  const row = await openScenario(await browser.newContext(ctxOptions), base, { scenario: 'ex-img-row' }, { clock: 'fixed', now: NOWL });
+  check('(d) Liste mit Bildkachel: Szenario rendert, kein Skriptfehler', row.ready && !row.error, row.error ?? '');
+  const rowFail = await openScenario(await browser.newContext(ctxOptions), base, { scenario: 'ex-img-row-failed' }, { clock: 'fixed', now: NOWL });
+  check('(d) Liste: Bild ohne Abruf (Fehler) zeigt den Rückfall, nicht das Bild', md5(await row.page.screenshot()) !== md5(await rowFail.page.screenshot()));
+  const det = await openScenario(await browser.newContext(ctxOptions), base, { scenario: 'ex-img-detail', a11y: 1 }, { clock: 'fixed', now: NOWL });
+  check('(d) Detail mit Bildern: rendert, kein Skriptfehler', det.ready && !det.error, det.error ?? '');
+  const alt = await det.page.getByLabel('Startposition: Sitzen auf der Stuhlkante', { exact: false }).first().waitFor({ state: 'attached', timeout: 8000 }).then(() => true, () => false);
+  check('(d) Detail: Bildbeschreibung (Alt-Text) steht im Semantik-Baum', alt);
+  const note = await det.page.getByText('Belastungshinweis', { exact: false }).first().waitFor({ state: 'attached', timeout: 5000 }).then(() => true, () => false);
+  check('(d) Detail: „Belastungshinweis“ und Beschreibung stehen da', note);
+  const detFail = await openScenario(await browser.newContext(ctxOptions), base, { scenario: 'ex-img-detail-failed', a11y: 1 }, { clock: 'fixed', now: NOWL });
+  const failText = await detFail.page.getByText('Bild konnte nicht geladen werden', { exact: false }).first().waitFor({ state: 'attached', timeout: 8000 }).then(() => true, () => false);
+  check('(d) Detail, Fehler: „Bild konnte nicht geladen werden“ mit „Nochmal versuchen“', failText);
+  const detOff = await openScenario(await browser.newContext(ctxOptions), base, { scenario: 'ex-img-detail-offline', a11y: 1 }, { clock: 'fixed', now: NOWL });
+  check('(d) Detail, offline: rendert ohne Skriptfehler', detOff.ready && !detOff.error, detOff.error ?? '');
+  const ses = await openScenario(await browser.newContext(ctxOptions), base, { scenario: 'ex-img-session' }, { clock: 'fixed', now: NOWL });
+  const sesNone = await openScenario(await browser.newContext(ctxOptions), base, { scenario: 'ex-img-session-none' }, { clock: 'fixed', now: NOWL });
+  check('(d) Session: Titelbild und Rückfall unterscheiden sich', ses.ready && sesNone.ready && md5(await ses.page.screenshot()) !== md5(await sesNone.page.screenshot()));
+  const hcDet = await openScenario(await browser.newContext({ ...ctxOptions, forcedColors: 'active' }), base, { scenario: 'ex-img-detail' }, { clock: 'fixed', now: NOWL });
+  check('(d) Detail: forced-colors rendert', hcDet.ready && hcDet.env?.system.highContrast === true);
+}
 }
 // (c) Physio-Vorschau --------------------------------------------------------
 if (physioBase) {
@@ -112,6 +137,24 @@ if (physioBase) {
   check('(c) Physio: Übersicht: forced-colors kommt an und rendert', ovHc.ready && ovHc.env?.system.highContrast === true);
   const hc = await openScenario(await browser.newContext(desk), physioBase, { scenario: 'ph-list', hc: 1, scale: 2 }, { clock: 'fixed', now: '2026-12-21T11:00:00+01:00' });
   check('(c) Physio: Override hc=1 und scale=2 wirken (Umgebung meldet sie)', hc.env?.override.hc === true && hc.env?.override.scale === 2);
+
+  // (e) Übungen (L8, F2-9d): Liste, Baukasten, Bilder, Zuweisung, Vorschau.
+  const NOWP = { clock: 'fixed', now: '2026-12-21T11:00:00+01:00' };
+  const phone = { ...ctxOptions };
+  for (const id of ['ph-ex-list', 'ph-ex-new-errors', 'ph-ex-img-stored', 'ph-ex-img-panel', 'ph-ex-assign-two', 'ph-ex-save-conflict']) {
+    for (const [label, opts] of [['Rechner', desk], ['Handy', phone]]) {
+      const r = await openScenario(await browser.newContext(opts), physioBase, { scenario: id, a11y: 1, dumpText: 1 }, NOWP);
+      check(`(e) Physio ${id} (${label}): rendert, kein Skriptfehler`, r.ready && r.settled !== false && !r.error, r.error ?? '');
+      check(`(e) Physio ${id} (${label}): Texte mit deckendem Untergrund`, (r.dump?.texts?.length ?? 0) > 0 && r.dump.texts.every((t) => t.ground === 'opaque' && /^#[0-9A-F]{6}$/.test(t.groundColor ?? '')));
+    }
+  }
+  const pv = await openScenario(await browser.newContext(desk), physioBase, { scenario: 'ph-ex-preview', a11y: 1 }, NOWP);
+  const pvText = await pv.page.getByText('So sieht der Patient die Übung', { exact: false }).first().waitFor({ state: 'attached', timeout: 8000 }).then(() => true, () => false);
+  check('(e) Physio: Vorschau-Spalte am Rechner', pv.ready && pvText);
+  const pvHc = await openScenario(await browser.newContext({ ...desk, forcedColors: 'active' }), physioBase, { scenario: 'ph-ex-img-stored' }, NOWP);
+  check('(e) Physio: Bildzeilen mit forced-colors', pvHc.ready && pvHc.env?.system.highContrast === true);
+  const big = await openScenario(await browser.newContext(desk), physioBase, { scenario: 'ph-ex-new', a11y: 1, scale: 2 }, NOWP);
+  check('(e) Physio: Baukasten bei 200 % Schrift rendert (Override scale=2)', big.ready && big.env?.override.scale === 2);
 }
 await browser.close();
 const bad = results.filter((r) => r.ok === false);

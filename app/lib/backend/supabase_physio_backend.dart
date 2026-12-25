@@ -8,6 +8,7 @@
 // `physios`-Zeile entscheidet. Fehlt sie oder scheitert die Prüfung, wird die
 // Sitzung sofort lokal beendet. RLS bleibt die eigentliche Grenze.
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -47,6 +48,7 @@ class SupabasePhysioBackend implements PhysioBackend {
   SupabasePhysioBackend(
     this._client, {
     this.requestTimeout = const Duration(seconds: 20),
+    this.fileTimeout = const Duration(seconds: 90),
     this.exercisePageSize = 500,
   });
 
@@ -54,6 +56,9 @@ class SupabasePhysioBackend implements PhysioBackend {
 
   /// Zeitlimit je Anfrage (technischer Richtwert wie in der Patienten-App).
   final Duration requestTimeout;
+
+  /// Zeitgrenze für Dateien (Hochladen, Laden, Löschen, Auflisten).
+  final Duration fileTimeout;
 
   /// Zeilen je Seite beim Laden der Übungen (PostgREST kappt bei `max_rows`,
   /// 1000; die Liste lädt nach, bis die Gesamtzahl erreicht ist).
@@ -1126,6 +1131,97 @@ class SupabasePhysioBackend implements PhysioBackend {
   );
 
   @override
-  Future<void> removeExerciseImage(String imageId) =>
-      _guard(() => _delete('exercise_images', imageId));
+  Future<bool> removeExerciseImage(String imageId) => _guard(() async {
+    final List<Json> rows = _rows(
+      await _client
+          .from('exercise_images')
+          .delete()
+          .eq('id', imageId)
+          .select('id'),
+    );
+    return rows.isNotEmpty;
+  });
+
+  @override
+  Future<String> replaceExerciseImage({
+    required String oldId,
+    required String newId,
+    ImageKind? kind,
+    int? position,
+    String? altText,
+  }) => _guard(() async {
+    final Object? path = await _client.rpc(
+      'replace_exercise_image',
+      params: <String, Object?>{
+        'p_old_id': oldId,
+        'p_new_id': newId,
+        // Fehlende Werte weglassen: die Funktion übernimmt dann die der alten
+        // Zeile. Ein leerer Text (`''`) löscht die Beschreibung.
+        'p_kind': ?kind?.dbName,
+        'p_position': ?position,
+        'p_alt_text': ?altText,
+      },
+    );
+    if (path is! String || path.isEmpty) unreadable('Pfad erwartet');
+    return path;
+  });
+
+  // -------------------------------------------------------------------------
+  // Dateien der Bilder (Storage)
+  // -------------------------------------------------------------------------
+
+  StorageFileApi get _files => _client.storage.from(kExerciseImageBucket);
+
+  Future<T> _guardFile<T>(Future<T> Function() op) =>
+      guardBackend<T>(op, timeout: fileTimeout);
+
+  @override
+  Future<void> uploadExerciseImageFile(String path, Uint8List bytes) =>
+      _guardFile(
+        () => _files.uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(
+            contentType: 'image/jpeg',
+            upsert: false,
+            // Private Bilder nie ohne erneute Prüfung aus einem HTTP-Cache
+            // (Plan F2-9, 5; Standard des Pakets wäre 3600).
+            cacheControl: '0',
+          ),
+          // Keine verdeckte Wiederholung: die App wiederholt selbst mit
+          // denselben IDs und behandelt `storage_exists` als Erfolg.
+          retryAttempts: 0,
+        ),
+      );
+
+  @override
+  Future<void> removeExerciseImageFile(String path) =>
+      _guardFile(() => _files.remove(<String>[path]));
+
+  @override
+  Future<Uint8List> downloadExerciseImageFile(String path) =>
+      _guardFile(() => _files.download(path));
+
+  @override
+  Future<List<StoredImageFile>> listExerciseImageFiles(String folder) =>
+      _guardFile(() async {
+        final List<StoredImageFile> out = <StoredImageFile>[];
+        const int page = 100;
+        for (int offset = 0; ; offset += page) {
+          final List<FileObject> list = await _files.list(
+            path: folder,
+            searchOptions: SearchOptions(limit: page, offset: offset),
+          );
+          for (final FileObject f in list) {
+            out.add(
+              StoredImageFile(
+                name: f.name,
+                createdAt: DateTime.tryParse(f.createdAt ?? ''),
+              ),
+            );
+          }
+          if (list.length < page) break;
+        }
+        return out;
+      });
 }

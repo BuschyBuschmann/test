@@ -50,6 +50,7 @@
 // die Fragen kommen mit `fetchFramework` zurück, „besprochen“ setzt ein
 // Dev-Schalter ([FakePatientBackend.markQuestionDiscussed]).
 import 'dart:async';
+import 'dart:typed_data';
 
 import '../backend/patient_backend.dart';
 import '../logic/account.dart';
@@ -160,6 +161,19 @@ class FakePatientBackend implements PatientBackend {
   /// Wird vor jedem `send` aufgerufen (z. B. um Nebenläufigkeit zu prüfen).
   Future<void> Function(OutboxEntry entry)? onSend;
 
+  /// Dateien des privaten Bildspeichers nach Pfad (F2-9c2); Tests und
+  /// Szenarien legen hier synthetische Bilder ab.
+  final Map<String, Uint8List> imageFiles = <String, Uint8List>{};
+
+  /// Fehler für `downloadExerciseImage` (`null` = Erfolg).
+  Object? downloadError;
+
+  /// Hält `downloadExerciseImage` an, bis es abgeschlossen wird.
+  Future<void> Function(String path)? beforeDownload;
+
+  /// Alle Abrufe in Reihenfolge (Pfade; nur Tests).
+  final List<String> downloads = <String>[];
+
   /// Wird abgewartet, bevor `fetchFramework` die schon erzeugte Antwort
   /// zurückgibt (eine verspätete Antwort, z. B. nach „Alles löschen“).
   Future<void> Function()? beforeFrameworkReturn;
@@ -196,6 +210,31 @@ class FakePatientBackend implements PatientBackend {
     ];
     // Ohne Fragen dasselbe Objekt wie bisher.
     return own.isEmpty ? f : f.copyWith(questions: own);
+  }
+
+  /// Bildabruf wie die Storage-Policy (Migration 12): nur mit Bindung und nur
+  /// für Pfade von Bildzeilen einer Übung im Plan; sonst `not_allowed`.
+  @override
+  Future<Uint8List> downloadExerciseImage(String path) async {
+    calls.add('downloadImage');
+    downloads.add(path);
+    await beforeDownload?.call(path);
+    if (downloadError != null) throw downloadError!;
+    final Framework? f = framework;
+    final bool listed =
+        f != null &&
+        f.exercises.any(
+          (Exercise e) => e.images.any((ExerciseImageRef i) => i.path == path),
+        );
+    final Uint8List? bytes = imageFiles[path];
+    if (!bound || deleted || !listed || bytes == null) {
+      throw const BackendFailure(
+        FailureKind.rejected,
+        httpStatus: 404,
+        message: 'storage_not_found',
+      );
+    }
+    return bytes;
   }
 
   @override

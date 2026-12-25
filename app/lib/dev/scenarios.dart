@@ -21,6 +21,7 @@ import 'scenarios_checkup.dart';
 import 'scenarios_app.dart';
 import 'scenarios_code_start.dart';
 import 'scenarios_components.dart';
+import 'scenarios_exercise_images.dart';
 import 'scenarios_iceberg.dart';
 import 'scenarios_path.dart';
 import 'scenarios_path_plan.dart';
@@ -43,6 +44,7 @@ final List<Scenario> kScenarios = <Scenario>[
   ...kSessionScenarios,
   ...kAbschlussScenarios,
   ...kCheckupScenarios,
+  ...kExerciseImageScenarios,
 ];
 
 Scenario? scenarioById(String id) {

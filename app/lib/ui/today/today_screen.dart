@@ -85,6 +85,7 @@ import '../components/bottom_nav.dart';
 import '../components/cura_buttons.dart';
 import '../components/cura_snackbar.dart';
 import '../components/fade_in.dart';
+import '../exercise_images/patient_exercise_images.dart';
 import '../components/info_chip.dart';
 import '../components/manny.dart' show MannyPose;
 import '../components/manny_bubble.dart';
@@ -799,6 +800,28 @@ class _TodayScreenState extends State<TodayScreen> {
   // Bausteine
   // -------------------------------------------------------------------------
 
+  /// Bildkachel der Zeile (Brief E-V3-12, 7.1): nur im Backend-Modus und nur,
+  /// wenn **irgendeine** Übung der Liste ein Bild hat; dann zeigen alle Zeilen
+  /// eine Kachel (ohne Bild den Rückfall), sonst bleibt die Nummer.
+  Widget? _imageTile(DisplayedExercise e, TodayData d) {
+    if (!d.bound) return null;
+    final fw.Framework? framework = SessionScope.maybeOf(context)?.framework;
+    if (framework == null) return null;
+    fw.ExerciseImageRef? titleOf(DisplayedExercise x) {
+      final String? id = x.exerciseId;
+      final fw.Exercise? ex = id == null ? null : framework.exerciseById(id);
+      return ex == null ? null : fw.titleImageOf(ex);
+    }
+
+    if (!d.exercises.any((DisplayedExercise x) => titleOf(x) != null)) {
+      return null;
+    }
+    return PatientImageTile(
+      key: ValueKey<String>('tile:${e.id}'),
+      image: titleOf(e),
+    );
+  }
+
   /// Zeile einer Übung (Heute A: Tipp öffnet das Detail; Heute D: Tipp wählt
   /// die Übung für die Karte).
   Widget _row(
@@ -818,6 +841,7 @@ class _TodayScreenState extends State<TodayScreen> {
         CuraTodayDim.lighterChipHideFromScale;
     return ExerciseRow(
       key: ValueKey<String>('exercise:${e.id}'),
+      imageTile: _imageTile(e, d),
       number: index + 1,
       name: e.name,
       meta: _exerciseMeta(e),

@@ -2,7 +2,7 @@
 // hinzufügen“ (Katalog und Praxis). Zeile mindestens 64 dp: Name `bodyStrong`,
 // Zeile 2 `secondary` („Material · Ort“, soweit vorhanden), Beispiele mit dem
 // Chip „Beispiel“. Am Handy ist die ganze Zeile das Ziel (ein Tipp fügt
-// hinzu); am Rechner steht rechts ein Knopf „Hinzufügen“ (`plus`, 48 dp) und
+// hinzu); links die Bildkachel 48 dp (Titelbild, sonst Rückfall); am Rechner steht rechts ein Knopf „Hinzufügen“ (`plus`, 48 dp) und
 // die Zeile selbst ist keine Schaltfläche.
 import 'package:flutter/widgets.dart';
 
@@ -13,6 +13,7 @@ import '../../theme/cura_metrics.dart';
 import '../../theme/cura_typography.dart';
 import 'cura_buttons.dart';
 import 'cura_pressable.dart';
+import 'exercise_image_tile.dart';
 import 'info_chip.dart';
 
 class ExercisePickRow extends StatelessWidget {
@@ -26,6 +27,7 @@ class ExercisePickRow extends StatelessWidget {
     this.actionLabel,
     this.actionSemanticLabel,
     this.onAction,
+    this.image,
   });
 
   final String name;
@@ -44,6 +46,10 @@ class ExercisePickRow extends StatelessWidget {
   final String? actionLabel;
   final String? actionSemanticLabel;
   final VoidCallback? onAction;
+
+  /// Titelbild der Übung; `null` = Rückfall (Kachel 48 dp, immer da, damit die
+  /// Spalte nicht springt).
+  final ImageProvider? image;
 
   @override
   Widget build(BuildContext context) {
@@ -65,13 +71,12 @@ class ExercisePickRow extends StatelessWidget {
     final Widget row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: CuraPhysioDim.patientRowMin),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: CuraSpace.s2,
-          vertical: CuraSpace.s2,
-        ),
+        padding: const EdgeInsets.symmetric(vertical: CuraSpace.s2),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
+            ExerciseImageTile(image: image),
+            const SizedBox(width: CuraPhysioDim.exerciseTileGap),
             Expanded(child: text),
             if (actionLabel != null) ...<Widget>[
               const SizedBox(width: CuraSpace.s2),

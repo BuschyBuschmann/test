@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../theme/cura_colors.dart';
 import '../../theme/cura_component_metrics.dart';
+import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
 
 class ExerciseImageView extends StatelessWidget {
@@ -52,11 +53,29 @@ class ExerciseImageView extends StatelessWidget {
                 image: image,
                 fit: BoxFit.contain,
                 gaplessPlayback: true,
-                errorBuilder: (
-                  BuildContext context,
-                  Object error,
-                  StackTrace? stack,
-                ) => const SizedBox(height: CuraPhysioDim.imageLoadingHeight),
+                // Bis zum ersten Bild steht die Fläche schon in Ladehöhe (kein
+                // Sprung); eine kaputte Datei zeigt den Rückfall, nie Leere.
+                frameBuilder:
+                    (
+                      BuildContext context,
+                      Widget child,
+                      int? frame,
+                      bool synchronous,
+                    ) => frame == null && !synchronous
+                    ? const SizedBox(height: CuraPhysioDim.imageLoadingHeight)
+                    : child,
+                errorBuilder:
+                    (BuildContext context, Object error, StackTrace? stack) =>
+                        SizedBox(
+                          height: CuraPhysioDim.imageLoadingHeight,
+                          child: Center(
+                            child: CuraIcon(
+                              CuraIcons.dumbbell,
+                              color: c.highContrast ? c.text1 : c.text3,
+                              size: CuraIconSize.row,
+                            ),
+                          ),
+                        ),
               ),
             ),
           ),

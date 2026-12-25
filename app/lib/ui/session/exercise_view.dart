@@ -17,6 +17,7 @@ import '../components/cura_icon_button.dart';
 import '../components/cura_pressable.dart';
 import '../components/info_chip.dart';
 import '../components/segment_bar.dart';
+import '../exercise_images/patient_exercise_images.dart';
 import 'session_format.dart';
 import 'work_surface.dart';
 
@@ -190,7 +191,9 @@ class SessionExerciseView extends StatelessWidget {
     final bool lowWindow = height < CuraSessionDim.imageSmallBelowHeight;
     final bool bigText = scale >= CuraSessionDim.stackFromScale;
     final double? imageHeight = bigText
-        ? CuraSessionDim.imageHeightSmall
+        ? (scale >= CuraSessionDim.imageLargeFromScale
+              ? CuraSessionDim.imageHeightLarge
+              : CuraSessionDim.imageHeightSmall)
         : (lowWindow
               ? null
               : (height < CuraSessionDim.imageMidBelowHeight
@@ -411,25 +414,29 @@ class SessionExerciseView extends StatelessWidget {
         ),
         if (imageHeight != null) ...<Widget>[
           const SizedBox(height: CuraSpace.s3),
-          ExcludeSemantics(
-            child: SizedBox(
-              height: imageHeight,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: c.card,
-                  borderRadius: BorderRadius.circular(CuraRadius.card),
-                  border: Border.all(
-                    color: c.cardBorder,
-                    width: c.highContrast
-                        ? CuraSize.controlBorder
-                        : CuraSize.hairline,
+          PatientSessionImage(
+            image: exercise == null ? null : titleImageOf(exercise!),
+            height: imageHeight,
+            fallback: ExcludeSemantics(
+              child: SizedBox(
+                height: imageHeight,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: c.card,
+                    borderRadius: BorderRadius.circular(CuraRadius.card),
+                    border: Border.all(
+                      color: c.cardBorder,
+                      width: c.highContrast
+                          ? CuraSize.controlBorder
+                          : CuraSize.hairline,
+                    ),
                   ),
-                ),
-                child: Center(
-                  child: CuraIcon(
-                    CuraIcons.dumbbell,
-                    color: c.text3,
-                    size: CuraSessionDim.imageIconSize,
+                  child: Center(
+                    child: CuraIcon(
+                      CuraIcons.dumbbell,
+                      color: c.text3,
+                      size: CuraSessionDim.imageIconSize,
+                    ),
                   ),
                 ),
               ),

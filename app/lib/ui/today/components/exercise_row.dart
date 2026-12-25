@@ -55,6 +55,7 @@ class ExerciseRow extends StatelessWidget {
     this.trailing,
     this.focusNode,
     this.tag,
+    this.imageTile,
   });
 
   final int number;
@@ -84,6 +85,23 @@ class ExerciseRow extends StatelessWidget {
   /// Chip in der Meta-Zeile („gekürzt“, „Leichtere Variante“); bricht unter
   /// den Umfang, wenn die Breite nicht reicht.
   final Widget? tag;
+
+  /// Bildkachel 48 dp statt der Nummer (Brief E-V3-12, 7.1). Der Aufrufer setzt
+  /// sie bei **allen** Zeilen einer Liste oder bei keiner, damit die Spalte
+  /// nicht springt; die Kachel ist für den Screenreader ausgeblendet, das
+  /// Label der Zeile bleibt.
+  final Widget? imageTile;
+
+  /// Spalte links: Kachel oder Nummer.
+  Widget _leading(CuraTypography t, CuraColors c) =>
+      imageTile ??
+      SizedBox(
+        width: CuraTodayDim.rowNumberWidth,
+        child: Text(
+          S.countLabel(number),
+          style: t.rowNumber.copyWith(color: done ? c.text2 : c.text1),
+        ),
+      );
 
   static const double _gap = CuraSpace.s1;
 
@@ -119,15 +137,7 @@ class ExerciseRow extends StatelessWidget {
                 ),
                 child: Row(
                   children: <Widget>[
-                    SizedBox(
-                      width: CuraTodayDim.rowNumberWidth,
-                      child: Text(
-                        S.countLabel(number),
-                        style: t.rowNumber.copyWith(
-                          color: done ? c.text2 : c.text1,
-                        ),
-                      ),
-                    ),
+                    _leading(t, c),
                     const SizedBox(width: CuraSpace.s3),
                     Expanded(
                       child: Column(
@@ -206,13 +216,7 @@ class ExerciseRow extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          SizedBox(
-            width: CuraTodayDim.rowNumberWidth,
-            child: Text(
-              S.countLabel(number),
-              style: t.rowNumber.copyWith(color: done ? c.text2 : c.text1),
-            ),
-          ),
+          _leading(t, c),
           const SizedBox(width: CuraSpace.s3),
           Expanded(
             child: Column(

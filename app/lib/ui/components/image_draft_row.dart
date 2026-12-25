@@ -108,10 +108,7 @@ class ImageDraftRow extends StatelessWidget {
             minHeight: CuraPhysioDim.imageRowMin,
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: CuraSpace.s2,
-              vertical: CuraSpace.s2,
-            ),
+            padding: const EdgeInsets.symmetric(vertical: CuraSpace.s2),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[

@@ -18,6 +18,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 
 import '../main_physio.dart';
+import '../physio/exercises/exercise_image_tools.dart';
+import '../physio/exercises/file_selector_image_picker.dart';
 import '../physio/shell/physio_home.dart';
 import '../physio/state/physio_session.dart';
 import '../physio/state/physio_theme_controller.dart';
@@ -72,7 +74,8 @@ sealed class PhysioStep {
     bool optional,
   }) = _TapStep;
 
-  /// Setzt [text] in das [index]-te bearbeitbare Feld (ab 0, sichtbare Felder).
+  /// Setzt [text] in das [index]-te bearbeitbare Feld (ab 0, sichtbare Felder;
+  /// negativ zählt vom Ende: -1 = das letzte, z. B. das Feld eines Panels).
   const factory PhysioStep.type(int index, String text) = _TypeStep;
 
   /// Sendet die Eingabe des [index]-ten Feldes ab (wie Enter).
@@ -91,6 +94,17 @@ sealed class PhysioStep {
 
   /// Lässt [frames] Frames vergehen.
   const factory PhysioStep.pause([int frames]) = _PauseStep;
+
+  /// Scrollt den ersten sichtbaren Text bzw. das Bedienelement mit diesem
+  /// Label in den Blick, ohne zu tippen: [alignment] 0 = oberer Rand der
+  /// Fläche, 0,5 = Mitte (für Goldens und Browserbilder von Abschnitten
+  /// unterhalb der Falz).
+  const factory PhysioStep.reveal(
+    String label, {
+    double alignment,
+    int nth,
+    bool contains,
+  }) = _RevealStep;
 
   /// Nimmt den Fokus weg (kein blinkender Cursor).
   const factory PhysioStep.blur() = _BlurStep;
@@ -143,6 +157,20 @@ class _ScrollStep extends PhysioStep {
   final int index;
 }
 
+class _RevealStep extends PhysioStep {
+  const _RevealStep(
+    this.label, {
+    this.alignment = 0,
+    this.nth = 0,
+    this.contains = false,
+  });
+
+  final String label;
+  final double alignment;
+  final int nth;
+  final bool contains;
+}
+
 class _PauseStep extends PhysioStep {
   const _PauseStep([this.frames = 10]);
 
@@ -162,7 +190,9 @@ class PhysioScenario {
     this.prepare,
     this.steps = const <PhysioStep>[],
     this.loops = false,
+    this.quickSteps = false,
     this.sizes = PhysioSizes.both,
+    this.picks,
   });
 
   /// Kennung für URL (`?scenario=`), Tests und Dateien.
@@ -183,8 +213,30 @@ class PhysioScenario {
   /// Dauer-Animation (Ladering): Matrix und Goldens warten feste Zeit.
   final bool loops;
 
+  /// Mit [loops]: Schritte warten nicht auf einen ruhigen Frame (die Dauer-
+  /// Animation käme nie zur Ruhe). Nur für die Übungs-Szenarien.
+  final bool quickSteps;
+
   /// Für welche Viewports das Szenario in Matrix und Goldens gilt.
   final PhysioSizes sizes;
+
+  /// Dateien, die die Dateiauswahl nacheinander liefert (je Aufruf eine
+  /// Liste; danach „abgebrochen“). `null`: die echte Dateiauswahl des Systems
+  /// (Browserläufe setzen Dateien über den Dateidialog). Bytes kommen aus
+  /// `preview_images.dart` (synthetisch, deterministisch).
+  final List<List<PickedImageFile>>? picks;
+}
+
+/// Dateiauswahl eines Szenarios mit festen Antworten (F2-9d).
+class _ScriptedImagePicker implements ExerciseImagePicker {
+  _ScriptedImagePicker(List<List<PickedImageFile>> queue)
+    : _queue = List<List<PickedImageFile>>.of(queue);
+
+  final List<List<PickedImageFile>> _queue;
+
+  @override
+  Future<List<PickedImageFile>> pick({required bool multiple}) async =>
+      _queue.isEmpty ? <PickedImageFile>[] : _queue.removeAt(0);
 }
 
 /// Viewport-Gruppen (Brief E-V3-10, 1.4): Handy 390 × 844 und 320 × 568,
@@ -233,6 +285,7 @@ class _PhysioPreviewAppState extends State<PhysioPreviewApp> {
   late final PhysioThemeController _theme;
   late final PhysioWorld _world;
   late final PhysioPreviewStatus _status;
+  late final ExerciseImagePicker _picker;
 
   @override
   void initState() {
@@ -241,6 +294,9 @@ class _PhysioPreviewAppState extends State<PhysioPreviewApp> {
     _status = widget.status ?? PhysioPreviewStatus();
     _fake = PhysioFakeBackend.standard(serverNow: () => kPhysioPreviewNow);
     s.prepare?.call(_fake);
+    _picker = s.picks == null
+        ? const FileSelectorImagePicker()
+        : _ScriptedImagePicker(s.picks!);
     _theme = PhysioThemeController();
     unawaited(_theme.set(widget.config.theme));
     if (s.start == PhysioStart.notConfigured) {
@@ -270,8 +326,12 @@ class _PhysioPreviewAppState extends State<PhysioPreviewApp> {
       session: _session,
       theme: _theme,
       home: (BuildContext context) => const PhysioHome(),
+      // Echte Dateiauswahl (die Browser-Skripte setzen Dateien über den
+      // Dateidialog); gespeichert wird im Fake.
+      imagePicker: _picker,
       wrapper: (BuildContext context, Widget child) => _PhysioScript(
         steps: widget.scenario.steps,
+        loops: widget.scenario.loops && widget.scenario.quickSteps,
         world: _world,
         status: _status,
         child: PreviewOverrides(config: widget.config, child: child),
@@ -286,12 +346,14 @@ class _PhysioPreviewAppState extends State<PhysioPreviewApp> {
 class _PhysioScript extends StatefulWidget {
   const _PhysioScript({
     required this.steps,
+    required this.loops,
     required this.world,
     required this.status,
     required this.child,
   });
 
   final List<PhysioStep> steps;
+  final bool loops;
   final PhysioWorld world;
   final PhysioPreviewStatus status;
   final Widget child;
@@ -358,6 +420,7 @@ class _PhysioScriptState extends State<_PhysioScript> {
       _WaitStep() => _wait(s),
       _ScrollStep() => _scroll(s),
       _PauseStep() => _pause(s),
+      _RevealStep() => _reveal(s),
       _BlurStep() => _blur(),
     };
     if (done) {
@@ -375,6 +438,7 @@ class _PhysioScriptState extends State<_PhysioScript> {
     _WaitStep() => 'waitFor "${s.label}"',
     _ScrollStep() => 'scroll',
     _PauseStep() => 'pause',
+    _RevealStep() => 'reveal "${s.label}"',
     _BlurStep() => 'blur',
   };
 
@@ -386,6 +450,9 @@ class _PhysioScriptState extends State<_PhysioScript> {
   /// Bewegung wäre beim Tippen schon weitergewandert. Eine Dauer-Animation
   /// (Ladering) hält die Prüfung nicht ewig auf.
   bool _calm() {
+    // Eine Dauer-Animation ist im Szenario angekündigt (`loops`): nicht darauf
+    // warten (sonst kostet jeder Schritt hunderte Frames).
+    if (widget.loops) return true;
     if (SchedulerBinding.instance.transientCallbackCount == 0) {
       _calmWait = 0;
       return true;
@@ -402,6 +469,22 @@ class _PhysioScriptState extends State<_PhysioScript> {
     if (--_pauseLeft > 0) return false;
     _pauseLeft = -1;
     return true;
+  }
+
+  bool _reveal(_RevealStep s) {
+    final Element? e = _locate(s.label, s.nth, s.contains);
+    if (e == null) {
+      _stable = 0;
+      return false;
+    }
+    if (_stable == 0) {
+      Scrollable.ensureVisible(
+        e,
+        duration: Duration.zero,
+        alignment: s.alignment,
+      );
+    }
+    return _calm() && ++_stable >= _stableFrames;
   }
 
   bool _blur() {
@@ -449,12 +532,13 @@ class _PhysioScriptState extends State<_PhysioScript> {
 
   bool _type(_TypeStep s) {
     final List<EditableTextState> fields = _fields();
-    if (fields.length <= s.index) {
+    final int at = s.index < 0 ? fields.length + s.index : s.index;
+    if (at < 0 || fields.length <= at) {
       _stable = 0;
       return false;
     }
     if (!_calm() || ++_stable < _stableFrames) return false;
-    final EditableTextState f = fields[s.index];
+    final EditableTextState f = fields[at];
     f.userUpdateTextEditingValue(
       TextEditingValue(
         text: s.text,

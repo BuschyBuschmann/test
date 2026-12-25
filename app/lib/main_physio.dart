@@ -24,6 +24,9 @@ import 'data/key_value_store.dart';
 import 'l10n/strings_physio_de.dart';
 import 'logic/clock.dart';
 import 'logic/display_settings.dart' show ThemeChoice;
+import 'physio/exercises/exercise_image_tools.dart';
+import 'physio/exercises/exercise_thumbnail_host.dart';
+import 'physio/exercises/file_selector_image_picker.dart';
 import 'physio/shell/physio_home.dart';
 import 'physio/state/physio_scope.dart';
 import 'physio/state/physio_session.dart';
@@ -47,6 +50,7 @@ Future<void> main() async {
       session: session,
       theme: theme,
       home: (BuildContext context) => const PhysioHome(),
+      imagePicker: const FileSelectorImagePicker(),
     ),
   );
 }
@@ -80,6 +84,7 @@ class PhysioEntryApp extends StatefulWidget {
     required this.theme,
     this.home,
     this.wrapper,
+    this.imagePicker,
   });
 
   final PhysioSession session;
@@ -92,6 +97,10 @@ class PhysioEntryApp extends StatefulWidget {
   /// Patienten-App): Die Prüfumgebung setzt hier Textskalierung und Hohen
   /// Kontrast, bevor das Thema sie liest. Im Produkt `null`.
   final Widget Function(BuildContext context, Widget child)? wrapper;
+
+  /// Dateiauswahl des Systems für die Bilder der Übungen (Produkt:
+  /// `FileSelectorImagePicker`); ohne sie gibt es kein „Bild hinzufügen“.
+  final ExerciseImagePicker? imagePicker;
 
   @override
   State<PhysioEntryApp> createState() => _PhysioEntryAppState();
@@ -121,38 +130,47 @@ class _PhysioEntryAppState extends State<PhysioEntryApp>
     return PhysioScope(
       session: widget.session,
       theme: widget.theme,
-      child: ListenableBuilder(
-        listenable: widget.theme,
-        builder: (BuildContext context, _) => MaterialApp(
-          debugShowCheckedModeBanner: false,
-          title: SP.appTitle,
-          theme: CuraTheme.build(),
-          themeAnimationDuration: Duration.zero,
-          locale: const Locale('de'),
-          supportedLocales: const <Locale>[Locale('de')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          builder: (BuildContext context, Widget? app) {
-            Widget themed(BuildContext context) {
-              final Brightness brightness = switch (widget.theme.choice) {
-                ThemeChoice.light => Brightness.light,
-                ThemeChoice.dark => Brightness.dark,
-                ThemeChoice.system => MediaQuery.platformBrightnessOf(context),
-              };
-              return Theme(
-                data: CuraTheme.build(
-                  brightness: brightness,
-                  highContrast: MediaQuery.highContrastOf(context),
-                ),
-                child: app!,
-              );
-            }
+      child: ExerciseImagePickerScope(
+        picker: widget.imagePicker,
+        child: ExerciseThumbnailHost(
+          thumbnails: widget.session.thumbnails,
+          child: ListenableBuilder(
+            listenable: widget.theme,
+            builder: (BuildContext context, _) => MaterialApp(
+              debugShowCheckedModeBanner: false,
+              title: SP.appTitle,
+              theme: CuraTheme.build(),
+              themeAnimationDuration: Duration.zero,
+              locale: const Locale('de'),
+              supportedLocales: const <Locale>[Locale('de')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              builder: (BuildContext context, Widget? app) {
+                Widget themed(BuildContext context) {
+                  final Brightness brightness = switch (widget.theme.choice) {
+                    ThemeChoice.light => Brightness.light,
+                    ThemeChoice.dark => Brightness.dark,
+                    ThemeChoice.system => MediaQuery.platformBrightnessOf(
+                      context,
+                    ),
+                  };
+                  return Theme(
+                    data: CuraTheme.build(
+                      brightness: brightness,
+                      highContrast: MediaQuery.highContrastOf(context),
+                    ),
+                    child: app!,
+                  );
+                }
 
-            final Widget Function(BuildContext, Widget)? wrap = widget.wrapper;
-            return wrap == null
-                ? themed(context)
-                : wrap(context, Builder(builder: themed));
-          },
-          home: _PhysioGate(home: widget.home),
+                final Widget Function(BuildContext, Widget)? wrap =
+                    widget.wrapper;
+                return wrap == null
+                    ? themed(context)
+                    : wrap(context, Builder(builder: themed));
+              },
+              home: _PhysioGate(home: widget.home),
+            ),
+          ),
         ),
       ),
     );

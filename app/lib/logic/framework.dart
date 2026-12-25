@@ -3,6 +3,7 @@
 // (`curaone.framework.v1`). Die JSON-Form hier ist die der App (camelCase);
 // die Abbildung der Datenbankzeilen liegt in `lib/backend/`.
 import 'clock.dart';
+import 'exercise_image.dart' show ImageKind;
 import 'json_support.dart';
 
 /// Schmerzschwelle für die Kürzung des Tagesprogramms (E-28, Plan 8.2/8.7):
@@ -350,6 +351,7 @@ class Exercise {
     this.shortInstruction,
     this.materials = const <String>[],
     this.locations = const <String>[],
+    this.images = const <ExerciseImageRef>[],
   });
 
   factory Exercise.fromJson(Json j) => Exercise(
@@ -360,6 +362,11 @@ class Exercise {
     shortInstruction: optStringOrNull(j, 'shortInstruction'),
     materials: optStringList(j, 'materials'),
     locations: optStringList(j, 'locations'),
+    // Ein älterer Zwischenspeicher kennt das Feld nicht: keine Bilder.
+    images: <ExerciseImageRef>[
+      for (final Json i in optJsonList(j, 'images'))
+        ExerciseImageRef.fromJson(i),
+    ],
   );
 
   final String id;
@@ -372,6 +379,21 @@ class Exercise {
   final List<String> materials;
   final List<String> locations;
 
+  /// Bilder in Anzeigereihenfolge (Position, dann ID); leer, wenn es keine
+  /// gibt oder der Server die Bildabfrage nicht beantwortet hat (F2-9c2).
+  final List<ExerciseImageRef> images;
+
+  Exercise withImages(List<ExerciseImageRef> images) => Exercise(
+    id: id,
+    name: name,
+    description: description,
+    isExample: isExample,
+    shortInstruction: shortInstruction,
+    materials: materials,
+    locations: locations,
+    images: images,
+  );
+
   Json toJson() => <String, Object?>{
     'id': id,
     'name': name,
@@ -380,7 +402,67 @@ class Exercise {
     'shortInstruction': shortInstruction,
     'materials': materials,
     'locations': locations,
+    if (images.isNotEmpty)
+      'images': <Json>[for (final ExerciseImageRef i in images) i.toJson()],
   };
+}
+
+/// Titelbild (Bild 1: kleinste Position, dann ID) für Liste und Session;
+/// `null` ohne Bilder (Brief E-V3-12, 7.1 und 7.3).
+ExerciseImageRef? titleImageOf(Exercise e) =>
+    e.images.isEmpty ? null : e.images.first;
+
+/// Ein Bild einer Übung beim Patienten (Zeile `exercise_images`): nur die
+/// Angaben, die zum Abruf und zur Anzeige nötig sind. Die Bytes liegen nie im
+/// Zwischenspeicher des Geräts (O-35); [path] ist der Pfad im privaten Bucket
+/// und erscheint weder in `toString` noch in Meldungen.
+class ExerciseImageRef {
+  const ExerciseImageRef({
+    required this.id,
+    required this.path,
+    required this.position,
+    this.kind = ImageKind.other,
+    this.altText,
+  });
+
+  factory ExerciseImageRef.fromJson(Json j) => ExerciseImageRef(
+    id: reqString(j, 'id'),
+    path: reqString(j, 'path'),
+    position: reqInt(j, 'position'),
+    kind: ImageKind.fromDb(optStringOrNull(j, 'kind')) ?? ImageKind.other,
+    altText: optStringOrNull(j, 'altText'),
+  );
+
+  final String id;
+  final String path;
+  final int position;
+  final ImageKind kind;
+
+  /// Bildbeschreibung für Screenreader; `null` = keine.
+  final String? altText;
+
+  Json toJson() => <String, Object?>{
+    'id': id,
+    'path': path,
+    'position': position,
+    'kind': kind.dbName,
+    'altText': altText,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is ExerciseImageRef &&
+      other.id == id &&
+      other.path == path &&
+      other.position == position &&
+      other.kind == kind &&
+      other.altText == altText;
+
+  @override
+  int get hashCode => Object.hash(id, path, position, kind, altText);
+
+  @override
+  String toString() => 'ExerciseImageRef($id, $position)';
 }
 
 class Treater {
@@ -636,13 +718,14 @@ class Framework {
 
   /// Dasselbe Framework mit anderen Terminen bzw. Fragen.
   Framework copyWith({
+    List<Exercise>? exercises,
     List<Appointment>? appointments,
     List<PatientQuestion>? questions,
   }) => Framework(
     patient: patient,
     injury: injury,
     plan: plan,
-    exercises: exercises,
+    exercises: exercises ?? this.exercises,
     treaters: treaters,
     appointments: appointments ?? this.appointments,
     history: history,

@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:curaone/dev/physio_fake_backend.dart';
 import 'package:curaone/l10n/strings_physio_de.dart';
 import 'package:curaone/main_physio.dart';
+import 'package:curaone/physio/exercises/exercise_image_tools.dart';
 import 'package:curaone/physio/shell/physio_chrome.dart';
 import 'package:curaone/physio/shell/physio_home.dart';
 import 'package:curaone/physio/state/physio_session.dart';
@@ -32,6 +33,7 @@ Future<void> pumpPhysio(
   Size size = Viewports.phone,
   double textScale = 1,
   PhysioThemeController? theme,
+  ExerciseImagePicker? imagePicker,
 }) async {
   setViewport(tester, size);
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -41,6 +43,7 @@ Future<void> pumpPhysio(
       session: session,
       theme: theme ?? PhysioThemeController(),
       home: (BuildContext context) => const PhysioHome(),
+      imagePicker: imagePicker,
     ),
   );
   await pumpFrames(tester);
