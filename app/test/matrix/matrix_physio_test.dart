@@ -119,20 +119,29 @@ Future<List<Finding>> _layoutFindings(
   PhysioPreviewStatus st, {
   required Size size,
   required double scale,
-}) async => <Finding>[
-  if (st.error != null) Finding('Skript', st.error!),
-  ...takeLayoutExceptions(tester),
-  ...await checkTapTargetSize(tester),
-  ...await checkTapTargetGaps(tester),
-  ...checkNoCollectorNode(tester, scale: scale),
-  ...checkProbeNotEmpty(tester, probe(tester)),
-  ...checkTextStyles(probe(tester)),
-  ...await checkReachability(tester),
-  ...checkNoBackdrop(tester),
-  ...checkNoPageHorizontalScroll(tester),
-  ...checkTextContrast(probe(tester)),
-  ...takeLayoutExceptions(tester),
-].map((Finding f) => triagePhysio(f, TriageCase(s.id, size, scale))).toList();
+}) async {
+  final List<Finding> raw = <Finding>[
+    if (st.error != null) Finding('Skript', st.error!),
+    ...takeLayoutExceptions(tester),
+    ...await checkTapTargetSize(tester),
+    ...await checkTapTargetGaps(tester),
+    ...checkNoCollectorNode(tester, scale: scale),
+    ...checkProbeNotEmpty(tester, probe(tester)),
+    ...checkTextStyles(probe(tester)),
+    ...await checkReachability(tester),
+    ...checkNoBackdrop(tester),
+    ...checkNoPageHorizontalScroll(tester),
+    ...checkTextContrast(probe(tester)),
+    ...takeLayoutExceptions(tester),
+  ];
+  // Das Durchscrollen der Prüfungen fordert Titelbilder an; deren (null Sekunden
+  // lange) Abrufe des Fakes müssen laufen, bevor der Test endet.
+  await tester.pump(const Duration(milliseconds: 1));
+  await tester.pump(const Duration(milliseconds: 1));
+  return raw
+      .map((Finding f) => triagePhysio(f, TriageCase(s.id, size, scale)))
+      .toList();
+}
 
 void main() {
   tearDownAll(() => _report.write('matrix_physio'));

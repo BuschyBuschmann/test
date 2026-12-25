@@ -17,10 +17,13 @@ import 'cura_buttons.dart';
 import 'cura_pressable.dart';
 import 'cura_text_field.dart';
 
-/// Abstand zwischen Chips: Die Trefferfläche ist 48 dp hoch, die Optik 32; mit
-/// `runSpacing` 0 stehen die Chips untereinander 16 dp auseinander, daher auch
-/// nebeneinander 16 (sonst wirkt der senkrechte Abstand dreimal so groß).
+/// Abstand zwischen Chips nebeneinander (Optik 16 dp).
 const double _gap = CuraSpace.s4;
+
+/// Abstand zwischen umgebrochenen Zeilen: Die Trefferflächen sind 48 dp hoch
+/// und müssen sich um mindestens 8 dp unterscheiden (Matrix-Regel
+/// „Abstand ≥ 8 dp“); optisch bleiben 16 + 8 dp zwischen den 32-dp-Chips.
+const double _runGap = CuraSpace.s2;
 
 class TokenField extends StatelessWidget {
   const TokenField({
@@ -103,7 +106,7 @@ class TokenField extends StatelessWidget {
             label: listLabel,
             child: Wrap(
               spacing: _gap,
-              runSpacing: 0,
+              runSpacing: _runGap,
               children: <Widget>[
                 for (final String m in items)
                   _Chip(
@@ -122,7 +125,7 @@ class TokenField extends StatelessWidget {
           Text(suggestionsTitle!, style: t.secondary.copyWith(color: c.text2)),
           Wrap(
             spacing: _gap,
-            runSpacing: 0,
+            runSpacing: _runGap,
             children: <Widget>[
               for (final String m in suggestions)
                 _Chip(

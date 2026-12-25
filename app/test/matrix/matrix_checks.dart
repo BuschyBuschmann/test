@@ -526,6 +526,22 @@ bool _insideOverlay(Element e) {
   return inside;
 }
 
+/// Liegt [e] unter einem `ExcludeSemantics(excluding: true)`? So steht die
+/// verdeckte Seite hinter der Sitzungs-Anmeldung (`PhysioHome`): Sie trägt keine
+/// Ziele, und ihr Scrollweg darf die Ziele des Overlays nicht verschieben.
+bool semanticsExcluded(Element e) {
+  bool excluded = false;
+  e.visitAncestorElements((Element a) {
+    final Widget w = a.widget;
+    if (w is ExcludeSemantics && w.excluding) {
+      excluded = true;
+      return false;
+    }
+    return true;
+  });
+  return excluded;
+}
+
 /// Alle Scrollbereiche, die Tap-Ziele tragen können: der markierte
 /// ([PreviewKeys.scroll]) und jeder weitere vertikale `Scrollable` mit
 /// Scrollweg (Sheet über Liste, Chat-Nachrichtenliste, R-U2-RR N1). Ein
@@ -555,7 +571,8 @@ List<ScrollableState> _scrollables(WidgetTester tester) {
     if (st.position.axis == Axis.vertical &&
         st.position.maxScrollExtent > 0.5 &&
         !_insideOverlay(e) &&
-        !isBuriedRoute(e)) {
+        !isBuriedRoute(e) &&
+        !semanticsExcluded(e)) {
       out.add(st);
     }
   }

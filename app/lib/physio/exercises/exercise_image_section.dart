@@ -299,14 +299,17 @@ class _ExerciseImageSectionState extends State<ExerciseImageSection> {
             _row(images[i], i, images.length, tools),
           if (_messages.isNotEmpty) ...<Widget>[
             const SizedBox(height: CuraSpace.s2),
-            for (final String m in _messages)
+            for (int i = 0; i < _messages.length; i++) ...<Widget>[
+              // Die Schließen-Ziele sind 48 dp hoch und brauchen 8 dp Abstand.
+              if (i > 0) const SizedBox(height: CuraSpace.s2),
               _DismissibleMessage(
-                text: m,
+                text: _messages[i],
                 onClose: () {
-                  setState(() => _messages.remove(m));
+                  setState(() => _messages.remove(_messages[i]));
                   _addNode.requestFocus();
                 },
               ),
+            ],
           ],
           const SizedBox(height: CuraSpace.s3),
           // Bei erreichter Grenze bleibt der Knopf stehen, gesperrt und mit dem

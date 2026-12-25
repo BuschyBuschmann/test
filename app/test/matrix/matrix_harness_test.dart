@@ -81,6 +81,7 @@ class _PageState extends State<_Page> {
 }
 
 void main() {
+  _excludedScrollTests();
   Future<void> build(
     WidgetTester tester,
     Map<String, int> taps, {
@@ -407,4 +408,48 @@ class _FiniteState extends State<_Finite> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => const SizedBox();
+}
+
+void _excludedScrollTests() {
+  testWidgets('scanAll: Scrollbereich unter ExcludeSemantics wird nicht '
+      'gescannt (verdeckte Seite hinter der Anmeldung)', (
+    WidgetTester tester,
+  ) async {
+    final SemanticsHandle h = tester.ensureSemantics();
+    Widget list(String id) => ListView(
+      children: <Widget>[
+        for (int i = 0; i < 30; i++)
+          Semantics(
+            button: true,
+            label: '$id $i',
+            onTap: () {},
+            excludeSemantics: true,
+            child: const SizedBox(height: 48, child: Text('x')),
+          ),
+      ],
+    );
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: MediaQuery(
+          data: const MediaQueryData(size: Size(400, 400)),
+          child: Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child: ExcludeSemantics(excluding: true, child: list('hinten')),
+              ),
+              Positioned.fill(child: list('vorn')),
+            ],
+          ),
+        ),
+      ),
+    );
+    final List<ScrollScan> scans = await scanAll(tester);
+    expect(scans, hasLength(1));
+    expect(
+      scans.single.targets.every((TapTarget t) => t.label.startsWith('vorn')),
+      isTrue,
+    );
+    h.dispose();
+  });
 }
