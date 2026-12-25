@@ -99,8 +99,8 @@ if (patientPart) {
   const note = await det.page.getByText('Belastungshinweis', { exact: false }).first().waitFor({ state: 'attached', timeout: 5000 }).then(() => true, () => false);
   check('(d) Detail: „Belastungshinweis“ und Beschreibung stehen da', note);
   const detFail = await openScenario(await browser.newContext(ctxOptions), base, { scenario: 'ex-img-detail-failed', a11y: 1 }, { clock: 'fixed', now: NOWL });
-  const failText = await detFail.page.getByText('Bild konnte nicht geladen werden', { exact: false }).first().waitFor({ state: 'attached', timeout: 8000 }).then(() => true, () => false);
-  check('(d) Detail, Fehler: „Bild konnte nicht geladen werden“ mit „Nochmal versuchen“', failText);
+  const failText = await detFail.page.getByText(/Bilder? konnten? nicht geladen werden/).first().waitFor({ state: 'attached', timeout: 8000 }).then(() => true, () => false);
+  check('(d) Detail, Fehler: „Bild(er) konnte(n) nicht geladen werden“ (ein Block bei allen Bildfehlern)', failText);
   const detOff = await openScenario(await browser.newContext(ctxOptions), base, { scenario: 'ex-img-detail-offline', a11y: 1 }, { clock: 'fixed', now: NOWL });
   check('(d) Detail, offline: rendert ohne Skriptfehler', detOff.ready && !detOff.error, detOff.error ?? '');
   const ses = await openScenario(await browser.newContext(ctxOptions), base, { scenario: 'ex-img-session' }, { clock: 'fixed', now: NOWL });
