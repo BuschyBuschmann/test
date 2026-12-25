@@ -558,6 +558,7 @@ class _FilterBody extends StatelessWidget {
             for (int i = 0; i < codes.length; i++) ...<Widget>[
               if (i > 0) const SizedBox(height: CuraSpace.s2),
               ChoiceRow.multi(
+                flush: true,
                 title: SP.locationLabel(codes[i]),
                 selected: f.locations.contains(codes[i]),
                 semanticLabel: SP.exPlaceTileLabel(

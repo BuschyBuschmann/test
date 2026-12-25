@@ -517,7 +517,7 @@ class _ExercisePageState extends State<ExercisePage> {
   }
 
   Widget _saveButton({bool expand = true}) => PrimaryButton(
-    label: SP.save,
+    label: c.isSaving ? SP.exSaving : SP.save,
     expand: expand,
     busy: c.isSaving,
     busyStatus: SP.exSaving,
@@ -619,7 +619,13 @@ class _ExercisePageState extends State<ExercisePage> {
       out
         ..add(const SizedBox(height: CuraSpace.s1))
         ..add(
-          Text(SP.exUnsaved, style: t.secondary.copyWith(color: colors.text2)),
+          Text(
+            c.saveState == ExerciseSaveState.failed &&
+                    c.exerciseStep == SaveStep.done
+                ? SP.exSavedOpen
+                : SP.exUnsaved,
+            style: t.secondary.copyWith(color: colors.text2),
+          ),
         );
     }
     out.add(const SizedBox(height: CuraSpace.s4));
@@ -1064,6 +1070,7 @@ class PlaceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ChoiceRow.multi(
+    flush: true,
     title: label,
     selected: selected,
     semanticLabel: SP.exPlaceTileLabel(label, selected),

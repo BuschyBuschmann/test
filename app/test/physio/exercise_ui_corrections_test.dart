@@ -19,6 +19,7 @@ import 'package:curaone/physio/shell/physio_chrome.dart';
 import 'package:curaone/physio/state/physio_session.dart';
 import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/choice_row.dart';
+import 'package:curaone/ui/components/switch_row.dart';
 import 'package:curaone/ui/components/cura_buttons.dart';
 import 'package:curaone/ui/components/exercise_image_tile.dart';
 import 'package:curaone/ui/components/exercise_image_view.dart';
@@ -221,7 +222,7 @@ void main() {
         find.byType(ExerciseImageTile),
       );
       expect(tile.image, isA<MemoryImage>());
-      expect(find.textContaining('3 × 12 Wdh.'), findsOneWidget);
+      expect(find.textContaining('3 × 12\u00A0Wdh.'), findsOneWidget);
       expect(find.textContaining(SP.previewMinutes(1)), findsNothing);
       expect(
         find.textContaining(' Min · Stuhl'),
@@ -565,6 +566,45 @@ void main() {
       await tester.tap(find.text(SP.exImageDone));
       await pumpFrames(tester, 8);
       expect(find.text(SP.exImageDone), findsNothing);
+    });
+  });
+
+  group('Zeileneinzug im Baukasten', () {
+    testWidgets('Ort-Haken fluchtet mit der Überschrift', (
+      WidgetTester tester,
+    ) async {
+      await _openNew(tester);
+      final Finder row = find.byWidgetPredicate(
+        (Widget w) => w is ChoiceRow && w.multi,
+      );
+      await tester.ensureVisible(row.first);
+      await tester.pump();
+      expect(
+        tester.getTopLeft(row.first).dx,
+        tester.getTopLeft(find.text(SP.exSectionPlace).first).dx,
+      );
+    });
+
+    testWidgets('Schalter „Damit anfangen“ fluchtet mit der Überschrift', (
+      WidgetTester tester,
+    ) async {
+      await _openNew(tester);
+      await tester.ensureVisible(find.text(SP.exPatientsPick));
+      await tester.pump();
+      await tester.tap(find.text(SP.exPatientsPick));
+      await pumpFrames(tester, 8);
+      await tester.tap(find.textContaining('Jonas').last);
+      await pumpFrames(tester, 4);
+      await tester.tap(find.text(SP.exApply).last);
+      await pumpFrames(tester, 8);
+      final Finder sw = find.byType(SwitchRow);
+      expect(sw, findsOneWidget);
+      await tester.ensureVisible(sw);
+      await tester.pump();
+      expect(
+        tester.getTopLeft(find.text(SP.exStartNow)).dx,
+        tester.getTopLeft(find.text(SP.exSectionAssign).first).dx,
+      );
     });
   });
 

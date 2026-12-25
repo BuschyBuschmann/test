@@ -95,7 +95,9 @@ class PrimaryButton extends StatelessWidget {
         semanticHint: semanticHint,
         autofocus: autofocus,
         ringRadius: CuraRadius.control,
-        semanticLabel: busy ? S.busyLabel(label, busyStatus) : shown,
+        semanticLabel: busy
+            ? (label == busyStatus ? label : S.busyLabel(label, busyStatus))
+            : shown,
         builder: (BuildContext context, bool pressed) => PressScale(
           pressed: pressed,
           child: ConstrainedBox(

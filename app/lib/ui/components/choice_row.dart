@@ -33,6 +33,7 @@ class ChoiceRow extends StatelessWidget {
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
+    this.flush = false,
   }) : multi = false;
 
   /// Mehrfachauswahl: Haken-Feld statt Radiopunkt, `checked` ohne Gruppe.
@@ -46,6 +47,7 @@ class ChoiceRow extends StatelessWidget {
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
+    this.flush = false,
   }) : multi = true;
 
   final bool multi;
@@ -61,6 +63,10 @@ class ChoiceRow extends StatelessWidget {
   final String? semanticLabel;
   final FocusNode? focusNode;
   final bool autofocus;
+
+  /// Ohne seitlichen Innenabstand: Feld und Text fluchten mit den
+  /// Überschriften der Seite (Übungs-Baukasten).
+  final bool flush;
 
   @override
   Widget build(BuildContext context) {
@@ -96,8 +102,8 @@ class ChoiceRow extends StatelessWidget {
               minHeight: CuraPhysioDim.choiceRowHeight,
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: CuraSpace.s2,
+              padding: EdgeInsets.symmetric(
+                horizontal: flush ? 0 : CuraSpace.s2,
                 vertical: CuraSpace.s2,
               ),
               child: Row(

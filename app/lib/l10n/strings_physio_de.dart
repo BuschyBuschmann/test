@@ -515,12 +515,17 @@ abstract final class SP {
   static const String itemPanelTitle = 'Übung im Plan';
   static const String unknownExercise = 'Unbekannte Übung';
   static const String valueSeparator = ' · ';
-  static String setsTimesReps(int sets, int reps) => '$sets × $reps Wdh.';
-  static String setsTimesSeconds(int sets, int seconds) => '$sets × $seconds s';
+
+  /// Geschütztes Leerzeichen zwischen Zahl und Einheit: „s“ und „Wdh.“ stehen
+  /// nie allein am Zeilenanfang.
+  static const String _nb = '\u00A0';
+  static String setsTimesReps(int sets, int reps) => '$sets × $reps${_nb}Wdh.';
+  static String setsTimesSeconds(int sets, int seconds) =>
+      '$sets × $seconds${_nb}s';
   static String setsOnly(int sets) => sets == 1 ? '1 Satz' : '$sets Sätze';
-  static String repsOnly(int reps) => '$reps Wdh.';
-  static String secondsEach(int seconds) => '$seconds s je Satz';
-  static String pauseSeconds(int seconds) => 'Pause $seconds s';
+  static String repsOnly(int reps) => '$reps${_nb}Wdh.';
+  static String secondsEach(int seconds) => '$seconds${_nb}s je Satz';
+  static String pauseSeconds(int seconds) => 'Pause $seconds${_nb}s';
   static String approxMinutes(int minutes) => 'ca. $minutes Min';
 
   /// „7,5 kg“: Dezimalkomma, ohne überflüssige Nullen.
@@ -1402,6 +1407,10 @@ abstract final class SP {
   static String exPlaceTileLabel(String place, bool selected) =>
       selected ? '$place, $exSelectedMark' : place;
   static const String exUnsaved = 'Nicht gespeichert';
+
+  /// [Vorschlag] Statuszeile, wenn die Übung selbst gespeichert ist und nur
+  /// ein Folgeschritt (Bild, Zuweisung) offen ist.
+  static const String exSavedOpen = 'Gespeichert, Folgeschritt offen';
   static const String exPreviewShow = 'Vorschau ansehen';
 
   // Zeichenzähler

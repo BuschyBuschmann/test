@@ -299,6 +299,7 @@ class ExerciseAssignSection extends StatelessWidget {
         ..add(const SizedBox(height: CuraSpace.s4))
         ..add(
           SwitchRow(
+            flush: true,
             title: SP.exStartNow,
             hint: a.startNow ? SP.exStartNowOn : SP.exStartNowOff,
             value: a.startNow,
@@ -430,6 +431,7 @@ class _PatientPanelState extends State<_PatientPanel> {
         ? _blockText(block)
         : (t.alreadyInPlan ? SP.exAlreadyInPlan : t.injuryLabel);
     return ChoiceRow.multi(
+      flush: true,
       title: t.displayName,
       subtitle: line,
       selected: selected,

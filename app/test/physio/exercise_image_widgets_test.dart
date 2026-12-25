@@ -343,6 +343,9 @@ void main() {
         ),
         findsOneWidget,
       );
+      // Die Übung ist gespeichert: die Statuszeile widerspricht dem nicht.
+      expect(find.text(SP.exSavedOpen), findsOneWidget);
+      expect(find.text(SP.exUnsaved), findsNothing);
       await _tapText(tester, SP.retry, frames: 16);
       expect(fake.exerciseImages, hasLength(1));
     });
@@ -431,6 +434,22 @@ void main() {
         find.text(SP.exSavedImagesChanged(SP.exSavedToast)),
         findsOneWidget,
       );
+    });
+
+    testWidgets('Speichern läuft: Knopf nennt „Wird gespeichert“', (
+      WidgetTester tester,
+    ) async {
+      final (PhysioSession _, PhysioFakeBackend fake, _Picker _) =
+          await openNew(tester);
+      final Completer<void> hold = fake.hold('createExercise');
+      await tester.tap(find.text(SP.save).first);
+      await pumpFrames(tester, 8);
+      expect(find.text(SP.exSaving), findsOneWidget);
+      expect(find.text(SP.save), findsNothing);
+      expect(find.text(SP.exUnsaved), findsOneWidget);
+      hold.complete();
+      await pumpFrames(tester, 16);
+      expect(find.text(SP.exSaving), findsNothing);
     });
 
     testWidgets('Entfernen scheitert: Karte sagt „nicht entfernt“, nicht '

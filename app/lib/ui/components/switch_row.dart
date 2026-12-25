@@ -23,6 +23,7 @@ class SwitchRow extends StatelessWidget {
     required this.onChanged,
     this.hint,
     this.focusNode,
+    this.flush = false,
   });
 
   final String title;
@@ -32,6 +33,10 @@ class SwitchRow extends StatelessWidget {
   final bool value;
   final ValueChanged<bool> onChanged;
   final FocusNode? focusNode;
+
+  /// Ohne seitlichen Innenabstand: Titel und Schalter fluchten mit den
+  /// Überschriften der Seite (Übungs-Baukasten).
+  final bool flush;
 
   @override
   Widget build(BuildContext context) {
@@ -55,8 +60,8 @@ class SwitchRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(CuraRadius.chipInner),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: CuraSpace.s2,
+              padding: EdgeInsets.symmetric(
+                horizontal: flush ? 0 : CuraSpace.s2,
                 vertical: CuraSpace.s2,
               ),
               child: Row(
