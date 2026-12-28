@@ -5,8 +5,8 @@
 //
 // F2-7b2 legte die Texte des minimalen Einstiegs an; F2-7c1 ergänzt Shell,
 // Anmeldung, Konto, Platzhalter, Liste und Patientenseite (Wortlaute aus
-// Brief E-V3-10, 11). Mit [Vorschlag] gekennzeichnete Texte stehen nicht im
-// Brief und brauchen Freigabe.
+// Brief E-V3-10, 11). Texte außerhalb des Briefs: vom Nutzer am 2026-12-28
+// freigegeben (docs/plan/wortlaute-freigabe.md).
 
 import '../logic/physio_warnings.dart' show WarningReason;
 
@@ -15,18 +15,18 @@ abstract final class SP {
   static const String appTitle = 'CuraOne Physio';
 
   /// Dokumenttitel: „Patienten · CuraOne Physio“, „Plan · Jonas Keller ·
-  /// CuraOne Physio“ (Brief 2.3 [Vorschlag]).
+  /// CuraOne Physio“ (Brief 2.3).
   static String docTitle(String page, [String? detail]) =>
       detail == null ? '$page · $appTitle' : '$page · $detail · $appTitle';
 
   // -------------------------------------------------------------------------
-  // Ohne Konfiguration (Plan A8, L6-A1) [Vorschlag]
+  // Ohne Konfiguration (Plan A8, L6-A1)
   // -------------------------------------------------------------------------
   static const String notConfiguredTitle = 'Zugang nicht eingerichtet';
   static const String notConfiguredBody =
       'Dieser Bereich ist noch nicht eingerichtet. Wende dich an deine Praxis.';
 
-  /// Screenreader während die gespeicherte Sitzung geprüft wird [Vorschlag].
+  /// Screenreader während die gespeicherte Sitzung geprüft wird.
   static const String restoring = 'Anmeldung wird geprüft';
 
   // -------------------------------------------------------------------------
@@ -58,7 +58,7 @@ abstract final class SP {
   static const String hidePassword = 'Passwort verbergen';
   static const String signInBusy = 'Anmeldung läuft';
 
-  /// Zusatz für den Screenreader bei laufenden Vorgängen [Vorschlag].
+  /// Zusatz für den Screenreader bei laufenden Vorgängen.
   static const String busyWait = 'bitte warten';
   static const String signInNoRegistration =
       'Dein Konto legt deine Praxis an. Eine Registrierung gibt es hier nicht.';
@@ -82,7 +82,7 @@ abstract final class SP {
       'Wende dich an deine Praxis.';
 
   /// Server, Zeitüberschreitung oder Unbekanntes bei der Anmeldung
-  /// [Vorschlag, nicht im Brief].
+  /// (nicht im Brief, freigegeben 2026-12-28).
   static const String signInFailedBody =
       'Die Anmeldung hat nicht geklappt. Versuche es noch einmal.';
 
@@ -96,7 +96,7 @@ abstract final class SP {
   static const String accountLoadFailed = 'Konto konnte nicht geladen werden';
   static const String accountLoading = 'Konto wird geladen';
 
-  /// Themenumschalter im Konto (Nutzerentscheidung 3) [Vorschlag].
+  /// Themenumschalter im Konto (Nutzerentscheidung 3).
   static const String themeLabel = 'Darstellung';
   static const String themeSystem = 'System';
   static const String themeLight = 'Hell';
@@ -172,7 +172,7 @@ abstract final class SP {
   static const String mainPhysioYou = 'du';
   static const String noMainPhysio = 'Kein Hauptphysio';
 
-  /// Ersatzwort der Zeile „Hauptphysio“, wenn der Name nicht lädt [Vorschlag].
+  /// Ersatzwort der Zeile „Hauptphysio“, wenn der Name nicht lädt.
   static const String mainPhysioUnknown = 'Name nicht verfügbar';
   static String mainPhysioLine(String name) => 'Hauptphysio: $name';
 
@@ -199,7 +199,7 @@ abstract final class SP {
   static const String statusConnected = 'Verbunden';
   static const String statusAccessDeleted = 'Zugang gelöscht';
 
-  /// Patient wird gelöscht (`deleting`) [Vorschlag].
+  /// Patient wird gelöscht (`deleting`).
   static const String statusDeleting = 'Wird gelöscht';
 
   // Spaltenköpfe (Tabelle ab 1024 dp)
@@ -270,7 +270,7 @@ abstract final class SP {
   static const String inputsKept = 'Deine Eingaben bleiben erhalten.';
 
   /// Fehlertexte der Felder, wenn „Anlegen“ mit Enter bei ungültiger Eingabe
-  /// gesendet wird [Vorschlag, nicht im Brief].
+  /// gesendet wird (nicht im Brief, freigegeben 2026-12-28).
   static const String firstNameRequired = 'Gib einen Vornamen ein';
   static const String injuryOrTemplateRequired =
       'Gib eine Verletzung ein oder wähle eine Vorlage';
@@ -301,7 +301,7 @@ abstract final class SP {
   static const String copyLink = 'Link kopieren';
   static const String linkCopied = 'Link kopiert';
 
-  /// Fehler beim Kopieren [Vorschlag, nicht im Brief].
+  /// Fehler beim Kopieren (nicht im Brief, freigegeben 2026-12-28).
   static const String linkCopyFailed = 'Link konnte nicht kopiert werden';
   static String shareText(String link) => 'Dein Zugang zu CuraOne: $link';
   static const String done = 'Fertig';
@@ -360,7 +360,7 @@ abstract final class SP {
       'Verbunden seit ${_sentenceEnd(date)}';
   static const String accessDeleted = 'Der Patient hat seinen Zugang gelöscht.';
 
-  /// Ohne offenen Code und ohne Ablaufdatum bzw. beim Löschen [Vorschlag].
+  /// Ohne offenen Code und ohne Ablaufdatum bzw. beim Löschen.
   static const String accessInvitedNoCode =
       'Eingeladen. Es gibt keinen gültigen Code.';
   static const String accessDeleting = 'Der Zugang wird gelöscht.';
@@ -376,7 +376,7 @@ abstract final class SP {
   static const String regenerateBusy = 'Wird erzeugt';
   static const String cancel = 'Abbrechen';
 
-  /// Fehler im Dialog [Vorschlag].
+  /// Fehler im Dialog.
   static const String regenerateFailed =
       'Neuer Code konnte nicht erzeugt werden';
 
@@ -391,14 +391,13 @@ abstract final class SP {
   static const String save = 'Speichern';
   static const String saving = 'Wird gespeichert';
   static const String physiosLoading = 'Physios werden geladen';
-  static const String physiosFailed =
-      'Physios konnten nicht geladen werden'; // [Vorschlag]
+  static const String physiosFailed = 'Physios konnten nicht geladen werden';
 
   /// Du in der Liste der Physios.
   static String physioChoice(String name, bool isMe) =>
       isMe ? '$name ($mainPhysioYou)' : name;
 
-  // Patientendaten (fünfte Zeile; Nutzerentscheidung 9) [Vorschlag]
+  // Patientendaten (fünfte Zeile; Nutzerentscheidung 9)
   static const String rowPatientData = 'Patientendaten';
   static const String patientDataTitle = 'Patientendaten';
   static const String lastNameLabel = 'Nachname';
@@ -426,7 +425,7 @@ abstract final class SP {
 
   // -------------------------------------------------------------------------
   // Plan-Editor (Brief 9, 11; F2-7d1). Wortlaute aus Brief 11, soweit nicht
-  // mit [Vorschlag] gekennzeichnet.
+  // anders vermerkt.
   // -------------------------------------------------------------------------
   static const String planUnsaved = 'Nicht gespeichert';
   static const String planSaved = 'Gespeichert';
@@ -438,7 +437,7 @@ abstract final class SP {
   static String optionLabel(String name, bool selected, int index, int total) =>
       '$name${selected ? ', $currentMark' : ''}, ${index + 1} von $total';
 
-  /// Kein Plan (keine aktive Verletzung) [Vorschlag].
+  /// Kein Plan (keine aktive Verletzung).
   static const String noPlanTitle = 'Kein Plan vorhanden';
   static const String noPlanBody =
       'Für diesen Patienten gibt es keine aktive Verletzung mit Plan.';
@@ -472,7 +471,7 @@ abstract final class SP {
   static const String planEmptyBody =
       'Lege eine Phase an und füge Übungen hinzu.';
 
-  /// Titel einer Phase ohne Titel [Vorschlag].
+  /// Titel einer Phase ohne Titel.
   static const String phaseUntitled = 'Ohne Titel';
   static String weeksWord(int n) => n == 1 ? 'Woche' : 'Wochen';
   static String phaseMeta(int weeks, int items) =>
@@ -486,7 +485,7 @@ abstract final class SP {
       'Phase $number, $title, $weeks ${weeksWord(weeks)}'
       '${current ? ', $currentPhaseMark' : ''}';
 
-  /// „Phase 1 bearbeiten“ für den Screenreader [Vorschlag].
+  /// „Phase 1 bearbeiten“ für den Screenreader.
   static String editPhaseOf(int number) => 'Phase $number bearbeiten';
   static String addExerciseTo(int number) =>
       'Übung zu Phase $number hinzufügen';
@@ -502,7 +501,7 @@ abstract final class SP {
             : 'Die $items Übungen dieser Phase werden aus dem Plan entfernt. '
                   'Bisherige Ergebnisse des Patienten bleiben erhalten.');
 
-  /// Die aktuelle Phase rückt vor und lässt Phasen aus [Vorschlag].
+  /// Die aktuelle Phase rückt vor und lässt Phasen aus.
   static String skipWarning(List<String> titles) => titles.length == 1
       ? 'Die Phase „${titles.first}“ wird übersprungen. Beim Patienten '
             'erscheint sie als ausgelassen, wenn dort keine Einheit erledigt '
@@ -593,7 +592,7 @@ abstract final class SP {
       'Leichtere Varianten stehen nicht auf Heute. Der Patient sieht sie nur, '
       'wenn er in der Session Schmerz meldet.';
 
-  /// Noch keine Basisübung gewählt bzw. keine zur Wahl [Vorschlag].
+  /// Noch keine Basisübung gewählt bzw. keine zur Wahl.
   static const String baseChoose =
       'Wähle die normale Übung, zu der diese eine leichtere Variante ist';
   static const String baseNone =
@@ -625,7 +624,7 @@ abstract final class SP {
       '$name zu Phase $phase hinzugefügt, Position $position';
   static const String backToCatalog = 'Zurück zu Übungen';
 
-  /// Katalog ohne Phase im Plan [Vorschlag].
+  /// Katalog ohne Phase im Plan.
   static const String catalogNeedPhase = 'Lege zuerst eine Phase an';
   static const String catalogEmptyTitle = 'Noch keine Übungen';
   static const String catalogEmptyBody =
@@ -646,7 +645,7 @@ abstract final class SP {
         if (places.isNotEmpty) places.map(locationLabel).join(', '),
       ].join(valueSeparator);
 
-  // Vorlage (nur bei leerem Plan, Entscheidung E8) [Vorschlag]
+  // Vorlage (nur bei leerem Plan, Entscheidung E8)
   static const String applyTemplate = 'Vorlage übernehmen';
   static const String applyTemplateHint =
       'Eine Vorlage füllt den leeren Plan mit Phasen und Übungen.';
@@ -662,7 +661,7 @@ abstract final class SP {
       'verloren.';
   static const String reload = 'Neu laden';
 
-  /// Rückfrage vor „Neu laden“ [Vorschlag].
+  /// Rückfrage vor „Neu laden“.
   static const String reloadDiscardBody =
       'Der Plan wird neu geladen. Deine Änderungen am Plan gehen dabei '
       'verloren.';
@@ -672,17 +671,17 @@ abstract final class SP {
   static const String planSaveFailed = 'Plan konnte nicht gespeichert werden';
   static const String changesKept = 'Deine Änderungen bleiben erhalten.';
 
-  /// Antwort ausgeblieben: unklar, ob gespeichert wurde [Vorschlag].
+  /// Antwort ausgeblieben: unklar, ob gespeichert wurde.
   static const String planSaveUnclearBody =
       'Es ist unklar, ob der Plan gespeichert wurde. Deine Änderungen bleiben '
       'erhalten. Versuche es noch einmal.';
 
-  /// Sitzung abgelaufen beim Speichern [Vorschlag].
+  /// Sitzung abgelaufen beim Speichern.
   static const String planSaveSessionBody =
       'Deine Sitzung ist abgelaufen. Melde dich an und speichere dann noch '
       'einmal. Deine Änderungen bleiben erhalten.';
 
-  // Hinweise nach einer Änderung (Folgen der Entwurf-Operationen) [Vorschlag]
+  // Hinweise nach einer Änderung (Folgen der Entwurf-Operationen)
   static const String noticeCurrentReset =
       'Die aktuelle Phase wurde gelöscht. Jetzt gilt die erste Phase als '
       'aktuell.';
@@ -734,8 +733,8 @@ abstract final class SP {
   static String issueWherePhase(int phaseNumber) => 'Phase $phaseNumber';
 
   // -------------------------------------------------------------------------
-  // Akte (Brief E-V3-10, 10 und 11; F2-7d2). Wortlaute aus dem Brief, mit
-  // [Vorschlag] gekennzeichnet, was dort nicht steht.
+  // Akte (Brief E-V3-10, 10 und 11; F2-7d2). Wortlaute aus dem Brief; was dort
+  // nicht steht, hat der Nutzer am 2026-12-28 freigegeben.
   // -------------------------------------------------------------------------
   static const String recordTitle = 'Akte';
   static const String treatersHeading = 'Behandler';
@@ -766,7 +765,7 @@ abstract final class SP {
   static const String recNoTreater = 'Keiner';
 
   /// Vorschlags-Chips (Entscheidung 12): Rolle und Art bleiben Freitext.
-  static const String suggestionsLabel = 'Vorschläge'; // [Vorschlag]
+  static const String suggestionsLabel = 'Vorschläge';
   static const String roleSuggestionPhysio = 'Physio';
   static const String roleSuggestionDoctor = 'Arzt';
   static const String roleSuggestionOrtho = 'Orthopäde';
@@ -775,17 +774,17 @@ abstract final class SP {
   static const String kindSuggestionAccident = 'Unfall';
 
   /// Zeit statt Datum: nur Datum und Uhrzeit zusammen ergeben einen Termin.
-  static const String timeRequired = 'Wähle eine Uhrzeit'; // [Vorschlag]
+  static const String timeRequired = 'Wähle eine Uhrzeit';
   static const String treaterRoleRequired = 'Gib eine Rolle ein';
   static const String treaterNameRequired = 'Gib einen Namen ein';
   static const String recTitleRequired = 'Gib einen Titel ein';
 
   /// Fehlertext bei leerer „Art“ eines Eintrags der Krankengeschichte
-  /// [Vorschlag, nicht im Brief].
+  /// (nicht im Brief, freigegeben 2026-12-28).
   static const String recordKindRequired = 'Gib eine Art ein';
 
   /// Datum der Krankengeschichte ist freiwillig ([dateClear] entfernt es).
-  static const String recDateNone = 'Kein Datum'; // [Vorschlag]
+  static const String recDateNone = 'Kein Datum';
 
   // Termine: Gruppen, Herkunft.
   static const String groupUpcoming = 'Kommend';
@@ -793,7 +792,7 @@ abstract final class SP {
   static const String showAll = 'Alle anzeigen';
   static const String originPractice = 'Von deiner Praxis';
 
-  /// Termin eines anderen Physios derselben Praxis [Vorschlag].
+  /// Termin eines anderen Physios derselben Praxis.
   static const String originPracticeReadOnly = 'Von deiner Praxis, nur lesen';
   static const String originPatientReadOnly = 'Vom Patienten, nur lesen';
   static const String noDate = 'ohne Datum';
@@ -809,7 +808,7 @@ abstract final class SP {
   static const String recordSaved = 'Gespeichert';
   static const String recordDeleted = 'Gelöscht';
 
-  /// Speichern oder Löschen scheiterte [Vorschlag].
+  /// Speichern oder Löschen scheiterte.
   static const String recordWriteFailed =
       'Eintrag konnte nicht gespeichert werden';
   static const String recordDeleteFailed =
@@ -821,12 +820,12 @@ abstract final class SP {
       'Dieser Eintrag lässt sich nicht ändern.';
   static const String recordDeleteBusy = 'Wird gelöscht';
 
-  /// Rückfrage beim Schließen eines Formulars mit Eingaben [Vorschlag].
+  /// Rückfrage beim Schließen eines Formulars mit Eingaben.
   static const String discardFormBody =
       'Deine Eingaben sind noch nicht '
       'gespeichert.';
 
-  // Löschen (Brief 10.2 bis 10.4); Bestätigungsknopf [Vorschlag].
+  // Löschen (Brief 10.2 bis 10.4); Bestätigungsknopf.
   static const String deleteConfirm = 'Löschen';
   static const String deleteTreater = 'Behandler löschen';
   static const String deleteTreaterTitle = 'Behandler löschen?';
@@ -842,7 +841,7 @@ abstract final class SP {
       'Der Eintrag ist danach auch beim Patienten nicht mehr zu sehen.';
 
   // Zeilen: Label des Bearbeiten-Knopfs und der Zeile für den Screenreader
-  // [Vorschlag].
+  //.
   static String editOf(String what) => 'Bearbeiten: $what';
   static String treaterSemantics(String name, String role, String contact) =>
       '$name, $role${contact.isEmpty ? '' : ', $contact'}';
@@ -892,7 +891,7 @@ abstract final class SP {
 
   // -------------------------------------------------------------------------
   // Patientenübersicht (Brief E-V3-11, Abschnitte 2 bis 9). Alle Wortlaute sind
-  // [Vorschlag], sofern der Brief sie nennt; sie stehen dort im Wortlaut.
+  //, sofern der Brief sie nennt; sie stehen dort im Wortlaut.
   // -------------------------------------------------------------------------
   static const String overviewList = 'Übersicht';
   static const String openDetails = 'Details öffnen';
@@ -1131,7 +1130,7 @@ abstract final class SP {
   static const String detailLoading = 'Wird geladen';
 
   // -------------------------------------------------------------------------
-  // Notiz (Brief E-V3-11, 4.7); Wortlaute [Vorschlag], soweit der Brief sie
+  // Notiz (Brief E-V3-11, 4.7); Wortlaute, soweit der Brief sie
   // nicht nennt.
   // -------------------------------------------------------------------------
   static const String noteNew = 'Neue Notiz';
@@ -1290,8 +1289,8 @@ abstract final class SP {
 
   // -------------------------------------------------------------------------
   // Übungen: Liste, Katalog, Baukasten, Zuweisung, Vorschau (L8, Brief
-  // E-V3-12, F2-9b3). Wortlaute [Vorschlag] gelten mit der Freigabe des
-  // Briefs. Zahlen in Texten sind Platzhalter; Grenzen und MB kommen aus
+  // E-V3-12, F2-9b3). Wortlaute gelten mit der Freigabe des
+  // Briefs bzw. vom Nutzer am 2026-12-28. Zahlen in Texten sind Platzhalter; Grenzen und MB kommen aus
   // Konstanten der Logik. Bilder-Texte, die erst F2-9c1 verdrahtet, stehen
   // schon hier, damit die Bausteine vollständig sind.
   // -------------------------------------------------------------------------
@@ -1408,7 +1407,7 @@ abstract final class SP {
       selected ? '$place, $exSelectedMark' : place;
   static const String exUnsaved = 'Nicht gespeichert';
 
-  /// [Vorschlag] Statuszeile, wenn die Übung selbst gespeichert ist und nur
+  /// Statuszeile, wenn die Übung selbst gespeichert ist und nur
   /// ein Folgeschritt (Bild, Zuweisung) offen ist.
   static const String exSavedOpen = 'Gespeichert, Folgeschritt offen';
   static const String exPreviewShow = 'Vorschau ansehen';
@@ -1433,7 +1432,7 @@ abstract final class SP {
   static const String exImagesChangedElsewhere =
       'Bilder wurden zwischenzeitlich geändert';
 
-  /// Abschlussmeldung mit dem Hinweis, dass die Seite sich schließt [Vorschlag].
+  /// Abschlussmeldung mit dem Hinweis, dass die Seite sich schließt.
   static String exSavedImagesChanged(String saved) =>
       '$saved. $exImagesChangedElsewhere';
   static const String exImageRestoreFailed =
@@ -1462,11 +1461,11 @@ abstract final class SP {
   static const String exImageCauseOffline = offlineTitle;
   static const String exImageCauseTooLarge = 'Datei zu groß';
 
-  /// Ursache „Höchstzahl der Bilder“ in der Bildzeile [Vorschlag].
+  /// Ursache „Höchstzahl der Bilder“ in der Bildzeile.
   static const String exImageCauseLimit = 'Höchstzahl erreicht';
 
   /// Zeilenzustand, wenn eine Änderung (Lage, Reihenfolge, Beschreibung) eines
-  /// gespeicherten Bildes nicht gespeichert wurde [Vorschlag].
+  /// gespeicherten Bildes nicht gespeichert wurde.
   static const String exImageChangeFailed = 'Änderung nicht gespeichert';
   static String exImageProgress(int n, int total) =>
       'Bild $n von $total wird hochgeladen';
@@ -1606,21 +1605,21 @@ abstract final class SP {
       'Versuche das Hochladen noch einmal.';
 
   /// Abschlusskarte, wenn nur das Entfernen von Bildern scheiterte; die Bilder
-  /// sind noch da [Vorschlag].
+  /// sind noch da.
   static String exImagesNotRemovedTitle(int n) => n == 1
       ? 'Übung gespeichert, 1 Bild nicht entfernt'
       : 'Übung gespeichert, $n Bilder nicht entfernt';
   static const String exImagesNotRemovedBody =
       'Das Bild ist noch vorhanden. Versuche das Entfernen noch einmal.';
 
-  /// Nur Lage, Reihenfolge oder Beschreibung scheiterten [Vorschlag].
+  /// Nur Lage, Reihenfolge oder Beschreibung scheiterten.
   static String exImagesNotChangedTitle(int n) => n == 1
       ? 'Übung gespeichert, 1 Bildänderung nicht'
       : 'Übung gespeichert, $n Bildänderungen nicht';
   static const String exImagesNotChangedBody =
       'Die Bilder stehen noch wie zuvor. Versuche das Speichern noch einmal.';
 
-  /// Gemischte Fehler bei Bildern [Vorschlag].
+  /// Gemischte Fehler bei Bildern.
   static String exImagesMixedTitle(int n) => n == 1
       ? 'Übung gespeichert, 1 Bildschritt fehlgeschlagen'
       : 'Übung gespeichert, $n Bildschritte fehlgeschlagen';

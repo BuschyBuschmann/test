@@ -76,7 +76,7 @@ abstract final class S {
   static String bubbleCelebration(String name, int day) =>
       'Stark, $name. Das war Tag $day.';
 
-  /// Feier ohne Namen (Backend-Modus: kein Vorname im Gerät) [Vorschlag].
+  /// Feier ohne Namen (Backend-Modus: kein Vorname im Gerät).
   static String bubbleCelebrationNoName(int day) => 'Stark. Das war Tag $day.';
   static String bubbleRestart(String name) =>
       'Neuer Anlauf, $name. Dein Pfad bleibt, der Streak startet heute neu.';
@@ -492,7 +492,7 @@ abstract final class S {
       'Sobald er fertig ist, siehst du hier deinen Pfad. Schau später noch '
       'einmal vorbei.';
 
-  /// Dasselbe auf Heute (A5) [Vorschlag].
+  /// Dasselbe auf Heute (A5).
   static const String planPendingBodyToday =
       'Sobald er fertig ist, siehst du hier deine Übungen für heute. Schau '
       'später noch einmal vorbei.';
@@ -537,7 +537,7 @@ abstract final class S {
   // -------------------------------------------------------------------------
   /// Hinweis „Ein Eintrag konnte nicht gesendet werden“ (A10): keine Details,
   /// keine Werte, kein Schuldton. [count] = zurückgestellte plus gehaltene
-  /// Einträge. Die Pluralfassung der Zusatzzeile ist ein [Vorschlag].
+  /// Einträge. Die Pluralfassung der Zusatzzeile ist ein.
   static String syncNoticeTitle(int count) => count == 1
       ? 'Ein Eintrag konnte nicht gesendet werden.'
       : '$count Einträge konnten nicht gesendet werden.';
@@ -549,18 +549,18 @@ abstract final class S {
   /// Ansage, wenn der neue Versuch gelingt und die Karte verschwindet (A10).
   static const String syncSentAnnouncement = 'Gesendet.';
 
-  /// Beschriftung des X der Karte (nur lokal ausblenden) [Vorschlag].
+  /// Beschriftung des X der Karte (nur lokal ausblenden).
   static const String syncDismiss = 'Hinweis ausblenden';
 
   /// Kategorie eines Termins aus der Akte, den kein Physio angelegt hat
-  /// [Vorschlag] (Heute, N8; die Akte kennt keine Kategorien).
+  /// (Heute, N8; die Akte kennt keine Kategorien).
   static const String categoryAppointment = 'Termin';
 
   /// Plan ohne Freigegebenes für heute (A5, Plan 8.4); ohne „Eigene Übung“.
   /// Der Demo-Text `emptyExercises` (ohne Punkt) bleibt unverändert.
   static const String todayNothingPlanned = 'Heute noch nichts geplant.';
 
-  /// Alle offenen Übungen von heute wurden entfernt [Vorschlag]; „Rückgängig“
+  /// Alle offenen Übungen von heute wurden entfernt; „Rückgängig“
   /// steht in der Snackbar.
   static const String todayAllRemoved =
       'Du hast alle Übungen für heute entfernt.';
@@ -569,7 +569,7 @@ abstract final class S {
   static String exerciseCheckLabel(String name, bool checked) =>
       '$categoryExercise $name, ${checked ? statusDone : statusOpen}';
 
-  /// Hinweis des Kästchens beim Aktivieren [Vorschlag].
+  /// Hinweis des Kästchens beim Aktivieren.
   static const String exerciseCheckHintOn = 'Doppeltippen zum Abhaken';
   static const String exerciseCheckHintOff = 'Doppeltippen zum Zurücknehmen';
 
@@ -582,11 +582,11 @@ abstract final class S {
   static String amountTimes(int sets, String per) => '$sets × $per';
 
   /// Sekundärknopf am Listenende, Vorlesetext mit offenen Übungen (Erratum 6)
-  /// [Vorschlag]: „Fertig für heute, 2 Übungen offen“.
+  ///: „Fertig für heute, 2 Übungen offen“.
   static String finishedTodayEarlyLabel(int open) =>
       '$finishedToday, ${openExercises(open)}';
 
-  /// Hinweis der beiden „Fertig für heute“-Knöpfe [Vorschlag].
+  /// Hinweis der beiden „Fertig für heute“-Knöpfe.
   static const String finishedTodayHint = 'Öffnet die Zusammenfassung';
 
   /// Zusammenfassung nach „Fertig für heute“ (F1: minimal; Titel ist
@@ -782,7 +782,7 @@ abstract final class S {
   static const String exerciseRemove = 'Entfernen';
 
   /// Hinweis im Detail einer abgehakten Übung (weder Tauschen noch Entfernen)
-  /// [Vorschlag].
+  ///.
   static const String exerciseCheckedHint =
       'Zum Tauschen oder Entfernen erst den Haken zurücknehmen';
   static String exerciseSwapLabel(String name) => '$name tauschen';
@@ -1264,30 +1264,30 @@ abstract final class S {
 
   // -------------------------------------------------------------------------
   // Akte „Mein Plan und meine Verletzung“ (F2-4b3, Plan A7/A8/A9, Brief v3
-  // 7.12); alle Wörter [Vorschlag] bis zur Freigabe durch den Nutzer.
+  // 7.12); alle Wörter vom Nutzer am 2026-12-28 freigegeben.
   // -------------------------------------------------------------------------
-  /// Titel der Seite und Beschriftung der Profil-Zeile [Vorschlag].
+  /// Titel der Seite und Beschriftung der Profil-Zeile.
   static const String recordTitle = 'Mein Plan und meine Verletzung';
 
-  /// Kartenüberschriften (Ebene 2) [Vorschlag].
+  /// Kartenüberschriften (Ebene 2).
   static const String recordCardPlan = 'Verletzung und Plan';
   static const String recordCardTreaters = 'Behandler';
   static const String recordCardAppointments = 'Termine';
   static const String recordCardHistory = 'Krankengeschichte';
 
-  /// Marke der aktuellen Phase im Plan-Überblick (neben dem Symbol) [Vorschlag].
+  /// Marke der aktuellen Phase im Plan-Überblick (neben dem Symbol).
   static const String recordCurrent = 'aktuell';
 
-  /// „Zuletzt von deinem Physio geändert: 3. September 2026“ [Vorschlag].
+  /// „Zuletzt von deinem Physio geändert: 3. September 2026“.
   static String recordPlanUpdated(String date) =>
       'Zuletzt von deinem Physio geändert: $date';
 
   /// Plan-Überblick: „1 Woche“ / „4 Wochen“, „1 Übung“ / „6 Übungen“
-  /// [Vorschlag].
+  ///.
   static String recordWeeks(int n) => n == 1 ? '1 Woche' : '$n Wochen';
   static String recordExercises(int n) => n == 1 ? '1 Übung' : '$n Übungen';
 
-  /// Leerzustände der Karten [Vorschlag].
+  /// Leerzustände der Karten.
   static const String recordNoInjury = 'Noch keine Verletzung eingetragen.';
   static const String recordPlanPendingBody =
       'Sobald dein Physio den Plan fertig hat, steht er hier.';
@@ -1296,25 +1296,25 @@ abstract final class S {
   static const String recordNoHistory =
       'Dein Physio hat noch nichts eingetragen.';
 
-  /// Fehlerzustand ohne Zwischenspeicher [Vorschlag].
+  /// Fehlerzustand ohne Zwischenspeicher.
   static const String recordLoadError =
       'Deine Akte konnte nicht geladen werden.';
 
-  /// Herkunft von Einträgen [Vorschlag].
+  /// Herkunft von Einträgen.
   static const String recordReadOnlyFromPhysio = 'Von deinem Physio, nur lesen';
   static const String recordFromYou = 'Von dir';
 
-  /// Gruppen der Terminliste (Ebene 3) [Vorschlag].
+  /// Gruppen der Terminliste (Ebene 3).
   static const String recordUpcoming = 'Kommende';
   static const String recordPast = 'Vergangene';
 
-  /// Krankengeschichte: Art als Wort, sonst der gespeicherte Text [Vorschlag].
+  /// Krankengeschichte: Art als Wort, sonst der gespeicherte Text.
   static const String historyKindOp = 'OP';
   static const String historyKindFinding = 'Befund';
   static const String historyKindAccident = 'Unfall';
   static const String historyNoDate = 'ohne Datum';
 
-  /// Termin hinzufügen, Sheet, Felder und Fehlerhinweise [Vorschlag].
+  /// Termin hinzufügen, Sheet, Felder und Fehlerhinweise.
   static const String appointmentAdd = 'Termin hinzufügen';
   static const String appointmentSheetNew = 'Neuer Termin';
   static const String appointmentSheetEdit = 'Termin bearbeiten';
@@ -1323,14 +1323,14 @@ abstract final class S {
   static const String appointmentFieldTime = 'Uhrzeit';
   static const String appointmentFieldLocation = 'Ort (freiwillig)';
 
-  /// Platzhalter des Uhrzeit-Feldes [Vorschlag].
+  /// Platzhalter des Uhrzeit-Feldes.
   static const String appointmentTimePlaceholder = 'Uhrzeit wählen';
   static const String appointmentErrorTitle = 'Titel fehlt';
   static const String appointmentErrorDate = 'Datum fehlt';
   static const String appointmentErrorTime = 'Uhrzeit fehlt';
   static const String appointmentSave = 'Speichern';
 
-  /// Löschen: Knopf im Sheet, Titel und Text des Dialogs [Vorschlag].
+  /// Löschen: Knopf im Sheet, Titel und Text des Dialogs.
   static const String appointmentDelete = 'Termin löschen';
   static const String appointmentDeleteTitle = 'Termin löschen?';
   static const String appointmentDeleteBody =
@@ -1338,24 +1338,24 @@ abstract final class S {
       'rückgängig machen.';
 
   /// Rückmeldungen: Snackbar ohne Punkt (Brief 8), Ansage mit Punkt
-  /// [Vorschlag].
+  ///.
   static const String appointmentSavedSnackbar = 'Termin gespeichert';
   static const String appointmentDeletedSnackbar = 'Termin gelöscht';
   static const String appointmentSavedAnnouncement = 'Termin gespeichert.';
   static const String appointmentDeletedAnnouncement = 'Termin gelöscht.';
 
-  /// Label des Bearbeiten-Knopfs: „Bearbeiten: Kontrolle“ [Vorschlag].
+  /// Label des Bearbeiten-Knopfs: „Bearbeiten: Kontrolle“.
   static String appointmentEditLabel(String title) => 'Bearbeiten: $title';
 
   /// Datum eines Termins: „Mi, 14. Okt.“; mit Uhrzeit „Mi, 14. Okt., 14:30“
-  /// [Vorschlag].
+  ///.
   static String appointmentDate(String weekday, int day, String month) =>
       '$weekday, $day. $month';
 
   /// Screenreader-Label einer Termin-Zeile: „Termin, Physio, Kontrolle,
   /// Mi, 14. Okt., 14:30 Uhr, von deinem Physio, nur lesen“; eigene: „Termin,
   /// Zahnarzt, Fr, 9. Okt., 14:30 Uhr, von dir“ (bei Wartenden „…, Wartet auf
-  /// Verbindung“) [Vorschlag].
+  /// Verbindung“).
   static String recordAppointmentLabel({
     required String category,
     required String title,
@@ -1376,7 +1376,7 @@ abstract final class S {
   }
 
   /// Screenreader-Label einer Phase im Plan-Überblick: „Phase, Aufbau,
-  /// 4 Wochen, 6 Übungen, aktuell“ [Vorschlag].
+  /// 4 Wochen, 6 Übungen, aktuell“.
   static String recordPhaseLabel({
     required String title,
     required int weeks,
@@ -1387,7 +1387,7 @@ abstract final class S {
       '${current ? ', $recordCurrent' : ''}';
 
   /// Screenreader-Label eines Behandlers: „Behandler, Dr. Muster, Physio,
-  /// 0711 123456“ [Vorschlag].
+  /// 0711 123456“.
   static String recordTreaterLabel({
     required String name,
     required String role,
@@ -1396,7 +1396,7 @@ abstract final class S {
 
   /// Screenreader-Label eines Eintrags der Krankengeschichte: „Krankengeschichte,
   /// Befund, Kniegelenk, 8. September 2026, Notiz, von deinem Physio, nur
-  /// lesen“ [Vorschlag].
+  /// lesen“.
   static String recordHistoryLabel({
     required String kind,
     required String title,
@@ -1576,8 +1576,8 @@ abstract final class S {
 
   // -------------------------------------------------------------------------
   // Tages-Check-up, fester Hinweis, Kürzung bei Schmerz (L5, Ergänzung 5)
-  // Herkunft: Brief E-V3-9, Abschnitt 8. „Vorschlag“ = nicht gesondert
-  // freigegeben, vom Nutzer mit der Ergänzung übernommen.
+  // Herkunft: Brief E-V3-9, Abschnitt 8. Nicht gesondert
+  // freigegebene Texte: vom Nutzer am 2026-12-28 freigegeben.
   // -------------------------------------------------------------------------
 
   /// Karte auf Heute (Abschnitt 2).
@@ -1586,12 +1586,12 @@ abstract final class S {
   static const String dcEntryContinue = 'Weiter';
   static const String dcSkippedSnack = 'Check-up übersprungen';
 
-  /// Gruppe: „Wie geht’s dir heute? 6 kurze Fragen“ [Vorschlag].
+  /// Gruppe: „Wie geht’s dir heute? 6 kurze Fragen“.
   static const String dcEntryLabel = '$dcEntryTitle $checkupCount';
   static const String dcGoLabel = 'Los, Check-up starten';
   static const String dcSkipLabel = 'Heute nicht, Check-up überspringen';
 
-  /// „Weiter, Check-up fortsetzen, Frage 3 von 6“ [Vorschlag].
+  /// „Weiter, Check-up fortsetzen, Frage 3 von 6“.
   static String dcContinueLabel(int n) =>
       'Weiter, Check-up fortsetzen, ${dcEntryProgress(n)}';
   static const String dcUndoSkipLabel = 'Überspringen rückgängig machen';
@@ -1668,7 +1668,7 @@ abstract final class S {
   static String shortAmount(String a, String b) => '$a statt $b';
 
   /// „Heute gekürzt: 2 statt 3 Sätze. Dein Physio hat 3 geplant.“ Die Form für
-  /// Dauer und Wiederholungen ist Vorschlag; ohne [unit] entfällt das Wort.
+  /// Dauer und Wiederholungen: freigegeben 2026-12-28; ohne [unit] entfällt das Wort.
   static String shortDetail(String a, String b, String unit) {
     final String head =
         'Heute gekürzt: $a statt $b${unit.isEmpty ? '' : ' $unit'}';
@@ -1681,7 +1681,7 @@ abstract final class S {
   static const String shortUnitSeconds = 'Sek.';
   static const String shortUnitMinutes = 'Min';
 
-  /// Meta einer leichteren Variante [Vorschlag]: „Leichtere Variante statt X“.
+  /// Meta einer leichteren Variante: „Leichtere Variante statt X“.
   static String shortVariantMeta(String name) => '$variantChip statt $name';
 
   /// Vorlesetext: „Übung, Kniebeuge, gekürzt, 2 mal 12 statt 3 mal 12, 6
@@ -1705,8 +1705,8 @@ abstract final class S {
 
   // -------------------------------------------------------------------------
   // Frage an meinen Physio (L5, Ergänzung 5, Abschnitte 7 und 8)
-  // Herkunft: v2-E2 B2/B7; „Vorschlag“ = nicht gesondert freigegeben, mit der
-  // Ergänzung übernommen.
+  // Herkunft: v2-E2 B2/B7; nicht gesondert freigegebene Texte:
+  // vom Nutzer am 2026-12-28 freigegeben.
   // -------------------------------------------------------------------------
 
   static const String askTitle = 'Frage an meinen Physio';
@@ -1719,7 +1719,7 @@ abstract final class S {
       'Gesendete Fragen lassen sich nicht ändern.';
   static const String askSend = 'Frage senden';
 
-  /// Hinweis am deaktivierten Knopf [Vorschlag].
+  /// Hinweis am deaktivierten Knopf.
   static const String askNeedText = 'Schreib zuerst deine Frage';
   static String askCounter(int n, int max) => '$n / $max';
   static String askLeft(int n) => 'noch $n Zeichen';
