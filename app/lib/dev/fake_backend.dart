@@ -90,6 +90,20 @@ class FakePatientBackend implements PatientBackend {
   /// `plan_item_id` und `exercise_id` (`invalid_payload`) wie die Datenbank.
   final bool strictIds;
 
+  /// `true`: die Sitzung ist weg (Konto nach Neubindung gelöscht, Erneuerung
+  /// gescheitert). Wie `SupabasePatientBackend`: jeder Aufruf außer dem Einlösen
+  /// meldet einen Anmeldefehler, [refreshSession] `accountGone`. „Alles löschen“
+  /// endet dann nicht mit „gelöscht“, sondern mit
+  /// `DeletionOutcome.deviceDetached`: `delete_my_data` lief nie ([deleted]
+  /// bleibt `false`).
+  bool sessionGone = false;
+
+  void _requireSession() {
+    if (sessionGone) {
+      throw const BackendFailure(FailureKind.auth, message: 'no_session');
+    }
+  }
+
   /// Manny-Look im Konto (`null` = nicht übertragen).
   MannyLook? accountLook;
 
@@ -185,12 +199,14 @@ class FakePatientBackend implements PatientBackend {
     calls.add('redeem');
     await redeemGate?.future;
     if (redeemError != null) throw redeemError!;
+    sessionGone = false;
     return redeemResult;
   }
 
   @override
   Future<AccountInfo> fetchAccount() async {
     calls.add('fetchAccount');
+    _requireSession();
     if (fetchAccountError != null) throw fetchAccountError!;
     if (!bound || deleted) throw const BindingLostException('fake');
     return AccountInfo(patientId: patientId, boundAt: boundAt);
@@ -199,6 +215,7 @@ class FakePatientBackend implements PatientBackend {
   @override
   Future<Framework> fetchFramework() async {
     calls.add('fetchFramework');
+    _requireSession();
     if (fetchFrameworkError != null) throw fetchFrameworkError!;
     if (!bound || deleted) throw const BindingLostException('fake');
     final Framework? f = framework;
@@ -218,6 +235,7 @@ class FakePatientBackend implements PatientBackend {
   Future<Uint8List> downloadExerciseImage(String path) async {
     calls.add('downloadImage');
     downloads.add(path);
+    _requireSession();
     await beforeDownload?.call(path);
     if (downloadError != null) throw downloadError!;
     final Framework? f = framework;
@@ -240,6 +258,7 @@ class FakePatientBackend implements PatientBackend {
   @override
   Future<void> acceptConsent(String kind, String version) async {
     calls.add('acceptConsent');
+    _requireSession();
     if (consentError != null) throw consentError!;
     consents.add('$kind:$version');
   }
@@ -247,6 +266,7 @@ class FakePatientBackend implements PatientBackend {
   @override
   Future<MannyLook?> fetchMannyLook() async {
     calls.add('fetchMannyLook');
+    _requireSession();
     if (fetchLookError != null) throw fetchLookError!;
     return accountLook;
   }
@@ -255,6 +275,7 @@ class FakePatientBackend implements PatientBackend {
   Future<SendAnswer> send(OutboxEntry entry) async {
     calls.add('send:${entry.kind.wire}');
     await onSend?.call(entry);
+    _requireSession();
     if (scriptedFailures.isNotEmpty) {
       final Object? next = scriptedFailures.removeAt(0);
       if (next != null) throw next;
@@ -720,6 +741,7 @@ class FakePatientBackend implements PatientBackend {
   Future<DeleteResult> deleteMyData() async {
     calls.add('deleteMyData');
     await deleteGate?.future;
+    _requireSession();
     if (deleteError != null) throw deleteError!;
     deleted = true;
     accountLook = null;
@@ -738,7 +760,7 @@ class FakePatientBackend implements PatientBackend {
   @override
   Future<SessionRefresh> refreshSession() async {
     calls.add('refreshSession');
-    return refreshResult;
+    return sessionGone ? SessionRefresh.accountGone : refreshResult;
   }
 
   @override

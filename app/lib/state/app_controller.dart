@@ -38,6 +38,11 @@ enum StartNotice {
   /// Nach „Alles löschen“ (Snackbar „Alle Daten sind gelöscht.“).
   deleted,
 
+  /// Nach „Alles löschen“ ohne Bestätigung des Servers: nur das Gerät ist
+  /// aufgeräumt. Keine Snackbar; der Code-Start zeigt den neutralen Hinweis
+  /// (`BindingLostNotice.deletionUnconfirmed`).
+  deviceDetached,
+
   /// Nach unlesbaren Daten (N-12, A-34).
   unreadable,
 }
@@ -161,7 +166,9 @@ class AppController extends ChangeNotifier {
   /// ([_eraseAll]) in [deleteAll]; die Sitzungsschicht führt Backend und alle
   /// lokalen Löscher aus und wirft, wenn die Löschung nicht vollständig war.
   /// `null` im Demo-Modus.
-  final Future<void> Function()? _backendDeletion;
+  /// `false`: das Gerät ist aufgeräumt, die Löschung im Backend aber nicht
+  /// bestätigt ([StartNotice.deviceDetached]).
+  final Future<bool> Function()? _backendDeletion;
   final TransientUi _transient;
   final bool _ownsTransient;
 
@@ -813,10 +820,15 @@ class AppController extends ChangeNotifier {
     // `dataGone`, wird das Merkmal unten erneut gesetzt.
     _dataGone = false;
     notifyListeners();
+    bool confirmed = true;
     try {
       await _writeChain;
-      final Future<void> Function()? backend = _backendDeletion;
-      await (backend == null ? _eraseAll() : backend());
+      final Future<bool> Function()? backend = _backendDeletion;
+      if (backend == null) {
+        await _eraseAll();
+      } else {
+        confirmed = await backend();
+      }
     } catch (e) {
       _deleting = false;
       _deleteFuture = null;
@@ -840,7 +852,7 @@ class AppController extends ChangeNotifier {
     _state = AppState.initial(today);
     _stateAfterDelete = _state;
     _transient.reset();
-    _startNotice = StartNotice.deleted;
+    _startNotice = confirmed ? StartNotice.deleted : StartNotice.deviceDetached;
     notifyListeners();
   }
 

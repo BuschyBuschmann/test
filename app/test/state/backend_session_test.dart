@@ -3,6 +3,8 @@
 // Verdrahtung (`buildProductionBackend`) mit `FakePatientBackend`, einem
 // Schlüssel-Wert-Speicher im Arbeitsspeicher und einer In-Memory-Plattform für
 // `shared_preferences`.
+import 'dart:async';
+
 import 'package:curaone/backend/outbox_sender.dart';
 import 'package:curaone/data/account_deleter.dart';
 import 'package:curaone/data/account_repository.dart';
@@ -413,6 +415,51 @@ void main() {
       expect(r.session.sender.outbox.pendingCount, 0);
     });
 
+    test('Sitzung schon verloren: Gerät leer, neutraler Hinweis statt '
+        '„gelöscht“ (F2-10g)', () async {
+      await r.bind();
+      await r.controller.idle;
+      r.backend.sessionGone = true;
+      await r.controller.deleteAll();
+      expect(r.controller.startNotice, StartNotice.deviceDetached);
+      expect(r.session.lostNotice, BindingLostNotice.deletionUnconfirmed);
+      r.controller.completeDeletion();
+      expect(r.backend.deleted, isFalse);
+      expect(r.controller.state.account, isNull);
+      expect(r.session.framework, isNull);
+      expect(await storedState(), isNull);
+      expect(r.kv.values, isEmpty);
+    });
+
+    test('verspätete Meldung des Senders nach erfolgreicher Löschung: kein '
+        'Hinweis „anderes Gerät“ (F2-10g)', () async {
+      await r.bind();
+      await r.controller.deleteAll();
+      for (int i = 0; i < 2; i++) {
+        r.session.onSenderBindingLost();
+        await settle();
+        expect(r.session.lostNotice, BindingLostNotice.none);
+        expect(r.controller.startNotice, StartNotice.deleted);
+        r.controller.completeDeletion();
+      }
+    });
+
+    test('Bindungsverlust während einer dann bestätigten Löschung: nur '
+        '„gelöscht“, kein Hinweis „anderes Gerät“ (F2-10g)', () async {
+      await r.bind();
+      final Completer<void> gate = Completer<void>();
+      r.backend.deleteGate = gate;
+      final Future<void> deleting = r.controller.deleteAll();
+      await settle();
+      r.session.onSenderBindingLost();
+      expect(r.session.lostNotice, BindingLostNotice.otherDevice);
+      gate.complete();
+      await deleting;
+      await settle();
+      expect(r.session.lostNotice, BindingLostNotice.none);
+      expect(r.controller.startNotice, StartNotice.deleted);
+    });
+
     test('Backend nicht erreichbar: nicht gelöscht, Fehler an die '
         'Oberfläche, Zustand und Sender unverändert', () async {
       await r.bind();
@@ -454,13 +501,16 @@ void main() {
       },
     );
 
-    test('Merkzeichen requested, Konto gelöscht: abgeschlossen', () async {
+    test('Merkzeichen requested, Bindung weg: aufgeräumt, neutraler Hinweis '
+        'statt „gelöscht“ (F2-10g)', () async {
       await r.bind();
       await r.controller.idle;
       await seedMarker(DeletionPhase.requested);
       r.backend.bound = false;
       await r.restart();
       expect(await r.session.start(), SessionStart.ready);
+      expect(r.session.lostNotice, BindingLostNotice.deletionUnconfirmed);
+      expect(r.controller.startNotice, StartNotice.none);
       expect(r.session.isBound, isFalse);
       expect(r.kv.values.containsKey(kDeletionStorageKey), isFalse);
       expect(await storedState(), isNull);

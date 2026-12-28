@@ -234,6 +234,26 @@ supabase/tests/stack/down_docker.sh               # Abbau (nur Objekte mit dem L
   liefern einheitlich 42501 `not_allowed`; `patient_not_active` erhält nur die an den Patienten
   gebundene Identität (nur während des Wettlaufs mit `delete_my_data`; nach dessen Commit ist die Bindung NULL und der Aufruf liefert `not_allowed`). Die App behandelt beide als
   „kein Zugriff“.
+- **Altes Gerät nach einer Neubindung (F2-10e, am Mini-Stack geprüft):** Solange das alte JWT gilt, sieht es 0 Zeilen
+  (`patients` = `[]`), schreibende RPCs melden `42501 not_allowed` (HTTP 403), `delete_my_data` `already_deleted`. Nach Ablauf
+  antwortet GoTrue auf die Erneuerung mit 400 `refresh_token_not_found`; `gotrue` entfernt die Sitzung, und das Client-Paket
+  schickt weitere Anfragen mit dem öffentlichen Schlüssel (401, `42501 permission denied`). Die App wertet „keine Sitzung“
+  deshalb als gelöste Bindung, nie als Ablehnung.
+- **Vorübergehende Ablehnung der Erneuerung (F2-10g):** `gotrue` verwirft die Sitzung bei jeder 4xx-Antwort auf
+  `POST /auth/v1/token?grant_type=refresh_token`, auch bei 429 (Ratenbegrenzung), 403 einer Sperrseite oder 401 „Invalid API key“;
+  eine anonyme Sitzung ist nicht wiederherstellbar. Der HTTP-Client `AuthRefreshGuard` (`app/lib/backend/auth_refresh_guard.dart`)
+  reicht nur bewiesene Enden durch (`refresh_token_not_found`, `session_not_found`, `session_expired`, `user_not_found`), alles andere
+  kommt bei `gotrue` als 503 an, die Sitzung bleibt. Am Mini-Stack mit einem echten 429 von GoTrue (`GOTRUE_RATE_LIMIT_TOKEN_REFRESH`)
+  und eingespeisten 401/403/409 geprüft. Nebenwirkung: `gotrue` wiederholt bei 503 sechsmal in rund 6 s je Aufruf, mit automatischer
+  Erneuerung alle 10 s erneut, also auch gegen einen bremsenden Server. `refresh_token_already_used` und `user_banned` gelten beim
+  Patienten als vorübergehend. Entschieden: so lassen, dokumentiert. Bleibt ein solcher Zustand bestehen (z. B. Antwort der Erneuerung verloren und das alte Token
+  später erneut gesendet), verliert das Gerät nichts, sendet aber auch nichts mehr und bietet keinen Weg zur Code-Eingabe.
+- **Löschzusage (F2-10g):** „Alle Daten sind gelöscht“ zeigt die App nur nach `ok`/`already_deleted` von `delete_my_data`. Ist die
+  Sitzung verloren, räumt sie das Gerät auf und sagt, dass die Löschung nicht bestätigt ist. Entschieden: so lassen (Planregel 8.10), dokumentiert.
+  `already_deleted` erhält auch ein altes Gerät nach einer Neubindung, solange sein JWT gilt; das zählt weiter als Erfolg.
+- **Offline im Web (F2-10e, Grenze):** `fetch` meldet nur „Failed to fetch“, ohne zu verraten, ob die Anfrage den Server
+  erreichte. Im Browser gilt offline deshalb als „unklar“ (Zeitüberschreitung) statt „Keine Verbindung“. Auf iOS und Android
+  trennt die App einen gescheiterten Verbindungsaufbau (DNS, abgelehnt, Netz nicht erreichbar) davon.
 - **Altes JWT nach `delete_my_data`:** `redeem_invitation` mit dem JWT des gelöschten Kontos
   liefert `not_allowed` ohne Protokolleintrag in `redeem_attempts` (F2-1RR NIT-1; Sitzung ohne `auth.users`-Zeile); die App
   meldet sich nach `delete_my_data` ab, bevor sie erneut einlöst.
@@ -242,6 +262,15 @@ supabase/tests/stack/down_docker.sh               # Abbau (nur Objekte mit dem L
   als `service_role` ohne Patienten-JWT, DB-T45) und keine Einwilligung (`consents`). Das ist
   beabsichtigt. Späterer App-Code darf „Verlauf vor Bindung/Einwilligung“ nicht als Fehler werten;
   nach dem Einlösen eines Codes sieht der Patient den vorhandenen Verlauf.
+
+## Offene Datenschutzpunkte (vor echten Patientendaten zu lösen)
+
+- **iOS-Backup (F2-10eR MINOR 4, offen):** `shared_preferences` speichert auf iOS in `NSUserDefaults`. Damit landen die Sitzung
+  (Zugangs- und Erneuerungstoken von `supabase_flutter`) und die lokalen Gesundheitsdaten (Zustand, Plan, Warteschlange, Check-up- und
+  Frage-Entwurf) im iCloud- bzw. Finder-Backup und lassen sich auf ein anderes Gerät übertragen. Android ist über das Manifest
+  ausgeschlossen, iOS nicht. Vorgesehene Technik: Sitzung in den Schlüsselbund mit einer Klasse `…ThisDeviceOnly` (eigener
+  `LocalStorage` für `supabase_flutter`), Daten in eine Datei mit `isExcludedFromBackup` statt in `NSUserDefaults`; dazu die Migration
+  bestehender Werte und ein Test auf einem echten Gerät.
 
 ## Hinweise für L4 (App, `submit_session_checkup`, Migration 08)
 

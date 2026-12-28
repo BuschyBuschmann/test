@@ -13,6 +13,7 @@ Future<DateTime?> showCuraDatePicker({
   required DateTime initialDate,
   required DateTime firstDate,
   required DateTime lastDate,
+  DateTime? currentDate,
 }) {
   return Navigator.of(context, rootNavigator: true).push<DateTime>(
     CuraDialogRoute<DateTime>(
@@ -21,6 +22,7 @@ Future<DateTime?> showCuraDatePicker({
         initialDate: initialDate,
         firstDate: firstDate,
         lastDate: lastDate,
+        currentDate: currentDate,
       ),
     ),
   );

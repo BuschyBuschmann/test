@@ -13,7 +13,8 @@
 //   Backend-Modus läuft das Demo-Onboarding nie, das Feld ist dort frei.
 // - Nach „Alles löschen“ ruft der Flow nach dem ersten Frame
 //   `controller.completeDeletion()` (Vertrag des Controllers) und zeigt die
-//   Snackbar „Alle Daten sind gelöscht“.
+//   Snackbar „Alle Daten sind gelöscht“; ohne Bestätigung des Servers
+//   stattdessen die Hinweisseite „Löschen nicht bestätigt“ (F2-10g).
 // - Der Fokus der Hinweisseiten (A4) beginnt nicht programmatisch auf der
 //   Überschrift; die Überschrift ist als Überschrift ausgezeichnet.
 import 'dart:async';
@@ -129,6 +130,9 @@ class _CodeStartFlowState extends State<CodeStartFlow> {
           duration: SnackbarTokens.short,
         ),
       );
+      c.clearStartNotice();
+    } else if (c != null && c.startNotice == StartNotice.deviceDetached) {
+      // Den Hinweis zeigt die Seite `lost`.
       c.clearStartNotice();
     }
   }
@@ -418,11 +422,10 @@ class _CodeStartFlowState extends State<CodeStartFlow> {
           );
         }
       case CodeStartStep.lost:
-        final bool ended = _lost == BindingLostNotice.accessEnded;
-        title = ended ? S.csLostEndedTitle : S.csLostOtherTitle;
+        title = lostTitle(_lost);
         label = S.csNext;
         onPrimary = _afterLost;
-        body = LostBody(ended: ended);
+        body = LostBody(notice: _lost);
     }
     return PopScope(
       canPop: false,

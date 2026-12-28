@@ -11,6 +11,17 @@
 //    Session-Zustand, Manny-Look …);
 // 5. Merkzeichen entfernen — als Letztes.
 //
+// Löschzusage (F2-10g): „Alle Daten sind gelöscht“ ([DeletionOutcome.done],
+// [DeletionResume.completed]) gibt es nur nach `ok`/`already_deleted` von
+// `delete_my_data` selbst. Eine verlorene Sitzung oder fehlende Bindung beweist
+// das nicht (Neubindung auf einem anderen Gerät: die Daten liegen weiter beim
+// Physio-Zugang). Das Gerät wird trotzdem aufgeräumt, das Ergebnis heißt dann
+// [DeletionOutcome.deviceDetached] bzw. [DeletionResume.deviceDetached].
+//
+// `already_deleted` meldet der Server auch einem alten Gerät nach einer
+// Neubindung, solange dessen Token noch gilt (kein eigener Patient mehr). Das
+// zählt nach Planregel 8.10 weiter als Erfolg (entschieden: so lassen, dokumentiert).
+//
 // Fehlerregeln: [DeletionOutcome].
 import '../backend/backend_errors.dart';
 import '../backend/outbox_sender.dart';
@@ -28,6 +39,11 @@ enum DeletionPhase {
 
   /// Backend gelöscht; es fehlt nur noch das lokale Aufräumen.
   backendDeleted,
+
+  /// Sitzung bzw. Bindung verloren, Löschung im Backend nicht bestätigt; es
+  /// fehlt nur noch das lokale Aufräumen. Eigener Wert, damit eine Wiederholung
+  /// oder ein Neustart daraus nicht „gelöscht“ macht.
+  deviceDetached,
 }
 
 abstract class DeletionMarkerStore {
@@ -49,9 +65,7 @@ class StoreDeletionMarkerStore implements DeletionMarkerStore {
   Future<DeletionPhase?> read() async {
     final String? raw = await _store.read(kDeletionStorageKey);
     if (raw == null) return null;
-    return raw == DeletionPhase.backendDeleted.name
-        ? DeletionPhase.backendDeleted
-        : DeletionPhase.requested;
+    return DeletionPhase.values.asNameMap()[raw] ?? DeletionPhase.requested;
   }
 
   @override
@@ -65,6 +79,11 @@ class StoreDeletionMarkerStore implements DeletionMarkerStore {
 enum DeletionOutcome {
   /// Alles gelöscht (Backend und lokal), Merkzeichen entfernt.
   done,
+
+  /// Die Sitzung ist verloren, das Gerät aufgeräumt, das Merkzeichen entfernt.
+  /// Ob im Backend gelöscht wurde, ist **nicht** bestätigt: neutraler Hinweis,
+  /// nie „gelöscht“.
+  deviceDetached,
 
   /// Sicher **nicht** gelöscht (Netz vor dem Senden, Server hat die Anfrage
   /// abgelehnt): Merkzeichen entfernt, nichts geändert. Dialog mit „Nochmal
@@ -80,6 +99,10 @@ enum DeletionOutcome {
   /// alten Zustand ist sinnlos: nur „Nochmal versuchen“ (setzt beim lokalen
   /// Aufräumen fort), RAM-Daten nicht mehr anzeigen.
   localFailure,
+
+  /// Wie [localFailure], aber nach verlorener Sitzung: Die Löschung im Backend
+  /// ist nicht bestätigt.
+  detachedLocalFailure,
 }
 
 /// Ergebnis der Prüfung beim Start.
@@ -90,7 +113,11 @@ enum DeletionResume {
   /// Unterbrochene Löschung wurde abgeschlossen.
   completed,
 
-  /// Wie [DeletionOutcome.localFailure].
+  /// Wie [DeletionOutcome.deviceDetached].
+  deviceDetached,
+
+  /// Wie [DeletionOutcome.localFailure] bzw.
+  /// [DeletionOutcome.detachedLocalFailure].
   localFailure,
 
   /// Merkzeichen `requested`, das Konto existiert noch: Löschung ist nicht
@@ -119,8 +146,9 @@ class AccountDeleter {
   /// in [DeletionOutcome].
   Future<DeletionOutcome> run() async {
     final DeletionPhase? phase = await marker.read();
-    if (phase == DeletionPhase.backendDeleted) {
-      return _finishLocally();
+    if (phase == DeletionPhase.backendDeleted ||
+        phase == DeletionPhase.deviceDetached) {
+      return _finishLocally(phase!);
     }
 
     await sender.pauseAndDrain();
@@ -129,9 +157,19 @@ class AccountDeleter {
     try {
       await withSessionRefresh<DeleteResult>(backend, backend.deleteMyData);
     } on BindingLostException {
-      // Konto existiert nicht mehr: bereits gelöscht = Erfolg.
+      // Keine Sitzung mehr: `delete_my_data` hat nicht geantwortet.
+      await marker.write(DeletionPhase.deviceDetached);
+      return _finishLocally(DeletionPhase.deviceDetached);
     } on BackendFailure catch (failure) {
-      if (_isCertainlyNotDeleted(failure)) {
+      // Ein früherer Versuch blieb unklar: Nur eine fachliche Ablehnung der
+      // Funktion (`rejected` mit SQLSTATE) klärt ihn. Offline, Anmeldung, eine
+      // Ablehnung davor (Gateway mit 403/404) und ein Abbruch oder eine
+      // Überlast (`server` mit 57014, 57P01, 53300, 40P01: die Funktion kam
+      // nicht zur Prüfung) sagen nichts über ihn.
+      final bool earlierUnclear =
+          phase == DeletionPhase.requested &&
+          !(failure.kind == FailureKind.rejected && failure.sqlState != null);
+      if (!earlierUnclear && _isCertainlyNotDeleted(failure)) {
         await marker.clear();
         sender.resume();
         return DeletionOutcome.notDeleted;
@@ -145,28 +183,32 @@ class AccountDeleter {
     }
 
     await marker.write(DeletionPhase.backendDeleted);
-    return _finishLocally();
+    return _finishLocally(DeletionPhase.backendDeleted);
   }
 
   /// Beim Start vor allem anderen aufrufen (Plan 8.10): schließt eine
   /// unterbrochene Löschung ab.
   Future<DeletionResume> resumeOnStart() async {
-    final DeletionPhase? phase = await marker.read();
+    DeletionPhase? phase = await marker.read();
     if (phase == null) return DeletionResume.none;
     if (phase == DeletionPhase.requested) {
       try {
-        await backend.fetchAccount();
+        // Mit Erneuerung: Ist die Sitzung oder die Bindung weg, räumt das Gerät
+        // auf, statt den Start dauerhaft zu sperren.
+        await withSessionRefresh<AccountInfo>(backend, backend.fetchAccount);
         return DeletionResume.accountStillExists;
       } on BindingLostException {
-        await marker.write(DeletionPhase.backendDeleted);
+        phase = DeletionPhase.deviceDetached;
+        await marker.write(phase);
       } on Object {
         return DeletionResume.unknown;
       }
     }
-    final DeletionOutcome outcome = await _finishLocally();
-    return outcome == DeletionOutcome.done
-        ? DeletionResume.completed
-        : DeletionResume.localFailure;
+    return switch (await _finishLocally(phase)) {
+      DeletionOutcome.done => DeletionResume.completed,
+      DeletionOutcome.deviceDetached => DeletionResume.deviceDetached,
+      _ => DeletionResume.localFailure,
+    };
   }
 
   /// Der Server hat geantwortet und die Funktion ist gescheitert (die
@@ -185,7 +227,13 @@ class AccountDeleter {
     }
   }
 
-  Future<DeletionOutcome> _finishLocally() async {
+  /// Räumt das Gerät auf. [phase] ([DeletionPhase.backendDeleted] oder
+  /// [DeletionPhase.deviceDetached]) bestimmt nur, was das Ergebnis zusagt.
+  Future<DeletionOutcome> _finishLocally(DeletionPhase phase) async {
+    final bool confirmed = phase == DeletionPhase.backendDeleted;
+    final DeletionOutcome failed = confirmed
+        ? DeletionOutcome.localFailure
+        : DeletionOutcome.detachedLocalFailure;
     try {
       await backend.signOut();
       await sender.discardAll();
@@ -193,14 +241,14 @@ class AccountDeleter {
         await eraser.eraseAll();
       }
     } on Object {
-      return DeletionOutcome.localFailure;
+      return failed;
     }
     // Als Letztes: erst jetzt gilt die Löschung als abgeschlossen.
     try {
       await marker.clear();
     } on Object {
-      return DeletionOutcome.localFailure;
+      return failed;
     }
-    return DeletionOutcome.done;
+    return confirmed ? DeletionOutcome.done : DeletionOutcome.deviceDetached;
   }
 }

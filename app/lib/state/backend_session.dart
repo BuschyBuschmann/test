@@ -125,6 +125,10 @@ enum BindingLostNotice {
 
   /// Zugang beendet (`access_deleted`).
   accessEnded,
+
+  /// „Alles löschen“ ohne Bestätigung des Servers: Die Sitzung war schon
+  /// verloren, nur das Gerät ist aufgeräumt ([DeletionOutcome.deviceDetached]).
+  deletionUnconfirmed,
 }
 
 enum FrameworkStatus {
@@ -137,16 +141,20 @@ enum FrameworkStatus {
   error,
 }
 
-/// „Alles löschen“ war nicht vollständig ([DeletionOutcome] außer `done`).
+/// „Alles löschen“ war nicht vollständig ([DeletionOutcome] außer `done` und
+/// `deviceDetached`).
 class DeletionIncompleteException implements DeletionHookFailure {
   const DeletionIncompleteException(this.outcome);
 
   final DeletionOutcome outcome;
 
-  /// [DeletionOutcome.localFailure]: das Konto ist im Backend gelöscht; der
+  /// Das Konto ist im Backend gelöscht ([DeletionOutcome.localFailure]) bzw.
+  /// für dieses Gerät verloren ([DeletionOutcome.detachedLocalFailure]); der
   /// Controller zeigt und schreibt den alten Zustand nicht mehr.
   @override
-  bool get dataGone => outcome == DeletionOutcome.localFailure;
+  bool get dataGone =>
+      outcome == DeletionOutcome.localFailure ||
+      outcome == DeletionOutcome.detachedLocalFailure;
 
   @override
   String toString() => 'DeletionIncompleteException($outcome)';
@@ -289,8 +297,8 @@ class BackendSession extends ChangeNotifier {
 
   BindingLostNotice _lostNotice = BindingLostNotice.none;
 
-  /// Der Hinweis „Du bist auf einem anderen Gerät angemeldet“ bzw. „Dein
-  /// Zugang wurde beendet“ steht aus, bis der Code-Start ihn gezeigt hat
+  /// Der Hinweis „Du bist auf einem anderen Gerät angemeldet“, „Dein Zugang
+  /// wurde beendet“ bzw. „Löschen nicht bestätigt“ steht aus, bis der Code-Start ihn gezeigt hat
   /// ([clearLostNotice]). Nur im Arbeitsspeicher.
   BindingLostNotice get lostNotice => _lostNotice;
 
@@ -458,6 +466,8 @@ class BackendSession extends ChangeNotifier {
       case DeletionResume.none:
       case DeletionResume.completed:
         break;
+      case DeletionResume.deviceDetached:
+        _lostNotice = BindingLostNotice.deletionUnconfirmed;
       case DeletionResume.accountStillExists:
         // Die Löschung ist nicht geschehen (das Konto besteht): Merkzeichen
         // entfernen, nichts ändern. Der Nutzer kann sie erneut anstoßen.
@@ -2380,8 +2390,12 @@ class BackendSession extends ChangeNotifier {
   }
 
   /// Der Sender meldet eine gelöste Bindung ([OutboxSender.onBindingLost]).
-  void onSenderBindingLost([BindingLostCause cause = BindingLostCause.other]) =>
-      unawaited(handleBindingLost(cause: cause));
+  /// Ohne bestehende Bindung (verspätete Antwort nach einer Löschung) gibt es
+  /// nichts aufzuräumen und nichts anzuzeigen (F2-10g).
+  void onSenderBindingLost([BindingLostCause cause = BindingLostCause.other]) {
+    if (!isBound) return;
+    unawaited(handleBindingLost(cause: cause));
+  }
 
   // -------------------------------------------------------------------------
   // Konto
@@ -2548,12 +2562,16 @@ class BackendSession extends ChangeNotifier {
   /// [DeletionIncompleteException], wenn nicht alles gelöscht ist; die
   /// Oberfläche zeigt dann den Dialog mit „Nochmal versuchen“.
   ///
+  /// `true`: Der Server hat die Löschung bestätigt. `false`: Die Sitzung war
+  /// verloren, nur das Gerät ist aufgeräumt; der Code-Start zeigt dann
+  /// [BindingLostNotice.deletionUnconfirmed] statt „Alle Daten sind gelöscht“.
+  ///
   /// Laufendes Framework-Laden wird vorher entwertet (es schreibt den
   /// Zwischenspeicher nicht mehr). Bei [DeletionOutcome.localFailure] ist das
   /// Konto gelöscht: Framework im Arbeitsspeicher verwerfen. Bei
   /// `notDeleted`/`unclear` bleibt alles; fehlt der Plan (Laden entwertet),
   /// wird er neu geladen (zeigt auch eine inzwischen gelöste Bindung).
-  Future<void> deleteEverything() async {
+  Future<bool> deleteEverything() async {
     _retryTimer?.cancel();
     _retryTimer = null;
     _invalidateLoads();
@@ -2561,7 +2579,9 @@ class BackendSession extends ChangeNotifier {
     final DeletionOutcome outcome = await deleter.run();
     switch (outcome) {
       case DeletionOutcome.done:
+      case DeletionOutcome.deviceDetached:
       case DeletionOutcome.localFailure:
+      case DeletionOutcome.detachedLocalFailure:
         _clearMemory();
         await _dropSession();
         await _dropDailyCheckup();
@@ -2572,8 +2592,16 @@ class BackendSession extends ChangeNotifier {
           unawaited(_ensureFrameworkQuietly());
         }
     }
-    if (outcome != DeletionOutcome.done) {
-      throw DeletionIncompleteException(outcome);
+    switch (outcome) {
+      case DeletionOutcome.done:
+        // Eine während der Löschung gemeldete gelöste Bindung ist überholt.
+        _lostNotice = BindingLostNotice.none;
+        return true;
+      case DeletionOutcome.deviceDetached:
+        _lostNotice = BindingLostNotice.deletionUnconfirmed;
+        return false;
+      default:
+        throw DeletionIncompleteException(outcome);
     }
   }
 

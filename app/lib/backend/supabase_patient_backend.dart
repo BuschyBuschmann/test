@@ -33,8 +33,34 @@ class SupabasePatientBackend implements PatientBackend {
   /// Zeitlimit je Bild (technischer Richtwert, Annahme).
   final Duration imageTimeout;
 
+  static const BackendFailure _noSession = BackendFailure(
+    FailureKind.auth,
+    message: 'no_session',
+  );
+
+  bool get _sessionGone => _client.auth.currentSession == null;
+
+  /// Aufruf mit der Patientensitzung (alles außer dem Einlösen).
   Future<T> _guard<T>(Future<T> Function() op) =>
-      guardBackend<T>(op, timeout: requestTimeout);
+      _withSession<T>(() => guardBackend<T>(op, timeout: requestTimeout));
+
+  /// Ohne Sitzung wäre jede Ablehnung falsch gedeutet (F2-10e M1): Scheitert die
+  /// Erneuerung endgültig (Konto nach einer Neubindung gelöscht; vorübergehende
+  /// Ablehnungen fängt `AuthRefreshGuard` ab), entfernt `gotrue` die
+  /// Sitzung selbst, und das Paket schickt die nächsten Anfragen still mit dem
+  /// öffentlichen Schlüssel; der Server antwortet `42501`. Das heißt nicht
+  /// „Eintrag abgelehnt“, sondern „nicht angemeldet“ ([FailureKind.auth]):
+  /// nichts verwerfen; [refreshSession] meldet danach `accountGone`. Eine
+  /// anonyme Sitzung lässt sich nicht wiederherstellen.
+  Future<T> _withSession<T>(Future<T> Function() run) async {
+    if (_sessionGone) throw _noSession;
+    try {
+      return await run();
+    } on BackendFailure catch (f) {
+      if (f.kind == FailureKind.rejected && _sessionGone) throw _noSession;
+      rethrow;
+    }
+  }
 
   Json _row(Object? r) => asJson(r, 'Zeile');
 
@@ -54,10 +80,8 @@ class SupabasePatientBackend implements PatientBackend {
 
   @override
   Future<RedeemResult> redeemInvitation(String normalizedCode) =>
-      _guard(() async {
-        if (_client.auth.currentSession == null) {
-          await _client.auth.signInAnonymously();
-        }
+      guardBackend<RedeemResult>(timeout: requestTimeout, () async {
+        if (_sessionGone) await _client.auth.signInAnonymously();
         final Object? answer = await _client.rpc(
           'redeem_invitation',
           params: <String, Object?>{'p_code': normalizedCode},
@@ -302,9 +326,11 @@ class SupabasePatientBackend implements PatientBackend {
 
   @override
   Future<Uint8List> downloadExerciseImage(String path) =>
-      guardBackend<Uint8List>(
-        () => _client.storage.from(kExerciseImageBucket).download(path),
-        timeout: imageTimeout,
+      _withSession<Uint8List>(
+        () => guardBackend<Uint8List>(
+          () => _client.storage.from(kExerciseImageBucket).download(path),
+          timeout: imageTimeout,
+        ),
       );
 
   // -------------------------------------------------------------------------
@@ -425,7 +451,9 @@ class SupabasePatientBackend implements PatientBackend {
     } on AuthRetryableFetchException {
       return SessionRefresh.unavailable;
     } on AuthException catch (e) {
-      return kAccountGoneAuthCodes.contains(e.code)
+      // Hat `gotrue` die Sitzung verworfen, ist sie nicht wiederherstellbar,
+      // auch wenn es den Code nicht lesen konnte (Antwort ohne API-Version).
+      return kAccountGoneAuthCodes.contains(e.code) || _sessionGone
           ? SessionRefresh.accountGone
           : SessionRefresh.unavailable;
     } on Exception {

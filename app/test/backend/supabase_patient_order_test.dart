@@ -12,6 +12,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../support/patient_client.dart';
+
 const Map<String, String> _json = <String, String>{
   'content-type': 'application/json',
 };
@@ -20,11 +22,8 @@ void main() {
   test('Behandler, Termine, Historie, Fragen, Phasen und Übungen: Richtung '
       'steht in jeder Abfrage', () async {
     final Map<String, String?> orders = <String, String?>{};
-    final SupabaseClient client = SupabaseClient(
-      'http://localhost',
-      'k',
-      authOptions: const AuthClientOptions(autoRefreshToken: false),
-      httpClient: MockClient((http.Request r) async {
+    final SupabaseClient client = await patientClient(
+      MockClient((http.Request r) async {
         final String table = r.url.pathSegments.last;
         orders[table] = r.url.queryParameters['order'];
         final Object body = switch (table) {

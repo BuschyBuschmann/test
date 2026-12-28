@@ -60,13 +60,15 @@ class _BoundStartGateState extends State<BoundStartGate> {
     // verlust gemeldet ist (dann führt das Tor selbst zum Code-Start).
     final bool deleting = controller.isDeleting || controller.isDataGone;
     final bool lost = session?.lostNotice != BindingLostNotice.none;
-    // Erfolg erkennt man am Hinweis „gelöscht“ im selben Frame; danach hat der
+    // Das Ende erkennt man am Hinweis „gelöscht“ bzw. „nicht bestätigt“ im
+    // selben Frame; danach hat der
     // Dialog den Stapel ersetzt, und ein späterer Bindungsverlust darf ihn
     // nicht ein zweites Mal ersetzen.
     if (!bound &&
         controller.isDeleting &&
         !controller.isDataGone &&
-        controller.startNotice == StartNotice.deleted) {
+        (controller.startNotice == StartNotice.deleted ||
+            controller.startNotice == StartNotice.deviceDetached)) {
       _deletionSucceeded = true;
     }
     if (bound || (lost && !_deletionSucceeded)) {

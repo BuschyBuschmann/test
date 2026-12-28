@@ -15,6 +15,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../support/patient_client.dart';
+
 const Map<String, String> _json = <String, String>{
   'content-type': 'application/json',
 };
@@ -28,16 +30,13 @@ void main() {
   http.Response json(http.Request r, Object body, {int status = 200}) =>
       http.Response(jsonEncode(body), status, headers: _json, request: r);
 
-  setUp(() {
+  setUp(() async {
     requests = <http.Request>[];
     onImages = (http.Request r) => json(r, <Object>[]);
     onStorage = (http.Request r) =>
         http.Response.bytes(<int>[9, 8, 7], 200, request: r);
-    final SupabaseClient client = SupabaseClient(
-      'http://localhost',
-      'k',
-      authOptions: const AuthClientOptions(autoRefreshToken: false),
-      httpClient: MockClient((http.Request r) async {
+    final SupabaseClient client = await patientClient(
+      MockClient((http.Request r) async {
         requests.add(r);
         if (r.url.path.startsWith('/storage/')) return onStorage(r);
         final String table = r.url.pathSegments.last;

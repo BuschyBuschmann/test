@@ -96,7 +96,11 @@ class _DeleteDialogState extends State<DeleteDialog> {
         _failed = true;
         _everFailed = true;
         // Im Backend-Modus nennt der Ausgang, was geschah (A11, V2-100).
-        _outcome = e is DeletionIncompleteException ? e.outcome : null;
+        // Bricht ein neuer Versuch ohne Ergebnis ab, gilt nach `dataGone` der
+        // vorige Ausgang weiter: Er weiß, ob der Server gelöscht hat.
+        _outcome = e is DeletionIncompleteException
+            ? e.outcome
+            : (controller.isDataGone ? _outcome : null);
       });
       return;
     }
@@ -105,7 +109,8 @@ class _DeleteDialogState extends State<DeleteDialog> {
     // mit der Route unter. Fehlt der Navigator, gibt es nichts zu ersetzen.
     if (!navigator.mounted) return;
     // Backend-Modus: der Code-Start beginnt bei Schritt 1 (er hebt die
-    // Schreibsperre und zeigt „Alle Daten sind gelöscht“); Demo: Onboarding.
+    // Schreibsperre und zeigt „Alle Daten sind gelöscht“ bzw. „Löschen nicht
+    // bestätigt“); Demo: Onboarding.
     if (backend) {
       AppRoutes.restartToCodeStart(navigator);
     } else {
@@ -114,7 +119,8 @@ class _DeleteDialogState extends State<DeleteDialog> {
   }
 
   /// Das Konto ist gelöscht, das lokale Aufräumen steht aus
-  /// ([DeletionOutcome.localFailure]): der Controller sperrt das Schreiben. Es
+  /// ([DeletionOutcome.localFailure], ohne Bestätigung
+  /// [DeletionOutcome.detachedLocalFailure]): der Controller sperrt das Schreiben. Es
   /// gibt keinen Weg zurück in den normalen Betrieb: „Schließen“ führt zur
   /// Startsperre (`StartGate`: „Löschen noch nicht abgeschlossen“), die das
   /// Aufräumen abschließt.
@@ -125,6 +131,7 @@ class _DeleteDialogState extends State<DeleteDialog> {
   bool get _dataGone =>
       _failed &&
       (_outcome == DeletionOutcome.localFailure ||
+          _outcome == DeletionOutcome.detachedLocalFailure ||
           (context
                   .getInheritedWidgetOfExactType<AppScope>()
                   ?.notifier
@@ -144,6 +151,7 @@ class _DeleteDialogState extends State<DeleteDialog> {
   String _errorText() => switch (_outcome) {
     DeletionOutcome.unclear => S.deleteErrorUnclear,
     DeletionOutcome.localFailure => S.deleteErrorLocal,
+    DeletionOutcome.detachedLocalFailure => S.deleteErrorDetachedLocal,
     null when _dataGone => S.deleteErrorLocal,
     DeletionOutcome.notDeleted => S.deleteErrorOffline,
     _ => S.deleteError,

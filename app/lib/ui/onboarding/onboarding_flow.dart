@@ -153,7 +153,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     // Vertrag: nach dem Neuaufbau des Onboardings, vor jeder Eingabe.
     c?.completeDeletion();
     final String? text = switch (widget.notice) {
-      StartNotice.none => null,
+      // `deviceDetached` gibt es nur im Backend-Modus (Code-Start).
+      StartNotice.none || StartNotice.deviceDetached => null,
       StartNotice.deleted => S.dataDeleted,
       StartNotice.unreadable => S.dataUnreadable,
     };

@@ -204,6 +204,8 @@ class ExerciseAssignSection extends StatelessWidget {
           : DateTime(have.year, have.month, have.day),
       firstDate: DateTime(today.year, today.month, today.day),
       lastDate: DateTime(today.year + 2, today.month, today.day),
+      // „Heute“-Markierung folgt der injizierten Uhr, nicht DateTime.now().
+      currentDate: DateTime(today.year, today.month, today.day),
     );
     if (picked == null) return;
     c.updateAssignment(

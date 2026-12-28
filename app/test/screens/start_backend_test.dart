@@ -188,6 +188,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text(S.startDeletionPending), findsNothing);
+    // Ob der Server gelöscht hat, ist offen: neutraler Hinweis (F2-10g).
+    expect(find.text(S.csDetachedTitle), findsOneWidget);
+    expect(find.text(S.csDetachedText), findsOneWidget);
+    expect(find.text(S.dataDeleted), findsNothing);
+    await tester.tap(find.text(S.csNext));
+    await tester.pumpAndSettle();
     expect(find.text(S.onboardingTitleLook), findsOneWidget);
     await disposeApp(tester);
   });

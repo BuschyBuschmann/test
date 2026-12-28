@@ -49,6 +49,20 @@ void main() {
     expect(supabaseImportOutsideBackend(lib), isEmpty);
   });
 
+  test('jeder Supabase-Start schützt die Sitzungserneuerung (F2-10g)', () {
+    final RegExp guarded = RegExp(
+      r'Supabase\.initialize\([^;]*httpClient:\s*AuthRefreshGuard\(',
+    );
+    int starts = 0;
+    for (final MapEntry<String, String> e in lib.entries) {
+      final String code = stripComments(e.value);
+      final int here = 'Supabase.initialize('.allMatches(code).length;
+      expect(guarded.allMatches(code).length, here, reason: e.key);
+      starts += here;
+    }
+    expect(starts, 2);
+  });
+
   test('keine Schlüsselmuster und keine festen Projekt-URLs im Code', () {
     expect(secretPatterns(lib), isEmpty);
   });

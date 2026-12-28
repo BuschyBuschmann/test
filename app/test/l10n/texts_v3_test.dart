@@ -336,6 +336,16 @@ void main() {
     });
   });
 
+  test('Löschen ohne Bestätigung sagt keine Löschung zu (F2-10g)', () {
+    expect(
+      S.csDetachedText,
+      'Dieses Gerät ist nicht mehr verbunden, die Daten hier wurden entfernt. '
+      'Ob beim Physio-Zugang alles gelöscht ist, konnten wir nicht bestätigen.',
+    );
+    expect(S.deleteErrorDetachedLocal, isNot(contains('gelöscht')));
+    expect(S.csLostOtherText, contains('wurden nicht übertragen'));
+  });
+
   group('Textregeln (UI-V3-64)', () {
     final String source = File('lib/l10n/strings_de.dart').readAsStringSync();
 

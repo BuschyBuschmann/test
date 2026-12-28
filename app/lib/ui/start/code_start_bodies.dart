@@ -6,6 +6,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../l10n/strings_de.dart';
+import '../../state/backend_session.dart' show BindingLostNotice;
 import '../../theme/cura_colors.dart';
 import '../../theme/cura_icons.dart';
 import '../../theme/cura_metrics.dart';
@@ -143,21 +144,30 @@ class ReboundBody extends StatelessWidget {
   }
 }
 
-/// Neuanmeldung auf dem alten Gerät bzw. Zugang beendet (A4).
-class LostBody extends StatelessWidget {
-  const LostBody({super.key, required this.ended});
+/// Überschrift der Hinweisseite zu [notice].
+String lostTitle(BindingLostNotice notice) => switch (notice) {
+  BindingLostNotice.accessEnded => S.csLostEndedTitle,
+  BindingLostNotice.deletionUnconfirmed => S.csDetachedTitle,
+  _ => S.csLostOtherTitle,
+};
 
-  final bool ended;
+/// Neuanmeldung auf dem alten Gerät, Zugang beendet (A4) bzw. Löschen ohne
+/// Bestätigung des Servers (F2-10g).
+class LostBody extends StatelessWidget {
+  const LostBody({super.key, required this.notice});
+
+  final BindingLostNotice notice;
 
   @override
   Widget build(BuildContext context) {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     return CuraCard(
-      child: Text(
-        ended ? S.csLostEndedText : S.csLostOtherText,
-        style: t.body.copyWith(color: c.text1),
-      ),
+      child: Text(switch (notice) {
+        BindingLostNotice.accessEnded => S.csLostEndedText,
+        BindingLostNotice.deletionUnconfirmed => S.csDetachedText,
+        _ => S.csLostOtherText,
+      }, style: t.body.copyWith(color: c.text1)),
     );
   }
 }

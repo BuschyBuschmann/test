@@ -591,6 +591,66 @@ void main() {
       await disposeApp(tester);
     });
 
+    testWidgets('Sitzung schon verloren: Hinweisseite „nicht bestätigt“, '
+        'genau ein Code-Start, nie „gelöscht“ (F2-10g)', (
+      WidgetTester tester,
+    ) async {
+      await openDelete(tester);
+      r.backend.sessionGone = true;
+      await tester.tap(find.text(S.deleteConfirm));
+      for (
+        int i = 0;
+        i < 40 && find.byType(CodeStartFlow).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      final Element first = tester.element(find.byType(CodeStartFlow));
+      await workWithSnackbar(tester);
+      expect(r.backend.deleted, isFalse);
+      // Derselbe Code-Start: Das Tor dahinter ersetzt den Stapel nicht noch
+      // einmal.
+      expect(tester.element(find.byType(CodeStartFlow)), same(first));
+      expect(find.text(S.csDetachedTitle), findsOneWidget);
+      expect(find.text(S.csDetachedText), findsOneWidget);
+      expect(find.text(S.dataDeleted), findsNothing);
+      expect(r.controller.isDeleting, isFalse);
+      await tapText(tester, S.csNext);
+      expect(find.text(S.csDetachedTitle), findsNothing);
+      expect(find.text(S.onboardingTitleLook), findsOneWidget);
+      expect(find.text(S.dataDeleted), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('Sitzung verloren und lokaler Fehler: Text ohne „auf dem '
+        'Server gelöscht“, auch nach einem Abbruch (F2-10g)', (
+      WidgetTester tester,
+    ) async {
+      await openDelete(tester);
+      r.backend.sessionGone = true;
+      r.kv.failRemoveKey = kFrameworkStorageKey;
+      await tapText(tester, S.deleteConfirm);
+      expect(find.text(S.deleteErrorDetachedLocal), findsOneWidget);
+      expect(find.text(S.deleteErrorLocal), findsNothing);
+      expect(find.text(S.deleteClose), findsOneWidget);
+      expect(r.controller.isDataGone, isTrue);
+      r.kv.failReadKey = kDeletionStorageKey;
+      await tester.tap(find.text(S.retry));
+      await workWithSnackbar(tester);
+      expect(find.text(S.deleteErrorDetachedLocal), findsOneWidget);
+      // Aufräumen gelingt über die Startsperre: weiter nur neutral.
+      r.kv
+        ..failReadKey = null
+        ..failRemoveKey = null;
+      await tapText(tester, S.deleteClose);
+      expect(find.text(S.csDetachedTitle), findsOneWidget);
+      expect(find.text(S.dataDeleted), findsNothing);
+      await disposeApp(tester);
+    });
+
     testWidgets('lokaler Fehler: Schließen führt zur Startsperre, '
         'sie schließt das Aufräumen ab', (WidgetTester tester) async {
       await openDelete(tester);

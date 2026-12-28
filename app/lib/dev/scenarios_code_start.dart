@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/strings_de.dart';
 import '../logic/manny_look.dart';
+import '../state/backend_session.dart' show BindingLostNotice;
 import '../ui/components/cura_buttons.dart';
 import '../ui/data_sheet/delete_dialog.dart';
 import '../ui/routes/cura_dialog_route.dart';
@@ -168,11 +169,11 @@ Widget _rebound({String? lookLine}) => CodeStartFrame(
   body: ReboundBody(lookLine: lookLine),
 );
 
-Widget _lost({required bool ended}) => CodeStartFrame(
-  title: ended ? S.csLostEndedTitle : S.csLostOtherTitle,
+Widget _lost(BindingLostNotice notice) => CodeStartFrame(
+  title: lostTitle(notice),
   primaryLabel: S.csNext,
   onPrimary: _noop,
-  body: LostBody(ended: ended),
+  body: LostBody(notice: notice),
 );
 
 /// Szenario ohne Seitengerüst (Dialoge): keine Primärleiste, kein Kopf.
@@ -258,9 +259,17 @@ final List<Scenario> kCodeStartScenarios = <Scenario>[
   ),
   _page(
     'cs-lost-other',
-    (BuildContext c, ScenarioEnv e) => _lost(ended: false),
+    (BuildContext c, ScenarioEnv e) => _lost(BindingLostNotice.otherDevice),
   ),
-  _page('cs-lost-ended', (BuildContext c, ScenarioEnv e) => _lost(ended: true)),
+  _page(
+    'cs-lost-unconfirmed',
+    (BuildContext c, ScenarioEnv e) =>
+        _lost(BindingLostNotice.deletionUnconfirmed),
+  ),
+  _page(
+    'cs-lost-ended',
+    (BuildContext c, ScenarioEnv e) => _lost(BindingLostNotice.accessEnded),
+  ),
   _page(
     'cs-consent',
     (BuildContext c, ScenarioEnv e) => _consent(),
@@ -297,6 +306,11 @@ final List<Scenario> kCodeStartScenarios = <Scenario>[
     'cs-delete-local',
     (BuildContext c, ScenarioEnv e) =>
         _deleteDialog(error: S.deleteErrorLocal, closeOnly: true),
+  ),
+  _dialog(
+    'cs-delete-detached-local',
+    (BuildContext c, ScenarioEnv e) =>
+        _deleteDialog(error: S.deleteErrorDetachedLocal, closeOnly: true),
   ),
   _dialog(
     'cs-decline-dialog',

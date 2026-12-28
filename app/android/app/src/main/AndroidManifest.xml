@@ -1,6 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Release-Builds brauchen die Berechtigung hier; Debug und Profile
+         bringen sie in ihren eigenen Manifesten mit. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Kein Backup und kein Gerätetransfer: lokal liegen Gesundheitsdaten und
+         die Sitzung. Ab Android 12 gilt für den Gerätetransfer nicht mehr
+         allowBackup, sondern dataExtractionRules. -->
     <application
         android:label="CuraOne"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

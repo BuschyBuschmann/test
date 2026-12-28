@@ -94,7 +94,11 @@ BackendFailure failureFromAuth(AuthException e) {
   FailureKind kind;
   if (e is AuthRetryableFetchException) {
     kind = FailureKind.unreachable;
-  } else if (e is AuthSessionMissingException || e is AuthInvalidJwtException) {
+  } else if (e is AuthSessionMissingException ||
+      e is AuthInvalidJwtException ||
+      kAccountGoneAuthCodes.contains(e.code)) {
+    // Auch HTTP 400 `refresh_token_not_found` vor einer Datenanfrage: Die
+    // Sitzung ist weg, die Anfrage selbst wurde nie abgelehnt (F2-10e M1).
     kind = FailureKind.auth;
   } else if (http != null) {
     kind = _kindOfHttp(http);
@@ -108,7 +112,8 @@ BackendFailure failureFromAuth(AuthException e) {
 /// des Servers wird **nie** übernommen (er kann Dateipfade nennen); stattdessen
 /// ein fester Schlüssel: `storage_too_large` (413), `storage_type` (415 bzw.
 /// MIME-Typ), `not_allowed` (403, Richtlinie), `storage_not_found` (404), sonst
-/// `storage_error`. Ohne Statuscode: unklar ([FailureKind.timeout]).
+/// `storage_error`. Ohne Statuscode: unklar ([FailureKind.timeout]), außer die
+/// Verbindung kam sicher nicht zustande ([isCertainlyUnsent]).
 BackendFailure failureFromStorage(StorageException e) {
   int? http = int.tryParse(e.statusCode ?? '');
   // Beim Download reicht das Storage-Paket den JSON-Körper nur als Text durch
@@ -172,7 +177,12 @@ BackendFailure failureFromStorage(StorageException e) {
     );
   }
   if (http == null) {
-    return const BackendFailure(FailureKind.timeout, message: 'storage_error');
+    return BackendFailure(
+      isCertainlyUnsent(e.message)
+          ? FailureKind.unreachable
+          : FailureKind.timeout,
+      message: 'storage_error',
+    );
   }
   return BackendFailure(
     _kindOfHttp(http),
@@ -220,11 +230,47 @@ bool _isUnusableJwt(String lowerText) =>
     lowerText.contains('invalid compact jws') ||
     lowerText.contains('signature verification failed');
 
+/// Scheiterte schon der Verbindungsaufbau, die Anfrage ging also sicher nie
+/// hinaus (F2-10e M2)? [text] ist `toString()` der Ausnahme: `dart:io` ist hier
+/// nicht erlaubt (Web), und Auth- und Storage-Paket geben nur den Text weiter.
+///
+/// Auf iOS und Android meldet `package:http` einen gescheiterten Aufbau als
+/// `ClientException with SocketException: …`, einen Abbruch nach dem Absenden
+/// (Verbindung zurückgesetzt, Antwort unvollständig) dagegen ohne
+/// `SocketException`. „Network is unreachable“ und „No route to host“ kann das
+/// System auch auf einer bestehenden Verbindung melden; sie zählen deshalb nur
+/// zusammen mit `SocketException` und nie bei `Read failed`/`Write failed`.
+/// Im Zweifel `false` (unklar).
+///
+/// Grenze im Web: `fetch` meldet für jeden Netzfehler nur „Failed to fetch“
+/// (bzw. „NetworkError …“, „Load failed“), egal ob vor oder nach dem Absenden.
+/// Dort bleibt offline deshalb [FailureKind.timeout], also unklar.
+bool isCertainlyUnsent(String text) {
+  final String t = _withoutUri(text);
+  if (t.contains('Read failed') || t.contains('Write failed')) return false;
+  if (t.contains('Failed host lookup') || t.contains('Connection refused')) {
+    return true;
+  }
+  return t.contains('SocketException') &&
+      (t.contains('Connection failed') ||
+          t.contains('Network is unreachable') ||
+          t.contains('No route to host'));
+}
+
+/// [text] ohne die von `package:http` angehängte Adresse: Sie kann Eingaben und
+/// Dateipfade enthalten (weder auswerten noch in die Meldung übernehmen).
+String _withoutUri(String text) {
+  final int uri = text.indexOf(RegExp(r',\s*uri\s*='));
+  return uri < 0 ? text : text.substring(0, uri);
+}
+
 /// Führt [operation] aus und bildet jede Exception auf [BackendFailure] ab.
-/// [BindingLostException] und [BackendFailure] bleiben unverändert. Unbekannte
+/// [BindingLostException] und [BackendFailure] bleiben unverändert. Übrige
 /// Ausnahmen (Netzwerkfehler der Plattform, die nur im jeweiligen Paket
-/// bekannt sind) gelten als [FailureKind.timeout]: unklar und wiederholbar,
-/// niemals „sicher nicht passiert“ und niemals verwerfbar.
+/// bekannt sind): [FailureKind.unreachable] nur bei sicher gescheitertem
+/// Verbindungsaufbau ([isCertainlyUnsent]), sonst [FailureKind.timeout]:
+/// unklar und wiederholbar, niemals „sicher nicht passiert“ und niemals
+/// verwerfbar.
 Future<T> guardBackend<T>(
   Future<T> Function() operation, {
   required Duration timeout,
@@ -249,15 +295,27 @@ Future<T> guardBackend<T>(
       message: 'unreadable: ${e.message}',
     );
   } on Exception catch (e) {
-    throw BackendFailure(FailureKind.timeout, message: e.toString());
+    final String text = _withoutUri(e.toString());
+    throw BackendFailure(
+      isCertainlyUnsent(text) ? FailureKind.unreachable : FailureKind.timeout,
+      message: text,
+    );
   }
 }
 
-/// Codes von GoTrue, bei denen das Konto bzw. die Sitzung nicht mehr
-/// existiert (Plan 8.11: Sitzungserneuerung scheitert, weil das Konto weg ist).
-/// Gegen den echten Stack zu bestätigen (X2-8).
+/// Codes von GoTrue, nach denen die Sitzung endgültig zu Ende ist (Plan 8.11:
+/// Sitzungserneuerung scheitert, weil es das Konto oder die Sitzung nicht mehr
+/// gibt). Nur diese beenden die Patientensitzung (`AuthRefreshGuard`).
+/// `refresh_token_not_found` (HTTP 400) ist am lokalen Stack bestätigt (F2-10e,
+/// Neubindung), die übrigen sind Annahme. Sie beweisen **nicht**, dass die Daten
+/// des Patienten gelöscht sind (`AccountDeleter`).
+///
+/// Bewusst nicht dabei: `refresh_token_already_used` (Wettlauf zweier
+/// Erneuerungen oder verlorene Antwort) und `user_banned` (aufhebbar): Das Konto
+/// besteht, nichts darf verworfen werden.
 const Set<String> kAccountGoneAuthCodes = <String>{
   'user_not_found',
   'session_not_found',
+  'session_expired',
   'refresh_token_not_found',
 };

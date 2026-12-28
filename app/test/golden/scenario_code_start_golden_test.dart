@@ -25,6 +25,7 @@ void main() {
       'cs-rebound',
       'cs-rebound-look',
       'cs-lost-other',
+      'cs-lost-unconfirmed',
       'cs-lost-ended',
       'cs-consent',
       'cs-consent-error',
@@ -40,6 +41,7 @@ void main() {
       'cs-delete-offline',
       'cs-delete-unclear',
       'cs-delete-local',
+      'cs-delete-detached-local',
       'cs-decline-dialog',
     ]) {
       scenarioGolden(
@@ -60,11 +62,13 @@ void main() {
       'cs-consent-sending',
       'cs-rebound',
       'cs-lost-other',
+      'cs-lost-unconfirmed',
       'cs-lost-ended',
       'cs-delete-dialog',
       'cs-delete-offline',
       'cs-delete-unclear',
       'cs-delete-local',
+      'cs-delete-detached-local',
       'cs-decline-dialog',
     ]) {
       final bool loops = id == 'cs-consent-sending';

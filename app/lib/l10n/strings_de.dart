@@ -649,9 +649,20 @@ abstract final class S {
   /// Neuanmeldung, altes Gerät (A4).
   static const String csLostOtherTitle =
       'Du bist auf einem anderen Gerät angemeldet';
+
+  /// Der Satz zu nicht gesendeten Einträgen: vom Nutzer freigegeben 2026-12-28.
   static const String csLostOtherText =
       'Die Daten auf diesem Gerät wurden gelöscht, auch dein Chat mit Manny. '
+      'Einträge, die du hier ohne Verbindung gemacht hast und die noch nicht '
+      'gesendet waren, wurden nicht übertragen. '
       'Um hier weiterzumachen, brauchst du einen neuen Code von deinem Physio.';
+
+  /// „Alles löschen“, aber die Sitzung war schon verloren: Der Server hat die
+  /// Löschung nicht bestätigt; Titel und Text vom Nutzer freigegeben 2026-12-28.
+  static const String csDetachedTitle = 'Löschen nicht bestätigt';
+  static const String csDetachedText =
+      'Dieses Gerät ist nicht mehr verbunden, die Daten hier wurden entfernt. '
+      'Ob beim Physio-Zugang alles gelöscht ist, konnten wir nicht bestätigen.';
   static const String csLostEndedTitle = 'Dein Zugang wurde beendet';
   static const String csLostEndedText =
       'Die Daten auf diesem Gerät wurden gelöscht. Brauchst du wieder Zugang, '
@@ -716,6 +727,12 @@ abstract final class S {
       'Verbindung und versuche es noch einmal.';
   static const String deleteErrorLocal =
       'Auf dem Server ist alles gelöscht. Auf diesem Gerät konnte nicht alles '
+      'entfernt werden. Versuch es nochmal.';
+
+  /// Wie [deleteErrorLocal], aber ohne Bestätigung des Servers; vom Nutzer
+  /// freigegeben 2026-12-28.
+  static const String deleteErrorDetachedLocal =
+      'Dieses Gerät ist nicht mehr verbunden, aber es konnte nicht alles '
       'entfernt werden. Versuch es nochmal.';
   static const String deleteErrorOffline =
       'Ohne Verbindung kannst du nichts löschen. Verbinde dich und versuche '

@@ -292,6 +292,82 @@ void main() {
     });
   });
 
+  group('F2-10e: Verbindungsfehler', () {
+    test('sicher nie abgeschickt', () {
+      for (final String t in <String>[
+        "ClientException with SocketException: Failed host lookup: 'x' "
+            '(OS Error: No address associated with hostname, errno = 7), '
+            'uri=https://x/rest/v1/rpc/delete_my_data',
+        'SocketException: Connection refused (OS Error: Connection refused, '
+            'errno = 111), address = x, port = 443',
+        'ClientException with SocketException: Connection failed (OS Error: '
+            'Network is unreachable, errno = 101), address = x, port = 443, '
+            'uri=https://x/',
+        'SocketException: No route to host (OS Error: No route to host, '
+            'errno = 113), address = x, port = 443',
+      ]) {
+        expect(isCertainlyUnsent(t), isTrue, reason: t);
+      }
+    });
+
+    test('unklar: nach dem Absenden, im Web oder unbekannt', () {
+      for (final String t in <String>[
+        'ClientException: Connection reset by peer, uri=https://x/',
+        'ClientException: Connection closed before full header was received, '
+            'uri=https://x/',
+        'ClientException: Connection closed while receiving data, uri=https://x',
+        // System meldet es auf einer bestehenden Verbindung.
+        'ClientException: Network is unreachable, uri=https://x/',
+        'ClientException with SocketException: Write failed (OS Error: No route '
+            'to host, errno = 113), address = x, port = 443, uri=https://x/',
+        'SocketException: Connection timed out (OS Error: Connection timed out, '
+            'errno = 110), address = x, port = 443',
+        // Web
+        'ClientException: Failed to fetch, uri=https://x/',
+        'ClientException: NetworkError when attempting to fetch resource., '
+            'uri=https://x/',
+        'ClientException: Load failed, uri=https://x/',
+        // Nutzereingabe in der Adresse
+        'ClientException: Failed to fetch, uri=https://x/?q=Connection refused',
+        '',
+      ]) {
+        expect(isCertainlyUnsent(t), isFalse, reason: t);
+      }
+    });
+
+    test('Storage: Verbindungsfehler ohne Status', () {
+      expect(
+        failureFromStorage(
+          const StorageException(
+            "ClientException with SocketException: Failed host lookup: 'x'",
+            statusCode: '_ClientSocketException',
+          ),
+        ).kind,
+        FailureKind.unreachable,
+      );
+      expect(
+        failureFromStorage(
+          const StorageException(
+            'ClientException: Connection reset by peer',
+            statusCode: 'ClientException',
+          ),
+        ).kind,
+        FailureKind.timeout,
+      );
+    });
+
+    test('Erneuerung: Konto weg (400) → auth, nicht abgelehnt', () {
+      for (final String c in kAccountGoneAuthCodes) {
+        expect(
+          failureFromAuth(AuthApiException('x', statusCode: '400', code: c))
+              .kind,
+          FailureKind.auth,
+          reason: c,
+        );
+      }
+    });
+  });
+
   test('requestMayHaveReachedServer', () {
     expect(
       const BackendFailure(FailureKind.unreachable).requestMayHaveReachedServer,

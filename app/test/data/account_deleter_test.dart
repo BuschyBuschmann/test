@@ -153,6 +153,59 @@ void main() {
       expect(await r.marker.read(), DeletionPhase.requested);
     });
 
+    test('unklar, dann offline: der erste Versuch bleibt ungeklärt '
+        '(F2-10e)', () async {
+      final Rig r = Rig();
+      r.backend.deleteError = const BackendFailure(FailureKind.timeout);
+      expect(await r.deleter.run(), DeletionOutcome.unclear);
+      r.backend.deleteError = const BackendFailure(FailureKind.unreachable);
+      expect(await r.deleter.run(), DeletionOutcome.unclear);
+      expect(await r.marker.read(), DeletionPhase.requested);
+      // Eine Antwort der Funktion klärt ihn: nichts gelöscht.
+      r.backend.deleteError = const BackendFailure(
+        FailureKind.rejected,
+        sqlState: '42501',
+      );
+      expect(await r.deleter.run(), DeletionOutcome.notDeleted);
+      expect(await r.marker.read(), isNull);
+    });
+
+    test('unklar, dann Ablehnung ohne SQLSTATE (Gateway 403/404): bleibt '
+        'unklar (F2-10g MINOR 2)', () async {
+      for (final int http in <int>[403, 404]) {
+        final Rig r = Rig();
+        r.backend.deleteError = const BackendFailure(FailureKind.timeout);
+        expect(await r.deleter.run(), DeletionOutcome.unclear);
+        r.backend.deleteError = BackendFailure(
+          FailureKind.rejected,
+          httpStatus: http,
+        );
+        expect(await r.deleter.run(), DeletionOutcome.unclear);
+        expect(await r.marker.read(), DeletionPhase.requested);
+        // Ohne früheren unklaren Versuch ist dieselbe Antwort eindeutig.
+        await r.marker.clear();
+        expect(await r.deleter.run(), DeletionOutcome.notDeleted);
+      }
+    });
+
+    test('unklar, dann Abbruch/Überlast der Datenbank (server mit SQLSTATE): '
+        'bleibt unklar (F2-10h MINOR 1)', () async {
+      for (final String state in <String>['57014', '57P01', '53300', '40P01']) {
+        final Rig r = Rig();
+        r.backend.deleteError = const BackendFailure(FailureKind.timeout);
+        expect(await r.deleter.run(), DeletionOutcome.unclear);
+        r.backend.deleteError = BackendFailure(
+          FailureKind.server,
+          sqlState: state,
+        );
+        expect(await r.deleter.run(), DeletionOutcome.unclear, reason: state);
+        expect(await r.marker.read(), DeletionPhase.requested);
+        // Ohne früheren unklaren Versuch ist derselbe Abbruch eindeutig.
+        await r.marker.clear();
+        expect(await r.deleter.run(), DeletionOutcome.notDeleted);
+      }
+    });
+
     test('Wiederholung nach unklarem Ergebnis ist idempotent', () async {
       final Rig r = Rig();
       r.backend.deleteError = const BackendFailure(FailureKind.timeout);
@@ -183,12 +236,40 @@ void main() {
     expect(calls, 1);
   });
 
-  test('Sitzungserneuerung scheitert, weil das Konto weg ist: bereits gelöscht = Erfolg', () async {
+  test('Sitzungserneuerung scheitert, weil das Konto weg ist: aufgeräumt, aber keine Löschzusage (F2-10g)', () async {
     final Rig r = Rig();
     r.backend.deleteError = const BackendFailure(FailureKind.auth);
     r.backend.refreshResult = SessionRefresh.accountGone;
-    expect(await r.deleter.run(), DeletionOutcome.done);
+    expect(await r.deleter.run(), DeletionOutcome.deviceDetached);
+    expect(r.backend.deleted, isFalse);
     expect(r.log.length, 2);
+    expect(await r.marker.read(), isNull);
+  });
+
+  test(
+    'Server meldet already_deleted: bleibt Erfolg (Planregel 8.10)',
+    () async {
+      final Rig r = Rig();
+      r.backend.deleteResult = DeleteResult.alreadyDeleted;
+      expect(await r.deleter.run(), DeletionOutcome.done);
+    },
+  );
+
+  test('Sitzung weg und lokaler Fehler: Wiederholung und Neustart machen '
+      'daraus nie „gelöscht“ (F2-10g)', () async {
+    final Rig r = Rig();
+    r.backend.sessionGone = true;
+    r.second.fail = true;
+    expect(await r.deleter.run(), DeletionOutcome.detachedLocalFailure);
+    expect(await r.marker.read(), DeletionPhase.deviceDetached);
+    expect(await r.deleter.resumeOnStart(), DeletionResume.localFailure);
+    expect(await r.marker.read(), DeletionPhase.deviceDetached);
+    r.second.fail = false;
+    expect(await r.deleter.run(), DeletionOutcome.deviceDetached);
+    expect(await r.marker.read(), isNull);
+
+    await r.marker.write(DeletionPhase.deviceDetached);
+    expect(await r.deleter.resumeOnStart(), DeletionResume.deviceDetached);
     expect(await r.marker.read(), isNull);
   });
 
@@ -255,12 +336,12 @@ void main() {
     });
 
     test(
-      'requested und Konto existiert nicht mehr: Löschung abschließen',
+      'requested und keine Bindung mehr: aufräumen, keine Löschzusage',
       () async {
         final Rig r = Rig();
         await r.marker.write(DeletionPhase.requested);
         r.backend.bound = false;
-        expect(await r.deleter.resumeOnStart(), DeletionResume.completed);
+        expect(await r.deleter.resumeOnStart(), DeletionResume.deviceDetached);
         expect(await r.marker.read(), isNull);
       },
     );
@@ -276,6 +357,17 @@ void main() {
         );
         expect(await r.marker.read(), DeletionPhase.requested);
         expect(r.log, isEmpty);
+      },
+    );
+
+    test(
+      'requested und Sitzung weg: aufräumen, keine Löschzusage (F2-10g)',
+      () async {
+        final Rig r = Rig();
+        await r.marker.write(DeletionPhase.requested);
+        r.backend.sessionGone = true;
+        expect(await r.deleter.resumeOnStart(), DeletionResume.deviceDetached);
+        expect(await r.marker.read(), isNull);
       },
     );
 
