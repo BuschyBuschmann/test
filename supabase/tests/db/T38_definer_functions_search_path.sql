@@ -10,10 +10,11 @@ SELECT t.is((SELECT string_agg(p.oid::regprocedure::text, ', ') FROM pg_proc p J
 SELECT t.ok((SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname IN ('public', 'app') AND p.prosecdef) >= 25,
             'Katalogabfrage erfasst alle Definer-Funktionen (mindestens 25)');
 SELECT t.is((SELECT string_agg(p.oid::regprocedure::text, ', ') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-              WHERE n.nspname IN ('public', 'app') AND NOT p.prosecdef AND p.proname NOT IN ('utc_now', 'utc_today')), NULL,
-            'alle Funktionen ausser der Uhr sind Definer');
-SELECT t.ok((SELECT bool_and('search_path=""' = ANY (p.proconfig)) FROM pg_proc p WHERE p.oid IN ('app.utc_now()'::regprocedure, 'app.utc_today()'::regprocedure)),
-            'auch die Uhr-Funktionen haben search_path = ''''');
+              WHERE n.nspname IN ('public', 'app') AND NOT p.prosecdef AND p.proname NOT IN ('utc_now', 'utc_today', 'before_user_created')), NULL,
+            'alle Funktionen ausser der Uhr und dem Auth-Hook (Migration 13) sind Definer');
+SELECT t.ok((SELECT bool_and('search_path=""' = ANY (p.proconfig)) FROM pg_proc p WHERE p.oid IN ('app.utc_now()'::regprocedure, 'app.utc_today()'::regprocedure,
+                                                                                                      'app.before_user_created(jsonb)'::regprocedure)),
+            'auch die Uhr-Funktionen und der Auth-Hook haben search_path = ''''');
 -- Schatten-Objekt: eine Tabelle public.physios-Ersatz im Suchpfad des Aufrufers wirkt nicht
 CREATE SCHEMA evil;
 CREATE TABLE evil.physios (id uuid, practice_id uuid);

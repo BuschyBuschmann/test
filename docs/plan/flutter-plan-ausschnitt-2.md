@@ -1076,7 +1076,7 @@ Spalte „blockiert“: welche Lieferung ohne Entscheidung nicht abgeschlossen w
 | Nr. | Schritt | Zweck | Risiko | vor |
 |---|---|---|---|---|
 | X2-1 | Supabase-Projekt in EU-Region anlegen | Backend | Kosten; Pausieren im kostenlosen Tarif | Live-Betrieb |
-| X2-2 | Auth: E-Mail/Passwort an, Registrierung aus, anonyme Anmeldung an, Ratenbegrenzung prüfen, optional Captcha | Zugang | offene Registrierung bei Fehlkonfiguration | Live-Betrieb |
+| X2-2 | Auth: E-Mail/Passwort an, Registrierung an (sonst keine anonyme Anmeldung) und stattdessen Hook „Before User Created“ (X2-HOOK, Migration 13) gegen E-Mail-Selbstregistrierung, „Confirm email“ an, anonyme Anmeldung an, Ratenbegrenzung prüfen, optional Captcha | Zugang | offene Registrierung bei Fehlkonfiguration | Live-Betrieb |
 | X2-3 | `supabase link --project-ref <ref>`, `supabase db push` – je Lieferung nach DB-Tests und Sicherheitsreview | Schema live | offene Daten bei Fehlern | je Lieferung |
 | X2-4 | Seed remote (`… --target remote --confirm-remote`) | Testdaten | löscht Testdaten | Präsentation |
 | X2-5 | `app/config/supabase.local.json` füllen | Konfiguration | – | Live-Betrieb |

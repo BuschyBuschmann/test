@@ -953,6 +953,136 @@ void main() {
     });
   });
 
+  group('Storage-Fehler (echter Stack)', () {
+    BackendFailure of(String message, String? status, [String? error]) =>
+        failureFromStorage(
+          StorageException(message, statusCode: status, error: error),
+        );
+
+    test('Download fehlender Datei: 400 mit JSON-Körper -> nicht gefunden', () {
+      final BackendFailure f = of(
+        '{"statusCode":"404","error":"not_found","message":"Object not found"}',
+        '400',
+      );
+      expect(f.hasMessage('storage_not_found'), isTrue);
+      expect(f.httpStatus, 404);
+      final BackendFailure g = of(
+        '{"statusCode":"404","error":"Not Found","message":"pr1/e1/x.jpg"}',
+        '400',
+      );
+      expect(g.hasMessage('storage_not_found'), isTrue);
+      expect(g.toString(), isNot(contains('pr1/e1')));
+    });
+
+    test('abgelaufenes JWT (403) -> Sitzung abgelaufen', () {
+      final BackendFailure f = of('"exp" claim timestamp check failed', '403');
+      expect(f.kind, FailureKind.auth);
+      expect(f.hasMessage('storage_unauthorized'), isTrue);
+    });
+
+    // Download: `noResolveJson`, die Meldung ist der rohe JSON-Körper.
+    String raw(Object? status, String error, String message) =>
+        jsonEncode(<String, Object?>{
+          'statusCode': status,
+          'error': error,
+          'message': message,
+        });
+
+    test('abgelaufenes JWT beim Download: 400 mit maskiertem Rohkörper', () {
+      const String body =
+          r'{"statusCode":"403","error":"Unauthorized",'
+          r'"message":"\"exp\" claim timestamp check failed"}';
+      expect(body, contains(r'\"exp\" claim'));
+      for (final String status in <String>['400', '403']) {
+        final BackendFailure f = of(body, status);
+        expect(f.kind, FailureKind.auth, reason: status);
+        expect(f.message, 'storage_unauthorized');
+        expect(f.toString(), isNot(contains('claim')));
+      }
+    });
+
+    test('unbrauchbares JWT (kein JWS, falsche Signatur) -> Anmeldefehler', () {
+      for (final String m in <String>[
+        'Invalid Compact JWS',
+        'signature verification failed',
+      ]) {
+        final BackendFailure f = of(raw('403', 'Unauthorized', m), '400');
+        expect(f.kind, FailureKind.auth, reason: m);
+        expect(f.message, 'storage_unauthorized');
+        expect(of(m, '403').kind, FailureKind.auth, reason: m);
+      }
+    });
+
+    test('Download ohne Recht: Rohkörper mit 403 bleibt nicht erlaubt', () {
+      final BackendFailure f = of(
+        raw('403', 'Unauthorized', 'new row violates row-level security'),
+        '400',
+      );
+      expect(f.kind, FailureKind.rejected);
+      expect(f.message, 'not_allowed');
+    });
+
+    test('Rohkörper mit unbrauchbarem Code wirft nicht', () {
+      for (final String body in <String>[
+        '{"statusCode":1e400}',
+        '{"statusCode":-1e400}',
+        '{"statusCode":"99999999999999999999999"}',
+        '{"statusCode":200}',
+        '{"statusCode":399}',
+        '{"statusCode":600}',
+        '{"statusCode":[],"error":{},"message":{"a":1}}',
+        '{"statusCode":null}',
+        '{}',
+        '{"statusCode":',
+        '{\u0000',
+      ]) {
+        final BackendFailure f = of(body, '400');
+        expect(f.message, 'storage_error', reason: body);
+        expect(f.httpStatus, 400, reason: body);
+      }
+      expect(of('{"statusCode":404.0}', '400').httpStatus, 404);
+      expect(of('{"statusCode":599}', '400').httpStatus, 599);
+    });
+
+    test('abgelaufenes JWT beim Download über das Storage-Paket', () async {
+      answer = (http.Request r) => json(r, <String, Object?>{
+        'statusCode': '403',
+        'error': 'Unauthorized',
+        'message': '"exp" claim timestamp check failed',
+      }, status: 400);
+      await expectLater(
+        backend.downloadExerciseImageFile('pr1/e1/i1.jpg'),
+        throwsA(
+          isA<BackendFailure>()
+              .having((BackendFailure f) => f.kind, 'kind', FailureKind.auth)
+              .having(
+                (BackendFailure f) => f.message,
+                'message',
+                'storage_unauthorized',
+              ),
+        ),
+      );
+    });
+
+    test('Regression: bereits korrekte Abbildungen bleiben', () {
+      expect(of('409 Duplicate', '400').hasMessage('storage_exists'), isTrue);
+      expect(
+        of(
+          'The object exceeded the maximum allowed size',
+          '413',
+        ).hasMessage('storage_too_large'),
+        isTrue,
+      );
+      final BackendFailure denied = of(
+        'new row violates row-level security policy',
+        '403',
+      );
+      expect(denied.hasMessage('not_allowed'), isTrue);
+      expect(denied.kind, FailureKind.rejected);
+      expect(of('kaputt {', '400').hasMessage('storage_error'), isTrue);
+    });
+  });
+
   group('Storage-Fehler', () {
     test('ohne Pfad im Text, mit eigener Fehlerart', () {
       BackendFailure of(String message, String? status, [String? error]) =>

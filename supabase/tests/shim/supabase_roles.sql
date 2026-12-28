@@ -4,7 +4,7 @@
 -- Laeuft als Superuser (im Test-Cluster: supabase_admin) vor den Migrationen.
 -- Bildet nach:
 --   * Rollen anon, authenticated (NOLOGIN, ohne BYPASSRLS), service_role (NOLOGIN BYPASSRLS),
---     authenticator (LOGIN NOINHERIT), Migrationsrolle postgres (Eigentuemer, hier bewusst
+--     authenticator (LOGIN NOINHERIT), supabase_auth_admin (GoTrue, ab Migration 13), Migrationsrolle postgres (Eigentuemer, hier bewusst
 --     NOSUPERUSER NOBYPASSRLS, damit DB-T02 den Unterschied FORCE/kein FORCE wirklich zeigt).
 --   * Standard-Grants wie Supabase (ALL fuer anon/authenticated/service_role in public,
 --     EXECUTE fuer PUBLIC als Postgres-Standard), damit die Tests pruefen, dass Migration 01
@@ -37,6 +37,15 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticator') THEN
     CREATE ROLE authenticator LOGIN NOINHERIT;
+  END IF;
+END
+$$;
+
+-- GoTrue-Rolle: ruft den Hook app.before_user_created auf (Migration 13)
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'supabase_auth_admin') THEN
+    CREATE ROLE supabase_auth_admin NOLOGIN NOINHERIT NOBYPASSRLS;
   END IF;
 END
 $$;

@@ -33,8 +33,71 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
   `warning_signs`, `warning_rules` (kein Recht für API-Rollen) und `patient_questions`; ergänzt
   wurden außerdem T29, T43, T45, T61 (MINOR-G) und `race/T31` (zusätzlich `submit_daily_checkup`
   und `ask_physio` gegen `delete_my_data`).
-- Nicht hier prüfbar (Stack, X2-8): DB-T40 (Seed), DB-T68 (Skript `stack/T68_storage_exercise_images.sh` mit Datenblock `stack/T68_data.sql`, nie am Stack ausgeführt; der Datenblock lief lokal gegen die Nachbildung; `stack/T68_stub_selftest.sh` belegt mit curl-Stubs, dass 5xx und Fehlstatus bei signierten URLs, Auflistung und Lesen das Skript scheitern lassen) und Storage-API-Teil von DB-T80, echtes
-  Supabase-Auth/GoTrue, PostgREST-Exposition der Schemas (DB-T81 prüft nur `config.toml`).
+- Nicht mit `run_local_pg.sh` prüfbar, sondern nur am Stack (nächster Abschnitt): DB-T40 (Seed über die Auth-Admin-API), DB-T68
+  (Storage-API), DB-T100 mit GoTrue, echtes Supabase-Auth/GoTrue, PostgREST-Exposition der Schemas (DB-T81 prüft nur `config.toml`).
+
+
+## Mini-Stack per Docker (L9, X2-8)
+
+```
+supabase/tests/stack/up_docker.sh                 # Postgres 17, GoTrue, PostgREST, Storage-API, Gateway; alle Migrationen
+supabase/tests/stack/run_stack.sh                 # DB-T01 T11 T12 T33 T37 T45 T80 T81 gegen das echte Supabase-Postgres
+supabase/tests/stack/run_stack.sh all             # alle db/T<Zahl>*.sql
+STACK_ENV=/tmp/curaone-stack/env supabase/tests/stack/T68_storage_exercise_images.sh
+STACK_ENV=/tmp/curaone-stack/env supabase/tests/stack/T100_auth_signup_hook.sh   # keine Selbstregistrierung (Migration 13)
+supabase/tests/stack/down_docker.sh               # Abbau (nur Objekte mit dem Label curaone.stack=1)
+```
+
+- Ersatz für `supabase start` in Umgebungen ohne IPv6 im Kernel (die CLI startet immer Realtime, `eafnosupport`). Voraussetzung:
+  laufender Docker-Daemon und Zugriff auf `ghcr.io`. Nicht enthalten: Realtime, Kong (ersetzt durch `gateway.js`), Studio, Mail.
+- Adressen und Wegwerfschlüssel stehen nur in `/tmp/curaone-stack/env` (0600, bei jedem Aufbau neu), nie im Repository.
+- DB-T40 (Seed): `dart run tool/seed/seed.dart --target local` in `app/` mit `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (aus der
+  env-Datei) und `CURAONE_SEED_PASSWORD`; zweimal ausführen, `seed/snapshot.sql` über `ADMIN_DB_URL` vergleichen.
+- Die Auth-Einstellungen einschließlich des Hooks kommen aus `config.toml`.
+- `run_stack.sh` bricht ab, wenn eine Auswahl keinen Test trifft, ein Verwaltungsbefehl scheitert oder `supabase/migrations` nicht
+  mehr dem Stand des letzten `up_docker.sh` entspricht (Prüfsummen in `migrations.sha256`); dann `up_docker.sh` neu ausführen.
+- `STACK_STATE` darf ein vorhandener Ordner sein: Seine Rechte bleiben, der Abbau löscht nur `env`, `migrations.sha256` und
+  `curaone-stack-*.log`. Eine fremde Datei `env` darin führt beim Aufbau zum Abbruch.
+- Am Stack sind alle `db/T<Zahl>*.sql` grün. Nicht am Stack laufen: `db/race/*.sh` und `db/TSR_*.sql` (verbinden sich ohne Passwort
+  bzw. wechseln die Rolle per `\c`) und MIG-IDEM (Schema-Abzug nur lokal). Unterschiede, die die Tests selbst berücksichtigen:
+  **T01** nimmt die Standardrechte für `anon`/`authenticated` im Supabase-eigenen Schema `storage` aus (PUBLIC wird geprüft);
+  **T02**: `postgres` hat am Stack BYPASSRLS, die Gegenprobe mit FORCE ist nur lokal aussagekräftig. Die Umgebung nennt der Runner
+  (`psql -v stack=0|1`); lokal verlangt der Test NOBYPASSRLS; **T68b**: bei Pfaden mit leerem Teil lehnt der Prefix-Trigger des
+  Storage-Dienstes vor der Policy ab (22004/23502 statt 42501).
+
+## Keine Selbstregistrierung: Auth-Hook (Migration 13)
+
+`app.before_user_created` lässt ohne Admin-API nur anonyme Konten zu; E-Mail-, OTP- und Anbieter-Registrierung enden mit 403
+„Registrierung nicht erlaubt“. `[auth] enable_signup` und `[auth.email] enable_signup` müssen dafür an sein (Begründung in `config.toml`).
+
+- **Physio-Konten** nur über die Admin-API `POST /admin/users` (Seed) oder die Konsole mit Anlegen eines Nutzers samt Passwort. Einladung per
+  E-Mail und `generate_link` für neue Konten laufen durch den Hook und werden abgelehnt.
+- **`physios`-Zeilen (X2-13) nur für Konten, die man gerade selbst über die Admin-API angelegt hat**, mit der `id` aus deren Antwort. Nie für
+  ein vorgefundenes Konto mit passender E-Mail: Es kann jemand anderem gehören (siehe Grenze). Meldet die Admin-API „E-Mail bereits
+  registriert“, das vorhandene Konto erst klären, nicht verwenden.
+- **Dokumentierte Grenze (Nutzerentscheidung: kein Trigger auf `auth.users`):** Eine anonyme Sitzung kann sich über `PUT /auth/v1/user`
+  selbst E-Mail und Passwort geben. Es entsteht kein neues Konto, der Hook läuft nicht. Am Stack geprüft (`stack/T100_*.sh`):
+  - *Ungebundenes Konto*: sieht keine Zeile einer Praxis oder Person und löst mit der neuen Anmeldung keine Einladung ein (`not_allowed`).
+  - *Gebundener Patient*: sieht genau dieselben Zeilen wie vorher, keine Zusatzrechte, keine zweite Einladung. Aber sein Zugang wird
+    dauerhaft und auf mehreren Geräten nutzbar (Anmeldung mit Passwort statt nur der einen Sitzung), und die E-Mail-Adresse liegt dann in
+    `auth.users`, ist also ein zusätzliches personenbezogenes Datum.
+  - Ohne E-Mail-Bestätigung ließe sich so eine fremde Physio-Adresse vorab besetzen; daher Schritt 3 und die Regel zu `physios`-Zeilen.
+- **X2-HOOK (externer Schritt, einzeln freizugeben):** `config.toml` gilt nur lokal, `supabase db push` überträgt nur die Funktion. Im echten
+  Projekt vor der Freigabe des Zugangs, in dieser Reihenfolge:
+  1. `supabase db push` mit den Migrationen 08–13 (X2-3). **Nie `supabase config push`**: Es würde den Hook, `site_url` 127.0.0.1 und
+     `enable_confirmations = false` aus der lokalen `config.toml` ins echte Projekt übertragen.
+  2. Konsole → Authentication → Hooks → „Before User Created“ hinzufügen, Typ Postgres, Schema `app`, Funktion
+     `before_user_created`, einschalten.
+  3. **Pflicht: „Confirm email“ (E-Mail-Bestätigung) einschalten**, damit niemand fremde Physio-Adressen vorab besetzen kann. Konten der
+     Admin-API entstehen mit `email_confirm: true` und können sich sofort anmelden.
+  4. Unter den Anmelde-Einstellungen eingeschaltet lassen: neue Registrierungen erlauben, anonyme Anmeldung, Anbieter E-Mail.
+  5. Prüfen: `POST /auth/v1/signup` mit E-Mail und Passwort → 403, mit `{}` → 200. Danach mit der anonymen Sitzung
+     `PUT /auth/v1/user` mit einer eigenen, noch unbenutzten Testadresse: `email` darf in der Antwort nicht gesetzt sein, solange sie nicht
+     bestätigt ist. Die Prüfung legt ein anonymes Konto an.
+
+  Risiko: Ohne den Schritt ist die Registrierung per E-Mail offen (Konten ohne Zugriff auf Daten). Ist der Hook an, aber die Funktion
+  fehlt, schlagen auch anonyme Anmeldungen fehl; daher erst Migration, dann Hook. Das Verhalten mit eingeschalteter Bestätigung ist
+  lokal nicht geprüft (der Mini-Stack hat keinen Mailversand).
 
 ## Rückverfolgung DB-Test → Plan Ausschnitt 2 (v2.2)
 
@@ -97,13 +160,14 @@ PG_WORKDIR=/tmp/curaone-pg KEEP=1 ...     # Arbeitsverzeichnis festlegen, Cluste
 | DB-T66 | `T66_exercise_builder_fields.sql` | 6.2, 6.11 |
 | DB-T68a | `T68a_patient_can_see_exercise.sql` | 6.1 Nr. 5, 6.7 Nr. 2/5 (a, b) |
 | DB-T67 | `T67_assign_exercise_all_or_nothing.sql` | F2-9 1.3, L8 (`assign_exercise`: Alles-oder-nichts, Fehler je Patient, Status, Katalog) |
-| DB-T68b | `T68b_storage_policies_local.sql` | F2-9 1.4/1.6, L8 (Bucket und Storage-Policies gegen die Nachbildung; Stack-Teil: `stack/T68_*.sh`) |
+| DB-T68b | `T68b_storage_policies_local.sql` | F2-9 1.4/1.6, L8 (Bucket und Storage-Policies gegen die Nachbildung und am Stack; Storage-API: `stack/T68_*.sh`) |
 | DB-T69 | `T69_exercise_images_rows.sql` | F2-9 1.1, L8 (`exercise_images`: Sichtbarkeit, Pfad/Ersteller vom Server, Grenze 4, Alt-Text) |
 | DB-T96 | `T96_assign_exercise_retry.sql` | F2-9 1.3 Nr. 5, L8 (Wiederholung mit denselben IDs, nach Verschieben/Phasen-/Verletzungswechsel) |
 | DB-T97 | `race/T97_assign_vs_save_plan.sh` | F2-9 1.3, L8 (Zuweisung gegen `save_plan`, `start_new_injury`, gegen sich selbst, Sperrreihenfolge) |
 | DB-T97b | `race/T97b_image_limit.sh` | F2-9 1.1, L8 (5. Bild bei gleichzeitigem Upload: `image_limit`) |
 | DB-T99 | `T99_replace_exercise_image.sql` | F2-9 4.4 Option B, L8 (`replace_exercise_image`: Tausch auch bei 4 Bildern, Übernahme/Überschreiben, Wiederholung, Rechte, kein Orakel) |
 | DB-T99b | `race/T99b_replace_vs_insert.sh` | F2-9 4.4, L8 (Tausch gegen Anlegen/Tausch/Doppeltausch/Alt-Text-Änderung/Löschen: Sperrreihenfolge, nie 5 Bilder) |
+| DB-T100 | `T100_auth_signup_hook.sql`, `stack/T100_auth_signup_hook.sh` | L9 (Migration 13): Auth-Hook nur für anonyme Konten, `SECURITY INVOKER`, Rechte nur `supabase_auth_admin`, `config.toml`; am Stack mit GoTrue, samt Umwandlung per `PUT /user` (ungebunden und gebunden) |
 | DB-T98 | `T98_exercise_write_rules.sql` | F2-9 1.2, L8 (Spalten-INSERT, Leerraum, Längen 100/2000/300, Material 10×40, `updated_at`-Konfliktschutz) |
 | DB-T70 | `T70_lock_trigger_all_patient_tables.sql` | 6.3, 6.14 |
 | DB-T71 | `T71_delete_scope_new_tables.sql` | 6.13, 6.14 |
@@ -346,7 +410,7 @@ Fehlercodes sind der Meldungstext (`RAISE EXCEPTION '<code>'`).
    ORDER BY o.created_at, o.name;
   ```
   Frische Waisen (< 24 h) können Uploads sein, deren Zeile gerade eingetragen wird; nur ältere Dateien als Rest werten.
-- Nur am Stack prüfbar (X2-8, `stack/T68_storage_exercise_images.sh`): Storage-API-Rechte, Größen- und MIME-Grenze, signierte URLs, Listing, `cacheControl`, die echte Migrationsrolle für `storage.*`.
+- Nur am Stack prüfbar (`stack/T68_storage_exercise_images.sh`): Storage-API-Rechte, Größen- und MIME-Grenze, signierte URLs, Listing, `cacheControl`, die echte Migrationsrolle für `storage.*`.
 
 ### `public.assign_exercise(p_exercise_id uuid, p_assignments jsonb) RETURNS void`
 - Eintrag: `item_id, patient_id, phase_id` (UUID), optional `release` (`active|prepared`), `release_on` (ISO-Datum), `release_with_phase_id`, `sets, reps, duration_sec, pause_sec` (ganze Zahl ≥ 1), `weight_kg` (> 0, ≤ 9999.99, auf 2 Stellen gerundet). Fehlt ein Wertschlüssel: Vorgabe der Übung; `null`: ohne Wert. 1 bis 200 Einträge, je Patient einer.

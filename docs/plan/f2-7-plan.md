@@ -147,7 +147,7 @@ Nach F2-7c2 zusätzlich `flutter build web --release -t lib/main_physio.dart -o 
 | Nr. | Schritt | Zweck | Risiko | wann |
 |---|---|---|---|---|
 | X2-3 (L6) | `supabase link --project-ref <ref>` und `supabase db push` mit Migration 10 (zusammen mit noch offenen 08 und 09), nach DB-Tests und F2-7aR | `set_main_physio`, `v_patient_list` live | Rechte-Fehler; Sicht liest über RLS | erst mit Projekt (X2-1), vor Live-Betrieb |
-| X2-2 | Auth im Projekt: E-Mail/Passwort an, **Selbstregistrierung aus**, Ratenbegrenzung prüfen, optional Captcha | Physio-Anmeldung ohne offene Registrierung | offene Registrierung bei Fehlkonfiguration | vor Live-Betrieb |
+| X2-2 | Auth im Projekt: E-Mail/Passwort an, **Registrierung bleibt an (anonyme Patientensitzungen brauchen sie); E-Mail-Selbstregistrierung wird stattdessen durch den Hook „Before User Created“ (Migration 13, X2-HOOK) abgelehnt**, „Confirm email“ an, Ratenbegrenzung prüfen, optional Captcha | Physio-Anmeldung ohne offene Registrierung | offene Registrierung bei Fehlkonfiguration | vor Live-Betrieb |
 | X2-13 **neu** | Physio-Konten für echte Praxen anlegen: Praxis, Auth-Benutzer mit Passwort, Zeile in `physios` (nur per Seed bzw. SQL-Konsole möglich, es gibt keinen RPC) | Erstzugang für Physios | falsche Zuordnung zu Praxen; Passwortweitergabe | vor Live-Betrieb (Frage F2) |
 | X2-5 | `app/config/supabase.local.json` füllen (`SUPABASE_URL`, öffentlicher Schlüssel, `INVITE_LINK_BASE`) | Konfiguration für `main_physio.dart` | – | Live-Betrieb |
 | X2-6 | Hosting der Physio-Web-App auf **eigener** Adresse, getrennt von der Patienten-Web-App (nur auf Wunsch) | Physio am Handy braucht eine erreichbare Adresse | gemeinsamer Browser-Speicher bei gleichem Ursprung (Risiko 6) | Präsentation |

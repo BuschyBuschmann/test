@@ -3,6 +3,7 @@
 // sondern `PostgrestException.code`: den SQLSTATE (5 Zeichen), einen
 // `PGRSTnnn`-Code oder, ohne Code im Antwortkörper, den Statuscode als Text.
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -109,9 +110,22 @@ BackendFailure failureFromAuth(AuthException e) {
 /// MIME-Typ), `not_allowed` (403, Richtlinie), `storage_not_found` (404), sonst
 /// `storage_error`. Ohne Statuscode: unklar ([FailureKind.timeout]).
 BackendFailure failureFromStorage(StorageException e) {
-  final int? http = int.tryParse(e.statusCode ?? '');
-  final String text = '${e.message} ${e.error ?? ''}'.toLowerCase();
-  if (http == 401) {
+  int? http = int.tryParse(e.statusCode ?? '');
+  // Beim Download reicht das Storage-Paket den JSON-Körper nur als Text durch
+  // (`noResolveJson`); der echte Stack antwortet mit HTTP 400 und nennt den
+  // eigentlichen Code im Körper. Der Text der Regeln kommt deshalb aus den
+  // dekodierten Feldern (im Rohtext sind Anführungszeichen maskiert). Er dient
+  // nur der Einordnung und steht nie in der Meldung.
+  final Map<Object?, Object?>? body = _storageBody(e.message);
+  final String text = <Object?>[
+    if (body == null)
+      e.message
+    else ...<Object?>[body['message'], body['error']],
+    e.error,
+  ].nonNulls.join(' ').toLowerCase();
+  final int? bodyCode = body == null ? null : _storageBodyCode(body);
+  if (bodyCode != null && (http == null || http == 400)) http = bodyCode;
+  if (http == 401 || _isUnusableJwt(text)) {
     return const BackendFailure(
       FailureKind.auth,
       httpStatus: 401,
@@ -166,6 +180,45 @@ BackendFailure failureFromStorage(StorageException e) {
     message: 'storage_error',
   );
 }
+
+/// Der JSON-Körper einer Storage-Antwort, wenn [message] einer ist, sonst
+/// `null`. Wirft nie: Der Text kommt vom Server und kann beliebig sein.
+Map<Object?, Object?>? _storageBody(String message) {
+  final String t = message.trimLeft();
+  if (!t.startsWith('{')) return null;
+  try {
+    final Object? d = jsonDecode(t);
+    return d is Map ? d : null;
+  } on Object {
+    return null;
+  }
+}
+
+/// Der im Körper genannte HTTP-Fehlerstatus (`statusCode` oder `error`, als
+/// Zahl oder String; `not_found` gilt als 404). Nur 400–599 zählt, alles andere
+/// (auch `1e400`) ist kein Code: `null`.
+int? _storageBodyCode(Map<Object?, Object?> body) {
+  for (final Object? v in <Object?>[body['statusCode'], body['error']]) {
+    if (v == 'not_found') return 404;
+    final num? n = v is num ? v : int.tryParse('$v');
+    // Der Vergleich schließt NaN und unendlich vor `toInt` aus.
+    if (n != null && n >= 400 && n < 600) return n.toInt();
+  }
+  return null;
+}
+
+/// Storage lehnt das JWT selbst ab, nicht den Zugriff (Text im Feld `message`,
+/// HTTP 400/403): abgelaufen (`"exp" claim timestamp check failed`), kein JWT
+/// (`Invalid Compact JWS`) oder mit anderem Schlüssel signiert (`signature
+/// verification failed`). Alle drei gelten wie bei PostgREST (`PGRST301`) als
+/// Anmeldefehler: Eine Richtlinie wurde nie geprüft, „nicht erlaubt“ wäre
+/// falsch, und nur eine erneuerte Sitzung hilft.
+bool _isUnusableJwt(String lowerText) =>
+    lowerText.contains('"exp" claim') ||
+    lowerText.contains('jwt expired') ||
+    lowerText.contains('invalid jwt') ||
+    lowerText.contains('invalid compact jws') ||
+    lowerText.contains('signature verification failed');
 
 /// Führt [operation] aus und bildet jede Exception auf [BackendFailure] ab.
 /// [BindingLostException] und [BackendFailure] bleiben unverändert. Unbekannte

@@ -1,26 +1,24 @@
 #!/usr/bin/env bash
 # DB-T68 (STACK, X2-8, Plan F2-9 1.6): Storage-Bucket exercise-images gegen den ECHTEN lokalen Supabase-Stack.
 #
-# STAND: NIE GEGEN EINEN STACK AUSGEFUEHRT (kein Docker/Supabase-CLI in der Entwicklungsumgebung; erster Lauf = X2-8). Geprueft wurde nur:
-#   * `bash -n` (Syntax),
-#   * der Datenblock `T68_data.sql` (Praxen, Physios, Patienten, Plan, Zuweisung, Bindung) lokal gegen die Nachbildung
-#     (tests/shim) mit den echten Migrationen und
-#   * die Auswertung der HTTP-Status durch `T68_stub_selftest.sh` (curl-Stub: erwartetes Verhalten besteht, 5xx beim Signieren,
-#     Auflisten und Lesen durch Fremde laesst das Skript scheitern; fuer Upload/Loeschen gibt es keinen 5xx-Beleg).
-# Nicht geprueft: Aufrufe der Auth-/Storage-API, Statuscodes, JWT-Anspruch is_anonymous. Statuscodes sind deshalb absichtlich
-# tolerant (jeder 4xx gilt als "abgelehnt"; Storage antwortet je nach Version mit 400 oder 403/404/409/413/415). Erster
-# Lauf = Teil von X2-8; Abweichungen dort korrigieren und diesen Kopf anpassen.
+# STAND: am 2026-12-27 gegen den Mini-Stack aus up_docker.sh gelaufen (Postgres 17.6.1.029, GoTrue v2.180.0, PostgREST v13.0.7,
+# Storage-API v1.28.2, ohne Kong/Realtime): alle Pruefungen bestanden. Nicht gelaufen: gegen `supabase start` und gegen Kong.
+# Statuscodes sind absichtlich tolerant (jeder 4xx gilt als "abgelehnt"): Storage v1.28.2 antwortet mit HTTP 400 und dem
+# eigentlichen Code im Koerper (`statusCode` 403/404/409/413), je nach Version auch direkt mit diesem Code.
+# `T68_stub_selftest.sh` prueft die Auswertung ohne Stack (curl-Stub).
 #
-# Voraussetzung: Linux (die IDs kommen aus /proc/sys/kernel/random/uuid), `supabase start` (lokal, Docker), alle Migrationen
-# angewandt (`supabase db reset`), psql, curl, jq.
+# Aufruf am Mini-Stack:  STACK_ENV=/tmp/curaone-stack/env supabase/tests/stack/T68_storage_exercise_images.sh
+#
+# Voraussetzung: Linux (die IDs kommen aus /proc/sys/kernel/random/uuid), up_docker.sh oder `supabase start` (lokal, Docker),
+# alle Migrationen angewandt, psql, curl, jq.
 # Rolle des Datenblocks: T68_data.sql laeuft ueber DB_URL (am echten Stack die Rolle `postgres`) und wechselt per SET ROLE auf
 # `authenticated`. Das gelingt nur, weil `postgres` dort Mitglied der API-Rollen ist. In der lokalen Nachbildung (tests/shim) ist
 # `postgres` KEIN Mitglied (das haelt DB-T02 aussagekraeftig); dort laeuft der Datenblock als Superuser `supabase_admin`.
 # Fehlt die Mitgliedschaft am Stack, bricht der Datenblock mit einem SET-ROLE-Fehler ab ("Testdaten konnten nicht angelegt werden").
 # Das Skript verbindet sich nur mit dem lokalen Stack (127.0.0.1) und legt Testdaten an; nie gegen ein Remote-Projekt.
-# Schluessel kommen aus `supabase status -o env` (lokale Entwicklungsschluessel), nichts davon gehoert ins Repository.
-# Hinterlassen: Testdatenbankzeilen (Praxen "T68 ...", Patienten, Uebungen) bleiben im lokalen Stack; `supabase db reset`
-# raeumt sie auf. Dateien im Bucket werden ueber die Storage-API geloescht (nicht per SQL auf storage.objects).
+# Schluessel kommen aus STACK_ENV (up_docker.sh) oder `supabase status -o env`, nichts davon gehoert ins Repository.
+# Hinterlassen: Testdatenbankzeilen (Praxen "T68 ...", Patienten, Uebungen) bleiben im lokalen Stack; `down_docker.sh`
+# bzw. `supabase db reset` raeumt sie auf. Dateien im Bucket werden ueber die Storage-API geloescht (nicht per SQL auf storage.objects).
 #
 # Prueft ueber die Storage-API (nicht ueber SQL): privater Bucket (kein public-URL-Zugriff), Upload nur als JPEG bis 5 MiB
 # (PNG, 5,1 MiB abgelehnt), Upload/Loeschen nur durch Physio der Praxis im Pfad, Lesen durch Physio und Patient mit sichtbarer
@@ -30,9 +28,13 @@
 # am Ende nur die erwarteten Dateien im Bucket (nichts "trotz Ablehnung" gespeichert).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-command -v supabase >/dev/null || { echo "supabase CLI fehlt"; exit 2; }
 command -v curl >/dev/null && command -v jq >/dev/null && command -v psql >/dev/null || { echo "curl, jq und psql noetig"; exit 2; }
-eval "$(supabase status -o env | sed 's/^/export /')"      # API_URL, ANON_KEY, SERVICE_ROLE_KEY, DB_URL
+# API_URL, ANON_KEY, SERVICE_ROLE_KEY, DB_URL: aus STACK_ENV (Datei von up_docker.sh) oder aus der Supabase-CLI
+if [ -n "${STACK_ENV:-}" ]; then set -a; . "$STACK_ENV"; set +a
+else
+  command -v supabase >/dev/null || { echo "supabase CLI fehlt (oder STACK_ENV auf die Datei von up_docker.sh setzen)"; exit 2; }
+  eval "$(supabase status -o env | sed 's/^/export /')"
+fi
 case "$API_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) echo "nur gegen den lokalen Stack"; exit 2;; esac
 ok()  { echo "ok - $1"; }
 nok() { echo "not ok - $1"; FAIL=1; }

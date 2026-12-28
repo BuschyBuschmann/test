@@ -112,7 +112,7 @@ run_sql_test() {  # $1 = Datei
   db="t_$(echo "$name" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n' '_')"
   "${PSQL[@]}" -d postgres -c "CREATE DATABASE $db TEMPLATE curaone_tpl OWNER postgres" >/dev/null
   set +e
-  out="$("${PSQL[@]}" -d "$db" -f "$f" 2>&1)"; rc=$?
+  out="$("${PSQL[@]}" -v stack=0 -d "$db" -f "$f" 2>&1)"; rc=$?
   set -e
   "${PSQL[@]}" -d postgres -c "DROP DATABASE $db WITH (FORCE)" >/dev/null
   printf '%s\n' "$out" >"$LOGS/$name.log"

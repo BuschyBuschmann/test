@@ -1,5 +1,5 @@
 -- DB-T68b storage_policies_local (Plan F2-9 1.4 und 1.6, L8): Policies des Buckets exercise-images gegen die lokale
--- Nachbildung von storage.objects (tests/shim). Bucket privat, 5 MiB, nur image/jpeg. Matrix: Physio beider Praxen,
+-- Nachbildung von storage.objects (tests/shim) oder die echten Tabellen (stack/run_stack.sh). Bucket privat, 5 MiB, nur image/jpeg. Matrix: Physio beider Praxen,
 -- Patient (Plan-Uebung aktiv/vorbereitet, nicht im Plan, alter Plan, ohne Zeile, inaktiv), ungebundene Sitzung, anon;
 -- kaputte Pfade; Objekt ohne Zeile (Waise); kein Zugriff auf andere Buckets; kein UPDATE.
 -- NICHT nachgebildet (nur am Stack, DB-T68 in tests/stack): Storage-API, Rechtepruefung des Dienstes, Groessen- und
@@ -97,6 +97,10 @@ SELECT t.throws(format('INSERT INTO storage.objects (bucket_id, name) VALUES (''
 -- kaputte Pfade
 DO $$
 DECLARE v_good text := t.image_path('practice_a', 'ex_a1', 'img_ok');
+        -- Nur am echten Stack: BEFORE-INSERT-Trigger des Storage-Dienstes, laeuft vor der Policy
+        v_trigger boolean := EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'storage.objects'::regclass AND NOT tgisinternal
+                                        AND tgname = 'objects_insert_create_prefix');
+        v_state text;
         v_pa text := t.id('practice_a')::text; v_ex text := t.id('ex_a1')::text; v_img text := t.id('img_k')::text; v_bad text;
 BEGIN
   FOREACH v_bad IN ARRAY ARRAY[
@@ -109,7 +113,17 @@ BEGIN
     '../' || v_pa || '/' || v_ex || '/' || v_img || '.jpg', 'x/' || v_pa || '/' || v_ex || '/' || v_img || '.jpg',
     v_pa || '/' || v_ex || '/' || 'not-a-uuid' || '.jpg', replace(v_good, '-', '')
   ] LOOP
-    PERFORM t.throws(format('INSERT INTO storage.objects (bucket_id, name) VALUES (''exercise-images'', %L)', v_bad), '42501',
+    -- Pfade mit leerem Teil ('', fuehrendes '/', '//', Ende '/'): der Prefix-Trigger des Storage-Dienstes scheitert daran vor
+    -- der Policy mit 22004 bzw. 23502. Auch das ist eine Ablehnung; fuer alle anderen Pfade und ohne Trigger gilt nur 42501.
+    v_state := '42501';
+    IF v_trigger AND (v_bad = '' OR '' = ANY (string_to_array(v_bad, '/'))) THEN
+      BEGIN
+        EXECUTE format('INSERT INTO storage.objects (bucket_id, name) VALUES (''exercise-images'', %L)', v_bad);
+      EXCEPTION WHEN null_value_not_allowed OR not_null_violation THEN v_state := SQLSTATE;   -- 22004, 23502
+                WHEN insufficient_privilege THEN NULL;
+      END;
+    END IF;
+    PERFORM t.throws(format('INSERT INTO storage.objects (bucket_id, name) VALUES (''exercise-images'', %L)', v_bad), v_state,
                      format('kaputter Pfad %L: INSERT verweigert', v_bad));
     PERFORM t.is(app.can_read_exercise_image(v_bad), false, format('kaputter Pfad %L: Lesen = false (keine Ausnahme)', v_bad));
     PERFORM t.is(app.can_delete_exercise_image(v_bad), false, format('kaputter Pfad %L: Loeschen = false', v_bad));

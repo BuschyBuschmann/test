@@ -213,13 +213,17 @@ SELECT t.is((SELECT string_agg(n.nspname || '.' || c.relname, ', ')
               WHERE n.nspname IN ('public', 'app') AND c.relkind IN ('r', 'p') AND NOT c.relrowsecurity),
             NULL, 'RLS an jeder Tabelle in public und app');
 
--- Default Privileges der Migrationsrolle vergeben nichts an anon/authenticated/PUBLIC
+-- Default Privileges der Migrationsrolle vergeben nichts an anon/authenticated/PUBLIC (global, public, app und jedes weitere
+-- Schema). Ausnahme nur `storage` und nur fuer anon/authenticated: Das Schema gehoert Supabase; dort vergibt die
+-- Plattform diese Standardrechte selbst, der Zugriff liegt in RLS (DB-T68/T68b). PUBLIC wird auch dort geprueft.
 SELECT t.is((SELECT count(*)
                FROM pg_default_acl d
                JOIN pg_roles o ON o.oid = d.defaclrole
                CROSS JOIN LATERAL aclexplode(d.defaclacl) a
               WHERE o.rolname = 'postgres'
-                AND (a.grantee = 0 OR a.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('anon', 'authenticated')))),
+                AND (a.grantee = 0
+                     OR (a.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('anon', 'authenticated'))
+                         AND NOT EXISTS (SELECT 1 FROM pg_namespace n WHERE n.oid = d.defaclnamespace AND n.nspname = 'storage')))),
             0::bigint, 'Default Privileges: keine Rechte fuer API-Rollen und PUBLIC');
 
 -- service_role liest code_hmac nicht (DB-T09 ergaenzt)

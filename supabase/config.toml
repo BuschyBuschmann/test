@@ -1,4 +1,6 @@
 # Konfiguration des lokalen Supabase-Stacks (supabase start, nach X2-8). Ohne Secrets.
+# NUR LOKAL: nie `supabase config push`. Das wuerde site_url 127.0.0.1, enable_confirmations = false und den Hook ins echte
+# Projekt uebertragen (X2-HOOK, tests/README.md).
 # Werte vor Nutzung gegen die aktuelle Supabase-CLI-Doku pruefen (Plan 15).
 
 project_id = "curaone"
@@ -15,7 +17,8 @@ max_rows = 1000
 [db]
 port = 54322
 shadow_port = 54320
-major_version = 16
+# Die Supabase-CLI kennt 16 nicht ("Invalid db.major_version"); die Migrationen laufen auf 16 (lokale Tests) und 17 (Stack).
+major_version = 17
 
 [db.seed]
 # Seed laeuft ueber app/tool/seed/seed.dart (F2-2), nicht ueber seed.sql
@@ -40,18 +43,28 @@ site_url = "http://127.0.0.1:3000"
 additional_redirect_urls = []
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
-# Muss an bleiben, damit anonyme Anmeldungen funktionieren; die Registrierung per E-Mail ist
-# unten abgeschaltet (Physio-Konten nur per Seed bzw. Konsole). Im Stack bestaetigen (X2-2, X2-8).
+# Muss an bleiben, damit anonyme Anmeldungen funktionieren. Selbstregistrierung verhindert der Hook unten
+# (Physio-Konten nur per Seed bzw. Konsole ueber die Admin-API).
 enable_signup = true
 enable_anonymous_sign_ins = true
 
 [auth.email]
-enable_signup = false
+# Muss an bleiben: "false" setzt GOTRUE_EXTERNAL_EMAIL_ENABLED=false und lehnt damit auch die ANMELDUNG der Physios ab
+# (422 email_provider_disabled). Registrierung per E-Mail lehnt der Hook ab (Migration 13, 403).
+enable_signup = true
 double_confirm_changes = true
+# Bleibt lokal aus: Mini-Stack und Seed haben keinen Mailversand. Im echten Projekt ist "Confirm email" Pflicht (X2-HOOK), sonst
+# kann eine anonyme Sitzung per PUT /user fremde Adressen vorab besetzen.
 enable_confirmations = false
 
 [auth.sms]
 enable_signup = false
+
+# Keine Selbstregistrierung: nur anonyme Konten entstehen ohne Admin-API (Migration 13, app.before_user_created).
+# Diese Datei gilt nur lokal; im echten Projekt in der Konsole einschalten (X2-HOOK, tests/README.md).
+[auth.hook.before_user_created]
+enabled = true
+uri = "pg-functions://postgres/app/before_user_created"
 
 [edge_runtime]
 # keine Edge Functions in Ausschnitt 2 (B-1)
