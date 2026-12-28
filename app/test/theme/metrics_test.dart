@@ -1,3 +1,4 @@
+import 'package:curaone/theme/cura_component_metrics.dart';
 // Maßkonstanten (Plan 14, U1a, MINOR-6): Ablage der Brief-Werte aus
 // Design-Brief 3.4 und Ergänzung 2; keine neuen Design-Tokens.
 import 'package:curaone/theme/cura_metrics.dart';
@@ -100,6 +101,10 @@ void main() {
   test('Physio: Seitenleiste ab 840 dp, 240 dp breit, Inhalt bis 1200 dp', () {
     expect(CuraSize.sideNavBreakpoint, 840);
     expect(CuraSize.sideNavWidth, 240);
+    expect(CuraPhysioDim.sideNavWidthFor(1), 240);
+    expect(CuraPhysioDim.sideNavWidthFor(1.3), 240);
+    expect(CuraPhysioDim.sideNavWidthFor(1.4), 260);
+    expect(CuraPhysioDim.sideNavWidthFor(2), 280);
     expect(CuraSize.physioContentMaxWidth, 1200);
     expect(CuraSize.counterOrb, 150);
   });

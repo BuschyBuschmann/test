@@ -125,6 +125,7 @@ Future<List<Finding>> _layoutFindings(
     ...takeLayoutExceptions(tester),
     ...await checkTapTargetSize(tester),
     ...await checkTapTargetGaps(tester),
+    ...await checkScrollEndClearance(tester),
     ...checkNoCollectorNode(tester, scale: scale),
     ...checkProbeNotEmpty(tester, probe(tester)),
     ...checkTextStyles(probe(tester)),

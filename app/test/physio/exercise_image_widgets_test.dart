@@ -6,7 +6,6 @@
 // `test/fixtures/images/`; gespeichert wird im Fake.
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:curaone/dev/physio_fake_backend.dart';
 import 'package:curaone/l10n/strings_physio_de.dart';
@@ -21,6 +20,7 @@ import 'package:curaone/ui/components/cura_buttons.dart';
 import 'package:curaone/ui/components/cura_text_field.dart';
 import 'package:curaone/ui/components/image_draft_row.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'physio_test_support.dart';
@@ -204,6 +204,49 @@ void main() {
           find.text(SP.exImageLimitHint(kExerciseMaxImages)),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'Limit 4: gesperrter „Bild hinzufügen“ bleibt per Tab erreichbar, '
+      'Semantik „nicht verfügbar“, Aktivieren öffnet nichts',
+      (WidgetTester tester) async {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        final (PhysioSession _, PhysioFakeBackend _, _Picker picker) =
+            await openNew(tester);
+        await addFiles(tester, picker, <PickedImageFile>[
+          for (int i = 0; i < 4; i++) _file('f$i.jpg'),
+        ]);
+        expect(
+          tester.getSemantics(
+            find.bySemanticsLabel(SP.exImageAddLimitSpoken(kExerciseMaxImages)),
+          ),
+          matchesSemantics(
+            label: SP.exImageAddLimitSpoken(kExerciseMaxImages),
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: false,
+            isFocusable: true,
+            hasTapAction: true,
+          ),
+        );
+
+        bool onAdd() =>
+            FocusManager.instance.primaryFocus?.context
+                ?.findAncestorWidgetOfExactType<SecondaryButton>()
+                ?.label ==
+            SP.exImageAdd;
+        for (int i = 0; i < 60 && !onAdd(); i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+        }
+        expect(onAdd(), isTrue);
+        final int picks = picker.multiples.length;
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await pumpFrames(tester, 4);
+        expect(picker.multiples.length, picks);
+        expect(find.byType(ImageDraftRow), findsNWidgets(kExerciseMaxImages));
+        handle.dispose();
       },
     );
 

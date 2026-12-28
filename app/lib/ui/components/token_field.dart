@@ -71,31 +71,40 @@ class TokenField extends StatelessWidget {
   Widget build(BuildContext context) {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
+    // Ab 150 % Schrift steht der Knopf in voller Breite unter dem Feld.
+    final bool stacked =
+        MediaQuery.textScalerOf(context).scale(CuraSize.textScaleUnit) >=
+        CuraPhysioDim.tokenFieldStackFromScale;
+    final Widget field = CuraTextField(
+      label: label,
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      readOnly: !enabled,
+      textInputAction: TextInputAction.done,
+      onSubmitted: enabled ? onAdd : null,
+    );
+    Widget addButton({required bool expand}) => SecondaryButton(
+      label: addLabel,
+      expand: expand,
+      onPressed: enabled ? () => onAdd(controller.text) : null,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: <Widget>[
-            Expanded(
-              child: CuraTextField(
-                label: label,
-                controller: controller,
-                focusNode: focusNode,
-                enabled: enabled,
-                readOnly: !enabled,
-                textInputAction: TextInputAction.done,
-                onSubmitted: enabled ? onAdd : null,
-              ),
-            ),
-            const SizedBox(width: CuraSpace.s2),
-            SecondaryButton(
-              label: addLabel,
-              expand: false,
-              onPressed: enabled ? () => onAdd(controller.text) : null,
-            ),
-          ],
-        ),
+        if (stacked) ...<Widget>[
+          field,
+          const SizedBox(height: CuraSpace.s2),
+          addButton(expand: true),
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
+              Expanded(child: field),
+              const SizedBox(width: CuraSpace.s2),
+              addButton(expand: false),
+            ],
+          ),
         const SizedBox(height: CuraSpace.s2),
         Text(help, style: t.secondary.copyWith(color: c.text2)),
         if (items.isNotEmpty) ...<Widget>[

@@ -936,9 +936,28 @@ Future<List<Finding>> _checkTapTargetGaps(WidgetTester tester) async {
       scans.isNotEmpty &&
       !scans.any((ScrollScan sc) => _contains(sc.viewport, c.rect)) &&
       !idle.any((Rect v) => _contains(v, c.rect));
+  // Ausnahme: Ein Ziel in einem vertikalen Scrollbereich **mit Restweg**
+  // (erreichter Weg − Stand > 0), das eine feste Leiste **unter** ihm
+  // (Leistenmitte unter der Zielmitte) anschneidet oder knapp berührt (Abstand < 8 dp), ist in der Ruhelage kein
+  // Verstoß: Der Inhalt läuft dort planmäßig unter der Leiste weiter und
+  // rückt beim Scrollen frei. Ob am Ende des Weges genug Luft bleibt, prüft
+  // [checkScrollEndClearance]. Feste Elemente **über** dem Ziel (Kopf) und
+  // Bereiche ohne Restweg bleiben streng: Dort scrollt nichts frei.
+  bool freesOnScroll(TapTarget f, TapTarget c) =>
+      f.rect.center.dy >= c.rect.center.dy &&
+      scans.any(
+        (ScrollScan sc) =>
+            sc.position.axis == Axis.vertical &&
+            _contains(sc.viewport, c.rect) &&
+            sc.reachedMax - sc.position.pixels > 0.5,
+      );
   for (final TapTarget f in fixed) {
     for (final TapTarget c in scrollRest) {
       if (clipped(c)) continue;
+      if (freesOnScroll(f, c) &&
+          _rectDistance(f.rect, c.rect) < CuraSize.minTargetGap - 0.01) {
+        continue;
+      }
       pair(f, c);
     }
   }
@@ -954,6 +973,66 @@ Future<List<Finding>> _checkTapTargetGaps(WidgetTester tester) async {
         pair(content[i], content[j]);
       }
     }
+  }
+  return out;
+}
+
+/// Am Scrollende (`jumpTo(max)`) endet der unterste Inhalt eines vertikalen
+/// Scrollbereichs mindestens [CuraSize.minTargetGap] (8 dp) über der festen
+/// Leiste darunter. Inhalt = Tap-Ziele im Scrollbereich. Texte zählen nicht: Ihre
+/// Rechtecke sind nicht am Scrollbereich beschnitten (lange Eingabetexte,
+/// Kalenderraster) und lieferten Fehlalarme in Dialogen und Sheets. Die
+/// Scrollstände werden danach wiederhergestellt.
+Future<List<Finding>> checkScrollEndClearance(WidgetTester tester) async {
+  final List<Finding> out = <Finding>[];
+  for (final ScrollableState st in _scrollables(tester)) {
+    final ScrollPosition position = st.position;
+    if (position.axis != Axis.vertical) continue;
+    final RenderObject? ro = st.context.findRenderObject();
+    if (ro is! RenderBox) continue;
+    final Rect viewport = ro.localToGlobal(Offset.zero) & ro.size;
+    final double start = position.pixels;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pump();
+    final List<TapTarget> all = tapTargets(tester);
+    final List<TapTarget> bars = <TapTarget>[
+      for (final TapTarget t in all)
+        if (!t.inScroll &&
+            !t.inOverlay &&
+            !t.inHeader &&
+            t.rect.top > viewport.center.dy)
+          t,
+    ];
+    if (bars.isNotEmpty) {
+      final List<(String, Rect)> content = <(String, Rect)>[
+        for (final TapTarget t in all)
+          if (t.inScroll && !t.hidden && _contains(viewport, t.rect))
+            (t.label, t.rect),
+      ];
+      for (final TapTarget b in bars) {
+        (String, Rect)? lowest;
+        for (final (String, Rect) c in content) {
+          final bool above = c.$2.top < b.rect.top;
+          final bool sameColumn =
+              c.$2.left < b.rect.right && c.$2.right > b.rect.left;
+          if (!above || !sameColumn) continue;
+          if (lowest == null || c.$2.bottom > lowest.$2.bottom) lowest = c;
+        }
+        if (lowest == null) continue;
+        final double gap = b.rect.top - lowest.$2.bottom;
+        if (gap < CuraSize.minTargetGap - 0.01) {
+          out.add(
+            Finding(
+              'Scrollende ≥ 8 dp über der Leiste',
+              '${gap.toStringAsFixed(1)} dp zwischen "${lowest.$1}" '
+                  '(${lowest.$2}) und $b am Ende des Scrollwegs',
+            ),
+          );
+        }
+      }
+    }
+    position.jumpTo(start);
+    await tester.pump();
   }
   return out;
 }

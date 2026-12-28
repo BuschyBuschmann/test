@@ -27,6 +27,9 @@ abstract final class CuraIconSize {
 
   /// Strichstärke in dp (Brief 4: „Linie 1,75 dp“), bei jeder Größe gleich.
   static const double stroke = 1.75;
+
+  /// Obergrenze der mit der Systemschrift mitwachsenden Symbolgröße.
+  static const double maxScaled = 40;
 }
 
 @immutable
@@ -453,6 +456,8 @@ class CuraIcon extends StatelessWidget {
     this.filled = false,
     this.semanticLabel,
     this.stroke = CuraIconSize.stroke,
+    this.scaleWithText = true,
+    this.maxScaled = CuraIconSize.maxScaled,
   });
 
   final CuraIconData data;
@@ -467,10 +472,31 @@ class CuraIcon extends StatelessWidget {
   final bool filled;
   final String? semanticLabel;
 
+  /// Das Symbol wächst mit der Systemschrift (höchstens bis
+  /// [CuraIconSize.maxScaled], nie unter [size]).
+  final bool scaleWithText;
+
+  /// Obergrenze der mitwachsenden Kantenlänge (Standard
+  /// [CuraIconSize.maxScaled]).
+  final double maxScaled;
+
+  /// Tatsächliche Kantenlänge bei der Systemschrift des [context].
+  static double scaledSize(
+    BuildContext context,
+    double size, {
+    double maxScaled = CuraIconSize.maxScaled,
+  }) =>
+      MediaQuery.textScalerOf(context)
+          .scale(size)
+          .clamp(size, math.max(size, maxScaled));
+
   @override
   Widget build(BuildContext context) {
+    final double scaled = scaleWithText
+        ? scaledSize(context, size, maxScaled: maxScaled)
+        : size;
     final Widget paint = SizedBox.square(
-      dimension: size,
+      dimension: scaled,
       child: CustomPaint(
         painter: _IconPainter(data, color, filled && data.fillable, stroke),
       ),

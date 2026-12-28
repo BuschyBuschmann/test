@@ -28,6 +28,8 @@ class CuraPressable extends StatefulWidget {
     this.onAccessibilityFocus,
     this.role = SemanticsRole.none,
     this.customSemanticsActions,
+    this.focusableWhenDisabled = false,
+    this.onDisabledActivate,
   });
 
   /// `null` = nicht bedienbar (kein Fokus, kein Tipp).
@@ -73,6 +75,15 @@ class CuraPressable extends StatefulWidget {
   /// Zeile, die sich verschieben lässt).
   final Map<CustomSemanticsAction, VoidCallback>? customSemanticsActions;
 
+  /// Ein gesperrter Baustein bleibt mit der Tastatur erreichbar (Fokus,
+  /// Semantik „nicht verfügbar“), löst aber nichts aus außer
+  /// [onDisabledActivate] (z. B. Ansage des Grundes). Standard `false`.
+  final bool focusableWhenDisabled;
+
+  /// Wird statt [onPressed] aufgerufen, wenn ein fokussierbarer, gesperrter
+  /// Baustein aktiviert wird.
+  final VoidCallback? onDisabledActivate;
+
   @override
   State<CuraPressable> createState() => _CuraPressableState();
 }
@@ -83,6 +94,8 @@ class _CuraPressableState extends State<CuraPressable> {
 
   bool get _active => widget.enabled && widget.onPressed != null;
 
+  bool get _focusable => _active || widget.focusableWhenDisabled;
+
   void _setPressed(bool value) {
     if (_pressed != value && mounted) setState(() => _pressed = value);
   }
@@ -90,7 +103,7 @@ class _CuraPressableState extends State<CuraPressable> {
   @override
   void didUpdateWidget(CuraPressable oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_active && (_pressed || _focusVisible)) {
+    if (!_focusable && (_pressed || _focusVisible)) {
       _pressed = false;
       _focusVisible = false;
     }
@@ -101,12 +114,13 @@ class _CuraPressableState extends State<CuraPressable> {
     final String? label = widget.semanticLabel;
     // Semantik innen: Fokus und Tipp (außen) verschmelzen mit diesem Knoten.
     Widget core = FocusRing(
-      focused: _focusVisible && _active,
+      focused: _focusVisible && _focusable,
       radius: widget.ringRadius,
       child: Semantics(
         role: widget.role,
         button: true,
         enabled: _active,
+        focusable: widget.focusableWhenDisabled ? _focusable : null,
         selected: widget.selected,
         toggled: widget.toggled,
         onDidGainAccessibilityFocus: widget.onAccessibilityFocus,
@@ -122,21 +136,25 @@ class _CuraPressableState extends State<CuraPressable> {
       onTapDown: _active ? (TapDownDetails _) => _setPressed(true) : null,
       onTapUp: _active ? (TapUpDetails _) => _setPressed(false) : null,
       onTapCancel: _active ? () => _setPressed(false) : null,
-      onTap: _active ? widget.onPressed : null,
+      onTap: _active ? widget.onPressed : widget.onDisabledActivate,
       child: core,
     );
     core = FocusableActionDetector(
-      enabled: _active,
+      enabled: _focusable,
       focusNode: widget.focusNode,
       autofocus: widget.autofocus,
-      mouseCursor: _active ? SystemMouseCursors.click : MouseCursor.defer,
+      mouseCursor: _focusable ? SystemMouseCursors.click : MouseCursor.defer,
       onShowFocusHighlight: (bool v) {
         if (_focusVisible != v && mounted) setState(() => _focusVisible = v);
       },
       actions: <Type, Action<Intent>>{
         ActivateIntent: CallbackAction<ActivateIntent>(
           onInvoke: (ActivateIntent _) {
-            widget.onPressed?.call();
+            if (_active) {
+              widget.onPressed?.call();
+            } else {
+              widget.onDisabledActivate?.call();
+            }
             return null;
           },
         ),

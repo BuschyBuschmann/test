@@ -457,6 +457,26 @@ abstract final class CuraPhysioDim {
   static const double sideNavRowVisible = 40;
   static const double sideNavBarWidth = 3;
 
+  /// Seitenleistenbreite wächst mit der Schrift: [CuraSize.sideNavWidth] bis
+  /// Faktor [sideNavGrowFrom], [sideNavWidthMax] ab [sideNavGrowTo], dazwischen
+  /// linear. Bei 200 % bleibt so Platz für „Patienten“ ohne Umbruch im Wort.
+  static const double sideNavWidthMax = 280;
+  static const double sideNavGrowFrom = 1.3;
+  static const double sideNavGrowTo = 1.5;
+
+  /// Symbol der Seitenleistenzeile wächst höchstens bis 32 dp mit (sonst
+  /// nähme es bei 200 % 40 dp von der Zeilenbreite).
+  static const double sideNavIconMaxScaled = 32;
+
+  /// Breite der Seitenleiste bei Schriftfaktor [textScale].
+  static double sideNavWidthFor(double textScale) {
+    final double t =
+        ((textScale - sideNavGrowFrom) / (sideNavGrowTo - sideNavGrowFrom))
+            .clamp(0.0, 1.0);
+    return CuraSize.sideNavWidth +
+        (sideNavWidthMax - CuraSize.sideNavWidth) * t;
+  }
+
   // Seitenpanel (FormPanel ab 840 dp): 400 dp, unter 1200 dp Breite 360 dp.
   static const double panelWidth = 400;
 
@@ -567,7 +587,14 @@ abstract final class CuraPhysioDim {
   static const double imageRowPreviewSmall = 56;
   static const double imageRowCompactBelow = 340;
   static const double imageViewMaxHeight = 280;
-  static const double imagePanelMaxHeight = 240;
+
+  /// Ab diesem Textfaktor steht der Hinzufügen-Knopf des Material-Felds unter
+  /// dem Feld.
+  static const double tokenFieldStackFromScale = 1.5;
+  static const double imagePanelMaxHeight = 200;
+
+  /// Unter dieser Fensterbreite läuft „Fertig“ des Bild-Panels mit dem Inhalt.
+  static const double imagePanelFooterAlongBelow = 360;
   static const double imageLoadingHeight = 180;
 
   /// Bildrahmen der Session-Ansicht in der Vorschau des Baukastens.

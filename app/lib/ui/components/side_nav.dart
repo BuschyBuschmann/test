@@ -1,5 +1,6 @@
 // `SideNav` (Design-Brief v3 4; Ergänzung 6, 2.2): Seitenleiste des
-// Physio-Bereichs ab 840 dp, 240 dp breit, `card`, Haarlinie rechts. Kopf mit
+// Physio-Bereichs ab 840 dp, 240 dp breit (wächst ab Schrift 130 % bis 280 dp
+// bei 150 %), `card`, Haarlinie rechts. Kopf mit
 // Wortmarke, Rolle und Praxisname (bricht um), darunter die Ziele: Zeile 48 dp
 // Hit (Optik 40 dp), Symbol 20 dp links, Label `bodyStrong`. Aktiv: Fläche
 // `raised`, Balken 3 dp links in `text1`, Gewicht 600; inaktiv: Hover Fläche
@@ -118,7 +119,9 @@ class _SideNavState extends State<SideNav> {
     final CuraColors c = CuraColors.of(context);
     final CuraTypography t = CuraTypography.of(context);
     return SizedBox(
-      width: CuraSize.sideNavWidth,
+      width: CuraPhysioDim.sideNavWidthFor(
+        MediaQuery.textScalerOf(context).scale(CuraSize.textScaleUnit),
+      ),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: c.card,
@@ -262,6 +265,7 @@ class _SideNavRowState extends State<_SideNavRow> {
                           widget.item.icon,
                           color: c.text1,
                           size: CuraIconSize.row,
+                          maxScaled: CuraPhysioDim.sideNavIconMaxScaled,
                         ),
                       ),
                       const SizedBox(width: CuraSpace.s3),

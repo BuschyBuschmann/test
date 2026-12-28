@@ -63,7 +63,8 @@ class PlanItemRow extends StatelessWidget {
   final bool selected;
   final bool grabbed;
 
-  /// Leichtere Variante direkt unter ihrer Basisübung: 16 dp eingerückt.
+  /// Leichtere Variante direkt unter ihrer Basisübung: nur der Text ist 16 dp
+  /// eingerückt, Griff und Pfeile bleiben in ihren Spalten.
   final bool indent;
 
   /// Pfeile in der Zeile (Plan-Spalte ab 560 dp); `null` = nicht möglich (deaktiviert).
@@ -126,57 +127,59 @@ class PlanItemRow extends StatelessWidget {
         ),
       ),
     );
-    return Padding(
-      padding: EdgeInsetsDirectional.only(
-        start: indent ? CuraPhysioDim.planRowIndent : 0,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: selected ? c.raised : null,
+        borderRadius: BorderRadius.circular(CuraRadius.control),
+        border: bordered
+            ? Border.all(
+                color: edge!,
+                width: grabbed
+                    ? CuraDim.choiceBorderSelected
+                    : CuraSize.controlBorder,
+              )
+            : null,
       ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: selected ? c.raised : null,
-          borderRadius: BorderRadius.circular(CuraRadius.control),
-          border: bordered
-              ? Border.all(
-                  color: edge!,
-                  width: grabbed
-                      ? CuraDim.choiceBorderSelected
-                      : CuraSize.controlBorder,
-                )
-              : null,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: <Widget>[
-            if (selected)
-              SizedBox(
-                width: CuraPhysioDim.sideNavBarWidth,
-                height: CuraPhysioDim.planRowMin,
-                child: DecoratedBox(decoration: BoxDecoration(color: c.text1)),
-              ),
-            if (handle != null) ...<Widget>[
-              handle!,
-              const SizedBox(width: CuraSpace.s2),
-            ],
-            if (showMoveButtons) ...<Widget>[
-              CuraIconButton(
-                icon: CuraIcons.arrowUp,
-                tooltip: moveUpLabel,
-                onPressed: onMoveUp,
-                color: onMoveUp == null ? c.text3 : null,
-              ),
-              const SizedBox(width: CuraSpace.s2),
-              CuraIconButton(
-                icon: CuraIcons.arrowDown,
-                tooltip: moveDownLabel,
-                onPressed: onMoveDown,
-                color: onMoveDown == null ? c.text3 : null,
-              ),
-              const SizedBox(width: CuraSpace.s2),
-            ],
-            if (handle == null && !showMoveButtons)
-              const SizedBox(width: CuraSpace.s2),
-            Expanded(child: text),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          if (selected)
+            SizedBox(
+              width: CuraPhysioDim.sideNavBarWidth,
+              height: CuraPhysioDim.planRowMin,
+              child: DecoratedBox(decoration: BoxDecoration(color: c.text1)),
+            ),
+          if (handle != null) ...<Widget>[
+            handle!,
+            const SizedBox(width: CuraSpace.s2),
           ],
-        ),
+          if (showMoveButtons) ...<Widget>[
+            CuraIconButton(
+              icon: CuraIcons.arrowUp,
+              tooltip: moveUpLabel,
+              onPressed: onMoveUp,
+              color: onMoveUp == null ? c.text3 : null,
+            ),
+            const SizedBox(width: CuraSpace.s2),
+            CuraIconButton(
+              icon: CuraIcons.arrowDown,
+              tooltip: moveDownLabel,
+              onPressed: onMoveDown,
+              color: onMoveDown == null ? c.text3 : null,
+            ),
+            const SizedBox(width: CuraSpace.s2),
+          ],
+          if (handle == null && !showMoveButtons)
+            const SizedBox(width: CuraSpace.s2),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(
+                start: indent ? CuraPhysioDim.planRowIndent : 0,
+              ),
+              child: text,
+            ),
+          ),
+        ],
       ),
     );
   }

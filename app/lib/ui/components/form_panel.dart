@@ -29,6 +29,7 @@ Future<T?> showFormPanel<T>({
   required String title,
   required WidgetBuilder bodyBuilder,
   WidgetBuilder? footerBuilder,
+  bool footerDivider = false,
   String? subtitle,
   FocusNode? trigger,
 }) {
@@ -42,6 +43,7 @@ Future<T?> showFormPanel<T>({
             subtitle: subtitle,
             body: bodyBuilder(context),
             footer: footerBuilder?.call(context),
+            footerDivider: footerDivider,
           ),
         )
       : CuraSheetRoute<T>(
@@ -51,6 +53,7 @@ Future<T?> showFormPanel<T>({
             header: SheetTitleBar(title: title, subtitle: subtitle),
             body: bodyBuilder(context),
             footer: footerBuilder?.call(context),
+            footerDivider: footerDivider,
           ),
         );
   return pushReturningFocus<T>(navigator, route, trigger: trigger);
@@ -145,8 +148,10 @@ class _SidePanelFrame extends StatelessWidget {
     required this.body,
     this.subtitle,
     this.footer,
+    this.footerDivider = false,
   });
 
+  final bool footerDivider;
   final String title;
   final String? subtitle;
   final Widget body;
@@ -188,6 +193,11 @@ class _SidePanelFrame extends StatelessWidget {
                     child: body,
                   ),
                 ),
+                if (footer != null && footerDivider)
+                  Container(
+                    height: CuraSize.hairline,
+                    color: c.highContrast ? c.text1 : c.cardBorder,
+                  ),
                 if (footer != null)
                   Padding(
                     padding: const EdgeInsets.all(CuraSpace.pageMargin),

@@ -225,16 +225,26 @@ class _ExerciseImageSectionState extends State<ExerciseImageSection> {
 
   Future<void> _openPanel(ImageDraft draft) {
     final ExerciseImageTools? tools = ExerciseImageTools.maybeOf(context);
+    // Auf sehr schmalen Fenstern bleibt „Fertig“ nicht fest stehen, sondern
+    // läuft mit dem Inhalt (sonst nähme der Fuß dem Inhalt den Platz).
+    final bool along =
+        !formPanelIsSide(context) &&
+        MediaQuery.sizeOf(context).width <
+            CuraPhysioDim.imagePanelFooterAlongBelow;
     return showFormPanel<void>(
       context: context,
       title: SP.exImageTitle(c.form.images.indexOf(draft) + 1),
       subtitle: _exerciseName(),
       trigger: _node(draft.id),
-      footerBuilder: (BuildContext panel) => PrimaryButton(
-        label: SP.exImageDone,
-        onPressed: () => Navigator.of(panel).maybePop(),
-      ),
+      footerDivider: true,
+      footerBuilder: along
+          ? null
+          : (BuildContext panel) => PrimaryButton(
+              label: SP.exImageDone,
+              onPressed: () => Navigator.of(panel).maybePop(),
+            ),
       bodyBuilder: (BuildContext panel) => _ImagePanel(
+        footerAlong: along,
         controller: c,
         imageId: draft.id,
         tools: tools,
@@ -323,6 +333,8 @@ class _ExerciseImageSectionState extends State<ExerciseImageSection> {
               icon: CuraIcons.plus,
               focusNode: _addNode,
               onPressed: full ? null : () => _add(tools!),
+              onDisabledActivate: () =>
+                  widget.onAnnounce(SP.exImageLimitHint(kExerciseMaxImages)),
             ),
           if (full)
             Text(
@@ -393,6 +405,7 @@ String imageRejectionText(
 /// Entfernen.
 class _ImagePanel extends StatefulWidget {
   const _ImagePanel({
+    this.footerAlong = false,
     required this.controller,
     required this.imageId,
     required this.tools,
@@ -400,6 +413,7 @@ class _ImagePanel extends StatefulWidget {
     required this.onRemoved,
   });
 
+  final bool footerAlong;
   final ExerciseEditController controller;
   final String imageId;
   final ExerciseImageTools? tools;
@@ -589,6 +603,19 @@ class _ImagePanelState extends State<_ImagePanel> {
                 label: SP.exImageRemove,
                 onPressed: edit ? _remove : null,
               ),
+            if (widget.footerAlong) ...<Widget>[
+              const SizedBox(height: CuraSpace.s4),
+              Container(
+                height: CuraSize.hairline,
+                color: colors.highContrast ? colors.text1 : colors.cardBorder,
+              ),
+              const SizedBox(height: CuraSpace.s4),
+              PrimaryButton(
+                label: SP.exImageDone,
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+              const SizedBox(height: CuraSpace.s4),
+            ],
           ],
         );
       },

@@ -639,7 +639,7 @@ class _ExercisePageState extends State<ExercisePage> {
     if (card != null) {
       out
         ..add(card)
-        ..add(const SizedBox(height: CuraSpace.s4));
+        ..add(const SizedBox(height: CuraSpace.s6));
     }
     final bool previewInline =
         !(MediaQuery.sizeOf(context).width >= CuraPhysioDim.tableFromWidth &&

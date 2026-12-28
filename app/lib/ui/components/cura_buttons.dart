@@ -253,6 +253,7 @@ class SecondaryButton extends StatelessWidget {
     this.busy = false,
     this.busyStatus = S.busyStatusDefault,
     this.quietWhenDisabled = false,
+    this.onDisabledActivate,
   });
 
   final String label;
@@ -270,6 +271,10 @@ class SecondaryButton extends StatelessWidget {
   /// Standard `false`: der deaktivierte Knopf behält den Rand `control`. Bei
   /// Hohem Kontrast bleibt der Rand immer.
   final bool quietWhenDisabled;
+
+  /// Gesetzt: der gesperrte Knopf (`onPressed == null`) bleibt fokussierbar
+  /// (Semantik „nicht verfügbar“) und ruft beim Aktivieren dies auf.
+  final VoidCallback? onDisabledActivate;
 
   /// Fläche `card` mit Rand `control` (Bedienrand ≥ 3:1) statt `raised`, für
   /// den Knopf auf der Seitenfläche (Erratum §6: „Fertig für heute“ am
@@ -296,6 +301,8 @@ class SecondaryButton extends StatelessWidget {
         semanticHint: semanticHint,
         autofocus: autofocus,
         ringRadius: CuraRadius.control,
+        focusableWhenDisabled: onDisabledActivate != null && !busy,
+        onDisabledActivate: busy ? null : onDisabledActivate,
         semanticLabel: busy
             ? S.busyLabel(label, busyStatus)
             : (semanticLabel ?? label),

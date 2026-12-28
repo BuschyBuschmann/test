@@ -1144,6 +1144,67 @@ void main() {
       expect(await checkTapTargetGaps(tester), isEmpty);
     });
 
+    // Leiste fest unten (48 dp hoch, y 796 bis 844 im 844-dp-Fenster).
+    Widget withBar({required double bottomPad, required int rows}) => Stack(
+      children: <Widget>[
+        SingleChildScrollView(
+          key: PreviewKeys.scroll,
+          padding: EdgeInsets.only(bottom: bottomPad),
+          child: Column(
+            children: <Widget>[
+              for (int i = 0; i < rows; i++) ...<Widget>[
+                _tap(300, 48),
+                const SizedBox(height: 12),
+              ],
+            ],
+          ),
+        ),
+        Positioned(left: 0, right: 0, bottom: 0, child: _tap(400, 48)),
+      ],
+    );
+
+    testWidgets('F2-12: Scrollende hält 8 dp Abstand zur Leiste', (
+      WidgetTester tester,
+    ) async {
+      await pump(tester, withBar(bottomPad: 0, rows: 30));
+      expect(
+        await checkScrollEndClearance(tester),
+        isNotEmpty,
+        reason: 'unterster Inhalt endet an der Leiste: 0 dp Luft',
+      );
+      await pump(tester, withBar(bottomPad: 56, rows: 30));
+      expect(await checkScrollEndClearance(tester), isEmpty);
+    });
+
+    testWidgets(
+      'F2-12: Ziel mit Restweg knapp über der Leiste ist in der Ruhelage '
+      'kein Abstandsbefund, ohne Restweg schon',
+      (WidgetTester tester) async {
+        // Zeilen à 60 dp: Zeile 13 liegt bei 780 bis 828 und ragt in die
+        // Leiste (ab 796); mit Restweg rückt sie beim Scrollen frei.
+        await pump(tester, withBar(bottomPad: 56, rows: 30));
+        expect(await checkTapTargetGaps(tester), isEmpty);
+        // Ohne Restweg (kurzer Inhalt) bleibt der Abstand streng.
+        Widget shortPage(double rows) => Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            SingleChildScrollView(
+              key: PreviewKeys.scroll,
+              child: Column(
+                children: <Widget>[
+                  SizedBox(height: rows),
+                  _tap(300, 48),
+                ],
+              ),
+            ),
+            Positioned(left: 0, right: 0, bottom: 0, child: _tap(400, 48)),
+          ],
+        );
+        await pump(tester, shortPage(744));
+        expect(await checkTapTargetGaps(tester), isNotEmpty);
+      },
+    );
+
     testWidgets(
       'Punkt 5: fester Kopf-Button gegen Listeneintrag in der Ruhelage',
       (WidgetTester tester) async {

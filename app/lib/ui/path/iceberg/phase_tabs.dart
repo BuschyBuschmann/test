@@ -421,7 +421,12 @@ class _Tab extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: <Widget>[
                       if (icon != null) ...<Widget>[
-                        CuraIcon(icon, color: ink, size: CuraDim.tabIcon),
+                        CuraIcon(
+                          icon,
+                          color: ink,
+                          size: CuraDim.tabIcon,
+                          scaleWithText: false,
+                        ),
                         SizedBox(
                           width: tight ? CuraDim.tabGapTight : CuraSpace.s1,
                         ),

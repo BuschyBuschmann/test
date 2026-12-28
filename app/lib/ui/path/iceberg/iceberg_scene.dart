@@ -342,6 +342,7 @@ extension on MapLabel {
                 child: CuraIcon(
                   CuraIcons.skip,
                   size: CuraDim.mapLabelIcon,
+                  scaleWithText: false,
                   color: IcebergColors.plaqueText,
                 ),
               ),

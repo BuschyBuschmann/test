@@ -197,6 +197,7 @@ class CuraSheetFrame extends StatefulWidget {
     required this.header,
     required this.body,
     this.footer,
+    this.footerDivider = false,
   });
 
   /// Kopf (Titel, Schließen-Button): hier greift die Wischgeste.
@@ -207,6 +208,9 @@ class CuraSheetFrame extends StatefulWidget {
 
   /// Fußleiste (z. B. „Speichern“), über Safe Area und Tastatur.
   final Widget? footer;
+
+  /// Haarlinie über der Fußleiste.
+  final bool footerDivider;
 
   @override
   State<CuraSheetFrame> createState() => _CuraSheetFrameState();
@@ -358,6 +362,13 @@ class _CuraSheetFrameState extends State<CuraSheetFrame>
                     ),
                   ),
                 ),
+                if (widget.footer != null && widget.footerDivider)
+                  Container(
+                    height: CuraSize.hairline,
+                    color: colors.highContrast
+                        ? colors.text1
+                        : colors.cardBorder,
+                  ),
                 if (widget.footer != null)
                   SafeArea(
                     top: false,

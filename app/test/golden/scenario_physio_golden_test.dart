@@ -54,6 +54,9 @@ const Set<String> _core = <String>{
 };
 
 /// Übersichts-Szenarien mit den Schriftvarianten 130 % und 200 % am Rechner.
+/// Zusätzlich 200 % am Handy (F2-11, M1: Material-Feld mit Knopf darunter).
+const Set<String> _scale2Only = <String>{'ph-ex-new-material'};
+
 const Set<String> _overview = <String>{
   'ph-patient',
   'ph-ov-stress',
@@ -102,6 +105,9 @@ void main() {
       final bool core = _core.contains(s.id);
       if (phone) {
         _golden(s, '', size: PhysioViewports.phone);
+        if (_scale2Only.contains(s.id)) {
+          _golden(s, '_scale2', size: PhysioViewports.phone, scale: 2);
+        }
         if (core) {
           _golden(s, '_dark', size: PhysioViewports.phone, dark: true);
           _golden(s, '_hc', size: PhysioViewports.phone, hc: true);
@@ -126,6 +132,13 @@ void main() {
               scale: 1.3,
             );
             _golden(s, '_1280_scale2', size: PhysioViewports.desktop, scale: 2);
+            // F2-12: Seitenleiste bei 200 % auch am kleinen Rechner.
+            _golden(
+              s,
+              '_1024_scale2',
+              size: PhysioViewports.desktopSmall,
+              scale: 2,
+            );
           }
         }
       }

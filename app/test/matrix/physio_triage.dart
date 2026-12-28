@@ -31,6 +31,7 @@ import 'dart:ui';
 import 'package:curaone/dev/physio_fake_backend.dart';
 import 'package:curaone/dev/scenarios_physio_exercises.dart';
 import 'package:curaone/l10n/strings_physio_de.dart';
+import 'package:curaone/theme/cura_component_metrics.dart' show CuraPhysioDim;
 
 import 'matrix_checks.dart';
 
@@ -97,8 +98,9 @@ final RegExp _dayCell = RegExp(
 const double _touch = 47.9;
 const double _same = 1.5;
 
-/// Seitenleiste: höchstens 240 dp breit.
-const double _sideNavRight = 241;
+/// Seitenleiste: höchstens [CuraPhysioDim.sideNavWidthMax] (280 dp bei 200 %)
+/// breit.
+const double _sideNavRight = CuraPhysioDim.sideNavWidthMax + 1;
 
 final Set<String> _patientNames = <String>{
   for (final p in PhysioFakeBackend.standard().patients.values)

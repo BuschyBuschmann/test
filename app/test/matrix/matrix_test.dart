@@ -47,6 +47,7 @@ void main() {
               ...takeLayoutExceptions(tester),
               ...await checkTapTargetSize(tester),
               ...await checkTapTargetGaps(tester),
+              ...await checkScrollEndClearance(tester),
               // Bei 200 % sind große einzelne Knöpfe legitim (die Zeile „Return
               // to Sport“ füllt dann den Bildschirm): die Flächenkriterien
               // gelten nur bis 100 %, verschmolzene tippbare Kinder immer.

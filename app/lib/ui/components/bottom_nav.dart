@@ -43,9 +43,12 @@ class BottomNav extends StatelessWidget {
   /// Ziele (Brief 7: Leiste plus 16 dp).
   static double occupiedHeight(BuildContext context) {
     final double inset = MediaQuery.paddingOf(context).bottom;
+    // Das Symbol wächst mit der Systemschrift; die Leiste wächst mit.
+    final double grow =
+        CuraIcon.scaledSize(context, CuraIconSize.nav) - CuraIconSize.nav;
     return CuraSize.bottomNavHeight > CuraDim.navContentMin + inset
-        ? CuraSize.bottomNavHeight
-        : CuraDim.navContentMin + inset;
+        ? CuraSize.bottomNavHeight + grow
+        : CuraDim.navContentMin + inset + grow;
   }
 
   /// Schrift auf dem Zähler: auf `error` lesbar (hell Weiß, dunkel `page`).
