@@ -1,8 +1,10 @@
 // Supabase-Anbindung des Physio-Bereichs hinter [PhysioBackend] (Plan F2-7, 2
 // unten). Nur hier, in den Nachbardateien und in den Einstiegen wird
-// `supabase_flutter` importiert. Nicht gegen einen echten Stack ausgeführt
-// (X2-L6): Form der `TABLE`-Antworten, Auth-Fehlercodes und Sitzungserneuerung
-// sind angenommen, die Abbildung der Zeilen ist unit-getestet.
+// `supabase_flutter` importiert. Gegen den lokalen Mini-Stack (GoTrue,
+// PostgREST, Storage; L9) geprüft, nicht gegen ein echtes Supabase-Projekt
+// (X2-L6): Formen der `TABLE`-Antworten und Auth-Fehlercodes dort bestätigt,
+// Laufzeitverhalten im echten Projekt offen; die Abbildung der Zeilen ist
+// unit-getestet.
 //
 // Sicherheit (L6-A2, Risiko 4): Anmelden gelingt für jedes Auth-Konto; erst die
 // `physios`-Zeile entscheidet. Fehlt sie oder scheitert die Prüfung, wird die

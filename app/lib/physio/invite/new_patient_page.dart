@@ -206,6 +206,7 @@ class _NewPatientPageState extends State<NewPatientPage> {
       initialDate: DateTime(base.year, base.month, base.day),
       firstDate: DateTime(today.year - 20),
       lastDate: DateTime(today.year + 1, 12, 31),
+      currentDate: DateTime(today.year, today.month, today.day),
     );
     if (d != null && mounted) {
       ctl.setReferenceDate(LocalDay(d.year, d.month, d.day));

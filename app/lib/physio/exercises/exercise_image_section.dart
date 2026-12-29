@@ -35,6 +35,14 @@ import 'exercise_image_tools.dart';
 
 const int _pixelsPerMegapixel = 1000 * 1000;
 
+/// Auf sehr schmalen oder niedrigen Fenstern (Querformat) bleibt „Fertig“ des
+/// Bild-Panels nicht fest stehen, sondern läuft mit dem Inhalt (sonst nähme der
+/// Fuß dem Inhalt den Platz). Die Breite zählt nur beim Bottom-Sheet, die Höhe
+/// auch im Seitenpanel.
+bool imagePanelFooterAlong(Size window, {required bool side}) =>
+    (!side && window.width < CuraPhysioDim.imagePanelFooterAlongBelow) ||
+    window.height < CuraPhysioDim.imagePanelFooterAlongBelowHeight;
+
 class ExerciseImageSection extends StatefulWidget {
   const ExerciseImageSection({
     super.key,
@@ -225,12 +233,10 @@ class _ExerciseImageSectionState extends State<ExerciseImageSection> {
 
   Future<void> _openPanel(ImageDraft draft) {
     final ExerciseImageTools? tools = ExerciseImageTools.maybeOf(context);
-    // Auf sehr schmalen Fenstern bleibt „Fertig“ nicht fest stehen, sondern
-    // läuft mit dem Inhalt (sonst nähme der Fuß dem Inhalt den Platz).
-    final bool along =
-        !formPanelIsSide(context) &&
-        MediaQuery.sizeOf(context).width <
-            CuraPhysioDim.imagePanelFooterAlongBelow;
+    final bool along = imagePanelFooterAlong(
+      MediaQuery.sizeOf(context),
+      side: formPanelIsSide(context),
+    );
     return showFormPanel<void>(
       context: context,
       title: SP.exImageTitle(c.form.images.indexOf(draft) + 1),

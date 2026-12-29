@@ -489,6 +489,7 @@ class AppointmentFormModel extends RecordFormModel {
       initialDate: initial,
       firstDate: lo,
       lastDate: hi,
+      currentDate: DateTime(today.year, today.month, today.day),
     );
     if (picked == null || _disposed) return;
     date = LocalDay.from(picked);
@@ -702,6 +703,7 @@ class HistoryFormModel extends RecordFormModel {
       initialDate: initial,
       firstDate: lo,
       lastDate: hi,
+      currentDate: DateTime(today.year, today.month, today.day),
     );
     if (picked == null || _disposed) return;
     date = LocalDay.from(picked);

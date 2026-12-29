@@ -595,6 +595,12 @@ abstract final class CuraPhysioDim {
 
   /// Unter dieser Fensterbreite läuft „Fertig“ des Bild-Panels mit dem Inhalt.
   static const double imagePanelFooterAlongBelow = 360;
+
+  /// Unter dieser Fensterhöhe (Querformat, niedrige Fenster) läuft „Fertig“ des
+  /// Bild-Panels ebenfalls mit dem Inhalt: Ein fester Fuß (Knopf 48 dp plus
+  /// Abstände, rund 80 dp) nähme bei weniger als 480 dp mehr als ein Sechstel
+  /// der Höhe, und mit Tastatur bliebe fast nichts für den Inhalt.
+  static const double imagePanelFooterAlongBelowHeight = 480;
   static const double imageLoadingHeight = 180;
 
   /// Bildrahmen der Session-Ansicht in der Vorschau des Baukastens.

@@ -70,6 +70,7 @@ class _Step4DateState extends State<Step4Date> {
       initialDate: range.initial,
       firstDate: range.first,
       lastDate: range.last,
+      currentDate: DateTime(c.today.year, c.today.month, c.today.day),
     );
     if (picked != null) c.setInjuryDate(LocalDay.from(picked));
     if (mounted) _fieldFocus.requestFocus();

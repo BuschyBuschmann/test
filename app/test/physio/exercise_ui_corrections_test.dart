@@ -17,6 +17,7 @@ import 'package:curaone/physio/exercises/exercise_preview.dart';
 import 'package:curaone/physio/exercises/exercise_thumbnails.dart';
 import 'package:curaone/physio/shell/physio_chrome.dart';
 import 'package:curaone/physio/state/physio_session.dart';
+import 'package:curaone/theme/cura_component_metrics.dart' show CuraPhysioDim;
 import 'package:curaone/ui/components/bottom_nav.dart';
 import 'package:curaone/ui/components/choice_row.dart';
 import 'package:curaone/ui/components/switch_row.dart';
@@ -543,6 +544,50 @@ void main() {
         SP.exFileTooLarge('groß.jpg', 20),
       );
     });
+
+    test(
+      'Bild-Panel: „Fertig“ läuft mit bei schmalem oder niedrigem Fenster',
+      () {
+        const double w = CuraPhysioDim.imagePanelFooterAlongBelow;
+        const double h = CuraPhysioDim.imagePanelFooterAlongBelowHeight;
+        expect(
+          imagePanelFooterAlong(const Size(w - 1, 900), side: false),
+          isTrue,
+        );
+        expect(imagePanelFooterAlong(const Size(w, 900), side: false), isFalse);
+        expect(imagePanelFooterAlong(Size(w, h - 1), side: false), isTrue);
+        expect(imagePanelFooterAlong(Size(w, h), side: false), isFalse);
+        expect(imagePanelFooterAlong(Size(1024, h - 1), side: true), isTrue);
+        expect(
+          imagePanelFooterAlong(const Size(1024, 900), side: true),
+          isFalse,
+        );
+      },
+    );
+
+    for (final (String, Size, bool) v in <(String, Size, bool)>[
+      ('Querformat 800x400: Fuß läuft mit', const Size(800, 400), true),
+      ('Hochformat 390x800: Fuß fest', const Size(390, 800), false),
+    ]) {
+      testWidgets('Bild-Panel ${v.$1}', (WidgetTester tester) async {
+        final _Picker picker = _Picker();
+        await _openNew(tester, size: v.$2, picker: picker);
+        picker.next.add(<PickedImageFile>[jpg('a.jpg')]);
+        await tester.ensureVisible(find.text(SP.exImageAdd));
+        await tester.pump();
+        await tester.tap(find.text(SP.exImageAdd));
+        await pumpFrames(tester, 6);
+        await tester.tap(find.byType(ImageDraftRow));
+        await pumpFrames(tester, 8);
+        final Finder done = find.widgetWithText(PrimaryButton, SP.exImageDone);
+        expect(done, findsOneWidget);
+        final bool inScroll = find
+            .ancestor(of: done, matching: find.byType(Scrollable))
+            .evaluate()
+            .isNotEmpty;
+        expect(inScroll, v.$3);
+      });
+    }
 
     testWidgets('Bild-Panel: Untertitel mit Übungsname und „Fertig“', (
       WidgetTester tester,

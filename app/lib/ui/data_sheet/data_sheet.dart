@@ -114,6 +114,7 @@ class _DataSheetState extends State<DataSheet> {
       initialDate: range.initial,
       firstDate: range.first,
       lastDate: range.last,
+      currentDate: DateTime(c.today.year, c.today.month, c.today.day),
     );
     if (!mounted) return;
     if (picked != null) {

@@ -1,8 +1,9 @@
 // Supabase-Anbindung der Patienten-App hinter [PatientBackend] (Plan 5, 8).
 // Nur hier und in den Dateien daneben wird `supabase_flutter` importiert
-// (Regel C in Plan 12.3). Nicht gegen einen echten Stack ausgeführt (X2-8):
-// die Abbildung von Zeilen und Fehlern ist unit-getestet, die Aufrufe selbst
-// folgen den Migrationen unter `supabase/migrations/`.
+// (Regel C in Plan 12.3). Gegen den lokalen Mini-Stack (GoTrue, PostgREST,
+// Storage; L9) geprüft, nicht gegen ein echtes Supabase-Projekt (X2-8): die
+// Abbildung von Zeilen und Fehlern ist unit-getestet, die Aufrufe folgen den
+// Migrationen unter `supabase/migrations/`.
 import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';

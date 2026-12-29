@@ -1222,6 +1222,11 @@ class _PatientDataBodyState extends State<_PatientDataBody> {
       initialDate: DateTime(base.year, base.month, base.day),
       firstDate: DateTime(widget.today.year - 20),
       lastDate: DateTime(widget.today.year + 1, 12, 31),
+      currentDate: DateTime(
+        widget.today.year,
+        widget.today.month,
+        widget.today.day,
+      ),
     );
     if (d != null && mounted) {
       setState(() => _date = LocalDay(d.year, d.month, d.day));

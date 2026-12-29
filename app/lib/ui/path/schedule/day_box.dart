@@ -74,7 +74,14 @@ class DayBox extends StatelessWidget {
               ? Stack(
                   alignment: Alignment.center,
                   children: <Widget>[
-                    CuraIcon(CuraIcons.play, color: c.onLead, filled: true),
+                    // Dreieck und Stern wachsen hier nicht mit: Die Box ist fest
+                    // 32 dp, sonst überdeckte der Stern das Dreieck (F2-13).
+                    CuraIcon(
+                      CuraIcons.play,
+                      color: c.onLead,
+                      filled: true,
+                      scaleWithText: false,
+                    ),
                     Positioned(
                       top: CuraSpace.s1,
                       right: CuraSpace.s1,
@@ -82,6 +89,7 @@ class DayBox extends StatelessWidget {
                         CuraIcons.star,
                         color: c.onLead,
                         size: CuraDim.goalStarSmall,
+                        scaleWithText: false,
                         filled: true,
                       ),
                     ),

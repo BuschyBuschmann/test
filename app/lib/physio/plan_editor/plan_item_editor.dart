@@ -194,6 +194,11 @@ class _PlanItemEditorState extends State<PlanItemEditor> {
       initialDate: DateTime(base.year, base.month, base.day),
       firstDate: DateTime(widget.today.year - 1),
       lastDate: DateTime(widget.today.year + 2, 12, 31),
+      currentDate: DateTime(
+        widget.today.year,
+        widget.today.month,
+        widget.today.day,
+      ),
     );
     if (d == null || !mounted) return;
     _update(

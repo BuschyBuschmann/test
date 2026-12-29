@@ -208,6 +208,11 @@ class _AppointmentSheetState extends State<AppointmentSheet> {
       initialDate: range.initial,
       firstDate: range.first,
       lastDate: range.last,
+      currentDate: DateTime(
+        widget.today.year,
+        widget.today.month,
+        widget.today.day,
+      ),
     );
     if (!mounted) return;
     if (picked != null) _update(_draft.copyWith(date: LocalDay.from(picked)));
